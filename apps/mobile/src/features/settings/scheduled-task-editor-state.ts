@@ -87,7 +87,18 @@ export function markScheduledTaskEditorSaved(): void {
   newTaskLinkAwaitsDiscard = false;
   const session = appAtomRegistry.get(scheduledTaskEditorSessionAtom);
   if (session) {
-    appAtomRegistry.set(scheduledTaskEditorSessionAtom, { ...session, initial: session.current });
+    const current = session.current;
+    const saved = current?.draft.schedule.signatureSecret
+      ? {
+          ...current,
+          draft: { ...current.draft, schedule: { ...current.draft.schedule, signatureSecret: "" } },
+        }
+      : current;
+    appAtomRegistry.set(scheduledTaskEditorSessionAtom, {
+      ...session,
+      current: saved,
+      initial: saved,
+    });
   }
 }
 

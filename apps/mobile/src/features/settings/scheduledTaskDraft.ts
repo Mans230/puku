@@ -63,7 +63,11 @@ export type ScheduleDraft = WebhookDedupeDraft & {
   readonly runAt: string;
   readonly weekdays: ReadonlyArray<number>;
   readonly intervalMinutes: string;
-  readonly signature: ScheduledTaskWebhookSignature | null;
+  readonly signatureEnabled: boolean;
+  readonly signatureHeader: string;
+  readonly signatureEncoding: ScheduledTaskWebhookSignature["encoding"];
+  readonly signaturePrefix: string;
+  readonly signatureSecret: string;
   readonly maxDeliveryAgeMinutes: string;
   readonly filters: ReadonlyArray<WebhookFilterDraft>;
   /** The filter rows the form opened with. */
@@ -76,7 +80,11 @@ export const DEFAULT_SCHEDULE: ScheduleDraft = {
   runAt: "",
   weekdays: [1, 2, 3, 4, 5],
   intervalMinutes: "15",
-  signature: null,
+  signatureEnabled: false,
+  signatureHeader: "x-hub-signature-256",
+  signatureEncoding: "hex",
+  signaturePrefix: "sha256=",
+  signatureSecret: "",
   maxDeliveryAgeMinutes: "",
   replayKey: "",
   coalesceKey: "",
@@ -107,7 +115,12 @@ export function scheduleDraftForTask(task: Pick<ScheduledTask, "schedule">): Sch
       return {
         ...DEFAULT_SCHEDULE,
         mode: "webhook",
-        signature: task.schedule.signature,
+        ...(task.schedule.signature && {
+          signatureEnabled: true,
+          signatureHeader: task.schedule.signature.header,
+          signatureEncoding: task.schedule.signature.encoding,
+          signaturePrefix: task.schedule.signature.prefix,
+        }),
         ...webhookDedupeDraft(task.schedule.dedupe),
         maxDeliveryAgeMinutes:
           task.schedule.maxDeliveryAgeMinutes == null
@@ -123,11 +136,27 @@ export function parseIntervalMinutes(value: string): number {
   return Number(value.trim().replace(",", "."));
 }
 
+export function resolveWebhookSignature(draft: ScheduleDraft, hasSecret: boolean) {
+  if (!draft.signatureEnabled) return null;
+  const header = draft.signatureHeader.trim();
+  const secret = draft.signatureSecret.trim();
+  if (!header || (!hasSecret && !secret)) return undefined;
+  return {
+    header,
+    prefix: draft.signaturePrefix,
+    encoding: draft.signatureEncoding,
+    ...(secret ? { secret } : {}),
+  };
+}
+
 export function scheduleFromDraft(
   draft: ScheduleDraft,
   sendWebhookSettings = false,
+  hasSecret = false,
 ): ScheduledTaskUpsertSchedule | null {
   if (draft.mode === "webhook") {
+    const signature = resolveWebhookSignature(draft, hasSecret);
+    if (signature === undefined) return null;
     const maxDeliveryAgeMinutes = parseMaxDeliveryAge(draft.maxDeliveryAgeMinutes);
     if (maxDeliveryAgeMinutes === undefined) return null;
     const replayKey = draft.replayKey.trim();
@@ -145,17 +174,9 @@ export function scheduleFromDraft(
       return null;
     const parsedFilters = parseWebhookFilterDrafts(draft.filters);
     if (!("filters" in parsedFilters)) return null;
-    // No secret is sent, so the server keeps the stored one.
     return {
       type: "webhook",
-      signature:
-        draft.signature === null
-          ? null
-          : {
-              header: draft.signature.header,
-              encoding: draft.signature.encoding,
-              prefix: draft.signature.prefix,
-            },
+      signature,
       maxDeliveryAgeMinutes,
       ...(sendWebhookSettings || webhookDedupeDraftChanged(draft)
         ? {
@@ -233,6 +254,10 @@ function draftSignature(draft: ScheduledTaskDraft): string {
     draft.schedule.runAt,
     [...draft.schedule.weekdays].sort((a, b) => a - b),
     draft.schedule.intervalMinutes,
+    draft.schedule.signatureEnabled,
+    draft.schedule.signatureHeader,
+    draft.schedule.signatureEncoding,
+    draft.schedule.signaturePrefix,
     draft.schedule.maxDeliveryAgeMinutes,
     draft.schedule.replayKey,
     draft.schedule.coalesceKey,
@@ -254,7 +279,10 @@ export function hasScheduledTaskDraftChanges(
   initial: ScheduledTaskDraft,
   current: ScheduledTaskDraft,
 ): boolean {
-  return draftSignature(initial) !== draftSignature(current);
+  return (
+    initial.schedule.signatureSecret !== current.schedule.signatureSecret ||
+    draftSignature(initial) !== draftSignature(current)
+  );
 }
 
 /** Leaves the thread but keeps the mode. Matches MCP: new threads stay out of the shared checkout. */
@@ -319,6 +347,23 @@ export function createDraft(
     runtimeMode: "full-access",
     sendMode: "queue",
     gateScript: "",
+  };
+}
+
+export function createThreadDraft(
+  projectId: ProjectId,
+  thread: {
+    readonly id: ThreadId;
+    readonly projectId: ProjectId;
+    readonly modelSelection: ModelSelection;
+  } | null,
+): ScheduledTaskDraft | null {
+  if (!thread || thread.projectId !== projectId) return null;
+  return {
+    ...createDraft(projectId, thread.modelSelection),
+    threadId: thread.id,
+    threadMode: "continue",
+    workspace: "root",
   };
 }
 

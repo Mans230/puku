@@ -21,7 +21,7 @@ import {
   type ScheduledTaskEditor,
 } from "./scheduled-task-editor-state";
 
-export function useScheduledTaskThread(
+export function useScheduledTaskThreadQuery(
   environmentId: EnvironmentId | null,
   threadId: ThreadId | null,
 ) {
@@ -34,7 +34,17 @@ export function useScheduledTaskThread(
       ? threadFamilies.familyAtom(ref.environmentId, ref.threadId)
       : null,
   );
-  return shell ?? family.data?.threads.find((row) => row.id === threadId) ?? null;
+  return {
+    thread: shell ?? family.data?.threads.find((row) => row.id === threadId) ?? null,
+    family,
+  };
+}
+
+export function useScheduledTaskThread(
+  environmentId: EnvironmentId | null,
+  threadId: ThreadId | null,
+) {
+  return useScheduledTaskThreadQuery(environmentId, threadId).thread;
 }
 
 export function useScheduledTaskDestinationLabel(

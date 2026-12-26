@@ -133,6 +133,7 @@ import {
   SettingsScheduledTaskNewRouteScreen,
   SettingsScheduledTaskEditRouteScreen,
 } from "./features/settings/SettingsScheduledTasksRouteScreen";
+import { ScheduledTaskDeliveriesRouteScreen } from "./features/settings/ScheduledTaskDeliveriesRouteScreen";
 import {
   ScheduledTaskModelPickerRouteScreen,
   ScheduledTaskBranchPickerRouteScreen,
@@ -213,6 +214,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsScheduledTasks: msg("Scheduled tasks"),
   SettingsScheduledTaskNew: msg("New scheduled task"),
   SettingsScheduledTaskEdit: msg("Edit scheduled task"),
+  SettingsScheduledTaskDeliveries: msg("Deliveries"),
   SettingsScheduledTaskBranch: msg("Base branch"),
   SettingsScheduledTaskThread: msg("Destination"),
   SettingsClientStorage: msg("Client Storage"),
@@ -414,6 +416,10 @@ const SETTINGS_SCREENS = {
   }),
   SettingsScheduledTaskEdit: createNativeStackScreen({
     screen: SettingsScheduledTaskEditRouteScreen,
+    options: settingsPage(),
+  }),
+  SettingsScheduledTaskDeliveries: createNativeStackScreen({
+    screen: ScheduledTaskDeliveriesRouteScreen,
     options: settingsPage(),
   }),
   SettingsScheduledTaskBranch: createNativeStackScreen({

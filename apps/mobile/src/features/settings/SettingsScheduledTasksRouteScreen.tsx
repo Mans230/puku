@@ -20,6 +20,8 @@ import type {
 import {
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   MAX_WEBHOOK_FILTERS,
+  reportedScheduledRunStatus,
+  ThreadId,
   resolveEnvironmentMachineKind,
   scheduledTaskThreadMode,
   trimAsciiWhitespace,
@@ -50,7 +52,12 @@ import {
 } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import type { MessageResolver } from "../../i18n/messages";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useFocusEffect, useNavigation, usePreventRemove } from "@react-navigation/native";
+import {
+  type StaticScreenProps,
+  useFocusEffect,
+  useNavigation,
+  usePreventRemove,
+} from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { AppState, Platform, Pressable, TextInput as RNTextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -90,8 +97,11 @@ import { SettingsSection } from "./components/SettingsSection";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 import {
   changeDraftProject,
+  createThreadDraft,
   editDraft,
+  hasScheduledTaskDraftChanges,
   parseIntervalMinutes,
+  resolveWebhookSignature,
   scheduledTaskDefaultModel,
   scheduleFromDraft,
   unbindDraftFromThread,
@@ -102,6 +112,7 @@ import {
   useScheduledTaskDestinationLabel,
   useScheduledTaskEditor,
   useScheduledTaskThread,
+  useScheduledTaskThreadQuery,
 } from "./scheduled-task-editor";
 import {
   discardScheduledTaskEditor,
@@ -110,6 +121,7 @@ import {
 import {
   formatNextScheduledTaskRun,
   formatScheduledTaskInterval,
+  scheduledTaskQueryError,
 } from "./scheduledTaskPresentation";
 
 type ScheduledTaskRoutes = {
@@ -210,6 +222,8 @@ function FormField(props: {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly keyboardType?: "decimal-pad" | "number-pad";
+  readonly secure?: boolean;
+  readonly literal?: boolean;
   readonly disabled?: boolean;
   readonly placeholder?: string;
   readonly borderTop?: boolean;
@@ -228,6 +242,11 @@ function FormField(props: {
         onChangeText={props.onChange}
         textAlignVertical="center"
         keyboardType={props.keyboardType}
+        secureTextEntry={props.secure}
+        autoComplete={props.secure ? "off" : undefined}
+        importantForAutofill={props.secure ? "no" : undefined}
+        autoCorrect={props.literal || props.secure ? false : undefined}
+        autoCapitalize={props.literal || props.secure ? "none" : undefined}
         placeholder={props.placeholder}
         placeholderTextColorClassName="accent-foreground-muted"
         className="min-h-8 font-sans text-base text-foreground"
@@ -442,7 +461,84 @@ function PickerRow(props: {
   );
 }
 
-export function SettingsScheduledTasksRouteScreen() {
+type ScheduledTaskParams = {
+  readonly environmentId?: string;
+  readonly projectId?: string;
+  readonly threadId?: string;
+  readonly scheduledTaskId?: string;
+};
+
+export function SettingsScheduledTasksRouteScreen({
+  route: { params },
+}: StaticScreenProps<ScheduledTaskParams | undefined>) {
+  return params && (params.scheduledTaskId !== undefined || params.threadId !== undefined) ? (
+    <ScheduledTaskShortcut {...params} />
+  ) : (
+    <ScheduledTaskList />
+  );
+}
+
+function ScheduledTaskShortcut(params: ScheduledTaskParams) {
+  const gt = useGT();
+  const navigation = useNavigation<NativeStackNavigationProp<ScheduledTaskRoutes>>();
+  const { availableTargets } = useSettingsEnvironmentFilter();
+  const target = availableTargets.find((entry) => entry.environmentId === params.environmentId);
+  const project = useProjects().find(
+    (entry) => entry.environmentId === target?.environmentId && entry.id === params.projectId,
+  );
+  const editing = params.scheduledTaskId !== undefined;
+  const tasks = useEnvironmentQuery(
+    target && editing
+      ? serverEnvironment.scheduledTasksLive({ environmentId: target.environmentId, input: {} })
+      : null,
+  );
+  const threadId =
+    !editing && typeof params.threadId === "string" && params.threadId.trim()
+      ? ThreadId.make(params.threadId.trim())
+      : null;
+  const { thread, family } = useScheduledTaskThreadQuery(target?.environmentId ?? null, threadId);
+  const task = tasks.data?.tasks.find((entry) => entry.id === params.scheduledTaskId);
+  const query = editing ? tasks : family;
+  const error = scheduledTaskQueryError(query, useMessages());
+  const { startEditor } = useScheduledTaskEditor();
+  const opened = useRef(false);
+  useFocusEffect(() => {
+    if (opened.current || !target || error || query.isPending) return;
+    const draft = editing
+      ? task && editDraft(task)
+      : project && createThreadDraft(project.id, thread);
+    if (!draft) return;
+    opened.current = true;
+    startEditor({ environmentId: target.environmentId, environmentLabel: target.label, draft });
+    navigation.replace(editing ? "SettingsScheduledTaskEdit" : "SettingsScheduledTaskNew");
+  });
+  return (
+    <SettingsScreen title={gt`Scheduled tasks`}>
+      <ScrollView contentContainerClassName="gap-4 p-5">
+        <Text accessibilityLiveRegion="polite" className="text-base text-foreground-muted">
+          {!target ? (
+            <T>This environment is disconnected. Reconnect before saving.</T>
+          ) : error ? (
+            error
+          ) : editing && tasks.data && !task ? (
+            <T>This task no longer exists.</T>
+          ) : !editing &&
+            (!threadId ||
+              !project ||
+              (family.data && !thread) ||
+              (thread && thread.projectId !== params.projectId)) ? (
+            gt`Thread unavailable`
+          ) : (
+            gt`Loading…`
+          )}
+        </Text>
+        {target && query.error ? <Button label={gt`Retry`} onPress={query.refresh} /> : null}
+      </ScrollView>
+    </SettingsScreen>
+  );
+}
+
+function ScheduledTaskList() {
   const gt = useGT();
   const [now, setNow] = useState(Date.now);
   useFocusEffect(() => {
@@ -692,7 +788,7 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
                         ...draftForEnvironment(target.environmentId),
                         title: current.draft.title,
                         prompt: current.draft.prompt,
-                        schedule: current.draft.schedule,
+                        schedule: { ...current.draft.schedule, signatureSecret: "" },
                         enabled: current.draft.enabled,
                       },
                     },
@@ -786,14 +882,26 @@ function TaskForm({
   const upsert = useAtomCommand(serverEnvironment.upsertScheduledTask, {
     label: "scheduled task upsert",
     reportFailure: false,
+    reportDefect: false,
   });
   const submissionPending = useRef(false);
   const [timePickerOpen, setTimePickerOpen] = useState(false);
   const [runAtPicker, setRunAtPicker] = useState<"date" | "time" | null>(null);
-  const taskMissing =
-    draft.task !== null &&
-    tasks.data !== null &&
-    !tasks.data.tasks.some((task) => task.id === draft.task?.id);
+  const liveTask = tasks.data?.tasks.find((task) => task.id === draft.task?.id);
+  const taskMissing = draft.task !== null && tasks.data !== null && !liveTask;
+  const taskChanged =
+    draft.task &&
+    liveTask &&
+    draft.task !== liveTask &&
+    hasScheduledTaskDraftChanges(editDraft(draft.task), editDraft(liveTask));
+  const hasSecret = liveTask?.schedule.type === "webhook" && liveTask.webhook?.hasSecret === true;
+  const taskUnavailable =
+    draft.task !== null && (!liveTask || !!tasks.error || tasks.isPending || !!taskChanged);
+  // As the server does, keep a task editable when its own conversation is archived.
+  const destinationUnavailable =
+    draft.threadId !== null &&
+    draft.threadId !== draft.task?.threadId &&
+    boundThread?.projectId !== draft.projectId;
   const runAtZone = scheduleTimeZoneLabel(tasks.data?.timeZone);
   const environmentUnavailable = !availableTargets.some(
     (target) => target.environmentId === environmentId,
@@ -819,18 +927,23 @@ function TaskForm({
       submissionPending.current ||
       saving ||
       dictationPending ||
-      taskMissing ||
+      taskUnavailable ||
+      destinationUnavailable ||
       environmentUnavailable ||
       automaticBaseRefLoading
     )
       return;
-    const liveTask = tasks.data?.tasks.find((task) => task.id === draft.task?.id);
-    // Preserve signatures edited on other clients by sending the task's current value.
+    if (
+      draft.schedule.mode === "webhook" &&
+      resolveWebhookSignature(draft.schedule, hasSecret) === undefined
+    ) {
+      Dialog.alert(gt`Signing secret is required`, gt`Enter the signature header and secret.`);
+      return;
+    }
     const schedule = scheduleFromDraft(
-      draft.schedule.mode === "webhook" && liveTask?.schedule.type === "webhook"
-        ? { ...draft.schedule, signature: liveTask.schedule.signature }
-        : draft.schedule,
+      draft.schedule,
       cannotInheritWebhookSettings(draft.task?.schedule.type, liveTask?.schedule.type),
+      hasSecret,
     );
     if (
       draft.schedule.mode === "webhook" &&
@@ -914,7 +1027,11 @@ function TaskForm({
     setSaving(false);
     if (result._tag === "Failure") {
       submissionPending.current = false;
-      failure(gt`Could not save task`, result);
+      if (draft.schedule.signatureSecret && !isAtomCommandInterrupted(result)) {
+        Dialog.alert(gt`Could not save task`, gt`The action could not be completed. Try again.`);
+      } else {
+        failure(gt`Could not save task`, result);
+      }
       return;
     }
     onSaved();
@@ -928,7 +1045,15 @@ function TaskForm({
         accessibilityElementsHidden={saving}
         importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
       >
-        {taskMissing ? (
+        {draft.task && tasks.error ? (
+          <Text className="px-1 text-base text-danger-foreground">
+            {scheduledTaskQueryError(tasks, m)}
+          </Text>
+        ) : taskChanged ? (
+          <Text className="px-1 text-base text-danger-foreground">
+            <T>This task changed elsewhere. Reopen it before saving.</T>
+          </Text>
+        ) : taskMissing ? (
           <Text className="px-1 text-base text-danger-foreground">
             <T>This task no longer exists.</T>
           </Text>
@@ -938,6 +1063,8 @@ function TaskForm({
           <Text className="px-1 text-base text-danger-foreground">
             <T>This environment is disconnected. Reconnect before saving.</T>
           </Text>
+        ) : destinationUnavailable ? (
+          <Text className="px-1 text-base text-danger-foreground">{gt`Thread unavailable`}</Text>
         ) : null}
         <SettingsSection>
           <SelectRow
@@ -1375,13 +1502,19 @@ function TaskForm({
               <WebhookScheduleDetails
                 environmentId={environmentId}
                 // Use the live row for rotated URLs; hide the URL once a loaded list no longer contains the task.
-                task={
-                  tasks.data
-                    ? (tasks.data.tasks.find((task) => task.id === draft.task?.id) ?? null)
-                    : draft.task
+                task={tasks.data ? (liveTask ?? null) : draft.task}
+                disabled={!canOperate || saving || environmentUnavailable || taskUnavailable}
+              />
+              <WebhookSignatureFields
+                schedule={draft.schedule}
+                hasSecret={hasSecret}
+                disabled={saving}
+                update={(patch) =>
+                  setDraft((current) => ({
+                    ...current,
+                    schedule: { ...current.schedule, ...patch },
+                  }))
                 }
-                signatureConfigured={draft.schedule.signature !== null}
-                disabled={!canOperate || saving || environmentUnavailable}
               />
               <FormField
                 label={gt`Skip requests older than (minutes)`}
@@ -1527,7 +1660,8 @@ function TaskForm({
         disabled={
           !canOperate ||
           dictationPending ||
-          taskMissing ||
+          taskUnavailable ||
+          destinationUnavailable ||
           environmentUnavailable ||
           automaticBaseRefLoading ||
           // The server refuses an enabled webhook task under this policy.
@@ -1540,20 +1674,93 @@ function TaskForm({
   );
 }
 
+function WebhookSignatureFields({
+  schedule,
+  hasSecret,
+  disabled,
+  update,
+}: {
+  readonly schedule: Draft["schedule"];
+  readonly hasSecret: boolean;
+  readonly disabled: boolean;
+  readonly update: (patch: Partial<Draft["schedule"]>) => void;
+}) {
+  const gt = useGT();
+  const label = gt`Require signature`;
+  return (
+    <>
+      <View className="flex-row items-center gap-3 border-t border-border-subtle px-4 py-3">
+        <View className="min-w-0 flex-1 gap-1">
+          <Text textRole="body" className="text-foreground">
+            {label}
+          </Text>
+          <Text className="text-sm text-foreground-muted">
+            <T>Reject requests without a valid HMAC-SHA256 signature of the body.</T>
+          </Text>
+        </View>
+        <ThemedSwitch
+          accessibilityLabel={label}
+          value={schedule.signatureEnabled}
+          disabled={disabled}
+          onValueChange={(signatureEnabled) => update({ signatureEnabled, signatureSecret: "" })}
+        />
+      </View>
+      {schedule.signatureEnabled ? (
+        <>
+          <FormField
+            literal
+            label={gt`Header`}
+            value={schedule.signatureHeader}
+            disabled={disabled}
+            onChange={(signatureHeader) => update({ signatureHeader })}
+          />
+          <FormField
+            literal
+            label={gt`Prefix`}
+            value={schedule.signaturePrefix}
+            placeholder={gt`None`}
+            disabled={disabled}
+            onChange={(signaturePrefix) => update({ signaturePrefix })}
+          />
+          <SelectRow
+            label={gt`Encoding`}
+            value={schedule.signatureEncoding}
+            actions={["hex", "base64"].map((id) => ({
+              id,
+              title: id,
+              state: schedule.signatureEncoding === id ? "on" : undefined,
+            }))}
+            onSelect={(id) => {
+              if (id === "hex" || id === "base64") update({ signatureEncoding: id });
+            }}
+          />
+          <FormField
+            secure
+            label={gt`Secret`}
+            value={schedule.signatureSecret}
+            placeholder={hasSecret ? gt`Unchanged` : gt`Shared secret`}
+            disabled={disabled}
+            onChange={(signatureSecret) => update({ signatureSecret })}
+          />
+        </>
+      ) : null}
+    </>
+  );
+}
+
 function WebhookScheduleDetails({
   environmentId,
   task,
-  signatureConfigured,
   disabled,
 }: {
   readonly environmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
-  readonly signatureConfigured: boolean;
   readonly disabled: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
   const [rotating, setRotating] = useState(false);
+  const navigation = useNavigation();
   const rotate = useAtomCommand(serverEnvironment.rotateScheduledTaskWebhookToken, {
     label: "scheduled task rotate webhook token",
     reportFailure: false,
@@ -1593,6 +1800,12 @@ function WebhookScheduleDetails({
             <Text className="text-sm text-foreground-muted">{resolved.note}</Text>
           ) : null}
           <Button
+            label={gt`Deliveries`}
+            onPress={() =>
+              navigation.navigate("SettingsScheduledTaskDeliveries", { environmentId, id: task.id })
+            }
+          />
+          <Button
             label={rotating ? gt`Rotating…` : gt`Rotate URL`}
             tone="danger"
             disabled={disabled || rotating}
@@ -1621,12 +1834,31 @@ function WebhookScheduleDetails({
           />
         </>
       )}
-      {signatureConfigured ? (
-        <Text className="text-sm text-foreground-muted">
-          <T>Signature check configured on desktop/web.</T>
-        </Text>
-      ) : null}
     </View>
+  );
+}
+
+function ScheduledRunStatus({ task }: { readonly task: ScheduledTask }) {
+  const gt = useGT();
+  const status = reportedScheduledRunStatus(task);
+  if (status === "never") return null;
+  const label =
+    status === "queued"
+      ? gt({ context: "scheduled task run status" })`Queued`
+      : status === "running"
+        ? gt({ context: "scheduled task run status" })`Running`
+        : status === "failed"
+          ? gt({ context: "scheduled task run status" })`Failed`
+          : gt`Succeeded`;
+  return (
+    <Text
+      className={
+        status === "failed" ? "text-sm text-danger-foreground" : "text-sm text-foreground-muted"
+      }
+    >
+      {label}
+      {task.lastRunAt ? ` · ${new Date(task.lastRunAt).toLocaleString()}` : ""}
+    </Text>
   );
 }
 
@@ -1667,6 +1899,7 @@ function EnvironmentTasks({
     reportFailure: false,
   });
   const selectDetail = useSelectWorkspaceDetail();
+  const navigation = useNavigation();
   const failure = (title: string, result: AtomCommandResult<unknown, unknown>) => {
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       Dialog.alert(title, String(squashAtomCommandFailure(result)));
@@ -1705,7 +1938,9 @@ function EnvironmentTasks({
       }
     >
       {tasks.error ? (
-        <Text className="p-4 text-base text-danger-foreground">{tasks.error}</Text>
+        <Text className="p-4 text-base text-danger-foreground">
+          {scheduledTaskQueryError(tasks, m)}
+        </Text>
       ) : !tasks.data ? (
         <Text className="p-4 text-base text-foreground-muted">
           <T>Loading tasks…</T>
@@ -1726,7 +1961,7 @@ function EnvironmentTasks({
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt`Edit ${{ title: task.title }}`}
+              accessibilityHint={gt`Edit ${{ title: task.title }}`}
               onPress={() => {
                 onEdit(task);
               }}
@@ -1735,13 +1970,14 @@ function EnvironmentTasks({
               <Text textRole="body" className="text-foreground" numberOfLines={1}>
                 {task.title}
               </Text>
-              <Text className="text-sm text-foreground-muted" numberOfLines={2}>
+              <Text className="text-sm text-foreground-muted">
                 {!task.enabled
                   ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · Paused`
                   : task.nextRunAt
                     ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
                     : describeSchedule(task, tasks.data?.timeZone, m, locale)}
               </Text>
+              <ScheduledRunStatus task={task} />
               {task.blockedByPolicy ? (
                 <Text className="text-sm text-foreground-muted" numberOfLines={2}>
                   {task.blockedByPolicy}
@@ -1758,6 +1994,9 @@ function EnvironmentTasks({
             <Menu
               actions={[
                 { id: "edit", title: gt`Edit` },
+                ...(task.schedule.type === "webhook"
+                  ? [{ id: "deliveries", title: gt`Deliveries` }]
+                  : []),
                 ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
                   ? [{ id: "thread", title: gt`Open thread` }]
                   : []),
@@ -1779,6 +2018,11 @@ function EnvironmentTasks({
                 const action = nativeEvent.event;
                 if (action === "edit") {
                   onEdit(task);
+                } else if (action === "deliveries") {
+                  navigation.navigate("SettingsScheduledTaskDeliveries", {
+                    environmentId,
+                    id: task.id,
+                  });
                 } else if (action === "thread" && task.threadId !== null) {
                   selectDetail({
                     name: "Thread",

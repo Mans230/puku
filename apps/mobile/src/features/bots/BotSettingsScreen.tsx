@@ -51,6 +51,7 @@ import {
   runtimeModeChoicesForSupportedModes,
 } from "../threads/thread-settings-options";
 import { BotMenuRow } from "./BotMenuRow";
+import { BotRoutines } from "./BotRoutines";
 import { BotAccessoryIcon } from "./character/BotAccessoryIcon";
 import { BotCharacter } from "./character/BotCharacter";
 import {
@@ -63,6 +64,7 @@ import { botColors, botShapes } from "./character/catalog";
 import { changeBotForm, forgetBotForm, useBotFormChanges } from "./botFormStore";
 import { botLists, useBotSections } from "./botsData";
 import { newBotIdentity } from "./botState";
+import { useBotArchive } from "./useBotArchive";
 
 export type BotSettingsParams = {
   readonly environmentId: string;
@@ -213,7 +215,9 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
     creating ? { ...form, ...newBotIdentity(form.name, form.instructions, locale) } : form,
     bot?.agent,
   );
-  const [busy, setBusy] = useState(false);
+  const archive = useBotArchive(environmentId, bot);
+  const [saving, setSaving] = useState(false);
+  const busy = saving || archive.busy;
   const [error, setError] = useState<string | null>(null);
   const canWrite = connected && access?.canMutateAgents === true;
   const editable = canWrite && !busy && !missing && !waitingForBots;
@@ -262,7 +266,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
   const introduce = async () => {
     if (!bot || !draft || !editable) return;
     Keyboard.dismiss();
-    setBusy(true);
+    setSaving(true);
     setError(null);
     try {
       // Wait for edits to the instructions, including any queued behind an earlier save.
@@ -286,12 +290,12 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
           : errorMessage(cause),
       );
     }
-    setBusy(false);
+    setSaving(false);
   };
   const create = async () => {
     if (!draft || busy) return;
     Keyboard.dismiss();
-    setBusy(true);
+    setSaving(true);
     setError(null);
     const saved = await client.save(draft).catch((cause: unknown) => {
       if (errorCode(cause) === "bot_chat_unavailable")
@@ -302,7 +306,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
     if (saved !== null) botLists.refreshShown();
     const ready =
       saved !== null && (await waitForThreadShell(scopeThreadRef(environmentId, saved.threadId)));
-    setBusy(false);
+    setSaving(false);
     if (saved === null) return;
     if (!ready) {
       setError(
@@ -318,13 +322,16 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
       (entries) =>
         Dialog.confirm({
           title: gt`Delete bot and its memory?`,
-          message: gt`${{ name: bot.agent.name }} is a bot. Deleting it also deletes its ${plural({ count: entries.length }, { one: part`${n} memory`, other: part`${n} memories` })}, and its chat becomes a normal chat.`,
+          message: [
+            gt`${{ name: bot.agent.name }} is a bot. Deleting it also deletes its ${plural({ count: entries.length }, { one: part`${n} memory`, other: part`${n} memories` })}, and its chat becomes a normal chat.`,
+            archive.routineNotice,
+          ].join(" "),
           confirmText: gt`Delete`,
           destructive: true,
           onConfirm: () => {
             // A save that lands after removal would recreate the bot.
             const saving = autosave.stop();
-            setBusy(true);
+            setSaving(true);
             void saving
               .then(() => client.remove({ agentId: id }))
               .then(
@@ -337,26 +344,11 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
                   setError(errorMessage(cause));
                 },
               )
-              .finally(() => setBusy(false));
+              .finally(() => setSaving(false));
           },
         }),
       (cause: unknown) => setError(errorMessage(cause)),
     );
-  };
-
-  const unarchive = () => {
-    if (!bot) return;
-    setBusy(true);
-    void client
-      .setArchived({ agentId: id, archived: false })
-      .then(
-        () => {
-          setError(null);
-          botLists.refreshShown();
-        },
-        (cause: unknown) => setError(errorMessage(cause)),
-      )
-      .finally(() => setBusy(false));
   };
 
   // As the composer's model control: the model, then its traits, such as the effort.
@@ -428,7 +420,21 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
             : gt`Reconnect to this computer to change its bots.`}
         </Text>
       ) : null}
-      {canWrite && waitingForBots ? (
+      {canWrite && waitingForBots && section?.state === "failed" ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={botLists.refreshShown}
+          className="min-h-12 justify-center"
+        >
+          <Text className="text-sm text-danger-foreground">{gt`Bots didn't load on ${{ computer: environment?.environmentLabel ?? gt`this computer` }}`}</Text>
+          <Text className="text-base text-primary-text">{gt`Retry`}</Text>
+        </Pressable>
+      ) : canWrite && waitingForBots && !section ? (
+        <Text
+          accessibilityRole="alert"
+          className="text-sm text-foreground-muted"
+        >{gt`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`}</Text>
+      ) : canWrite && waitingForBots ? (
         <Text className="text-sm text-foreground-muted">{gt`Loading bots…`}</Text>
       ) : null}
       {error ? (
@@ -450,7 +456,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
           <Pressable
             accessibilityRole="button"
             disabled={!editable}
-            onPress={unarchive}
+            onPress={archive.unarchive}
             className="min-h-12 justify-center px-4 py-3 active:bg-subtle disabled:opacity-45"
           >
             <Text className="text-base text-primary-text">{gt`Unarchive`}</Text>
@@ -703,7 +709,26 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
               }
             />
           </ListSection>
+          <BotRoutines
+            environmentId={environmentId}
+            bot={bot}
+            connected={connected}
+            disabled={busy || !loaded || projectId !== bot.projectId}
+          />
           <ListSection title={gt({ context: "settings section that removes a bot" })`Remove`}>
+            {!isBotArchived(bot) ? (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={!editable}
+                  onPress={archive.archive}
+                  className="min-h-12 justify-center px-4 py-3 active:bg-subtle disabled:opacity-45"
+                >
+                  <Text className="text-base text-primary-text">{archive.label}</Text>
+                </Pressable>
+                <Divider />
+              </>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               accessibilityHint={gt`Deletes its memory. Its chat returns to Threads.`}

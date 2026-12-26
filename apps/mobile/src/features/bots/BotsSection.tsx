@@ -24,6 +24,8 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { ThreadRunCountNumbers, useThreadRunCounts } from "../tasks/ThreadRunCounts";
 import { BotCharacter } from "./character/BotCharacter";
+import { useBotArchive } from "./useBotArchive";
+import { readTasksAccess } from "../tasks/tasksRpc";
 import { botLists, useBotSections } from "./botsData";
 import { BOT_CHARACTER_STATES, BOT_STATUS_DETAILS, BOT_STATUS_TONES } from "./botPresentation";
 import { botStatusOf, newBotEnvironmentId, shownBots } from "./botState";
@@ -113,6 +115,14 @@ export function BotsSection(props: {
               key={`${environmentId}:${bot.agent.id}`}
               environmentId={environmentId}
               bot={bot}
+              canArchive={
+                environments.some(
+                  (entry) =>
+                    entry.environmentId === environmentId && entry.connectionState === "connected",
+                ) &&
+                botLists.read(environmentId).loaded &&
+                readTasksAccess(environmentId).canMutateAgents
+              }
               computer={several ? label(environmentId) : null}
               shell={(threadId) => shellByKey.get(scopedThreadKey(environmentId, threadId)) ?? null}
               selected={selectedThreadKey === scopedThreadKey(environmentId, bot.threadId)}
@@ -150,6 +160,7 @@ export function BotsSection(props: {
 }
 
 function BotRow(props: {
+  readonly canArchive: boolean;
   readonly environmentId: EnvironmentId;
   readonly bot: Bot;
   /** Read out to screen readers only: the row itself shows no computer name. */
@@ -167,6 +178,7 @@ function BotRow(props: {
   const sidebar = useSidebarSurface();
   const selectedColor = useSelectedRowColor();
   const { bot } = props;
+  const archive = useBotArchive(props.environmentId, bot);
   const status = botStatusOf(bot, props.shell);
   const runCounts = useThreadRunCounts(props.environmentId, bot.threadId);
   const tone = status === null ? null : BOT_STATUS_TONES[status.kind];
@@ -224,6 +236,12 @@ function BotRow(props: {
               attributes: { disabled: !bot.agent.enabled },
             },
             { id: "settings", title: gt`Settings`, image: "gearshape" },
+            {
+              id: "archive",
+              title: archive.label,
+              image: "archivebox",
+              attributes: { disabled: !props.canArchive || archive.busy },
+            },
           ]}
           onPressAction={({ nativeEvent }) => {
             if (nativeEvent.event === "tasks") openTasks();
@@ -233,6 +251,7 @@ function BotRow(props: {
                 messageFrom: { senderId: bot.agent.id, projectId: bot.projectId },
               });
             if (nativeEvent.event === "settings") openSettings();
+            if (nativeEvent.event === "archive" && props.canArchive) archive.archive();
           }}
         >
           <Pressable
@@ -249,6 +268,12 @@ function BotRow(props: {
               .filter(Boolean)
               .join(", ")}
             accessibilityHint={gt`Opens the bot's chat`}
+            accessibilityActions={
+              props.canArchive && !archive.busy ? [{ name: "archive", label: archive.label }] : []
+            }
+            onAccessibilityAction={({ nativeEvent }) => {
+              if (nativeEvent.actionName === "archive" && props.canArchive) archive.archive();
+            }}
             onPress={() => {
               close();
               openChat();

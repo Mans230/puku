@@ -9,9 +9,12 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   applyBotMemoryChange,
+  archivedBots,
+  changeBotFact,
   botMentionMessage,
   botMentionText,
   botOpening,
+  botRoutines,
   botSectionOf,
   botStatusOf,
   loadBotMemory,
@@ -52,6 +55,17 @@ const shell = (patch: Partial<EnvironmentThreadShell>) =>
 const nova = bot("Nova");
 const release = bot("Release helper", { projectId: site });
 
+it("only offers controls for schedules bound to this bot's permanent chat", () => {
+  const routine = { threadId: nova.threadId, enabled: false };
+  expect(
+    botRoutines(nova, [
+      { threadId: null, enabled: true },
+      { threadId: bot("Other").threadId, enabled: true },
+      routine,
+    ]),
+  ).toEqual([routine]);
+});
+
 describe("bot memory", () => {
   const fact: BotMemory = {
     agentId: nova.agent.id,
@@ -64,6 +78,56 @@ describe("bot memory", () => {
     createdAt: "2026-12-01T09:00:00Z",
     updatedAt: "2026-12-01T09:00:00Z",
   };
+  it("does not overwrite a newer fact or recreate a deleted one from a stale draft", async () => {
+    const changed = { ...fact, text: "Prefers examples", updatedAt: "2026-12-02T09:00:00Z" };
+    const unexpected = async (): Promise<never> => {
+      throw new Error("Stale write");
+    };
+    const client = { memory: async () => [changed], remember: unexpected, forget: unexpected };
+    expect(await changeBotFact(client, fact, "My edit")).toMatchObject({
+      conflict: true,
+      entries: [changed],
+    });
+    expect(await changeBotFact(client, fact, null)).toMatchObject({ conflict: true });
+    expect(
+      await changeBotFact(
+        { ...client, memory: async () => [{ ...fact, projectId: site }] },
+        fact,
+        null,
+      ),
+    ).toMatchObject({ conflict: true });
+    expect(
+      await changeBotFact({ ...client, memory: async () => [] }, fact, "My edit"),
+    ).toMatchObject({
+      conflict: true,
+      entries: [],
+    });
+  });
+  it("keeps the identity and inclusion on edit and uses the ownership returned by the host", async () => {
+    const saved = { ...fact, owner: "user" as const, text: "My edit" };
+    const result = await changeBotFact(
+      {
+        memory: async () => [fact],
+        remember: async (input) => {
+          expect(input).toEqual({
+            id: fact.id,
+            agentId: fact.agentId,
+            projectId: fact.projectId,
+            source: fact.source,
+            text: saved.text,
+            inclusion: "searchable",
+          });
+          return saved;
+        },
+        forget: async () => {
+          throw new Error("Unexpected deletion");
+        },
+      },
+      fact,
+      "  My edit ",
+    );
+    expect(result).toEqual({ conflict: false, entries: [saved] });
+  });
   it("moves a restored fact into the active list exactly once, preserving its owner when pinned", async () => {
     const page = await loadBotMemory(
       { memory: async () => [], archivedMemory: async () => [fact] },
@@ -206,6 +270,21 @@ describe("Bots section", () => {
       "env-here:Nova",
       "env-there:Nova",
     ]);
+  });
+
+  it("keeps archived bots with the same id on different computers distinct", () => {
+    const old = { ...nova, agent: { ...nova.agent, archivedAt: "2026-12-01T00:00:00Z" } };
+    const recent = { ...nova, agent: { ...nova.agent, archivedAt: "2026-12-02T00:00:00Z" } };
+    const sections: BotSection[] = [
+      { environmentId: here, state: "ready", bots: [old, release] },
+      { environmentId: there, state: "ready", bots: [recent] },
+    ];
+    expect(archivedBots(sections, "", "newest").map((row) => row.environmentId)).toEqual([
+      there,
+      here,
+    ]);
+    expect(archivedBots(sections, "nova", "oldest")[0]?.environmentId).toBe(here);
+    expect(archivedBots(sections, "release", "newest")).toEqual([]);
   });
 });
 

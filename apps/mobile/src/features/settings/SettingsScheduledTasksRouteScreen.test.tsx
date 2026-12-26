@@ -4,6 +4,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   ScheduledTaskId,
+  ThreadId,
   type ScheduledTask,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
@@ -73,7 +74,7 @@ vi.mock("./components/ScheduledTaskPromptField", () => ({ ScheduledTaskPromptFie
 vi.mock("../layout/workspace/useSelectWorkspaceDetail", () => ({
   useSelectWorkspaceDetail: () => vi.fn(),
 }));
-vi.mock("../../state/threads", () => ({ threadFamilies: {} }));
+vi.mock("../../state/threads", () => ({ threadFamilies: { familyAtom: () => ({}) } }));
 vi.mock("../../lib/copyTextWithHaptic", () => ({ tryCopyTextWithHaptic: vi.fn() }));
 vi.mock("../voice-input/useVoiceInputController", () => ({
   useVoiceInputController: () => ({ blocksSubmission: false }),
@@ -220,6 +221,48 @@ function button(label: string) {
   return element;
 }
 describe("scheduled task batched edits", () => {
+  it("does not overwrite a signature enabled on another device while editing", async () => {
+    const task = mocks.tasks[0]!;
+    const original: ScheduledTask = {
+      ...task,
+      schedule: { type: "webhook", signature: null },
+    };
+    mocks.tasks = [
+      {
+        ...original,
+        schedule: {
+          type: "webhook",
+          signature: { header: "x-check", encoding: "base64", prefix: "" },
+        },
+        webhook: { path: "/webhook", url: null, hasSecret: true },
+      },
+    ];
+    act(() =>
+      startScheduledTaskEditor({
+        environmentId: EnvironmentId.make("environment"),
+        environmentLabel: "Environment",
+        draft: { ...editDraft(original), title: "Updated" },
+      }),
+    );
+    await act(async () => button("Save changes").click());
+    expect(mocks.upsert).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("This task changed elsewhere.");
+  });
+
+  it("still edits a task whose own conversation is archived", async () => {
+    const bound: ScheduledTask = { ...mocks.tasks[0]!, threadId: ThreadId.make("archived") };
+    mocks.tasks = [bound];
+    act(() =>
+      startScheduledTaskEditor({
+        environmentId: EnvironmentId.make("environment"),
+        environmentLabel: "Environment",
+        draft: { ...editDraft(bound), title: "Updated" },
+      }),
+    );
+    await act(async () => button("Save changes").click());
+    expect(mocks.upsert).toHaveBeenCalledOnce();
+  });
+
   it("submits the selected interval when saved before React commits", async () => {
     await act(async () => {
       button("Interval").click();

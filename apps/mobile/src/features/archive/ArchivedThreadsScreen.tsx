@@ -32,6 +32,10 @@ import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useServerConfigs } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
+import { ArchivedBotRow } from "../bots/ArchivedBotRow";
+import { botLists, useBotSections } from "../bots/botsData";
+import { archivedBots, type ShownBot } from "../bots/botState";
+import { useWorkspaceState } from "../../state/workspace";
 import type { ArchivedThreadGroup, ArchivedThreadSortOrder } from "./archivedThreadList";
 import { SettingsScreenContent } from "../settings/components/SettingsScreen";
 
@@ -56,19 +60,19 @@ function ArchivedThreadsHeader(props: {
   const hasCustomFilter = props.selectedEnvironmentId !== null || props.sortOrder !== "newest";
   return (
     <AppBar
-      title={gt`Archived threads`}
+      title={gt`Archive`}
       onBack={() => navigation.goBack()}
       search={{
         value: props.searchQuery,
         onChangeText: props.onSearchQueryChange,
-        placeholder: gt`Search archived threads`,
+        placeholder: gt`Search archive`,
         compactPlaceholder: gt({ context: "search field placeholder" })`Search`,
         mode: listSearchMode,
         compactToolbar: width < 700,
       }}
       menus={[
         {
-          title: gt`Archived thread options`,
+          title: gt`Archive options`,
           icon: hasCustomFilter
             ? "line.3.horizontal.decrease.circle.fill"
             : "line.3.horizontal.decrease.circle",
@@ -111,7 +115,7 @@ function ArchivedThreadsHeader(props: {
             },
             {
               id: "refresh",
-              title: gt`Refresh archived threads`,
+              title: gt`Refresh`,
               onPress: props.onRefresh,
             },
           ],
@@ -122,6 +126,12 @@ function ArchivedThreadsHeader(props: {
 }
 
 type ArchivedThreadListItem =
+  | {
+      readonly kind: "bot";
+      readonly key: string;
+      readonly entry: ShownBot;
+      readonly first: boolean;
+    }
   | {
       readonly kind: "project";
       readonly key: string;
@@ -317,8 +327,27 @@ export function ArchivedThreadsScreen(props: {
     [props.environments],
   );
   const serverConfigs = useServerConfigs();
+  const { environments } = useWorkspaceState();
+  const sections = useBotSections(
+    props.selectedEnvironmentId === null
+      ? environments.map((entry) => entry.environmentId)
+      : [props.selectedEnvironmentId],
+  );
+  const bots = useMemo(
+    () => archivedBots(sections, props.searchQuery, props.sortOrder),
+    [sections, props.searchQuery, props.sortOrder],
+  );
+  const refresh = () => {
+    botLists.refreshShown();
+    props.onRefresh();
+  };
   const listItems = useMemo<ReadonlyArray<ArchivedThreadListItem>>(() => {
-    const items: ArchivedThreadListItem[] = [];
+    const items: ArchivedThreadListItem[] = bots.map((entry, index) => ({
+      kind: "bot",
+      key: `bot:${entry.environmentId}:${entry.bot.agent.id}`,
+      entry,
+      first: index === 0,
+    }));
     for (let groupIndex = 0; groupIndex < props.groups.length; groupIndex++) {
       const group = props.groups[groupIndex]!;
       const environmentLabel = environmentLabelsById.get(group.project.environmentId) ?? null;
@@ -329,7 +358,7 @@ export function ArchivedThreadsScreen(props: {
         environmentMachine: resolveEnvironmentMachineKind(
           serverConfigs.get(group.project.environmentId) ?? null,
         ),
-        isFirstGroup: groupIndex === 0,
+        isFirstGroup: groupIndex === 0 && bots.length === 0,
         project: group.project,
       });
 
@@ -345,7 +374,7 @@ export function ArchivedThreadsScreen(props: {
       });
     }
     return items;
-  }, [environmentLabelsById, props.groups, serverConfigs]);
+  }, [bots, environmentLabelsById, props.groups, serverConfigs]);
   const handleSwipeableWillOpen = (methods: SwipeableMethods) => {
     if (openSwipeableRef.current && openSwipeableRef.current !== methods) {
       openSwipeableRef.current.close();
@@ -357,9 +386,25 @@ export function ArchivedThreadsScreen(props: {
       openSwipeableRef.current = null;
     }
   };
-  const isInitialLoad = props.isLoading && props.groups.length === 0 && props.error === null;
+  const isInitialLoad =
+    (props.isLoading || sections.some((section) => section.state === "loading")) &&
+    listItems.length === 0 &&
+    props.error === null;
   const isFiltered = props.searchQuery.trim().length > 0 || props.selectedEnvironmentId !== null;
   const renderListItem = ({ item }: { item: ArchivedThreadListItem }) => {
+    if (item.kind === "bot") {
+      return (
+        <View>
+          {item.first ? (
+            <Text
+              accessibilityRole="header"
+              className="px-1 pb-2 text-sm font-t3-medium text-foreground-muted"
+            >{gt({ context: "list section with the computer's bots" })`Bots`}</Text>
+          ) : null}
+          <ArchivedBotRow {...item.entry} />
+        </View>
+      );
+    }
     if (item.kind === "project") {
       return (
         <View className={item.isFirstGroup ? undefined : "pt-4"}>
@@ -403,9 +448,9 @@ export function ArchivedThreadsScreen(props: {
         detail={
           isFiltered
             ? gt`Try another search or environment.`
-            : gt`Threads you archive will appear here.`
+            : gt`Archived threads and bots stay here until you bring them back.`
         }
-        title={isFiltered ? gt`No matching threads` : gt`No archived threads`}
+        title={isFiltered ? gt`No results` : gt`Nothing archived`}
       />
     );
   }, [gt, isFiltered, isInitialLoad]);
@@ -417,7 +462,7 @@ export function ArchivedThreadsScreen(props: {
         environments={props.environments}
         searchQuery={props.searchQuery}
         onEnvironmentChange={props.onEnvironmentChange}
-        onRefresh={props.onRefresh}
+        onRefresh={refresh}
         onSearchQueryChange={props.onSearchQueryChange}
         onSortOrderChange={props.onSortOrderChange}
         selectedEnvironmentId={props.selectedEnvironmentId}
@@ -443,12 +488,23 @@ export function ArchivedThreadsScreen(props: {
             keyExtractor={(item) => item.key}
             ListEmptyComponent={listEmptyComponent}
             ListHeaderComponent={
-              props.error ? <ArchiveError message={props.error} onRetry={props.onRefresh} /> : null
+              <>
+                {props.error ? <ArchiveError message={props.error} onRetry={refresh} /> : null}
+                {sections.map((section) =>
+                  section.state === "failed" ? (
+                    <ArchiveError
+                      key={section.environmentId}
+                      message={gt`Bots didn't load on ${{ computer: environmentLabelsById.get(section.environmentId) ?? gt`this computer` }}`}
+                      onRetry={refresh}
+                    />
+                  ) : null,
+                )}
+              </>
             }
             onScrollBeginDrag={() => openSwipeableRef.current?.close()}
             refreshControl={
               <RefreshControl
-                onRefresh={props.onRefresh}
+                onRefresh={refresh}
                 refreshing={props.isLoading && !isInitialLoad}
                 tintColorClassName={String("accent-icon")}
               />

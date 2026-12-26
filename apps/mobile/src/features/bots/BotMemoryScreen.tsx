@@ -8,7 +8,8 @@ import { Pressable, View } from "react-native";
 
 import { RelativeTime } from "../../components/RelativeTime";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import { AppText as Text } from "../../components/ui/AppText";
+import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
+import * as Dialog from "../../components/ui/Dialog";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Menu } from "../../components/ui/Menu";
@@ -16,8 +17,14 @@ import { UpIcon } from "../../components/up-icons/UpIcon";
 import { useWorkspaceState } from "../../state/workspace";
 import { PullRequestSheetContent } from "../pull-requests/PullRequestSheetContent";
 import { readTasksClient, useTasksAccess } from "../tasks/tasksRpc";
-import { readShownBots } from "./botsData";
-import { applyBotMemoryChange, loadBotMemory, type BotMemoryPage } from "./botState";
+import { useBotSections } from "./botsData";
+import {
+  applyBotMemoryChange,
+  changeBotFact,
+  loadBotMemory,
+  sameBotFact,
+  type BotMemoryPage,
+} from "./botState";
 
 export type BotMemoryParams = {
   readonly environmentId: string;
@@ -54,7 +61,16 @@ function Memory(props: BotMemoryParams) {
   const inFlight = useRef(false);
   const [error, setError] = useState<{ id: string; message: string } | null>(null);
   const client = readTasksClient(environmentId).bots;
-  const bot = readShownBots(environmentId)?.find((entry) => entry.agent.id === agentId);
+  const section = useBotSections([environmentId])[0];
+  const bot =
+    section?.state === "ready"
+      ? section.bots.find((entry) => entry.agent.id === agentId)
+      : undefined;
+  const missing = section?.state === "ready" && !section.saved && !bot;
+  const name = bot?.agent.name ?? props.name;
+  const [draft, setDraft] = useState<{ original: BotMemory; text: string } | null>(null);
+  const canWrite = access?.canMutateAgents === true && !missing && !busy;
+  const unsupported = gt`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`;
   const refresh = useCallback(() => {
     if (!readable) return;
     const current = ++request.current;
@@ -63,13 +79,17 @@ function Memory(props: BotMemoryParams) {
         (page): MemoryLoad => ({ state: "ready", ...page }),
         (cause: unknown): MemoryLoad => ({
           state: "error",
-          error: cause instanceof Error ? cause.message : String(cause),
+          error: isUnknownMethodError(cause)
+            ? unsupported
+            : cause instanceof Error
+              ? cause.message
+              : String(cause),
         }),
       )
       .then((next) => {
         if (current === request.current) setLoad(next);
       });
-  }, [readable, client, agentId]);
+  }, [readable, client, agentId, unsupported]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the bot's memory from its computer once access allows it
   useEffect(() => {
     refresh();
@@ -78,113 +98,234 @@ function Memory(props: BotMemoryParams) {
     };
   }, [refresh]);
 
-  const change = async (id: string, inclusion?: BotMemoryInclusion) => {
-    if (!access?.canMutateAgents || inFlight.current) return;
+  const change = async (id: string, run: () => Promise<void>) => {
+    if (!canWrite || inFlight.current) return;
     request.current++;
     inFlight.current = true;
     setBusy(true);
     setError(null);
-    const send = () =>
-      inclusion
-        ? client.setMemoryInclusion({ agentId, id, inclusion })
-        : client.restoreMemory({ agentId, id });
     try {
-      const saved = await send();
+      await run();
+    } catch (cause) {
+      setError({
+        id,
+        message: isUnknownMethodError(cause)
+          ? unsupported
+          : cause instanceof Error
+            ? cause.message
+            : String(cause),
+      });
+    }
+    inFlight.current = false;
+    setBusy(false);
+  };
+  const update = (id: string, inclusion?: BotMemoryInclusion) =>
+    change(id, async () => {
+      const saved = inclusion
+        ? await client.setMemoryInclusion({ agentId, id, inclusion })
+        : await client.restoreMemory({ agentId, id });
       setLoad((current) =>
         current.state === "ready"
           ? { state: "ready", ...applyBotMemoryChange(current, saved) }
           : current,
       );
-    } catch (cause) {
-      if (isUnknownMethodError(cause)) {
-        setLoad((current) =>
-          current.state === "ready" ? { ...current, archived: null } : current,
-        );
-      } else {
-        setError({ id, message: cause instanceof Error ? cause.message : String(cause) });
-      }
-    }
-    inFlight.current = false;
-    setBusy(false);
+    });
+  const write = (original: BotMemory, text: string | null) =>
+    change(original.id, async () => {
+      const result = await changeBotFact(client, original, text);
+      setLoad((current) =>
+        current.state === "ready" ? { ...current, entries: result.entries } : current,
+      );
+      if (!result.conflict) setDraft(null);
+      else if (text === null)
+        Dialog.alert(gt`This memory changed or was removed. Check the latest version.`);
+    });
+  const confirmDelete = (entry: BotMemory) => {
+    const text = entry.text.length > 200 ? `${entry.text.slice(0, 199)}…` : entry.text;
+    void Dialog.confirm({
+      title: gt`Delete this memory?`,
+      message: text,
+      confirmText: gt`Delete`,
+      destructive: true,
+      onConfirm: () => void write(entry, null),
+    });
   };
-  const inclusionLabels = { essential: gt`Always included`, searchable: gt`Found when needed` };
-  const row = (entry: BotMemory, archived: boolean) => (
-    <View key={entry.id} className="gap-1 rounded-[20px] bg-grouped-card px-4 py-3">
-      <Text selectable className="text-base leading-6 text-foreground">
-        {entry.text}
-      </Text>
-      <Text className="text-xs text-foreground-muted">
-        {entry.owner === "user"
-          ? gt({ context: "who wrote a bot memory entry" })`Saved by you`
-          : entry.source === "memory-review"
-            ? gt`Saved from a chat review`
-            : gt`Saved by ${{ name: props.name }}`}
-        {" · "}
-        <RelativeTime timestamp={entry.updatedAt} />
-      </Text>
-      {access?.canMutateAgents && load.state === "ready" && load.archived !== null ? (
-        archived ? (
-          <Button
-            tone="text"
-            label={gt`Restore`}
-            accessibilityHint={entry.text}
-            disabled={busy}
-            onPress={() => void change(entry.id)}
-          />
-        ) : entry.inclusion ? (
-          <Menu
-            title={gt`Memory`}
-            actions={(["essential", "searchable"] as const).map((id) => ({
-              id,
-              title: inclusionLabels[id],
-              state: entry.inclusion === id ? "on" : "off",
-            }))}
-            onPressAction={({ nativeEvent: { event } }) => {
-              if ((event === "essential" || event === "searchable") && event !== entry.inclusion)
-                void change(entry.id, event);
-            }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={inclusionLabels[entry.inclusion]}
-              accessibilityHint={entry.text}
-              disabled={busy}
-              className="min-h-12 flex-row items-center gap-2 self-start active:opacity-60 disabled:opacity-45"
-            >
-              <Text className="shrink text-base text-primary-text">
-                {inclusionLabels[entry.inclusion]}
-              </Text>
-              <UpIcon name="chevrons-up-down" size={16} tintColorClassName="accent-chevron" />
-            </Pressable>
-          </Menu>
-        ) : null
+  const latest =
+    load.state === "ready"
+      ? load.entries.find((entry) => entry.id === draft?.original.id)
+      : undefined;
+  const conflict = draft && latest && !sameBotFact(latest, draft.original);
+  const editor = draft ? (
+    <View key={draft.original.id} className="gap-2 rounded-[20px] bg-grouped-card px-4 py-3">
+      {conflict ? (
+        <>
+          <Text
+            accessibilityRole="alert"
+            className="text-sm text-foreground-muted"
+          >{gt`This memory changed. Compare the saved text with your edit.`}</Text>
+          <Text selectable className="text-base text-foreground">
+            {latest.text}
+          </Text>
+        </>
+      ) : !latest && load.state === "ready" && !missing ? (
+        <Text
+          accessibilityRole="alert"
+          className="text-sm text-danger-foreground"
+        >{gt`This memory is no longer available.`}</Text>
       ) : null}
-      {error?.id === entry.id ? (
+      <TextInput
+        autoFocus
+        multiline
+        maxLength={2000}
+        editable={!busy}
+        accessibilityLabel={gt`Memory text`}
+        value={draft.text}
+        onChangeText={(text) => setDraft({ ...draft, text })}
+        className="min-h-24 max-h-64 rounded-xl bg-subtle p-3 text-base text-foreground"
+        style={{ textAlignVertical: "top" }}
+      />
+      {error?.id === draft.original.id ? (
         <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">
           {error.message}
         </Text>
       ) : null}
+      <View className="flex-row flex-wrap gap-2">
+        <Button
+          tone="primary"
+          label={conflict ? gt`Overwrite` : gt`Save`}
+          disabled={!canWrite || !latest || !draft.text.trim() || draft.text.trim() === latest.text}
+          onPress={() => {
+            if (latest) void write(latest, draft.text);
+          }}
+        />
+        <Button
+          label={gt`Cancel`}
+          disabled={busy}
+          onPress={() => {
+            setError(null);
+            setDraft(null);
+          }}
+        />
+      </View>
     </View>
-  );
+  ) : null;
+  const inclusionLabels = { essential: gt`Always included`, searchable: gt`Found when needed` };
+  const row = (entry: BotMemory, archived: boolean) =>
+    !archived && entry.id === draft?.original.id ? (
+      editor
+    ) : (
+      <View key={entry.id} className="gap-1 rounded-[20px] bg-grouped-card px-4 py-3">
+        <Text selectable className="text-base leading-6 text-foreground">
+          {entry.text}
+        </Text>
+        <Text className="text-xs text-foreground-muted">
+          {entry.owner === "user"
+            ? gt({ context: "who wrote a bot memory entry" })`Saved by you`
+            : entry.source === "memory-review"
+              ? gt`Saved from a chat review`
+              : gt`Saved by ${{ name }}`}
+          {" · "}
+          <RelativeTime timestamp={entry.updatedAt} />
+        </Text>
+        {access?.canMutateAgents && !archived ? (
+          <View className="flex-row flex-wrap">
+            <Button
+              tone="text"
+              label={gt`Edit`}
+              accessibilityHint={entry.text}
+              disabled={busy || draft !== null}
+              onPress={() => {
+                setError(null);
+                setDraft({ original: entry, text: entry.text });
+              }}
+            />
+            <Button
+              tone="text"
+              label={gt`Delete`}
+              accessibilityHint={entry.text}
+              disabled={busy || draft !== null}
+              onPress={() => confirmDelete(entry)}
+            />
+          </View>
+        ) : null}
+        {access?.canMutateAgents && load.state === "ready" && load.archived !== null ? (
+          archived ? (
+            <Button
+              tone="text"
+              label={gt`Restore`}
+              accessibilityHint={entry.text}
+              disabled={busy || draft !== null}
+              onPress={() => void update(entry.id)}
+            />
+          ) : entry.inclusion ? (
+            <Menu
+              title={gt`Memory`}
+              actions={(["essential", "searchable"] as const).map((id) => ({
+                id,
+                title: inclusionLabels[id],
+                attributes: { disabled: busy || draft !== null },
+                state: entry.inclusion === id ? "on" : "off",
+              }))}
+              onPressAction={({ nativeEvent: { event } }) => {
+                if (
+                  !draft &&
+                  (event === "essential" || event === "searchable") &&
+                  event !== entry.inclusion
+                )
+                  void update(entry.id, event);
+              }}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={inclusionLabels[entry.inclusion]}
+                accessibilityHint={entry.text}
+                disabled={busy || draft !== null}
+                className="min-h-12 flex-row items-center gap-2 self-start active:opacity-60 disabled:opacity-45"
+              >
+                <Text className="shrink text-base text-primary-text">
+                  {inclusionLabels[entry.inclusion]}
+                </Text>
+                <UpIcon name="chevrons-up-down" size={16} tintColorClassName="accent-chevron" />
+              </Pressable>
+            </Menu>
+          ) : null
+        ) : null}
+        {error?.id === entry.id ? (
+          <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">
+            {error.message}
+          </Text>
+        ) : null}
+      </View>
+    );
 
   return (
     <PullRequestSheetContent
-      title={gt`${{ name: props.name }}'s memory`}
+      title={gt`${{ name }}'s memory`}
       subtitle={environment?.environmentLabel ?? ""}
       busy={busy}
     >
       {bot?.memoryMode === "agent" ? (
         <Text className="text-sm text-foreground-muted">
-          {gt`${{ name: props.name }}'s agent keeps its own memory, so new facts aren't saved here. These entries stay for a switch back.`}
+          {gt`${{ name }}'s agent keeps its own memory, so new facts aren't saved here. These entries stay for a switch back.`}
         </Text>
       ) : null}
+      {!connected || !latest || missing || !readable ? editor : null}
       {!connected ? (
         <EmptyState
           title={gt`Computer offline`}
           detail={gt`Reconnect to see this bot's memory.`}
           variant="plain"
         />
-      ) : load.state === "loading" ? (
+      ) : missing ? (
+        <Text
+          accessibilityRole="alert"
+          className="text-sm text-foreground-muted"
+        >{gt`This bot no longer exists.`}</Text>
+      ) : access?.availability === "unavailable" ? (
+        <Text accessibilityRole="alert" className="text-sm text-foreground-muted">
+          {unsupported}
+        </Text>
+      ) : !readable || load.state === "loading" ? (
         <AppActivityIndicator
           className="my-8"
           colorClassName="accent-icon"
@@ -197,10 +338,10 @@ function Memory(props: BotMemoryParams) {
         </>
       ) : load.entries.length === 0 && !load.archived?.length ? (
         // An agent that keeps its own memory saves nothing here; the note above says so.
-        bot?.memoryMode === "agent" ? null : (
+        draft || bot?.memoryMode === "agent" ? null : (
           <EmptyState
             title={gt`Nothing remembered yet`}
-            detail={gt`${{ name: props.name }} saves what it learns from your chats here.`}
+            detail={gt`${{ name }} saves what it learns from your chats here.`}
             variant="plain"
           />
         )

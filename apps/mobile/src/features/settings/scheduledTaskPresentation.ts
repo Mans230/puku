@@ -1,6 +1,58 @@
 import { mSource, msg, plural, part, select } from "gt-react-native";
+import { isUnknownMethodError } from "@t3tools/tasks-client/rpc";
 
 import type { MessageResolver } from "../../i18n/messages";
+
+export function scheduledTaskQueryError(
+  query: { readonly error: string | null; readonly failure: unknown },
+  resolve: MessageResolver,
+) {
+  return query.error && isUnknownMethodError(query.failure)
+    ? resolve(msg`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`)
+    : query.error;
+}
+
+export function webhookDeliveryLabel(
+  delivery: { readonly outcome: string; readonly pendingWindow?: boolean | undefined },
+  resolve: MessageResolver = mSource,
+) {
+  switch (delivery.outcome) {
+    case "accepted":
+      return delivery.pendingWindow
+        ? resolve(msg("Opened window"))
+        : resolve(msg({ context: "webhook delivery outcome" })`Ran`);
+    case "dispatch_failed":
+      return resolve(msg("Run failed"));
+    case "duplicate":
+      return resolve(msg({ context: "webhook delivery outcome" })`Duplicate`);
+    case "coalesced":
+      return resolve(msg("Coalesced"));
+    case "filtered":
+      return resolve(msg({ context: "webhook delivery outcome" })`Filtered`);
+    case "rejected_signature":
+      return resolve(msg("Bad signature"));
+    case "disabled":
+      return resolve(msg("Task paused"));
+    case "rate_limited":
+      return resolve(msg("Rate limited"));
+    case "expired":
+      return resolve(msg("Too old"));
+    default:
+      return delivery.outcome.replaceAll("_", " ");
+  }
+}
+
+// Native text layout measures a whole string, even when only a few lines are visible.
+export function deliveryTextChunks(value: string) {
+  const chunks: string[] = [];
+  for (let start = 0; start < value.length;) {
+    let end = Math.min(start + 2048, value.length);
+    if (end < value.length && /[\uD800-\uDBFF]/.test(value.charAt(end - 1))) end--;
+    chunks.push(value.slice(start, end));
+    start = end;
+  }
+  return chunks;
+}
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

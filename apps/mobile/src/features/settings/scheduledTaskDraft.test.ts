@@ -10,7 +10,10 @@ import {
 } from "@t3tools/contracts";
 import {
   changeDraftProject,
+  createThreadDraft,
   editDraft,
+  hasScheduledTaskDraftChanges,
+  resolveWebhookSignature,
   scheduledTaskDefaultModel,
   DEFAULT_SCHEDULE,
   scheduleDraftForTask,
@@ -18,6 +21,24 @@ import {
 } from "./scheduledTaskDraft";
 
 describe("scheduleDraftForTask", () => {
+  it("requires a secret for a new check, and only sends a replacement the user entered", () => {
+    const draft = { ...DEFAULT_SCHEDULE, mode: "webhook" as const, signatureEnabled: true };
+    expect(resolveWebhookSignature(draft, false)).toBeUndefined();
+    expect(resolveWebhookSignature({ ...draft, signatureHeader: " " }, true)).toBeUndefined();
+    expect(resolveWebhookSignature({ ...draft, signatureSecret: "  example  " }, false)).toEqual({
+      header: "x-hub-signature-256",
+      encoding: "hex",
+      prefix: "sha256=",
+      secret: "example",
+    });
+    expect(
+      resolveWebhookSignature(
+        { ...draft, signatureEnabled: false, signatureSecret: "discard" },
+        true,
+      ),
+    ).toBeNull();
+  });
+
   it("keeps a webhook signature on save without sending a secret", () => {
     const signature = {
       header: "x-hub-signature-256",
@@ -26,6 +47,8 @@ describe("scheduleDraftForTask", () => {
     };
     const saved = scheduleFromDraft(
       scheduleDraftForTask({ schedule: { type: "webhook", signature } }),
+      false,
+      true,
     );
     expect(saved).toEqual({ type: "webhook", signature, maxDeliveryAgeMinutes: null });
     expect(saved?.type === "webhook" && saved.signature && "secret" in saved.signature).toBe(false);
@@ -172,6 +195,46 @@ describe("scheduled task worktree base", () => {
     lastRunError: null,
     runCount: 0,
   } satisfies ScheduledTask;
+
+  it("only binds a shortcut to the requested project's conversation", () => {
+    const thread = {
+      id: ThreadId.make("conversation"),
+      projectId: rootTask.projectId,
+      modelSelection: rootTask.modelSelection,
+    };
+    expect(createThreadDraft(rootTask.projectId, thread)).toMatchObject({
+      task: null,
+      projectId: rootTask.projectId,
+      threadId: thread.id,
+      threadMode: "continue",
+      modelSelection: thread.modelSelection,
+    });
+    expect(createThreadDraft(ProjectId.make("another"), thread)).toBeNull();
+    expect(createThreadDraft(rootTask.projectId, null)).toBeNull();
+  });
+
+  it("tracks signature-only edits without restoring secrets from host data", () => {
+    const signature = {
+      header: "x-check",
+      encoding: "base64" as const,
+      prefix: "",
+      secret: "private",
+    };
+    const draft = editDraft({ ...rootTask, schedule: { type: "webhook", signature } });
+    expect(draft.schedule.signatureSecret).toBe("");
+    for (const patch of [
+      { signatureSecret: "replacement" },
+      { signatureEnabled: false },
+      { signaturePrefix: "v1=" },
+    ]) {
+      expect(
+        hasScheduledTaskDraftChanges(draft, {
+          ...draft,
+          schedule: { ...draft.schedule, ...patch },
+        }),
+      ).toBe(true);
+    }
+  });
 
   it("clears the old project's base branch and checkout when the project changes", () => {
     const other = ProjectId.make("other");

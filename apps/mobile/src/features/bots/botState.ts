@@ -4,7 +4,7 @@ import { isBotWelcomeRun, personHasWrittenInThread } from "@t3tools/client-runti
 import type { EnvironmentId, ScopedProjectRef, ThreadId } from "@t3tools/contracts";
 import type { BotList } from "@t3tools/tasks-client/bots/botList";
 import { placeholderBotName } from "@t3tools/tasks-client/bots/botForm";
-import { activeBots, addressableBots } from "@t3tools/tasks-client/bots/bots";
+import { activeBots, addressableBots, isBotArchived } from "@t3tools/tasks-client/bots/bots";
 import { isUnknownMethodError, type TasksWebRpcClient } from "@t3tools/tasks-client/rpc";
 import {
   botTaskRunRequest,
@@ -110,6 +110,37 @@ export function newBotEnvironmentId(
 export interface ShownBot {
   readonly environmentId: EnvironmentId;
   readonly bot: Bot;
+}
+
+export function archivedBots(
+  sections: ReadonlyArray<BotSection>,
+  search: string,
+  order: "newest" | "oldest",
+): ShownBot[] {
+  const query = search.trim().toLocaleLowerCase();
+  return sections
+    .flatMap((section) =>
+      section.state === "ready"
+        ? section.bots
+            .filter(
+              (bot) => isBotArchived(bot) && bot.agent.name.toLocaleLowerCase().includes(query),
+            )
+            .map((bot) => ({ environmentId: section.environmentId, bot }))
+        : [],
+    )
+    .sort((left, right) => {
+      const byDate = (left.bot.agent.archivedAt ?? "").localeCompare(
+        right.bot.agent.archivedAt ?? "",
+      );
+      return order === "newest" ? -byDate : byDate;
+    });
+}
+
+export function botRoutines<T extends { readonly threadId: ThreadId | null }>(
+  bot: Bot,
+  tasks: readonly T[],
+) {
+  return tasks.filter((task) => task.threadId === bot.threadId);
 }
 
 /**
@@ -278,6 +309,48 @@ export async function loadBotMemory(
 }
 
 export type BotMemoryPage = Awaited<ReturnType<typeof loadBotMemory>>;
+
+export function sameBotFact(entry: BotMemory, original: BotMemory) {
+  return (
+    entry.createdAt === original.createdAt &&
+    entry.projectId === original.projectId &&
+    entry.source === original.source &&
+    entry.updatedAt === original.updatedAt &&
+    entry.text === original.text &&
+    entry.inclusion === original.inclusion &&
+    entry.owner === original.owner
+  );
+}
+
+export async function changeBotFact(
+  client: Pick<TasksWebRpcClient["bots"], "memory" | "remember" | "forget">,
+  original: BotMemory,
+  text: string | null,
+) {
+  const { agentId, id } = original;
+  // Neither write takes a revision. Check the version the person actually saw before sending.
+  const current = await client.memory({ agentId });
+  const entry = current.find((fact) => fact.id === id);
+  if (!entry || !sameBotFact(entry, original)) {
+    return { conflict: true, entries: botMemoryContext(current).entries };
+  }
+  const next = current.filter((fact) => fact.id !== id);
+  if (text === null) await client.forget({ agentId, id });
+  else {
+    const { projectId, source, inclusion } = entry;
+    next.push(
+      await client.remember({
+        agentId,
+        id,
+        projectId,
+        source,
+        ...(inclusion ? { inclusion } : {}),
+        text: text.trim(),
+      }),
+    );
+  }
+  return { conflict: false, entries: botMemoryContext(next).entries };
+}
 
 export function applyBotMemoryChange(page: BotMemoryPage, saved: BotMemory): BotMemoryPage {
   const other = page.entries.filter((entry) => entry.id !== saved.id);
