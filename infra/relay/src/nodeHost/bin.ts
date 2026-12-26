@@ -18,6 +18,9 @@ import * as NodeRelayConfig from "./NodeRelayConfig.ts";
 const loadHost = Effect.promise(() => import("./host.ts"));
 const loadDatabase = Effect.promise(() => import("./PgliteRelayDb.ts"));
 
+// Clerk's SDK reports usage to Clerk for development instances unless this is set.
+process.env.CLERK_TELEMETRY_DISABLED ??= "1";
+
 const USAGE = `Usage: node infra/relay/src/nodeHost/bin.ts <command>
 
   serve            Run the relay (the default).
