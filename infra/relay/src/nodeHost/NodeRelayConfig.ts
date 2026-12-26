@@ -162,7 +162,9 @@ export const load = Effect.gen(function* () {
     : null;
   const fcmServiceAccount = yield* optionalRedacted("FCM_SERVICE_ACCOUNT");
   const clerkWebhookSigningSecret = yield* optionalRedacted("CLERK_WEBHOOK_SIGNING_SECRET");
+  // Off unless both are set: this host has no default chat service address.
   const t3ChatLinkSecret = yield* optionalRedacted("T3CHAT_LINK_SECRET");
+  const t3ChatBaseUrl = yield* optionalString("T3CHAT_URL");
   return {
     publicOrigin,
     dataDir,
@@ -193,13 +195,8 @@ export const load = Effect.gen(function* () {
       managedEndpointCleanupMode: yield* RelayConfiguration.managedEndpointCleanupModeConfig,
       legacyManagedEndpointCleanupMode:
         yield* RelayConfiguration.legacyManagedEndpointCleanupModeConfig,
-      ...(t3ChatLinkSecret
-        ? {
-            t3Chat: {
-              baseUrl: (yield* optionalString("T3CHAT_URL")) ?? "https://t3.chat",
-              linkSecret: t3ChatLinkSecret,
-            },
-          }
+      ...(t3ChatLinkSecret && t3ChatBaseUrl
+        ? { t3Chat: { baseUrl: t3ChatBaseUrl, linkSecret: t3ChatLinkSecret } }
         : {}),
     } satisfies Omit<
       RelayConfiguration.RelayConfiguration["Service"],

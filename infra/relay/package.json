@@ -12,6 +12,7 @@
     "destroy": "alchemy destroy",
     "node:relay": "node src/nodeHost/bin.ts",
     "node:relay:e2e": "node scripts/node-host-e2e.ts",
+    "node:relay:e2e:server": "node scripts/node-host-server-e2e.ts",
     "test": "vp test run --config ../../vite.config.ts --dir .",
     "test:live": "vp test run --config ../../vite.config.ts stories/LiveStage.e2e.test.ts"
   },
