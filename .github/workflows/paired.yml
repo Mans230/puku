@@ -61,10 +61,11 @@ jobs:
       - name: Pair over loopback and open the President brief
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           arch: x86_64
           disable-animations: true
-          profile: pixel_6
+          profile: pixel_2
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -feature -Vulkan
           script: |
             adb install /tmp/teams/app-release.apk
             adb reverse tcp:3981 tcp:3981

@@ -54,7 +54,15 @@ try:
     if button: press(button[0])
     else: tap('Add environment',last=True)
     time.sleep(4)
-    find('Bot groups',timeout=30)
+    nodes=snap()
+    print('After pairing', [s for n in nodes for s in labels(n) if s and not n['class'].endswith('EditText') and code not in s][:30],flush=True)
+    if not any('Bot groups' in str(labels(n)) for n in nodes) and any('Chats' in str(labels(n)) for n in nodes):
+        tap('Chats')
+        time.sleep(2)
+        nodes=snap()
+    if not any('Bot groups' in str(labels(n)) for n in nodes) and any('Bots' in labels(n) for n in nodes):
+        tap('Bots',exact=True)
+    find('Bot groups',timeout=15)
     shot('01-connected')
     tap('Bot groups')
     find('Device review')
