@@ -42,9 +42,13 @@ function sectionsOf(raw: string): SettingsSections | undefined {
  */
 export async function readSettingsSections(settingsPath: string): Promise<SettingsSections> {
   const own = await NodeFSP.readFile(computerUseSettingsPath(settingsPath), "utf8").catch(
-    () => undefined,
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return undefined;
+      throw error;
+    },
   );
-  if (own !== undefined) return sectionsOf(own) ?? {};
+  // A damaged file may have held restrictions, so computer use stays off until it is saved again.
+  if (own !== undefined) return sectionsOf(own) ?? { computerUse: { enabled: false } };
   const legacy = await NodeFSP.readFile(settingsPath, "utf8").catch(() => "");
   return sectionsOf(legacy) ?? {};
 }

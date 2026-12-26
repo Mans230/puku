@@ -53,7 +53,7 @@ describe("release tags", () => {
     expect(androidReleaseTag(NIGHTLY_788)).toBe(`v${NIGHTLY_788}`);
     expect(androidReleaseTag("0.0.43-preview.20261216.1")).toBeNull();
     expect(androidApkUrl("core-v0.0.43")).toBe(
-      "https://github.com/krl-gr/upcomputer/releases/download/core-v0.0.43/Up.computer-android.apk",
+      "https://github.com/Mans230/upcomputer/releases/download/core-v0.0.43/Up.computer-android.apk",
     );
   });
 
@@ -144,7 +144,7 @@ describe("findAndroidUpdateRelease", () => {
     }) as typeof fetch;
     return { fetchImpl, requested };
   }
-  const api = "https://api.github.com/repos/krl-gr/upcomputer/releases";
+  const api = "https://api.github.com/repos/Mans230/upcomputer/releases";
 
   it("reads the computer's tag first", async () => {
     const { fetchImpl, requested } = fakeFetch({

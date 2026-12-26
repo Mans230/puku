@@ -99,11 +99,12 @@ function executionSettings(settings: ComputerUseSettings): ComputerUseSettings {
 }
 
 async function readComputerUseSettings(settingsPath: string): Promise<ComputerUseSettings> {
-  const { computerUse } = await readSettingsSections(settingsPath);
   try {
+    const { computerUse } = await readSettingsSections(settingsPath);
     return normalizeSettings(decodeSettings(computerUse ?? {}));
   } catch {
-    return normalizeSettings(decodeSettings({}));
+    // The defaults allow full control, so settings that cannot be read turn computer use off.
+    return normalizeSettings(decodeSettings({ enabled: false }));
   }
 }
 

@@ -479,7 +479,7 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
       'UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME = "upcomputer-dev"',
       'UPCOMPUTER_EXECUTABLE_NAME = "upcomputer"',
       'UPCOMPUTER_HOME_DIRECTORY_NAME = ".upcomputer"',
-      'UPCOMPUTER_UPDATE_REPOSITORY = "krl-gr/upcomputer"',
+      'UPCOMPUTER_UPDATE_REPOSITORY = "Mans230/upcomputer"',
       'UPCOMPUTER_SITE_URL = "https://up.computer"',
       'UPCOMPUTER_LOCAL_TEST_APP_NAME = "UpComputer Local Test"',
       'UPCOMPUTER_LOCAL_TEST_APP_ID = "computer.up.upcomputer.localtest"',
@@ -658,7 +658,7 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
     path: "apps/web/src/lib/bootError.ts",
     requires: [
       "https://github.com/krl-gr/upcomputer/issues/new",
-      'DOWNLOAD_URL = "https://up.computer/download/"',
+      'DOWNLOAD_URL = "https://github.com/Mans230/upcomputer/releases"',
       'FALLBACK_TRIAGE_COMMAND = "up triage"',
     ],
     forbids: ["pingdotgg/t3code", "t3.codes", "npx t3"],
@@ -726,7 +726,7 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
   // The phone app links: our download page and TestFlight, not upstream's store listings.
   {
     path: "apps/web/src/branding.ts",
-    requires: ["MOBILE_APP_URL = `${UPCOMPUTER_SITE_URL}/download/`"],
+    requires: ["MOBILE_APP_URL = UPCOMPUTER_RELEASES_URL"],
   },
   {
     path: "apps/web/src/components/settings/MobileAppSettingsRow.tsx",
@@ -821,6 +821,6 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
   },
 ];
 
-/** SHA-256 of V1's Up.computer PostHog project key, so a merge cannot swap it silently. */
+/** SHA-256 of an empty key: our fork reports to nobody, and a merge cannot change that silently. */
 export const UPCOMPUTER_POSTHOG_PROJECT_KEY_SHA256 =
-  "ce0556183b3576c308c7bbfb98609c2490a01cdd7ec27053bf2771ac6330a4ae";
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";

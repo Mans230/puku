@@ -57,7 +57,7 @@ describe("environment release checks", () => {
   const signal = new AbortController().signal;
   const feed = (...tags: ReadonlyArray<string>) =>
     new Response(
-      `<feed><id>tag:github.com,2008:https://github.com/krl-gr/upcomputer/releases</id>${tags
+      `<feed><id>tag:github.com,2008:https://github.com/Mans230/upcomputer/releases</id>${tags
         .map((tag) => `<entry><id>tag:github.com,2008:Repository/1/${tag}</id></entry>`)
         .join("")}</feed>`,
     );
@@ -66,7 +66,7 @@ describe("environment release checks", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) =>
-        url === "https://github.com/krl-gr/upcomputer/releases.atom"
+        url === "https://github.com/Mans230/upcomputer/releases.atom"
           ? feed(
               "desktop-preview",
               "v1.0.0-preview.20260924.3",

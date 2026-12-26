@@ -101,7 +101,8 @@ const ANONYMOUS_EVENT_PROPERTIES = {
   $geoip_disable: true,
 } as const;
 
-const UPCOMPUTER_POSTHOG_PROJECT_KEY = "phc_uqRUAQavAKuUny7uFxm8tqr6nyVDpdoSARKsWNzs8wBx";
+/** Empty in this fork: V1's key would report our users to Up.computer's own project. */
+const UPCOMPUTER_POSTHOG_PROJECT_KEY = "";
 
 const DesktopBuildKindConfig = Config.Literals(
   ["dev", "localtest", "rc", "nightly", "stable"],
@@ -123,7 +124,6 @@ export const serverBuildKind = Effect.gen(function* () {
 
 const TelemetryEnvConfig = Config.all({
   ingestKey: Config.String("T3CODE_TELEMETRY_KEY").pipe(
-    // The Up.computer PostHog project, the same one V1 reported to.
     Config.withDefault(UPCOMPUTER_POSTHOG_PROJECT_KEY),
   ),
   ingestHost: Config.String("T3CODE_TELEMETRY_HOST").pipe(
@@ -271,7 +271,10 @@ export const make = Effect.gen(function* () {
   const hostEnvironment = yield* HostProcess.Environment;
   const awaitingShellConsent = hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1";
   const enabledByDefault = !isCiEnvironment(hostEnvironment);
-  const enabledAtStartup = Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault);
+  // Without a project to report to, nothing is recorded or sent, whatever else is set.
+  const hasProject = telemetryConfig.ingestKey.trim() !== "";
+  const enabledAtStartup =
+    hasProject && Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault);
   const environmentAllowsAtStartup = enabledAtStartup && !isDoNotTrackSet(hostEnvironment);
   // A managed policy can switch analytics off over the environment, never on.
   const policyAllows =
@@ -283,7 +286,7 @@ export const make = Effect.gen(function* () {
   // shell-env cache, so after discovery the live value wins, in either direction.
   const environmentOptOut = Effect.suspend(() => {
     // DO_NOT_TRACK turns telemetry off, also when only the login shell sets it.
-    if (isDoNotTrackSet(hostEnvironment)) return Effect.succeed(true);
+    if (!hasProject || isDoNotTrackSet(hostEnvironment)) return Effect.succeed(true);
     if (!awaitingShellConsent || hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1")
       return Effect.succeed(!enabledAtStartup);
     const preference = hostEnvironment.T3CODE_TELEMETRY_ENABLED;
@@ -459,6 +462,7 @@ export const make = Effect.gen(function* () {
 
   const sendNow: AnalyticsService["Service"]["sendNow"] = Effect.fn("AnalyticsService.sendNow")(
     function* (event, properties, options) {
+      if (!hasProject) return false;
       const uuid = yield* crypto.uuidV7();
       const capturedAt = DateTime.formatIso(yield* DateTime.now);
       if (!options?.anonymous && distinctId !== null && (yield* telemetryEnabled)) {

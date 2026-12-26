@@ -1,7 +1,11 @@
 # Product usage data and diagnostics
 
-Up.computer sends lightweight product usage events and relay connection traces to keep the app
-reliable and fast. Prompts, responses, file contents, and credentials are never included (unless
+This edition of Up.computer sends no product usage events, surveys or feedback: it has no analytics
+project. Whoever builds or runs it can set `T3CODE_TELEMETRY_KEY` to their own PostHog project key,
+and the rest of this page then applies.
+
+With a project set, Up.computer sends lightweight product usage events and relay connection traces to
+keep the app reliable and fast. Prompts, responses, file contents, and credentials are never included (unless
 you explicitly approve an [agent feedback](#agent-feedback) card with conversation text attached).
 
 ## Product usage events

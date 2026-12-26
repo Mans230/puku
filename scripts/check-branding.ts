@@ -80,7 +80,7 @@ export function findBrandingProblems(
     UPCOMPUTER_POSTHOG_PROJECT_KEY_SHA256
   ) {
     problems.push(
-      "apps/server/src/telemetry/AnalyticsService.ts: the PostHog key is not V1's Up.computer project key",
+      "apps/server/src/telemetry/AnalyticsService.ts: the PostHog key is not empty, so our users would report to someone else's project",
     );
   }
 

@@ -32,8 +32,9 @@ export const UPCOMPUTER_PUBLISHER_NAME = "Up.computer";
 /** Base data directory under the user's home; worktrees use the same name locally. */
 export const UPCOMPUTER_HOME_DIRECTORY_NAME = ".upcomputer";
 
-/** GitHub repository whose releases carry the desktop update feed. */
-export const UPCOMPUTER_UPDATE_REPOSITORY = "krl-gr/upcomputer";
+/** GitHub repository whose releases carry our updates. Upstream's builds lack our bots and Connect. */
+export const UPCOMPUTER_UPDATE_REPOSITORY = "Mans230/upcomputer";
+export const UPCOMPUTER_RELEASES_URL = `https://github.com/${UPCOMPUTER_UPDATE_REPOSITORY}/releases`;
 export const UPCOMPUTER_SITE_URL = "https://up.computer";
 /** The iPhone app's public beta, also linked from the download page. */
 export const UPCOMPUTER_IOS_TESTFLIGHT_URL = "https://testflight.apple.com/join/By1SEnwf";
@@ -41,8 +42,8 @@ export const UPCOMPUTER_IOS_TESTFLIGHT_URL = "https://testflight.apple.com/join/
  * Where a person installs a build of an update track by hand. A build never switches its own
  * track, so the update track setting points here. The Nightly link lists nightly prereleases only.
  */
-const UPCOMPUTER_STABLE_DOWNLOAD_URL = `${UPCOMPUTER_SITE_URL}/download/`;
-const UPCOMPUTER_NIGHTLY_DOWNLOAD_URL = `https://github.com/${UPCOMPUTER_UPDATE_REPOSITORY}/releases?q=nightly`;
+const UPCOMPUTER_STABLE_DOWNLOAD_URL = UPCOMPUTER_RELEASES_URL;
+const UPCOMPUTER_NIGHTLY_DOWNLOAD_URL = `${UPCOMPUTER_RELEASES_URL}?q=nightly`;
 
 export function upcomputerTrackDownloadUrl(channel: "latest" | "nightly"): string {
   return channel === "nightly" ? UPCOMPUTER_NIGHTLY_DOWNLOAD_URL : UPCOMPUTER_STABLE_DOWNLOAD_URL;

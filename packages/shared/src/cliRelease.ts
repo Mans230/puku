@@ -2,7 +2,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { compareSemverVersions } from "./semver.ts";
-import { UPCOMPUTER_UPDATE_REPOSITORY } from "./upcomputerIdentity.ts";
+import { UPCOMPUTER_RELEASES_URL, UPCOMPUTER_UPDATE_REPOSITORY } from "./upcomputerIdentity.ts";
 
 // Up.computer releases. CLI archives are not published there yet, so SSH
 // remotes and self-updates fail closed instead of running upstream builds.
@@ -107,10 +107,8 @@ export function desktopUpdateChannelOf(version: string): "latest" | "nightly" {
   return cliReleaseChannelOf(version) === "nightly" ? "nightly" : "latest";
 }
 
-export function desktopDownloadPage(channel: "latest" | "nightly"): string {
-  return channel === "nightly"
-    ? "https://github.com/krl-gr/upcomputer/releases"
-    : "https://up.computer/download";
+export function desktopDownloadPage(_channel: "latest" | "nightly"): string {
+  return UPCOMPUTER_RELEASES_URL;
 }
 
 /**

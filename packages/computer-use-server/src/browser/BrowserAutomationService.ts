@@ -723,11 +723,12 @@ export function createBrowserAutomationService(
       const reconnected = await reconnectFromRuntimeMetadata();
       if (!reconnected) {
         const launched = await launchBrowser({ userDataDir: profilePaths.defaultProfileDir });
-        await writeRuntimeMetadata(launched);
         browserProcess = launched.browserProcess;
         browser = launched.browser;
         context = launched.context;
         browser.on("disconnected", clearBrowserHandles);
+        // Only a later server start needs it to reconnect; this one already owns the browser.
+        await writeRuntimeMetadata(launched).catch(() => undefined);
       }
     } catch (cause) {
       launchFailure = {

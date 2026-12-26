@@ -41,6 +41,7 @@ const runServer = <A, E>(
   use: (analytics: AnalyticsService.AnalyticsService["Service"]) => Effect.Effect<A, E>,
   options: {
     readonly envEnabled?: boolean;
+    readonly project?: boolean;
     readonly policy?: ManagedPolicyDocument;
     readonly hostEnv?: NodeJS.ProcessEnv;
   } = {},
@@ -66,8 +67,8 @@ const runServer = <A, E>(
             ConfigProvider.layer(
               ConfigProvider.fromUnknown({
                 T3CODE_TELEMETRY_ENABLED: options.envEnabled ?? true,
-                T3CODE_POSTHOG_KEY: "phc_test_key",
-                T3CODE_POSTHOG_HOST: "http://localhost",
+                ...(options.project === false ? {} : { T3CODE_TELEMETRY_KEY: "phc_test_key" }),
+                T3CODE_TELEMETRY_HOST: "http://localhost",
               }),
             ),
           ),
@@ -125,6 +126,30 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("telemetry prefer
         policy: POLICY_OFF,
       });
       assert.deepEqual(both.result, { enabled: false, lockedBy: "policy" });
+    }),
+  );
+
+  it.effect("a build without its own project sends nothing, not even what a user sends", () =>
+    Effect.gen(function* () {
+      const { result, sent } = yield* runServer(
+        yield* tempBaseDir,
+        (analytics) =>
+          Effect.gen(function* () {
+            yield* analytics.setUserEnabled(true);
+            yield* analytics.record("test.event");
+            yield* analytics.flush;
+            return {
+              sentNow: yield* analytics.sendNow("test.feedback", {}),
+              preference: yield* analytics.preference,
+            };
+          }),
+        { envEnabled: true, project: false },
+      );
+      assert.deepEqual(result, {
+        sentNow: false,
+        preference: { enabled: false, lockedBy: "environment" },
+      });
+      assert.deepEqual(sent, []);
     }),
   );
 

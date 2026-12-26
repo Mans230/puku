@@ -103,3 +103,19 @@ test("V1 restrictions moved on start survive core's next settings save", async (
     "settings.json",
   ]);
 });
+
+test("a damaged file keeps computer use off, also after the browser section is saved", async () => {
+  const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "computer-use-settings-"));
+  onTestFinished(() => NodeFS.rmSync(directory, { recursive: true, force: true }));
+  const settingsPath = NodePath.join(directory, "settings.json");
+  NodeFS.writeFileSync(computerUseSettingsPath(settingsPath), '{ "computerUse": { "enabled": fal');
+
+  NodeAssert.deepEqual(await readSettingsSections(settingsPath), {
+    computerUse: { enabled: false },
+  });
+  await updateSettingsSection(settingsPath, "browser", { browserForAgents: "builtin" });
+  NodeAssert.deepEqual(await readSettingsSections(settingsPath), {
+    browser: { browserForAgents: "builtin" },
+    computerUse: { enabled: false },
+  });
+});

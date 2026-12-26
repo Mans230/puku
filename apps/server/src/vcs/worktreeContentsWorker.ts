@@ -27,8 +27,12 @@ export function removeWorktreeContents(worktreePath: string) {
       const target = NodePath.join(to, entry.name);
       if (entry.isDirectory()) moveTree(source, target);
       else {
-        fs.renameSync(source, target);
-        if (entry.isSymbolicLink()) movedLinks.push(target);
+        // On the way back, a file already there was saved after the move, so both are kept.
+        let free = target;
+        for (let n = 1; fs.lstatSync(free, { throwIfNoEntry: false }); n++)
+          free = `${target}.before-removal-${n}`;
+        fs.renameSync(source, free);
+        if (entry.isSymbolicLink()) movedLinks.push(free);
       }
     }
     if (created) fs.chmodSync(to, mode);

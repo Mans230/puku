@@ -1,5 +1,8 @@
 import type { DesktopAppBranding } from "@t3tools/contracts";
-import { UPCOMPUTER_PRODUCT_NAME, UPCOMPUTER_SITE_URL } from "@t3tools/shared/upcomputerIdentity";
+import {
+  UPCOMPUTER_PRODUCT_NAME,
+  UPCOMPUTER_RELEASES_URL,
+} from "@t3tools/shared/upcomputerIdentity";
 import { formatAppDisplayName, resolveHostedAppChannelLabel } from "./branding.logic";
 
 function readInjectedDesktopAppBranding(): DesktopAppBranding | null {
@@ -26,6 +29,6 @@ export const APP_DISPLAY_NAME =
   injectedDesktopAppBranding?.displayName ??
   formatAppDisplayName({ baseName: APP_BASE_NAME, stageLabel: APP_STAGE_LABEL });
 export const APP_VERSION = import.meta.env.APP_VERSION || "0.0.0";
-export const DESKTOP_DOWNLOAD_URL = `${UPCOMPUTER_SITE_URL}/download/`;
-// Our download page lists the iPhone (TestFlight) and Android apps.
-export const MOBILE_APP_URL = `${UPCOMPUTER_SITE_URL}/download/`;
+export const DESKTOP_DOWNLOAD_URL = UPCOMPUTER_RELEASES_URL;
+// Each release carries the Android app beside the desktop one.
+export const MOBILE_APP_URL = UPCOMPUTER_RELEASES_URL;
