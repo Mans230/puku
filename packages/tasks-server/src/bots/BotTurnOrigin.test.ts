@@ -21,6 +21,9 @@ import {
   ThreadManagementService,
 } from "../../../../apps/server/src/extensionApi.ts";
 import { layerInProcessMcpServer } from "../../../../apps/server/src/mcp/McpHttpServer.ts";
+import { claudeMcpQueryOverrides } from "../../../../apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts";
+import { readOnlyTurnPolicy } from "../../../../apps/server/src/orchestration-v2/RuntimePolicy.ts";
+import { BotWorkOwner } from "./BotWorkOwner.ts";
 import { ArtifactMcpToolsLive } from "../artifacts/ArtifactMcpTools.ts";
 import { ArtifactService } from "../artifacts/ArtifactService.ts";
 import { TaskMcpToolsLive } from "../mcp/TaskMcpTools.ts";
@@ -126,19 +129,60 @@ const toolsThatRun = Effect.fnUntraced(function* (
     Layer.succeed(ArtifactService, { directory: () => "" } as never),
     Layer.succeed(BotService, {
       forThread: () => Effect.succeed(isBot ? {} : null),
+      senderChat: () => Effect.succeed(isBot ? threadId : undefined),
       memoryModeChanges: Stream.empty,
     } as never),
     Layer.succeed(BotMentions, {} as never),
     Layer.succeed(TaskRepository, {} as never),
     Layer.succeed(TaskToolService, {
       call: ({ name }: { readonly name: string }) =>
-        Effect.succeed({ isError: false, text: `ran ${name}` }),
+        Effect.gen(function* () {
+          if (name === "task_create")
+            assert.equal(yield* BotWorkOwner, isBot ? threadId : undefined);
+          return { isError: false, text: `ran ${name}` };
+        }),
     } as never),
     Layer.succeed(ProjectStoreV2, {} as never),
     ServerConfig.layerTest(process.cwd(), { prefix: "bot-turn-origin-test-" }),
   ).pipe(Layer.provideMerge(NodeServices.layer));
   return yield* Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
+    const claude = claudeMcpQueryOverrides({
+      readOnlySandbox: true,
+      mcpSession: {
+        environmentId: EnvironmentId.make("environment"),
+        threadId,
+        providerSessionId: "session",
+        providerInstanceId: codex,
+        endpoint: "http://localhost/mcp",
+        authorizationHeader: "test",
+        browserToolsAvailable: false,
+      },
+    });
+    const openCode = readOnlyTurnPolicy(
+      { runtimeMode: "full-access", interactionMode: "default", cwd: null },
+      "opencode",
+    );
+    const reads = (openCode.sandboxPolicy as { t3ReadOnlyTools: string[] }).t3ReadOnlyTools;
+    for (const name of [
+      "bot_memory",
+      "bot_memory_search",
+      "bot_history_search",
+      "bot_peers",
+      "task_search",
+      "task_get",
+      "task_context",
+      "agent_search",
+    ]) {
+      assert.include(claude.allowedTools ?? [], `mcp__t3-code__${name}`);
+      assert.include(reads, name);
+    }
+    for (const name of ["task_create", "bot_remember"]) {
+      assert.notInclude(claude.allowedTools ?? [], `mcp__t3-code__${name}`);
+      assert.notInclude(reads, name);
+    }
+    assert.notInclude(claude.allowedTools ?? [], "Edit");
+    assert.notInclude(claude.allowedTools ?? [], "Bash");
     const ran: Array<string> = [];
     for (const name of calls) {
       const result = yield* server.callTool({ name, arguments: {} });
@@ -256,8 +300,24 @@ it.effect("changing tools are refused while the turn's origin cannot be read", (
       { id: "b", message: "b", status: "running", link: { restartContinuationOfRunId: "a" } },
     ];
     assert.deepStrictEqual(yield* toolsThatRun(chatOf(loop)), readsOnly);
-    // An ordinary chat gets no requests from bots, so nothing there is checked.
-    assert.deepStrictEqual(yield* toolsThatRun(chatOf(loop), undefined, false), all);
+    // A bot can be removed while a peer turn is still running in its former chat.
+    assert.deepStrictEqual(yield* toolsThatRun(chatOf(loop), undefined, false), readsOnly);
+    assert.deepStrictEqual(
+      yield* toolsThatRun(
+        chatOf([{ id: "p", message: peer, status: "running" }]),
+        undefined,
+        false,
+      ),
+      readsOnly,
+    );
+    assert.deepStrictEqual(
+      yield* toolsThatRun(
+        chatOf([{ id: "u", message: "user", status: "running" }]),
+        undefined,
+        false,
+      ),
+      all,
+    );
     const lost = { restartContinuationOfRunId: "gone" };
     assert.deepStrictEqual(
       yield* toolsThatRun(chatOf([{ id: "b", message: "b", status: "running", link: lost }])),

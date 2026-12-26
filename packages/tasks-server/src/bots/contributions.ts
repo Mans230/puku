@@ -15,6 +15,7 @@ import {
 } from "../../../../apps/server/src/extensionApi.ts";
 import { retryOperational } from "../retryOperational.ts";
 import { BotMentions, withMentionNote } from "./BotMentions.ts";
+import { isPeerRequest } from "./BotTurnOrigin.ts";
 import { BotService } from "./BotService.ts";
 import * as BotMemoryReview from "./BotMemoryReview.ts";
 
@@ -22,8 +23,9 @@ export const BotContextLive = Layer.effectDiscard(
   Effect.gen(function* () {
     const bots = yield* BotService;
     const mentions = yield* BotMentions;
-    yield* registerTurnContextResolver((input) =>
-      Effect.zipWith(bots.context(input), mentions.note(input), withMentionNote),
+    yield* registerTurnContextResolver(
+      (input) => Effect.zipWith(bots.context(input), mentions.note(input), withMentionNote),
+      isPeerRequest,
     );
     yield* registerThreadProjectMoveGate(bots.projectMoveRefusal);
     yield* forkParked((yield* BotMemoryReview.BotMemoryReview).run);

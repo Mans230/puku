@@ -37,6 +37,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { idleThreadProjection, liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
+import { registerThreadSendGate } from "../mcp/ToolCallGate.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
@@ -642,6 +643,29 @@ it.effect("an agent here works on a linked environment's threads within its own 
         projectId: boxProject,
         threads: [{ threadId: boxThread, runtimeMode: "auto" }],
       });
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* registerThreadSendGate({
+            isBot: (id) => Effect.succeed(id === "thread:laptop-full"),
+            recordSpawn: () => Effect.void,
+            recordSchedule: () => Effect.void,
+            recordScheduledSpawn: () => Effect.void,
+            refusal: (sender, target) =>
+              Effect.succeed(sender === null && target === boxThread ? "Use bot_message" : null),
+          });
+          const blocked = yield* a.call("thread:laptop-full", "t3_thread_send", {
+            environmentId: box.environmentId,
+            threadId: boxThread,
+            message: "Carry on there.",
+          });
+          expect(failureOf(blocked)).toMatchObject({
+            code: "capability_denied",
+            message: "Use bot_message",
+          });
+          expect((yield* Ref.get(seen)).sends).toHaveLength(0);
+        }),
+      );
 
       // A full-access agent here is held to the link's `auto` there, which
       // the box's `auto` thread is within.

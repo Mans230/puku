@@ -15,6 +15,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import { readOnlyToolNames } from "../mcp/ToolCallGate.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { resolveThreadLinkedDirectories } from "./linkedProjects.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -90,6 +91,55 @@ export function providerRuntimeMode(
     supportedRuntimeModes.includes(runtimeMode)
     ? runtimeMode
     : "approval-required";
+}
+
+const isReadOnlySandbox = Schema.is(Schema.Struct({ type: Schema.Literal("readOnly") }));
+
+export function canRestrictTurn(
+  driver: string,
+  capabilities: {
+    readonly sessions: { readonly supportsMultipleProviderThreadsPerSession: boolean };
+    readonly approvals: {
+      readonly supportsCommandApproval: boolean;
+      readonly supportsFileChangeApproval: boolean;
+    };
+  },
+) {
+  if (driver === "codex" || driver === "claudeAgent") return true;
+  // OpenCode 2's shared runtime reapplies saved grants after its ask rules.
+  if (driver === "opencode")
+    return !capabilities.sessions.supportsMultipleProviderThreadsPerSession;
+  return (
+    capabilities.approvals.supportsCommandApproval &&
+    capabilities.approvals.supportsFileChangeApproval
+  );
+}
+
+export function readOnlyTurnPolicy(
+  policy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+  driver: string,
+): ProviderAdapter.ProviderAdapterRuntimePolicy {
+  const supervised = {
+    ...policy,
+    runtimeMode: "approval-required" as const,
+    maxRuntimeMode: "approval-required" as const,
+  };
+  // Only disable prompts where the provider can deny changes outright.
+  if (driver !== "codex" && driver !== "claudeAgent" && driver !== "opencode")
+    return isReadOnlySandbox(policy.sandboxPolicy)
+      ? supervised
+      : { ...supervised, approvalPolicy: undefined, sandboxPolicy: undefined };
+  return {
+    ...supervised,
+    approvalPolicy: "never",
+    sandboxPolicy: {
+      ...(isReadOnlySandbox(policy.sandboxPolicy)
+        ? policy.sandboxPolicy
+        : { type: "readOnly", access: { type: "fullAccess" } }),
+      networkAccess: false,
+      ...(driver === "opencode" ? { t3ReadOnlyTools: readOnlyToolNames() } : {}),
+    },
+  };
 }
 
 const refuseAboveCeiling = (

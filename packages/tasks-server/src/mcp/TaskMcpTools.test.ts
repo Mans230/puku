@@ -8,6 +8,7 @@ import {
   McpInvocationContext,
   ThreadManagementService,
 } from "../../../../apps/server/src/extensionApi.ts";
+import { BotService } from "../bots/BotService.ts";
 import { TaskToolService } from "../tools/TaskToolServiceTag.ts";
 import { TaskMcpToolsLive } from "./TaskMcpTools.ts";
 
@@ -26,6 +27,7 @@ const mcpClient = McpSchema.McpServerClient.of({
 
 const calls: Array<string> = [];
 const layer = TaskMcpToolsLive.pipe(
+  Layer.provide(Layer.mock(BotService)({})),
   Layer.provideMerge(McpServer.McpServer.layer),
   Layer.provide(
     Layer.mock(ThreadManagementService)({

@@ -1620,6 +1620,37 @@ it.effect.each([false, true])(
     }),
 );
 
+it.effect("reopens a single-thread provider when entering or leaving a read-only turn", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    yield* Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const now = yield* DateTime.now;
+      const threadId = ThreadId.make("thread-read-only");
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      yield* eventSink.write({
+        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+      });
+      const input = { threadId, providerSessionId, modelSelection, runtimePolicy };
+      const first = yield* manager.open(input);
+      const peer = yield* manager.open({ ...input, readOnlyTurn: true });
+      assert.notStrictEqual(peer, first);
+      assert.strictEqual(yield* manager.open({ ...input, readOnlyTurn: true }), peer);
+      assert.notStrictEqual(yield* manager.open(input), peer);
+      assert.equal((yield* Ref.get(state)).closeCount, 2);
+    }).pipe(
+      Effect.provide(
+        layerTest({ state, capabilities: ExclusiveCapabilities, idleTimeoutMs: 60_000 }),
+      ),
+    );
+  }),
+);
+
 it.effect("ProviderSessionManagerV2 opens a duplicate session only once", () =>
   Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);

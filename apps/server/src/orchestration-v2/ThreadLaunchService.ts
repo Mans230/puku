@@ -62,6 +62,7 @@ import { parseGitCloneProgressLine } from "../project/gitCloneProgress.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
+import { recordScheduledSpawn } from "../mcp/ToolCallGate.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
@@ -1663,6 +1664,14 @@ const make = Effect.gen(function* () {
                 : { outputSchema: input.initialMessage.outputSchema }),
               ...(input.generateTitle === true ? { titleSeed: input.title } : {}),
             };
+      if (
+        initialMessage?.scheduledTaskId !== undefined &&
+        Option.isNone(launchReceipt) &&
+        !input.reuseExistingThread
+      )
+        yield* recordScheduledSpawn(initialMessage.scheduledTaskId, candidateThreadId).pipe(
+          Effect.mapError(mapError(input, "create-thread", candidateThreadId)),
+        );
       const claimDispatch =
         input.reuseExistingThread === true
           ? threads.dispatch({

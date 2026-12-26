@@ -10,6 +10,8 @@ import {
   resultToolkitRegistration,
   ThreadManagementService,
 } from "../../../../apps/server/src/extensionApi.ts";
+import { BotService } from "../bots/BotService.ts";
+import { BotWorkOwner } from "../bots/BotWorkOwner.ts";
 import { TASK_TOOL_SPECS } from "../tools/TaskToolDefinitions.ts";
 import { TaskToolService } from "../tools/TaskToolServiceTag.ts";
 import type { TaskToolInvocationContext } from "../tools/TaskToolTypes.ts";
@@ -78,19 +80,34 @@ const TaskToolkitHandlersLive = McpToolAccess.toLayer(
   TaskToolkit,
   Effect.gen(function* () {
     const tools = yield* TaskToolService;
+    const bots = yield* BotService;
     const handlers = TASK_TOOL_SPECS.map((spec) => {
       const declare = spec.mutation === "read" ? McpToolAccess.reads : McpToolAccess.writes;
       return [
         spec.name,
         declare((payload: unknown) =>
           invocationContext.pipe(
-            Effect.flatMap((context) =>
-              tools.call({
+            Effect.flatMap((context) => {
+              const call = tools.call({
                 name: spec.name,
                 args: (payload ?? {}) as Record<string, unknown>,
                 context,
-              }),
-            ),
+              });
+              if (spec.mutation === "read" || !context.threadId) return call;
+              return Effect.provideServiceEffect(
+                call,
+                BotWorkOwner,
+                bots.senderChat(context.threadId).pipe(
+                  Effect.mapError(
+                    (error) =>
+                      new OrchestratorMcpFailure({
+                        code: "orchestration_error",
+                        message: error.message,
+                      }),
+                  ),
+                ),
+              );
+            }),
             Effect.map(
               (result) =>
                 new McpSchema.CallToolResult({

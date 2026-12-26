@@ -8,6 +8,7 @@ import {
   GitRefName,
   MessageId,
   NodeId,
+  OrchestratorMcpFailure,
   OrchestratorMcpThreadReadResult,
   ProjectId,
   ProviderDriverKind,
@@ -38,6 +39,7 @@ import * as ServerConfig from "../../config.ts";
 import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as EffectWorker from "../../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import {
   OrchestratorCommandRejectedError,
   OrchestratorDispatchError,
@@ -53,6 +55,7 @@ import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService
 import * as McpHttpServer from "../McpHttpServer.ts";
 import * as McpInvocationContext from "../McpInvocationContext.ts";
 import * as McpToolAccessTestkit from "../McpToolAccess.testkit.ts";
+import { registerThreadSendGate } from "../ToolCallGate.ts";
 import { dispatchFailure } from "../threadAccess.ts";
 import * as ToolFailures from "../ToolFailures.ts";
 import * as AttachmentHandlers from "./attachment/handlers.ts";
@@ -1255,6 +1258,144 @@ it.effect("replays an attachment send after the client loses the reply", () => {
 });
 
 const sendTargetId = ThreadId.make("send-target-thread");
+it.effect("checks the destination before a bot sends text, attachments or a scheduled prompt", () =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const scheduler = yield* ScheduledTaskService.ScheduledTaskService;
+    const { task } = yield* scheduler.upsert({
+      ...scheduledTask("bot-routine", "full-access"),
+      projectId: ProjectId.make("project:mcp-test"),
+      threadId: sendTargetId,
+      workspaceStrategy: { type: "root" },
+    });
+    const recorded: string[] = [];
+    const forks: string[] = [];
+    yield* registerThreadSendGate({
+      recordSpawn: (sender, child) => {
+        forks.push(`${sender}:${child}`);
+        return Effect.fail(
+          new OrchestratorMcpFailure({
+            code: "orchestration_error",
+            message: "Cannot persist fork ownership",
+          }),
+        );
+      },
+      recordSchedule: (sender, id) =>
+        Effect.sync(() => {
+          recorded.push(`${sender}:${id}`);
+        }),
+      recordScheduledSpawn: (id, child) =>
+        Effect.sync(() => {
+          recorded.push(`${id}:${child}`);
+        }),
+      isBot: (id) => Effect.succeed(id === threadId),
+      refusal: (sender, target) =>
+        Effect.succeed(sender === threadId && target === sendTargetId ? "Use bot_message" : null),
+    });
+    const refused = (name: string, args: Record<string, unknown>) =>
+      server.callTool({ name, arguments: args }).pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+        Effect.provideService(McpSchema.McpServerClient, client),
+        Effect.map((result) => expect(declaredFailure(result)?.message).toContain("bot_message")),
+      );
+    yield* refused("t3_thread_send", { threadId: sendTargetId, message: "hello" });
+    const fork = yield* server
+      .callTool({
+        name: "t3_thread_transfer",
+        arguments: { action: "fork", threadId: sendTargetId },
+      })
+      .pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+        Effect.provideService(McpSchema.McpServerClient, client),
+      );
+    expect(declaredFailure(fork)?.message).toContain("Cannot persist fork ownership");
+    expect(forks).toEqual([expect.stringMatching(new RegExp(`^${threadId}:.+:fork$`))]);
+    yield* refused("t3_thread_send_attachments", {
+      threadId: sendTargetId,
+      attachments: [
+        { type: "image", id: "stored", name: "original.png", mimeType: "image/png", sizeBytes: 12 },
+      ],
+    });
+    yield* refused("schedule_task", { scheduledTaskId: task.id, prompt: "hello" });
+    yield* refused("run_scheduled_task_now", { taskId: task.id });
+    const saved = yield* scheduler.find(task.id);
+    expect(saved?.prompt).toBe(task.prompt);
+    expect(saved?.runCount).toBe(0);
+    const { task: personal } = yield* scheduler.upsert({
+      ...scheduledTask("personal", "full-access"),
+      projectId: task.projectId,
+      threadMode: "new_thread",
+      workspaceStrategy: { type: "root" },
+    });
+    const edited = yield* server
+      .callTool({
+        name: "schedule_task",
+        arguments: { scheduledTaskId: personal.id, prompt: "Check the build" },
+      })
+      .pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+        Effect.provideService(McpSchema.McpServerClient, client),
+      );
+    expect(edited.isError).toBe(false);
+    expect(recorded).toEqual([`${threadId}:${personal.id}`]);
+    const workspaceRoot = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+    const now = "2026-01-01T00:00:00.000Z";
+    yield* (yield* ProjectStore.ProjectStoreV2).apply({
+      sequence: 1,
+      eventId: EventId.make("seed:project:bot-schedule"),
+      aggregateKind: "project",
+      aggregateId: task.projectId,
+      occurredAt: now,
+      commandId: null,
+      causationEventId: null,
+      correlationId: null,
+      metadata: {},
+      type: "project.created",
+      payload: {
+        projectId: task.projectId,
+        title: "Routines",
+        workspaceRoot,
+        defaultModelSelection: personal.modelSelection,
+        scripts: [],
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+    const launched = yield* scheduler.runNow({ id: personal.id });
+    expect(launched.threadId, launched.task.lastRunError ?? "").not.toBeNull();
+    expect(recorded[1]).toBe(`${personal.id}:${launched.threadId}`);
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        McpHttpServer.layerAttachmentToolkit,
+        McpHttpServer.layerOrchestratorToolkit,
+        McpHttpServer.layerThreadToolkit,
+      ).pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(AssetSigner.layer),
+        Layer.provideMerge(
+          layerCoreSupport({
+            seedThreads: [
+              McpToolAccessTestkit.liveThreadShell(threadId),
+              McpToolAccessTestkit.liveThreadShell(sendTargetId, { activeRunId: null }),
+            ],
+            adapterRegistry: ProviderAdapterRegistry.layerSingle(
+              McpToolkitSupport.makeScriptedProviderAdapter({
+                instanceId: ProviderInstanceId.make("codex"),
+                driver: ProviderDriverKind.make("codex"),
+                model: "gpt-5",
+                cwd: process.cwd(),
+                capabilities: CodexProviderCapabilities,
+                turns: [],
+              }),
+            ),
+          }),
+        ),
+      ),
+    ),
+  ),
+);
+
 const sendCommand = {
   commandId: CommandId.make("mcp-core-send"),
   commandType: "message.dispatch",

@@ -268,6 +268,7 @@ export type ProviderSessionManagerV2Error = typeof ProviderSessionManagerV2Error
 export interface ProviderSessionManagerV2Shape {
   readonly shutdown: Effect.Effect<void>;
   readonly open: (input: {
+    readonly readOnlyTurn?: boolean;
     readonly threadId: ThreadId;
     readonly providerSessionId: ProviderSessionId;
     readonly modelSelection: ModelSelection;
@@ -380,6 +381,7 @@ interface LiveSessionEntry {
   /** Scope revocation to recorded credential ids so superseded sessions cannot revoke replacements opened before detach. */
   readonly mcpCredentialIdByThread: ReadonlyMap<ThreadId, string>;
   readonly supportsMultipleProviderThreads: boolean;
+  readonly readOnlyTurn: boolean;
   readonly viewedIdlePolicy: ProviderAdapter.ViewedIdlePolicy | undefined;
   readonly runtime: ProviderAdapter.ProviderAdapterSessionRuntime;
   readonly exposedRuntime: ProviderAdapter.ProviderAdapterSessionRuntime;
@@ -859,6 +861,7 @@ export const layerWithOptions = (
       const prepareMcpSession = (
         threadId: ThreadId,
         providerInstanceId: ProviderInstanceId,
+        omitUserServers = false,
       ): Effect.Effect<PreparedMcpCredential> =>
         mcpPrepareLock.withLock(
           threadId,
@@ -868,8 +871,11 @@ export const layerWithOptions = (
               mcpProject,
               browser: browserToolsAvailable,
               device: deviceToolsAvailable,
-              tools,
+              tools: configured,
             } = yield* agentAccessSettings(threadId);
+            const tools = omitUserServers
+              ? agentTools([], configured.disabledSkills, configured.disabledAgentMcpServers)
+              : configured;
             const capabilities = new Set<import("../mcp/McpInvocationContext.ts").McpCapability>([
               "orchestration",
               "worktree",
@@ -3722,6 +3728,19 @@ export const layerWithOptions = (
               }
               const key = sessionKey(input.providerSessionId);
               let existing = (yield* Ref.get(sessions)).get(key);
+              // Some providers set permissions once, at process launch.
+              if (
+                existing &&
+                existing.runtime.driver !== "claudeAgent" &&
+                !existing.supportsMultipleProviderThreads &&
+                existing.readOnlyTurn !== (input.readOnlyTurn === true)
+              ) {
+                yield* releaseEntry({
+                  providerSessionId: input.providerSessionId,
+                  reason: "manual_shutdown",
+                });
+                existing = undefined;
+              }
               if (existing?.superseded && (yield* Deferred.isDone(existing.superseded))) {
                 // Pins such as a listening dev server must not keep a new turn on a stale catalog.
                 yield* releaseEntry({
@@ -3762,6 +3781,10 @@ export const layerWithOptions = (
               const prepared = yield* prepareMcpSession(
                 input.threadId,
                 input.modelSelection.instanceId,
+                // Codex and Claude filter per native thread or query, including on reuse.
+                input.readOnlyTurn &&
+                  adapter.driver !== "codex" &&
+                  adapter.driver !== "claudeAgent",
               );
               const mcpCredentialId = prepared.mcpCredentialId;
               let reservationDropped = mcpCredentialId === undefined;
@@ -3890,6 +3913,7 @@ export const layerWithOptions = (
                     ? new Map()
                     : new Map([[input.threadId, mcpCredentialId]]),
                 supportsMultipleProviderThreads: shared,
+                readOnlyTurn: input.readOnlyTurn === true,
                 viewedIdlePolicy: shared ? viewedIdlePolicy : undefined,
                 runtime,
                 exposedRuntime,

@@ -18,6 +18,7 @@ import { modelSelectionCommandType } from "@t3tools/shared/model";
 import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import { assertThreadSendAllowed, recordThreadSpawn } from "../../ToolCallGate.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import {
   dispatchFailure,
@@ -205,15 +206,15 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           code: "invalid_request",
           message: "The scheduled task was not found.",
         });
+      const scope = yield* McpInvocationContext.McpInvocationContext;
       const { task, threadId } = yield* scheduler
-        .runNow({ id: input.taskId })
+        .runNow({ id: input.taskId }, (id) => assertThreadSendAllowed(scope.thread?.threadId, id))
         .pipe(
           Effect.mapError(
             (error) =>
               new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message }),
           ),
         );
-      const scope = yield* McpInvocationContext.McpInvocationContext;
       return {
         taskId: task.id,
         threadId,
@@ -277,6 +278,10 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           if (input.action === "merge_back") {
             const targetThreadId = yield* required(input.targetThreadId, "targetThreadId");
             yield* readThread(targetThreadId);
+            yield* assertThreadSendAllowed(
+              (yield* McpInvocationContext.McpInvocationContext).thread?.threadId,
+              targetThreadId,
+            );
             const result = yield* threads
               .dispatch({
                 type: "thread.merge_back",
@@ -291,6 +296,10 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
             return { sequence: result.sequence, targetThreadId };
           }
           const targetThreadId = ThreadId.make(`${commandId}:fork`);
+          yield* recordThreadSpawn(
+            yield* McpInvocationContext.McpInvocationContext,
+            targetThreadId,
+          );
           const title = firstLineTitle(input.title);
           const result = yield* threads
             .dispatch({
@@ -375,6 +384,10 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           threadId: input.threadId,
           requestId,
         });
+        yield* assertThreadSendAllowed(
+          (yield* McpInvocationContext.McpInvocationContext).thread?.threadId,
+          projection.thread.id,
+        );
         const questionIds = new Set(item.questions.map((question) => question.id));
         const result = yield* threads
           .dispatch({
@@ -453,6 +466,14 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     writesThread((input) =>
       Effect.gen(function* () {
         const runId = yield* required(input.queuedRunId, "queuedRunId");
+        if (
+          input.threadId !== undefined &&
+          (input.action === "edit" || input.action === "promote_to_steer")
+        )
+          yield* assertThreadSendAllowed(
+            (yield* McpInvocationContext.McpInvocationContext).thread?.threadId,
+            input.threadId,
+          );
         switch (input.action) {
           case "edit": {
             const text = yield* required(input.text, "text");

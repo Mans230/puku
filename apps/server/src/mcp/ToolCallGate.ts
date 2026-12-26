@@ -1,6 +1,7 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { OrchestratorMcpFailure, type ScheduledTaskId, type ThreadId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Record from "effect/Record";
 import { Tool } from "effect/ai";
 
@@ -11,6 +12,28 @@ import type { McpThreadCaller } from "./McpInvocationContext.ts";
 export type ToolCallGate = (caller: McpThreadCaller) => Effect.Effect<string | null, Error>;
 
 let toolCallGate: ToolCallGate | undefined;
+
+// Providers need the same read-only annotations as the gate before they can offer a tool.
+const registeredReads = new Set<ReadonlyArray<string>>();
+export const readOnlyToolNames = () => [...new Set([...registeredReads].flat())];
+
+export const registerToolReads = (tools: Readonly<Record<string, Tool.Any>>) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const names = Object.values(tools)
+        .filter(
+          (tool) =>
+            Context.get(tool.annotations, Tool.Readonly) && /^[a-zA-Z0-9_-]+$/.test(tool.name),
+        )
+        .map((tool) => tool.name);
+      registeredReads.add(names);
+      return names;
+    }),
+    (names) =>
+      Effect.sync(() => {
+        registeredReads.delete(names);
+      }),
+  );
 
 /** Registers the gate for the lifetime of the calling scope. */
 export const registerToolCallGate = (gate: ToolCallGate) =>
@@ -23,6 +46,101 @@ export const registerToolCallGate = (gate: ToolCallGate) =>
         if (toolCallGate === gate) toolCallGate = undefined;
       }),
   );
+
+interface ThreadSendGate {
+  readonly isBot: (id: ThreadId) => Effect.Effect<boolean, Error>;
+  readonly recordSpawn: (sender: ThreadId | null, child: ThreadId) => Effect.Effect<void, Error>;
+  readonly recordSchedule: (
+    sender: ThreadId | null,
+    task: ScheduledTaskId,
+  ) => Effect.Effect<void, Error>;
+  readonly recordScheduledSpawn: (
+    task: ScheduledTaskId,
+    child: ThreadId,
+    sender?: ThreadId | null,
+  ) => Effect.Effect<void, Error>;
+  /** A null sender is a bot in a linked environment. */
+  readonly refusal: (
+    sender: ThreadId | null,
+    target: ThreadId,
+  ) => Effect.Effect<string | null, Error>;
+}
+let threadSendGate: ThreadSendGate | undefined;
+
+export const registerThreadSendGate = (gate: ThreadSendGate) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      threadSendGate = gate;
+    }),
+    () =>
+      Effect.sync(() => {
+        if (threadSendGate === gate) threadSendGate = undefined;
+      }),
+  );
+
+export const isBotSender = (id: ThreadId) => threadSendGate?.isBot(id) ?? Effect.succeed(false);
+
+const invocationSender = Effect.serviceOption(McpInvocationContext.McpInvocationContext).pipe(
+  Effect.map((scope) =>
+    Option.isNone(scope)
+      ? undefined
+      : (scope.value.thread?.threadId ?? (scope.value.client?.senderIsBot ? null : undefined)),
+  ),
+);
+
+export const recordScheduleSender = Effect.fn("ToolCallGate.recordScheduleSender")(function* (
+  id: ScheduledTaskId,
+) {
+  const gate = threadSendGate;
+  const sender = yield* invocationSender;
+  if (gate && sender !== undefined) yield* gate.recordSchedule(sender, id);
+});
+
+export const recordScheduledSpawn = Effect.fn("ToolCallGate.recordScheduledSpawn")(function* (
+  id: ScheduledTaskId,
+  child: ThreadId,
+) {
+  const gate = threadSendGate;
+  if (gate) yield* gate.recordScheduledSpawn(id, child, yield* invocationSender);
+});
+
+export const recordThreadSpawn = Effect.fn("ToolCallGate.recordThreadSpawn")(function* (
+  scope: McpInvocationContext.McpInvocationScope,
+  child: ThreadId,
+) {
+  const gate = threadSendGate;
+  if (!gate || (!scope.thread && !scope.client?.senderIsBot)) return;
+  yield* gate
+    .recordSpawn(scope.thread?.threadId ?? null, child)
+    .pipe(
+      Effect.mapError(
+        (error) =>
+          new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message }),
+      ),
+    );
+});
+
+export const assertThreadSendAllowed = Effect.fn("ToolCallGate.assertThreadSendAllowed")(function* (
+  sender: ThreadId | undefined,
+  target: ThreadId,
+) {
+  const gate = threadSendGate;
+  if (!gate || sender === target) return;
+  if (sender === undefined) {
+    const scope = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
+    if (Option.isNone(scope) || !scope.value.client?.senderIsBot) return;
+  }
+  const refusal = yield* gate
+    .refusal(sender ?? null, target)
+    .pipe(
+      Effect.mapError(
+        (error) =>
+          new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message }),
+      ),
+    );
+  if (refusal !== null)
+    return yield* new OrchestratorMcpFailure({ code: "capability_denied", message: refusal });
+});
 
 const assertAllowed = Effect.fn("ToolCallGate.assertAllowed")(function* () {
   if (toolCallGate === undefined) return;

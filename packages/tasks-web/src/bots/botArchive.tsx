@@ -139,7 +139,8 @@ function ArchiveBotDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{gt`Archive ${{ name }}?`}</AlertDialogTitle>
           <AlertDialogDescription>
-            {gt`${{ name }} has ${plural({ count: openTasks ?? 0 }, { one: part`${gtN} open task. It`, other: part`${gtN} open tasks. They` })} will wait until you unarchive the bot.`}
+            {gt`${{ name }} has ${plural({ count: openTasks ?? 0 }, { one: part`${gtN} open task. It`, other: part`${gtN} open tasks. They` })} will wait until you unarchive the bot.`}{" "}
+            {gt`Its routines will be paused.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -177,7 +178,8 @@ function DeleteBotDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{gt`Delete bot and its memory?`}</AlertDialogTitle>
           <AlertDialogDescription>
-            {gt`${{ name }} is a bot. Deleting it also deletes its ${plural({ count: memories ?? 0 }, { one: part`${gtN} memory`, other: part`${gtN} memories` })}, and its chat becomes a normal chat.`}
+            {gt`${{ name }} is a bot. Deleting it also deletes its ${plural({ count: memories ?? 0 }, { one: part`${gtN} memory`, other: part`${gtN} memories` })}, and its chat becomes a normal chat.`}{" "}
+            {gt`Its routines will be paused.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

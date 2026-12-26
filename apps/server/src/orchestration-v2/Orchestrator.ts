@@ -1,4 +1,5 @@
 import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
+import { requiresOwnTurn } from "./TurnContext.ts";
 
 import type {
   OrchestrationV2ThreadLinkMetadata,
@@ -14012,6 +14013,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       commandType: command.type,
       cause: "The current turn can't take this message as is, so it stays queued.",
     });
+    if (requiresOwnTurn(queuedMessage.id)) return yield* unattendedRefusal;
     // Unlike Send now, a scheduled task's promotion never skips, stops, reorders or restarts.
     if (
       command.unattended === true &&

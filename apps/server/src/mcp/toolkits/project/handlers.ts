@@ -57,6 +57,7 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestrationMcp from "../../OrchestratorMcpService.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
+import { assertThreadSendAllowed, recordThreadSpawn } from "../../ToolCallGate.ts";
 import * as SpawnGroup from "../../spawnGroup.ts";
 import {
   loadCaller,
@@ -402,6 +403,7 @@ const launchesThread = McpToolAccess.startsThreads(
       const launchedModel =
         launched === null || launched.deletedAt !== null ? undefined : launched.modelSelection;
       const replaying = launchedModel !== undefined;
+      if (replaying) yield* assertThreadSendAllowed(caller?.id, threadId);
       if (launched !== null && replaying && launched.projectId !== projectId)
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
@@ -625,6 +627,7 @@ const launchesThread = McpToolAccess.startsThreads(
           )?.supportedRuntimeModes,
         });
       }
+      if (!replaying) yield* recordThreadSpawn(scope, threadId);
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
         threadId,

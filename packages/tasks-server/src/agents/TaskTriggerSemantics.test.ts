@@ -49,6 +49,7 @@ import { runTaskV1Cutover } from "../cutover/V1Cutover.ts";
 import { AllChatsInstructionsLive } from "../persistence/AllChatsInstructions.ts";
 import { TaskRepository, type TaskRepositoryShape } from "../persistence/TaskRepository.ts";
 import { TaskRepositoryLive } from "../persistence/TaskRepositoryLive.ts";
+import { BotWorkOwner } from "../bots/BotWorkOwner.ts";
 import {
   TaskPromptSettingsStore,
   TaskPromptSettingsStoreLive,
@@ -1768,7 +1769,13 @@ test("messaging an active run sends its next turn and creates no run", async () 
       yield* repository.upsert(taskInput("t"));
       const run = yield* repository.createAgentRun(runInput("r1", "t", "dev"));
 
-      const result = yield* service.messageRun({ id: run.id, text: "Also check the docs." });
+      const result = yield* service
+        .messageRun({ id: run.id, text: "Also check the docs." })
+        .pipe(Effect.provideService(BotWorkOwner, "bot-chat"));
+      const sql = yield* SqlClient.SqlClient;
+      const [sender] =
+        yield* sql`SELECT bot_thread_id FROM bot_senders WHERE thread_id = ${run.threadId}`;
+      NodeAssert.equal(sender?.bot_thread_id, "bot-chat");
       NodeAssert.deepEqual(result, { ok: true, run, continued: false });
       NodeAssert.deepEqual(turnsTo(calls, run.threadId), ["Also check the docs."]);
       NodeAssert.equal((yield* runsOf(repository, "t")).length, 1);

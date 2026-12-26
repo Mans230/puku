@@ -10,6 +10,7 @@ import { McpSchema, McpServer } from "effect/ai";
 import {
   McpInvocationContext,
   McpToolAccess,
+  registerThreadSendGate,
   registerToolCallGate,
   registerToolSearchFilter,
   resultToolkitRegistration,
@@ -17,6 +18,7 @@ import {
 } from "../../../../apps/server/src/extensionApi.ts";
 import { agentRunModes, broaderRunMode } from "../agents/runModes.ts";
 import { BotService } from "./BotService.ts";
+import { BotWorkOwner } from "./BotWorkOwner.ts";
 import { BotMentions } from "./BotMentions.ts";
 import { peerTurnRefusal } from "./BotTurnOrigin.ts";
 import { BotToolkit } from "./BotToolDefinitions.ts";
@@ -223,7 +225,9 @@ const handlers = McpToolAccess.toLayer(
               return yield* new TaskError({
                 message: "The task would run in broader modes than this chat.",
               });
-            return yield* bots.assign({ agentId: bot.agent.id, ...input });
+            return yield* bots
+              .assign({ agentId: bot.agent.id, ...input })
+              .pipe(Effect.provideService(BotWorkOwner, bot.threadId));
           }),
         ),
       ),
@@ -284,16 +288,15 @@ const PeerTurnGate = Layer.effectDiscard(
   Effect.gen(function* () {
     const threads = yield* ThreadManagementService;
     const bots = yield* BotService;
-    // Only a bot's own chat gets requests from other bots.
-    yield* registerToolCallGate(({ threadId }) =>
-      bots
-        .forThread(threadId)
-        .pipe(
-          Effect.flatMap((bot) =>
-            bot === null ? Effect.succeed(null) : peerTurnRefusal(threads, threadId),
-          ),
-        ),
-    );
+    yield* registerThreadSendGate({
+      refusal: bots.threadSendRefusal,
+      isBot: bots.isBotSender,
+      recordSpawn: bots.recordSpawn,
+      recordSchedule: bots.recordSchedule,
+      recordScheduledSpawn: bots.recordScheduledSpawn,
+    });
+    // Removing a bot does not change the origin of a queued or running turn.
+    yield* registerToolCallGate(({ threadId }) => peerTurnRefusal(threads, threadId));
   }),
 );
 

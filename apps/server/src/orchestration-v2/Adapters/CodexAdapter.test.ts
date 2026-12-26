@@ -67,6 +67,7 @@ import { resolveProviderCompatibility } from "../../provider/providerCompatibili
 import * as ProviderReplayHarness from "../../../testkit/ProviderReplayHarness.ts";
 import { CODEX_DEFAULT_INSTANCE_ID, CODEX_DRIVER_KIND } from "./CodexAdapterSupport.ts";
 import * as CodexAdapter from "./CodexAdapter.ts";
+import { readOnlyTurnPolicy } from "../RuntimePolicy.ts";
 import {
   codexRpcError,
   codexTransportError,
@@ -744,6 +745,46 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
 });
 
 describe("CodexAdapter session lifecycle & initialize", () => {
+  it.effect("isolates a read-only turn and restores MCP and shell access on the same thread", () =>
+    Effect.gen(function* () {
+      const { thread, controller } = yield* openCodexHarness({
+        client: {
+          onRequest: (method, _params, _ctrl, fallback) =>
+            method === "config/read"
+              ? Effect.succeed({
+                  config: { mcp_servers: { external: { command: "node" } } },
+                  origins: {},
+                })
+              : fallback(),
+        },
+      });
+      const restricted = readOnlyTurnPolicy(CODEX_TEST_RUNTIME_POLICY, "codex");
+      for (const runtimePolicy of [restricted, CODEX_TEST_RUNTIME_POLICY]) {
+        yield* thread.resume({ runtimePolicy });
+        const turn = yield* thread.startTurn("Read the notes", { runtimePolicy });
+        yield* turn.awaitTerminal();
+        const last = (method: string) =>
+          controller.requests().findLast((r) => r.method === method)?.params;
+        if (runtimePolicy === restricted) {
+          assert.nestedPropertyVal(last("thread/resume"), "sandbox", "read-only");
+          assert.propertyVal(
+            (last("thread/resume") as { config: object }).config,
+            "mcp_servers.external.enabled",
+            false,
+          );
+          assert.nestedPropertyVal(last("turn/start"), "sandboxPolicy.type", "readOnly");
+          assert.nestedPropertyVal(last("turn/start"), "approvalPolicy", "never");
+        } else {
+          assert.nestedPropertyVal(last("turn/start"), "sandboxPolicy.type", "dangerFullAccess");
+          assert.notProperty(
+            (last("thread/resume") as { config: object }).config,
+            "mcp_servers.external.enabled",
+          );
+        }
+      }
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("keeps the shared Windows job alive only while a thread's shell worker remains", () =>
     Effect.gen(function* () {
       const workers = yield* Ref.make<ReadonlyArray<string>>([]);

@@ -49,6 +49,7 @@ import {
 } from "@t3tools/tasks-contracts/v1";
 import { ModelSelection, ThreadId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import { BotWorkOwner } from "../bots/BotWorkOwner.ts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -389,6 +390,26 @@ class TaskChangeBatch extends Context.Reference<
 
 const makeTaskRepository = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  // Record this in the write transaction, before the reconciler can see the change.
+  // Human edits keep an existing restriction. Multiple bot owners lose the own-chat exception.
+  const rememberOwner = Effect.fnUntraced(function* (
+    kind: "task" | "agent" | "automation",
+    id: string,
+  ) {
+    const owner = yield* BotWorkOwner;
+    if (owner === undefined) return;
+    const table = kind === "task" ? "tasks" : kind === "agent" ? "task_agents" : "task_automations";
+    yield* sql`INSERT INTO ${sql(`bot_${kind}_senders`)} (id, bot_thread_id)
+      SELECT id, ${owner} FROM ${sql(table)} WHERE id = ${id}
+      ON CONFLICT(id) DO UPDATE SET bot_thread_id = CASE
+        WHEN bot_thread_id = excluded.bot_thread_id THEN bot_thread_id ELSE NULL END`;
+    if (kind === "automation") return;
+    yield* sql`INSERT INTO bot_senders (thread_id, bot_thread_id)
+      SELECT thread_id, ${owner} FROM task_agent_runs
+      WHERE ${sql(`${kind}_id`)} = ${id} AND completed_at IS NULL
+      ON CONFLICT(thread_id) DO UPDATE SET bot_thread_id = CASE
+        WHEN bot_thread_id = excluded.bot_thread_id THEN bot_thread_id ELSE NULL END`;
+  });
   const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
   const events = yield* PubSub.sliding<TaskChange>(256);
   yield* Effect.addFinalizer(() => PubSub.shutdown(events));
@@ -500,6 +521,9 @@ const makeTaskRepository = Effect.gen(function* () {
             ? yield* rootsForTasks([rootMembershipTaskId])
             : [];
           const result = yield* effect.pipe(Effect.provideService(FollowedScheduleDates, followed));
+          if ((yield* BotWorkOwner) !== undefined) {
+            for (const id of ids(result)) yield* rememberOwner("task", id);
+          }
           const rootsAfter = runsChanged
             ? yield* rootsForTasks(ids(result))
             : rootMembershipTaskId
@@ -3279,6 +3303,7 @@ const makeTaskRepository = Effect.gen(function* () {
     sql
       .withTransaction(
         upsertAgentRow(input).pipe(
+          Effect.andThen(rememberOwner("agent", input.id)),
           Effect.andThen(getAgentById({ id: input.id })),
           Effect.flatMap(
             Option.match({
@@ -3836,6 +3861,7 @@ const makeTaskRepository = Effect.gen(function* () {
       .withTransaction(
         automationRankFor(input).pipe(
           Effect.flatMap((rank) => upsertAutomationRow({ ...input, rank })),
+          Effect.andThen(rememberOwner("automation", input.id)),
           Effect.andThen(getAutomationRow({ id: input.id })),
           Effect.flatMap(
             Option.match({
@@ -3864,6 +3890,7 @@ const makeTaskRepository = Effect.gen(function* () {
       .withTransaction(
         prependAutomationRank().pipe(
           Effect.flatMap((rank) => insertAutomationRow({ ...input, rank })),
+          Effect.andThen(rememberOwner("automation", input.id)),
           Effect.andThen(getAutomationRow({ id: input.id })),
           Effect.flatMap(
             Option.match({
@@ -4082,6 +4109,10 @@ const makeTaskRepository = Effect.gen(function* () {
         (run) => (Option.isSome(run) ? [run.value.taskId] : []),
         true,
       ),
+    recordTaskSender: (id) =>
+      sql
+        .withTransaction(rememberOwner("task", id))
+        .pipe(Effect.mapError(toTaskPersistenceSqlError("TaskRepository.recordTaskSender"))),
     getAgentRunById,
     findActiveAgentRunForTaskAgent,
     findActiveAgentRunByThreadId,

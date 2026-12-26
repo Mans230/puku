@@ -23,6 +23,7 @@ import type * as Tool from "effect/ai/Tool";
 
 import { runtimeModeRank } from "../mcp/delegatedTaskModes.ts";
 import { assertNotLinked } from "../mcp/linkOrigin.ts";
+import { isBotSender } from "../mcp/ToolCallGate.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import {
   DEFAULT_WAIT_TIMEOUT_MS,
@@ -203,6 +204,9 @@ const make = Effect.gen(function* () {
     return yield* peers.call({
       environmentId,
       tool: toolName,
+      ...(caller !== undefined && (yield* isBotSender(caller.id).pipe(Effect.mapError(unavailable)))
+        ? { senderIsBot: true }
+        : {}),
       questionCursor,
       arguments: args,
       limits,

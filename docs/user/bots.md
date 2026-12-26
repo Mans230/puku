@@ -69,11 +69,16 @@ on Android. Connect to the computer that hosts your bots. Both clients need the 
 
 Use **Bot-to-bot message** to choose a sender and a recipient yourself. The question goes to the
 recipient's permanent chat and the answer returns to the sender. A group limits the choices to
-its members. The president gets no extra permissions. While a bot answers a peer, its Up.computer
-tools only read: it can't send messages, change tasks, bots, schedules or settings, or save memories.
-A coordinating turn can send up to
-eight messages. An archived member keeps its place in the group, but gets no messages. Each bot uses its own provider
-and can incur usage charges.
+its members. The president gets no extra permissions. A coordinating turn can send up to eight
+messages. Bots use `bot_message` from their own chat to reach other bots. A bot's forks,
+delegated agents and background workers can't send directly to another bot's chat. This also
+applies when a bot edits a task you created, including active runs and later retries.
+
+While a bot answers another bot, its Up.computer tools can only read. The provider runs that
+turn in read-only mode where supported, or in **Supervised** mode so you can review changes.
+If the provider can't enforce either restriction, the reply stops and you can switch providers.
+The next ordinary message uses the bot's usual permissions. An archived member keeps its place
+in the group but gets no messages. Each bot uses its own provider and can incur usage charges.
 
 ## Change a bot
 
@@ -159,6 +164,10 @@ comes back in its result, and the bot decides in its own chat what to remember.
 A bot can work on a schedule in its own chat, such as a summary every Monday morning. On your
 computer, add one under **Routines** on the bot's page. Routines are
 [scheduled prompts](./project-settings.md#scheduled-prompts-and-webhooks) and show there too.
+
+Archiving or removing a bot pauses the schedules and webhooks in its chat. Messages already
+in the chat queue stay there. Restoring the bot leaves its routines paused. Resume them
+individually when you want them to run again.
 
 ## Bot status
 

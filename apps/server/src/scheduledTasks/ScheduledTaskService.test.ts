@@ -1747,9 +1747,21 @@ it.effect("a task paused while the scheduler checks for a queued run does not st
       yield* work!;
       yield* Deferred.await(lookupStarted);
 
-      const paused = yield* service.setEnabled({ id: task.id, enabled: false });
-      assert.isFalse(paused.task.enabled);
-      assert.equal(paused.task.lastRunStatus, "never");
+      const pause = yield* ScheduledTaskService.makePauseThreadSchedules;
+      const subscribed = yield* Deferred.make<void>();
+      const paused = yield* Deferred.make<void>();
+      yield* service.subscribeList().pipe(
+        Stream.runForEach(({ tasks }) => {
+          const current = tasks.find((candidate) => candidate.id === task.id);
+          return Deferred.succeed(current?.enabled === false ? paused : subscribed, undefined);
+        }),
+        Effect.forkChild,
+      );
+      yield* Deferred.await(subscribed);
+      const notify = yield* sql.withTransaction(pause(threadId, "2026-10-04T10:00:00.000Z"));
+      yield* notify;
+      yield* Deferred.await(paused);
+      assert.deepEqual(yield* ScheduledTaskService.listDueTasks(yield* DateTime.now), []);
 
       yield* Deferred.succeed(releaseLookup, undefined);
       yield* Deferred.await(runTaskFinished);

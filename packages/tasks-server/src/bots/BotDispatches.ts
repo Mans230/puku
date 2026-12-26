@@ -16,6 +16,7 @@ import {
   TaskError,
 } from "@t3tools/tasks-contracts/v1";
 import * as DateTime from "effect/DateTime";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as Semaphore from "effect/Semaphore";
@@ -25,7 +26,13 @@ import { broaderRunMode } from "../agents/runModes.ts";
 import { makeBotGroups } from "./BotGroups.ts";
 import type { TaskRepository } from "../persistence/TaskRepository.ts";
 import { archivedBotRefusal, type BotService } from "./BotService.ts";
-import { activeTurn, isPeerRequest, isPresidentBrief, PEER_TURN_REFUSAL } from "./BotTurnOrigin.ts";
+import {
+  activeTurn,
+  continuedRunId,
+  isPeerRequest,
+  isPresidentBrief,
+  PEER_TURN_REFUSAL,
+} from "./BotTurnOrigin.ts";
 
 const decodeMessage = Schema.decodeEffect(BotMessageInput);
 const decodeBrief = Schema.decodeEffect(BotCoordinateInput);
@@ -240,34 +247,60 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
   // Narrow the wait to this sender's specific message. Never return the target's chat history,
   // tool output, intermediate reasoning, or unrelated runs.
   const wait = Effect.fn("BotDispatches.wait")(function* (sender: Bot, id: MessageId) {
-    const [row] = yield* sql<{ readonly threadId: ThreadId; readonly runId: RunId | null }>`
-      SELECT d.thread_id AS "threadId", m.run_id AS "runId" FROM bot_dispatches d
+    const receipt = sql<{
+      readonly threadId: ThreadId;
+      readonly runId: RunId | null;
+      readonly status: string | null;
+    }>`
+      SELECT d.thread_id AS "threadId", m.run_id AS "runId", m.status FROM bot_dispatches d
       LEFT JOIN bot_mentions m ON m.message_id = d.message_id
       WHERE d.message_id = ${id} AND d.sender_id = ${sender.agent.id}
         AND (m.run_id IS NOT NULL OR d.sent = 1)`;
+    const [row] = yield* receipt;
     if (!row) return yield* fail("No message from this bot was found.");
-    const { threadId, runId } = row;
+    const { threadId } = row;
+    let runId = row.runId;
     const gone = (reason: string) => ({ status: "failed" as const, reason });
     const lost = yield* lostReason(id);
     if (lost !== null) return gone(lost);
-    if (runId === null) return { status: "pending" as const };
-    const { run } = yield* threads.waitForThread({
-      threadId,
-      runId,
-      projectId: sender.projectId,
-      timeoutMs: 20000,
-    });
-    // The link can also end while this waits.
-    const lostMeanwhile = yield* lostReason(id);
-    if (lostMeanwhile !== null) return gone(lostMeanwhile);
-    if (!run || run.id !== runId || run.status !== "completed")
-      return { status: run?.status ?? "pending" };
-    const { reply } = yield* replyText(threadId, run);
-    return {
-      status: run.status,
-      reply: reply?.slice(0, 8000),
-      truncated: (reply?.length ?? 0) > 8000,
-    };
+    const deadline = (yield* Clock.currentTimeMillis) + 20000;
+    const seen = new Set<RunId>();
+    while (runId !== null && !seen.has(runId)) {
+      const timeoutMs = deadline - (yield* Clock.currentTimeMillis);
+      if (timeoutMs <= 0) break;
+      seen.add(runId);
+      const { run } = yield* threads.waitForThread({
+        threadId,
+        runId,
+        projectId: sender.projectId,
+        timeoutMs,
+      });
+      // The link can also end while this waits.
+      const lostMeanwhile = yield* lostReason(id);
+      if (lostMeanwhile !== null) return gone(lostMeanwhile);
+      if (!run || run.id !== runId) break;
+      if (run.status === "failed" || run.status === "cancelled") {
+        // The orchestrator can finish before the relay chooses another account and updates the receipt.
+        const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
+        const [current] = yield* receipt;
+        const next =
+          runs.findLast((candidate) => continuedRunId(candidate) === run.id)?.id ??
+          (current?.runId !== run.id ? current?.runId : undefined);
+        if (next) {
+          runId = next;
+          continue;
+        }
+        if (current?.status === "pending") break;
+      }
+      if (run.status !== "completed") return { status: run.status };
+      const { reply } = yield* replyText(threadId, run);
+      return {
+        status: run.status,
+        reply: reply?.slice(0, 8000),
+        truncated: (reply?.length ?? 0) > 8000,
+      };
+    }
+    return { status: "pending" as const };
   }, Effect.mapError(asError));
 
   return {

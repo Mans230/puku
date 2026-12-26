@@ -282,6 +282,12 @@ const withSenderThread = (
   request: HttpServerRequest.HttpServerRequest,
 ): McpInvocationContext.McpInvocationScope => {
   const header = request.headers[McpInvocationContext.SENDER_THREAD_HEADER];
+  if (
+    invocation.client?.linked &&
+    request.headers[McpInvocationContext.BOT_SENDER_HEADER] === "1"
+  ) {
+    invocation = { ...invocation, client: { ...invocation.client, senderIsBot: true } };
+  }
   if (header === undefined || invocation.client?.linked !== true) return invocation;
   const [environmentId, threadId, title, ...rest] = header.trim().split("/");
   if (environmentId === undefined || threadId === undefined || title === undefined)

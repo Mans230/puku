@@ -35,6 +35,7 @@ import {
 import { retryOperational } from "../retryOperational.ts";
 import { agentRunModes, broaderRunMode, type RunModes } from "./runModes.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
+import { BotWorkOwner } from "../bots/BotWorkOwner.ts";
 import {
   composeTaskPromptSettings,
   TaskPromptSettingsStore,
@@ -1492,8 +1493,10 @@ const make = Effect.gen(function* () {
             return refuse(
               `Couldn't send this to ${agent.name}: the run is still wrapping up. Try again in a moment; it then continues as a new run (run ${id}).`,
             );
-          if (message.type === "send")
+          if (message.type === "send") {
+            if ((yield* BotWorkOwner) !== undefined) yield* repository.recordTaskSender(task.id);
             yield* sendTurn(MessageId.make(yield* randomId("task-agent-message")), message.text);
+          }
           return { ok: true, run, continued: false } satisfies MessageRunResult;
         }
 

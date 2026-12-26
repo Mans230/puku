@@ -3,6 +3,7 @@ import {
   MessageId,
   ProjectId,
   ProviderInstanceId,
+  ScheduledTaskId,
   ThreadId,
   type OrchestrationV2DomainEvent,
 } from "@t3tools/contracts";
@@ -10,6 +11,8 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import {
   BOT_MEMORY_CONTEXT_BUDGET,
   botMemoryContext,
+  automationTaskCreator,
+  TaskAutomationId,
   TaskAgentId,
   TaskAgentRunId,
   TaskId,
@@ -46,6 +49,7 @@ import { TASK_MIGRATION_CONTRIBUTION } from "../persistence/migrations/index.ts"
 import { TaskRepository } from "../persistence/TaskRepository.ts";
 import { TaskRepositoryLive } from "../persistence/TaskRepositoryLive.ts";
 import { withMentionNote } from "./BotMentions.ts";
+import { BotWorkOwner } from "./BotWorkOwner.ts";
 import { BotService, layer as BotServiceLayer, type MemoryPage } from "./BotService.ts";
 
 const timestamp = "2026-10-23T10:00:00.000Z";
@@ -98,6 +102,7 @@ const harness = Effect.gen(function* () {
   const failing = new Set<string>();
   const domainEvents = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
   const chats = new Map<ThreadId, ChatState>();
+  const parents = new Map<ThreadId, ThreadId | null>();
   /** The turns of the bot's chat and the messages that started them. */
   const turns: Array<Record<string, unknown>> = [];
   const messagesById = new Map<string, Record<string, unknown>>();
@@ -124,7 +129,16 @@ const harness = Effect.gen(function* () {
             Effect.andThen(Deferred.await(gate)),
             Effect.as({} as never),
           ),
-    getThreadShell: () => Effect.succeed(null),
+    getThreadShell: (id) =>
+      Effect.succeed(
+        parents.has(id)
+          ? ({
+              createdBy: "agent",
+              creationSource: "mcp",
+              lineage: { parentThreadId: parents.get(id) },
+            } as never)
+          : null,
+      ),
     getThreadRecords: (threadId: ThreadId) =>
       Effect.succeed({
         thread: {
@@ -200,6 +214,7 @@ const harness = Effect.gen(function* () {
     sent,
     failing,
     domainEvents,
+    parents,
     chats,
     turns,
     messagesById,
@@ -231,11 +246,15 @@ const seedBot = Effect.gen(function* () {
 });
 
 /** A run of an ordinary task agent, so its thread resolves through the run lookup. */
-const seedTaskRun = Effect.gen(function* () {
+const seedWorker = Effect.fnUntraced(function* (
+  key: string,
+  threadId: ThreadId,
+  createdBy = "test",
+) {
   const repository = yield* TaskRepository;
-  const agentId = TaskAgentId.make("plain-agent");
-  const taskId = TaskId.make("task-plain");
-  yield* repository.upsertAgent({
+  const agentId = TaskAgentId.make(`${key}-agent`);
+  const taskId = TaskId.make(`task-${key}`);
+  const agent = yield* repository.upsertAgent({
     id: agentId,
     projectId: project,
     name: "Plain agent",
@@ -248,7 +267,7 @@ const seedTaskRun = Effect.gen(function* () {
     updatedAt: timestamp,
     archivedAt: null,
   });
-  yield* repository.upsert({
+  const task = yield* repository.upsert({
     id: taskId,
     projectId: project,
     title: "Plain task",
@@ -256,7 +275,7 @@ const seedTaskRun = Effect.gen(function* () {
     output: null,
     status: "To Do",
     priority: null,
-    createdBy: "test",
+    createdBy,
     assigneeAgentRunId: null,
     sourceThreadId: null,
     sourceRunId: null,
@@ -266,17 +285,212 @@ const seedTaskRun = Effect.gen(function* () {
     updatedAt: timestamp,
     archivedAt: null,
   });
-  yield* repository.createAgentRun({
-    id: TaskAgentRunId.make("run-plain"),
+  const run = yield* repository.createAgentRun({
+    id: TaskAgentRunId.make(`run-${key}`),
     taskId,
     agentId,
-    threadId: taskThread,
+    threadId,
     modelSelection,
     status: "running",
     startedAt: timestamp,
     completedAt: null,
     triggerRunId: null,
     continuesRunId: null,
+  });
+  return { task, agent, run };
+});
+const seedTaskRun = seedWorker("plain", taskThread);
+
+it.effect(
+  "upgrading preserves a known bot root without restricting a person's task in the same chat",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runExperimentalFeatureMigrations([
+        {
+          ...TASK_MIGRATION_CONTRIBUTION,
+          migrations: TASK_MIGRATION_CONTRIBUTION.migrations.filter(({ version }) => version < 52),
+        },
+      ]);
+      yield* seedBot;
+      yield* seedWorker("legacy", taskThread, "agent");
+      yield* seedWorker("personal", plainThread, "user");
+      yield* sql`UPDATE tasks SET root_thread_id = ${botThread}`;
+      yield* runExperimentalFeatureMigrations([TASK_MIGRATION_CONTRIBUTION]);
+      const senders = yield* sql`SELECT thread_id, bot_thread_id FROM bot_senders`;
+      assert.deepStrictEqual(
+        senders.map((row) => [row.thread_id, row.bot_thread_id]),
+        [[taskThread, botThread]],
+      );
+    }).pipe(
+      Effect.provide(
+        TaskRepositoryLive.pipe(
+          Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
+        ),
+      ),
+    ),
+);
+
+it.effect(
+  "bot edits, worker-created tasks, retries and later automation runs keep the send gate",
+  () =>
+    Effect.gen(function* () {
+      const { services } = yield* harness;
+      yield* Effect.gen(function* () {
+        const bots = yield* BotService;
+        const repository = yield* TaskRepository;
+        yield* seedBot;
+        const { task, run } = yield* seedTaskRun;
+        const other = yield* seedWorker("other", plainThread);
+        assert.isFalse(yield* bots.isBotSender(taskThread));
+        const owner = ThreadId.make("other-bot");
+        yield* repository
+          .addTag({ taskId: task.id, tag: TaskTag.make("assigned"), updatedAt: timestamp })
+          .pipe(Effect.provideService(BotWorkOwner, owner));
+        const retry = ThreadId.make("retry");
+        yield* repository.createAgentRun({
+          ...run,
+          id: TaskAgentRunId.make("retry"),
+          threadId: retry,
+          agentId: other.agent.id,
+          continuesRunId: run.id,
+        });
+        const child = ThreadId.make("child-worker");
+        const nested = yield* seedWorker("child", child).pipe(
+          Effect.provideService(BotWorkOwner, yield* bots.senderChat(retry)),
+        );
+        const later = ThreadId.make("later");
+        yield* repository.createAgentRun({
+          ...other.run,
+          id: TaskAgentRunId.make("later"),
+          threadId: later,
+          agentId: nested.agent.id,
+        });
+        const id = TaskAutomationId.make("scheduled");
+        yield* repository
+          .insertAutomation({
+            id,
+            projectId: project,
+            name: "Daily",
+            status: "draft",
+            schedule: { cron: "0 9 * * *", timezone: "UTC" },
+            template: { title: "Work", description: "", status: "new", priority: null, tags: [] },
+            catchUpPolicy: "fire-once",
+            skipIfOpen: true,
+            createdBy: "user",
+            sourceThreadId: null,
+            nextRunAt: null,
+            lastFiredAt: null,
+            lastFiredSlot: null,
+            lastTaskId: null,
+            lastError: null,
+            failureCount: 0,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          })
+          .pipe(Effect.provideService(BotWorkOwner, owner));
+        const scheduled = ThreadId.make("scheduled");
+        yield* seedWorker("scheduled", scheduled, automationTaskCreator(id));
+        for (const worker of [taskThread, retry, child, later, scheduled]) {
+          assert.isNull(yield* bots.forThread(worker));
+          assert.equal(yield* bots.senderChat(worker), owner);
+          assert.include(yield* bots.threadSendRefusal(worker, botThread), "bot_message");
+        }
+        assert.isNull(yield* bots.threadSendRefusal(plainThread, botThread));
+        yield* repository
+          .recordTaskSender(task.id)
+          .pipe(Effect.provideService(BotWorkOwner, botThread));
+        assert.isNull(yield* bots.senderChat(retry));
+        assert.include(yield* bots.threadSendRefusal(retry, botThread), "bot_message");
+      }).pipe(Effect.provide(services));
+    }),
+);
+
+it.effect(
+  "only bot chats, runs and their descendants must use bot_message to reach another bot",
+  () =>
+    Effect.gen(function* () {
+      const { services, parents, messagesById } = yield* harness;
+      yield* Effect.gen(function* () {
+        const bots = yield* BotService;
+        const sql = yield* SqlClient.SqlClient;
+        yield* seedBot;
+        yield* seedTaskRun;
+        const other = ThreadId.make("adopted-chat");
+        yield* sql`INSERT INTO bots (agent_id, thread_id, project_id, allowed_projects_json, adopted)
+        VALUES ('plain-agent', ${other}, ${project}, '[]', 1)`;
+        const delegated = ThreadId.make("delegated");
+        const worker = ThreadId.make("worker");
+        const launched = ThreadId.make("launched");
+        const previous = ThreadId.make("thread:mcp:old");
+        const ordinary = ThreadId.make("ordinary");
+        parents.set(delegated, other);
+        parents.set(worker, taskThread);
+        parents.set(ordinary, plainThread);
+        parents.set(previous, null);
+        messagesById.set("message:mcp:old", { senderThreadId: delegated });
+        yield* bots.recordSpawn(worker, launched);
+        assert.isNull(yield* bots.forThread(delegated));
+        for (const sender of [other, taskThread, delegated, worker, launched, previous]) {
+          assert.isTrue(yield* bots.isBotSender(sender));
+          assert.include(yield* bots.threadSendRefusal(sender, botThread), "bot_message");
+          assert.isNull(yield* bots.threadSendRefusal(sender, plainThread));
+          assert.isNull(yield* bots.threadSendRefusal(sender, other));
+        }
+        for (const sender of [plainThread, ordinary]) {
+          assert.isFalse(yield* bots.isBotSender(sender));
+          assert.isNull(yield* bots.threadSendRefusal(sender, botThread));
+          assert.isNull(yield* bots.threadSendRefusal(sender, other));
+        }
+        const remote = ThreadId.make("linked-worker");
+        yield* bots.recordSpawn(null, remote);
+        assert.include(yield* bots.threadSendRefusal(remote, botThread), "bot_message");
+        yield* Effect.asVoid(seedRoutines);
+        const clock = ScheduledTaskId.make("clock");
+        const webhook = ScheduledTaskId.make("hook");
+        const personal = ThreadId.make("personal");
+        yield* bots.recordSchedule(ordinary, clock);
+        yield* bots.recordScheduledSpawn(clock, personal);
+        assert.isFalse(yield* bots.isBotSender(personal));
+        const manual = ThreadId.make("manual");
+        yield* bots.recordScheduledSpawn(clock, manual, delegated);
+        assert.include(yield* bots.threadSendRefusal(manual, botThread), "bot_message");
+        yield* bots.recordSchedule(delegated, clock);
+        yield* bots.recordSchedule(null, webhook);
+        for (const id of [clock, webhook]) {
+          const fresh = ThreadId.make(`scheduled:${id}`);
+          yield* bots.recordScheduledSpawn(id, fresh);
+          assert.include(yield* bots.threadSendRefusal(fresh, botThread), "bot_message");
+          assert.isNull(yield* bots.threadSendRefusal(fresh, plainThread));
+        }
+        parents.set(delegated, delegated);
+        assert.include(yield* bots.threadSendRefusal(delegated, botThread), "bot_message");
+        assert.include(yield* bots.threadSendRefusal(null, botThread), "bot_message");
+        assert.isNull(yield* bots.threadSendRefusal(null, plainThread));
+        assert.isNull(yield* bots.threadSendRefusal(botThread, taskThread));
+      }).pipe(Effect.provide(services));
+    }),
+);
+
+const seedRoutines = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE scheduled_tasks (task_id TEXT PRIMARY KEY, thread_id TEXT, enabled INTEGER,
+    next_run_at TEXT, updated_at TEXT)`;
+  yield* sql`INSERT INTO scheduled_tasks VALUES
+    ('clock', ${botThread}, 1, 'later', 'old'),
+    ('hook', ${botThread}, 1, NULL, 'old'),
+    ('paused', ${botThread}, 0, NULL, 'old'),
+    ('other', ${plainThread}, 1, 'later', 'old')`;
+  return Effect.gen(function* () {
+    assert.deepStrictEqual(
+      yield* sql`SELECT task_id, enabled, next_run_at FROM scheduled_tasks ORDER BY task_id`,
+      [
+        { task_id: "clock", enabled: 0, next_run_at: null },
+        { task_id: "hook", enabled: 0, next_run_at: null },
+        { task_id: "other", enabled: 1, next_run_at: "later" },
+        { task_id: "paused", enabled: 0, next_run_at: null },
+      ],
+    );
   });
 });
 
@@ -684,7 +898,9 @@ it.effect(
         assert.lengthOf(welcomes, 2);
         assert.equal(welcomes[1]!.messageId, `bot-welcome:${botId}:again`);
         assert.include(welcomes[1]!.text, "Keep your name");
+        const checkPaused = yield* seedRoutines;
         yield* bots.setArchived(botId, true);
+        yield* checkPaused;
         yield* Effect.flip(bots.introduce({ ...again, requestId: "archived" }));
       }).pipe(Effect.provide(services));
     }),
@@ -937,7 +1153,9 @@ it.effect("an archived bot counts its open tasks and takes no new work until una
       const listed = Effect.map(bots.list, ([bot]) => bot!);
       assert.strictEqual((yield* listed).openTaskCount, 3);
 
+      const checkPaused = yield* seedRoutines;
       const archived = yield* bots.setArchived(botId, true);
+      yield* checkPaused;
       assert.isNotNull(archived.agent.archivedAt);
       assert.strictEqual((yield* listed).agent.archivedAt, archived.agent.archivedAt);
       const again = yield* bots.setArchived(botId, true);
@@ -958,6 +1176,7 @@ it.effect("an archived bot counts its open tasks and takes no new work until una
       );
 
       const back = yield* bots.setArchived(botId, false);
+      yield* checkPaused;
       assert.isNull(back.agent.archivedAt);
       yield* bots.assign({ agentId: botId, requestId: "back", title: "Work", description: "" });
       assert.strictEqual((yield* listed).openTaskCount, 4);
@@ -1152,7 +1371,9 @@ it.effect("the recovery after a compaction fits the hook cap with the note first
           yield* sql`UPDATE task_agents SET config_json = ${JSON.stringify({ ...config, instructions })}
             WHERE id = ${botId}`;
           // What ProviderTurnStartService passes: no text, so no "remember:" to replay.
-          const context = withMentionNote(yield* bots.context(turn(botThread, "", "agent")), note);
+          const context = withMentionNote(yield* bots.context(turn(botThread, "", "agent")), {
+            text: note,
+          });
           const recovery = context.recovery?.() ?? context.text;
           assert.isAtMost(recovery.length, 10_000);
           assert.isTrue(recovery.isWellFormed());
@@ -1186,7 +1407,9 @@ it.effect("the recovery after a compaction fits the hook cap with the note first
       assert.include(both, "Instructions:\nRule. Rule.");
 
       yield* sql`UPDATE bots SET memory_mode = 'agent' WHERE agent_id = ${botId}`;
-      const own = withMentionNote(yield* bots.context(turn(botThread, "", "agent")), huge);
+      const own = withMentionNote(yield* bots.context(turn(botThread, "", "agent")), {
+        text: huge,
+      });
       const recovery = own.recovery?.() ?? own.text;
       assert.isAtMost(recovery.length, 10_000);
       assert.include(recovery, "you manage your own memory");
@@ -1614,7 +1837,10 @@ it.effect("removing a bot keeps its unanswered messages, so their chats hear why
         (message_id, agent_id, bot_thread_id, origin_thread_id, status, context, created_at) VALUES
         ('open', ${botId}, ${botThread}, ${plainThread}, 'pending', '{}', ${timestamp}),
         ('answered', ${botId}, ${botThread}, ${plainThread}, 'done', '{}', ${timestamp})`;
+      const checkPaused = yield* seedRoutines;
       yield* bots.remove(botId);
+      yield* bots.remove(botId);
+      yield* checkPaused;
       assert.deepStrictEqual(yield* sql`SELECT message_id AS id FROM bot_mentions`, [
         { id: "open" },
       ]);

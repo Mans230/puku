@@ -881,7 +881,8 @@ function BotForm({
           <AlertDialogHeader>
             <AlertDialogTitle>{gt`Delete bot and its memory?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {gt`${{ name: bot?.agent.name ?? "" }} is a bot. Deleting it also deletes its ${plural({ count: removal ?? 0 }, { one: part`${gtN} memory`, other: part`${gtN} memories` })}, and its chat becomes a normal chat.`}
+              {gt`${{ name: bot?.agent.name ?? "" }} is a bot. Deleting it also deletes its ${plural({ count: removal ?? 0 }, { one: part`${gtN} memory`, other: part`${gtN} memories` })}, and its chat becomes a normal chat.`}{" "}
+              {gt`Its routines will be paused.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

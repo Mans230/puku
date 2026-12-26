@@ -101,7 +101,8 @@ export const makeBotAccountFallback = (
     function* (run: OrchestrationV2Run) {
       if (run.status !== "failed") return false;
       const bot = yield* bots.forThread(run.threadId);
-      if (bot === null || bot.agent.archivedAt !== null) return false;
+      if (bot === null || bot.threadId !== run.threadId || bot.agent.archivedAt !== null)
+        return false;
       const { thread, runs, turnItems } = yield* threads.getThreadRecords(
         run.threadId,
         ["runs", "turnItems"],

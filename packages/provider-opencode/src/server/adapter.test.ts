@@ -2961,6 +2961,23 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
       external_directory: "allow",
     });
     checkPerms(ws, { edit: "allow", bash: "deny", webfetch: "allow" });
+    const peer = policyOf("approval-required", {
+      approvalPolicy: "never",
+      sandboxPolicy: {
+        type: "readOnly",
+        networkAccess: false,
+        t3ReadOnlyTools: ["bot_memory", "task_get", "*"],
+      },
+    });
+    checkPerms(openCodePermissionRules(peer, [], true), {
+      "t3-code_bot_memory": "allow",
+      "t3-code_task_get": "allow",
+      "t3-code_bot_remember": "deny",
+      other_bot_memory: "deny",
+      edit: "deny",
+      bash: "deny",
+    });
+    checkPerms(openCodePermissionRules(peer), { "t3-code_bot_memory": "deny" });
     checkPerms(multi, { edit: "ask" });
 
     assert.equal(

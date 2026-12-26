@@ -103,6 +103,7 @@ import * as ProviderInstallationGate from "../../provider/ProviderInstallationGa
 import { withInlineContext } from "../ContextHandoffDelivery.ts";
 import { WorkflowAgentTranscriptReadObserver } from "../workflowAgentTranscript.ts";
 import * as ClaudeAdapter from "./ClaudeAdapter.ts";
+import { readOnlyTurnPolicy } from "../RuntimePolicy.ts";
 import {
   ClaudeSdkFrames,
   claudeRunnerError,
@@ -1617,6 +1618,46 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
       },
     ]);
   });
+
+  it.effect("a read-only turn ignores launch overrides and restores the ordinary query", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness({
+        settings: {
+          ...DEFAULT_CLAUDE_SETTINGS,
+          launchArgs: "--dangerously-skip-permissions --mcp-config external.json",
+        },
+      });
+      yield* h.startTurn("Hello");
+      yield* h.finishTurn();
+      const runtimePolicy = readOnlyTurnPolicy(CLAUDE_TEST_RUNTIME_POLICY, "claudeAgent");
+      yield* h.startTurn("Read the notes", { runtimePolicy });
+      const options = h.claude.latestOptions()!;
+      assert.equal(options.permissionMode, "dontAsk");
+      assert.isTrue(options.strictMcpConfig);
+      assert.isUndefined(options.extraArgs?.["mcp-config"]);
+      assert.deepEqual(options.tools, ["Read", "Glob", "Grep"]);
+      assert.includeMembers(options.allowedTools ?? [], ["Read", "Glob", "Grep"]);
+      for (const toolName of [
+        "Bash",
+        "Edit",
+        "Write",
+        "mcp__t3-code__bot_remember",
+        "mcp__external__publish",
+      ]) {
+        const result = yield* h.claude.requestToolPermission({
+          toolName,
+          toolInput: {},
+          toolUseID: toolName,
+        });
+        assert.equal(result?.behavior, "deny");
+      }
+      yield* h.finishTurn();
+      yield* h.startTurn("Resume");
+      assert.equal(h.claude.latestOptions()?.permissionMode, "bypassPermissions");
+      assert.isUndefined(h.claude.latestOptions()?.strictMcpConfig);
+      yield* h.finishTurn();
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
 
   it.effect("Auto-accept edits asks before a Bash command instead of allowing it", () =>
     Effect.gen(function* () {

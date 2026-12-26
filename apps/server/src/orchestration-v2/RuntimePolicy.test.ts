@@ -217,6 +217,48 @@ it.effect("resolves the checkpoint root without walking the workspace until turn
   }).pipe(Effect.provide(layerWithPolicy(undefined, { workspaceFolders })));
 });
 
+it("restricts the turn without changing the thread or widening an existing read boundary", () => {
+  const capabilities = {
+    sessions: { supportsMultipleProviderThreadsPerSession: true },
+    approvals: { supportsCommandApproval: true, supportsFileChangeApproval: true },
+  };
+  assert.isFalse(RuntimePolicy.canRestrictTurn("opencode", capabilities));
+  assert.isTrue(
+    RuntimePolicy.canRestrictTurn("opencode", {
+      ...capabilities,
+      sessions: { supportsMultipleProviderThreadsPerSession: false },
+    }),
+  );
+  assert.isTrue(RuntimePolicy.canRestrictTurn("pi", capabilities));
+  assert.isFalse(
+    RuntimePolicy.canRestrictTurn("cursor", {
+      ...capabilities,
+      approvals: { supportsCommandApproval: false, supportsFileChangeApproval: false },
+    }),
+  );
+  const policy = {
+    runtimeMode: "full-access" as const,
+    interactionMode: "plan" as const,
+    cwd: "/work",
+    approvalPolicy: "never",
+    sandboxPolicy: { type: "dangerFullAccess" },
+  };
+  const fallback = RuntimePolicy.readOnlyTurnPolicy(policy, "unknown");
+  assert.equal(fallback.runtimeMode, "approval-required");
+  assert.equal(fallback.maxRuntimeMode, "approval-required");
+  assert.isUndefined(fallback.approvalPolicy);
+  assert.isUndefined(fallback.sandboxPolicy);
+  assert.equal(fallback.interactionMode, "plan");
+  const access = { type: "restricted", readableRoots: ["/work"] };
+  const narrow = { ...policy, sandboxPolicy: { type: "readOnly", access } };
+  assert.deepEqual(RuntimePolicy.readOnlyTurnPolicy(narrow, "codex").sandboxPolicy, {
+    type: "readOnly",
+    access,
+    networkAccess: false,
+  });
+  assert.equal(policy.runtimeMode, "full-access");
+});
+
 it.layer(layerTest)("RuntimePolicyV2", (it) => {
   it.effect("runs a mode the provider does not offer in Supervised", () =>
     Effect.gen(function* () {

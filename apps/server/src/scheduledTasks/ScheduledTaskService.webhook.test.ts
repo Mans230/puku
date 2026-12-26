@@ -547,13 +547,20 @@ it.effect("a delivery queued behind a run does not start once the task is paused
       },
     });
     yield* withService(
-      ({ service, launches }) =>
+      ({ service, launches, sql }) =>
         Effect.gen(function* () {
           const { task } = yield* service.upsert(yield* webhookTaskInput());
           yield* service.triggerWebhook(requestFor(task));
           const queued = yield* service.triggerWebhook(requestFor(task));
           yield* Queue.take(launches);
-          yield* service.setEnabled({ id: task.id, enabled: false });
+          const threadId = ThreadId.make("thread-1");
+          yield* sql`UPDATE scheduled_tasks SET thread_id = ${threadId} WHERE task_id = ${task.id}`;
+          const pause = yield* ScheduledTaskService.makePauseThreadSchedules.pipe(
+            Effect.provideService(SqlClient.SqlClient, sql),
+            Effect.provideService(ScheduledTaskService.ScheduledTaskService, service),
+          );
+          const notify = yield* sql.withTransaction(pause(threadId, "2026-10-04T10:00:00.000Z"));
+          yield* notify;
           yield* Deferred.succeed(gate, undefined);
           const deliveryId = queued._tag === "accepted" ? queued.deliveryId : undefined;
           yield* Deferred.await(deliveryReleased);

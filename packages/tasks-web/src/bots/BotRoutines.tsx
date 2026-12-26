@@ -27,6 +27,7 @@ import { useEnvironmentQuery } from "../../../../apps/web/src/state/query.ts";
 import { serverEnvironment } from "../../../../apps/web/src/state/server.ts";
 import { useEnvironmentScope } from "../../../../apps/web/src/state/session.ts";
 import { useAtomCommand } from "../../../../apps/web/src/state/use-atom-command.ts";
+import { routineControlsDisabled } from "./routineControls.ts";
 
 /** The scheduled prompts that continue the bot's own chat. */
 export function BotRoutines({
@@ -51,8 +52,10 @@ export function BotRoutines({
     label: "bot routine toggle",
   });
   const [busyId, setBusyId] = useState<string | null>(null);
+  const disabled = routineControlsDisabled(archived, canEdit, busyId);
   const routines = query.data?.tasks.filter((task) => task.threadId === bot.threadId);
   const toggle = async (task: ScheduledTask, enabled: boolean) => {
+    if (disabled) return;
     setBusyId(task.id);
     const result = await setEnabled({ environmentId, input: { id: task.id, enabled } });
     setBusyId(null);
@@ -76,7 +79,7 @@ export function BotRoutines({
         <Button
           size="xs"
           variant="ghost-muted"
-          disabled={!canEdit || archived}
+          disabled={disabled}
           onClick={() => open({ threadId: bot.threadId })}
         >
           <PlusIcon />
@@ -103,13 +106,14 @@ export function BotRoutines({
                   size="icon-xs"
                   variant="ghost-muted"
                   aria-label={gt`Edit ${{ title: task.title }}`}
+                  disabled={disabled}
                   onClick={() => open({ taskId: task.id })}
                 >
                   <PencilIcon />
                 </Button>
                 <Switch
                   checked={task.enabled}
-                  disabled={!canEdit || busyId !== null}
+                  disabled={disabled}
                   aria-label={
                     task.enabled
                       ? gt`Pause ${{ title: task.title }}`

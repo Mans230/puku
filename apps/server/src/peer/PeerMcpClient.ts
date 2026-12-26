@@ -51,6 +51,7 @@ export class PeerMcpClient extends Context.Service<
       readonly questionCursor?: string | undefined;
       /** The thread here the call is made for, sent as `T3-Sender-Thread`. */
       readonly sender?: OrchestrationV2LinkedSender;
+      readonly senderIsBot?: boolean;
       readonly success: S;
     }) => Effect.Effect<S["Type"], OrchestratorMcpFailure>;
   }
@@ -253,6 +254,7 @@ const make = Effect.gen(function* () {
     function* (input) {
       const resolved = yield* links.resolve(input.environmentId);
       const limitHeader = {
+        ...(input.senderIsBot ? { [McpInvocationContext.BOT_SENDER_HEADER]: "1" } : {}),
         [McpInvocationContext.MODE_LIMIT_HEADER]: `${input.limits.runtimeMode}/${input.limits.interactionMode}`,
       };
       const senderHeader =

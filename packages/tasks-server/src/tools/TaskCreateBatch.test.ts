@@ -18,6 +18,7 @@ import {
   ThreadManagementService,
   ThreadWorkspaceService,
 } from "../../../../apps/server/src/extensionApi.ts";
+import ScheduledTasksMigration from "../../../../apps/server/src/persistence/Migrations/OrchestrationV2/ScheduledTasks.ts";
 import * as ServerSettings from "../../../../apps/server/src/serverSettings.ts";
 import {
   TaskAgentService,
@@ -133,7 +134,10 @@ function harness(
       }),
   };
   const database = Layer.effectDiscard(
-    runExperimentalFeatureMigrations([TASK_MIGRATION_CONTRIBUTION]),
+    Effect.andThen(
+      ScheduledTasksMigration,
+      runExperimentalFeatureMigrations([TASK_MIGRATION_CONTRIBUTION]),
+    ),
   ).pipe(Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })));
   const storage = Layer.mergeAll(TaskRepositoryLive, TaskPromptSettingsStoreLive).pipe(
     Layer.provideMerge(AllChatsInstructionsLive),

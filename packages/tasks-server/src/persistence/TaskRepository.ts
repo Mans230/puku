@@ -422,6 +422,7 @@ export interface TaskRepositoryShape {
       readonly reopenTaskStatus?: { readonly from: string; readonly to: string };
     },
   ) => Effect.Effect<Option.Option<TaskAgentRun>, TaskRepositoryError>;
+  readonly recordTaskSender: (taskId: TaskId) => Effect.Effect<void, TaskRepositoryError>;
   readonly getAgentRunById: (input: {
     readonly id: TaskAgentRunId;
   }) => Effect.Effect<Option.Option<TaskAgentRun>, TaskRepositoryError>;

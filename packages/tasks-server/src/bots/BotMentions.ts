@@ -112,7 +112,7 @@ export class BotMentions extends Context.Service<
      */
     readonly mention: (input: BotMentionInput) => Effect.Effect<BotMentionResult, TaskError>;
     /** Where the bot's mentioned turn came from, for its turn context; empty for other turns. */
-    readonly note: (input: TurnContextInput) => Effect.Effect<string>;
+    readonly note: (input: TurnContextInput) => Effect.Effect<TurnContext, TaskError>;
     /** Relays replies as bot runs end and says when one waits for the person. Runs forever. */
     readonly relay: Effect.Effect<void, TaskError>;
     /** Relays replies of runs that ended while the server was not running. */
@@ -573,13 +573,8 @@ const make = Effect.gen(function* () {
     Effect.mapError(asError),
   );
 
-  const note = Effect.fn("BotMentions.note")(
-    function* (input: TurnContextInput) {
-      const { runs } = yield* threads.getThreadRecords(input.threadId, ["runs"], {
-        runForMessageId: input.messageId,
-      });
-      const run = runs.find((candidate) => candidate.userMessageId === input.messageId);
-      const messageId = run === undefined ? input.messageId : yield* turnOrigin(threads, run);
+  const noteText = Effect.fn("BotMentions.noteText")(
+    function* (input: TurnContextInput, messageId: MessageId) {
       if (isWelcome(messageId)) {
         if (messageId === input.messageId) return "";
         // The setup message is left out of what another agent is handed, so a resumed setup
@@ -629,6 +624,16 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  const note = Effect.fn("BotMentions.note")(function* (input: TurnContextInput) {
+    const run =
+      input.run ??
+      (yield* threads.getThreadRecords(input.threadId, ["runs"], {
+        runForMessageId: input.messageId,
+      })).runs.find((candidate) => candidate.userMessageId === input.messageId);
+    const origin = run === undefined ? input.messageId : yield* turnOrigin(threads, run);
+    return { text: yield* noteText(input, origin), readOnly: isPeerRequest(origin) };
+  }, Effect.mapError(asError));
+
   const dispatches = makeBotDispatches(
     (fields) => digest(botMemoryData(fields)),
     sql,
@@ -661,11 +666,15 @@ const make = Effect.gen(function* () {
 export const layer = Layer.effect(BotMentions, make);
 
 /** Adds the mention's origin to whatever part of the bot's context this turn sends. */
-export const withMentionNote = (context: TurnContext, note: string): TurnContext =>
-  note === ""
+export const withMentionNote = (
+  context: TurnContext,
+  { text: note, readOnly }: TurnContext,
+): TurnContext =>
+  note === "" && !readOnly
     ? context
     : {
         ...context,
+        ...(readOnly && { readOnly }),
         text: `${context.text}${note}`,
         ...(context.update === undefined ? {} : { update: `${context.update}${note}` }),
         ...(context.recovery && { recovery: () => context.recovery!(note) }),

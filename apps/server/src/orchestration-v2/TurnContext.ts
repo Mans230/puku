@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 export interface TurnContextInput {
+  readonly run?: OrchestrationV2Run;
   readonly threadId: ThreadId;
   readonly projectId: ProjectId;
   readonly messageId: MessageId;
@@ -25,6 +26,7 @@ export interface TurnContextInput {
   readonly deliveredMarker?: string;
 }
 export interface TurnContext {
+  readonly readOnly?: boolean;
   readonly text: string;
   /** Recorded with the prompt and offered back as `deliveredMarker` while it stays in context. */
   readonly marker?: string;
@@ -46,16 +48,21 @@ export interface TurnContextNotice {
   readonly detail?: string;
 }
 type Resolver = (input: TurnContextInput) => Effect.Effect<TurnContext, Error>;
-let resolver: Resolver | undefined;
+let resolver: { resolve: Resolver; requiresOwnTurn?: (id: MessageId) => boolean } | undefined;
 
-export const registerTurnContextResolver = (value: Resolver) =>
+export const requiresOwnTurn = (id: MessageId) => resolver?.requiresOwnTurn?.(id) === true;
+
+export const registerTurnContextResolver = (
+  value: Resolver,
+  requiresOwnTurn?: (id: MessageId) => boolean,
+) =>
   Effect.acquireRelease(
     Effect.sync(() => {
-      resolver = value;
+      resolver = { resolve: value, ...(requiresOwnTurn && { requiresOwnTurn }) };
     }),
     () =>
       Effect.sync(() => {
-        if (resolver === value) resolver = undefined;
+        if (resolver?.resolve === value) resolver = undefined;
       }),
   );
 
@@ -87,7 +94,7 @@ export const turnContextFor = (
 ): Effect.Effect<TurnContext, TurnContextError> =>
   resolver === undefined
     ? Effect.succeed({ text: "" })
-    : resolver(input).pipe(
+    : resolver.resolve(input).pipe(
         Effect.mapError(
           (cause) =>
             new TurnContextError({

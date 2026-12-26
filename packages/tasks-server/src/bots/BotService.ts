@@ -5,6 +5,7 @@ import {
   MessageId,
   type OrchestrationV2AppThreadJson,
   ProjectId,
+  type ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts";
 import {
@@ -46,6 +47,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import {
   BackgroundNotices,
+  makePauseThreadSchedules,
   ManagedProjectFolders,
   ProjectStoreV2,
   ThreadManagementService,
@@ -330,6 +332,25 @@ export class BotService extends Context.Service<
       agentId: TaskAgentId,
     ) => Effect.Effect<{ readonly name: string; readonly memories: number } | null, TaskError>;
     readonly get: (agentId: TaskAgentId) => Effect.Effect<Bot, TaskError>;
+    readonly isBotSender: (id: ThreadId) => Effect.Effect<boolean, TaskError>;
+    readonly senderChat: (id: ThreadId) => Effect.Effect<string | null | undefined, TaskError>;
+    readonly recordSchedule: (
+      sender: ThreadId | null,
+      task: ScheduledTaskId,
+    ) => Effect.Effect<void, TaskError>;
+    readonly recordScheduledSpawn: (
+      task: ScheduledTaskId,
+      child: ThreadId,
+      sender?: ThreadId | null,
+    ) => Effect.Effect<void, TaskError>;
+    readonly recordSpawn: (
+      sender: ThreadId | null,
+      child: ThreadId,
+    ) => Effect.Effect<void, TaskError>;
+    readonly threadSendRefusal: (
+      sender: ThreadId | null,
+      target: ThreadId,
+    ) => Effect.Effect<string | null, TaskError>;
     readonly forThread: (threadId: ThreadId) => Effect.Effect<Bot | null, TaskError>;
     /**
      * Why the thread may not move to the project, or null. A bot's chat follows its bot's
@@ -360,6 +381,7 @@ export interface MemoryPage {
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const pauseSchedules = yield* makePauseThreadSchedules;
   const repository = yield* TaskRepository;
   const threads = yield* ThreadManagementService;
   const projects = yield* ProjectStoreV2;
@@ -446,8 +468,11 @@ const make = Effect.gen(function* () {
   });
   // With no bots this is one read of an empty table, so threads of people who never made a
   // bot pay nothing more per turn.
-  const rowForThread = Effect.fn("BotService.rowForThread")(function* (threadId: ThreadId) {
-    const stored = yield* rows;
+  const rowForThread = Effect.fn("BotService.rowForThread")(function* (
+    threadId: ThreadId,
+    known?: ReadonlyArray<BotRow>,
+  ) {
+    const stored = known ?? (yield* rows);
     if (stored.length === 0) return null;
     const direct = stored.find((row) => row.threadId === threadId);
     if (direct) return direct;
@@ -455,6 +480,39 @@ const make = Effect.gen(function* () {
     if (Option.isNone(run)) return null;
     return stored.find((item) => item.agentId === run.value.agentId) ?? null;
   });
+  // Only sends inherit a bot's identity. Descendants get no access to its memory.
+  const senderChat = Effect.fn("BotService.senderChat")(function* (
+    id: ThreadId | null,
+    known?: ReadonlyArray<BotRow>,
+  ) {
+    const stored = known ?? (yield* rows);
+    const seen = new Set<ThreadId>();
+    let current = id;
+    while (current !== null) {
+      if (seen.has(current) || seen.size >= 64) return null;
+      seen.add(current);
+      const bot = yield* rowForThread(current, stored);
+      const [spawn] = yield* sql<{ bot_thread_id: string | null }>`
+        SELECT bot_thread_id FROM bot_senders WHERE thread_id = ${current}`;
+      // When one bot assigns work to another, neither chat is a safe exception.
+      if (bot && spawn && spawn.bot_thread_id !== bot.threadId) return null;
+      if (bot) return bot.threadId;
+      if (spawn) return spawn.bot_thread_id;
+      const shell = yield* threads.getThreadShell(current);
+      if (!shell) return undefined;
+      if (shell.lineage.parentThreadId !== null) {
+        current = shell.lineage.parentThreadId;
+        continue;
+      }
+      if (shell.createdBy !== "agent" || shell.creationSource !== "mcp") return undefined;
+      // Older independent launches only recorded the sender on their initial message.
+      const messageId = MessageId.make(current.replace(/^thread:mcp:/, "message:mcp:"));
+      const first = (yield* threads.getMessagesById(current, [messageId])).get(messageId);
+      if (first?.senderThreadId === undefined) return undefined;
+      current = first.senderThreadId;
+    }
+    return null;
+  }, Effect.mapError(asError));
   const forThread = (threadId: ThreadId) =>
     rowForThread(threadId).pipe(
       Effect.flatMap((row) => (row === null ? Effect.succeed(null) : decode(row))),
@@ -1460,8 +1518,18 @@ const make = Effect.gen(function* () {
         const bot = yield* get(agentId);
         const at = yield* now;
         const archivedAt = nextAgentArchivedAt(bot.agent.archivedAt, archived, at);
+        const { agent, notify } = yield* repository.withChangeTransaction(
+          Effect.gen(function* () {
+            const notify = archived ? yield* pauseSchedules(bot.threadId, at) : Effect.void;
+            const agent =
+              archivedAt === bot.agent.archivedAt
+                ? bot.agent
+                : yield* repository.upsertAgent({ ...bot.agent, archivedAt, updatedAt: at });
+            return { agent, notify };
+          }),
+        );
+        yield* notify;
         if (archivedAt === bot.agent.archivedAt) return bot;
-        const agent = yield* repository.upsertAgent({ ...bot.agent, archivedAt, updatedAt: at });
         yield* taskAgents.scheduleAgentChanged({ agent, reason: "upserted" });
         return { ...bot, agent };
       },
@@ -1499,6 +1567,53 @@ const make = Effect.gen(function* () {
     followChatRenames: followChatRenames.pipe(Effect.mapError(asError)),
     get: Effect.fn("BotService.getBot")(function* (agentId) {
       return yield* get(agentId);
+    }, Effect.mapError(asError)),
+    senderChat,
+    isBotSender: Effect.fn("BotService.isBotSender")((id) =>
+      senderChat(id).pipe(Effect.map((chat) => chat !== undefined)),
+    ),
+    recordSchedule: Effect.fn("BotService.recordSchedule")(function* (sender, task) {
+      const owner = yield* senderChat(sender);
+      if (owner !== undefined)
+        yield* sql`INSERT INTO bot_schedule_senders (task_id, bot_thread_id) VALUES (${task}, ${owner})
+          ON CONFLICT(task_id) DO UPDATE SET bot_thread_id = CASE
+            WHEN bot_thread_id = excluded.bot_thread_id THEN bot_thread_id ELSE NULL END`;
+    }, Effect.mapError(asError)),
+    recordScheduledSpawn: Effect.fn("BotService.recordScheduledSpawn")(function* (
+      task,
+      child,
+      sender,
+    ) {
+      const [saved] = yield* sql<{ bot_thread_id: string | null }>`
+        SELECT bot_thread_id FROM bot_schedule_senders WHERE task_id = ${task}`;
+      const caller = sender === undefined ? undefined : yield* senderChat(sender);
+      const owner =
+        saved === undefined
+          ? caller
+          : caller === undefined || caller === saved.bot_thread_id
+            ? saved.bot_thread_id
+            : null;
+      if (owner !== undefined)
+        yield* sql`INSERT OR IGNORE INTO bot_senders (thread_id, bot_thread_id) VALUES (${child}, ${owner})`;
+    }, Effect.mapError(asError)),
+    recordSpawn: Effect.fn("BotService.recordSpawn")(
+      function* (sender, child) {
+        const owner = yield* senderChat(sender);
+        if (owner !== undefined)
+          yield* sql`INSERT OR IGNORE INTO bot_senders (thread_id, bot_thread_id)
+          VALUES (${child}, ${owner})`;
+      },
+      Effect.asVoid,
+      Effect.mapError(asError),
+    ),
+    threadSendRefusal: Effect.fn("BotService.threadSendRefusal")(function* (sender, target) {
+      const stored = yield* rows;
+      const recipient = stored.find((row) => row.threadId === target);
+      if (!recipient) return null;
+      const caller = yield* senderChat(sender, stored);
+      return caller !== undefined && caller !== recipient.threadId
+        ? "Use bot_message to send a message to another bot's chat."
+        : null;
     }, Effect.mapError(asError)),
     forThread: Effect.fn("BotService.forThread")(function* (threadId) {
       return yield* forThread(threadId);
@@ -1599,8 +1714,10 @@ const make = Effect.gen(function* () {
     ),
     remove: Effect.fn("BotService.remove")(
       function* (agentId) {
-        const bot = yield* get(agentId);
-        yield* repository.withChangeTransaction(
+        const row = (yield* rows).find((item) => item.agentId === agentId);
+        if (!row) return;
+        const bot = yield* decode(row);
+        const notify = yield* repository.withChangeTransaction(
           Effect.gen(function* () {
             // BotMentions tells the chats still waiting for an answer why none comes, then
             // deletes their rows; a restart in between finds them again.
@@ -1608,8 +1725,10 @@ const make = Effect.gen(function* () {
             yield* sql`DELETE FROM bot_memories WHERE agent_id = ${agentId}`;
             yield* sql`DELETE FROM bots WHERE agent_id = ${agentId}`;
             yield* repository.deleteAgent({ id: agentId });
+            return yield* pauseSchedules(bot.threadId, yield* now);
           }),
         );
+        yield* notify;
         chatTitles.delete(bot.threadId);
         botNames.delete(bot.threadId);
         generating.delete(bot.threadId);

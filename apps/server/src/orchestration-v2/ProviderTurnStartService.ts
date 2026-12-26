@@ -1487,6 +1487,7 @@ export const layer: Layer.Layer<
       });
       const turnContextResult = yield* Effect.result(
         turnContextFor({
+          run,
           threadId: projection.thread.id,
           projectId: projection.thread.projectId,
           messageId: message.id,
@@ -1608,7 +1609,9 @@ export const layer: Layer.Layer<
         });
         return;
       }
-      const resolvedRuntimePolicy = resolvedPolicy.success;
+      const resolvedRuntimePolicy = turnContext.readOnly
+        ? RuntimePolicy.readOnlyTurnPolicy(resolvedPolicy.success, providerThread.driver)
+        : resolvedPolicy.success;
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(
         (candidate) => candidate.id === providerSessionId,
@@ -1698,6 +1701,7 @@ export const layer: Layer.Layer<
         !(yield* providerSessions.isLive(providerSessionId));
       const sessionResult = yield* Effect.result(
         providerSessions.open({
+          readOnlyTurn: turnContext.readOnly === true,
           threadId: projection.thread.id,
           providerSessionId,
           modelSelection: run.modelSelection,
@@ -1736,6 +1740,19 @@ export const layer: Layer.Layer<
       }
       const session = sessionResult.success;
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
+      if (
+        turnContext.readOnly &&
+        !RuntimePolicy.canRestrictTurn(session.driver, session.providerSession.capabilities)
+      ) {
+        const message =
+          "This provider can't safely answer another bot. Choose a different provider.";
+        yield* settleStartFailure({
+          signal: "read-only-turn-unsupported",
+          error: new Error(message),
+          message,
+        });
+        return;
+      }
       // A compaction carries no inline history, so with a full summary still pending the native
       // session holds none of the conversation: compacting it would summarize nothing.
       if (
@@ -3420,6 +3437,7 @@ export const layer: Layer.Layer<
                         // A long turn can change memories before Claude compacts. Read the
                         // current snapshot without replaying the user's "remember:" request.
                         recoverAfterCompaction: turnContextFor({
+                          run,
                           threadId: projection.thread.id,
                           projectId: projection.thread.projectId,
                           messageId: message.id,
