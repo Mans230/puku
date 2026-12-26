@@ -213,6 +213,12 @@ const toStepFailed = (cause: Cause.Cause<Report.StepFailed>): Report.StepFailed 
   return new Report.StepFailed({ message: String(squashed), detail: String(squashed) });
 };
 
+// Another host of the relay (the Node host) runs these stories on its own assembly.
+let makeContext = Boundaries.makeRelayTestContext;
+export const useContextFactory = (factory: typeof makeContext) => {
+  makeContext = factory;
+};
+
 const runStory = Effect.fn("RelayStory.run")(function* (
   options: StoryOptions,
   input: ReadonlyArray<Steps>,
@@ -223,7 +229,7 @@ const runStory = Effect.fn("RelayStory.run")(function* (
       : (options.startTime ?? DEFAULT_START_TIME);
   yield* TestClock.setTime(startTime);
 
-  const ctx = yield* Boundaries.makeRelayTestContext(options);
+  const ctx = yield* makeContext(options);
   const steps: ReadonlyArray<StoryStep> = input.flat();
   const exchanges: Array<Report.RecordedExchange> = [];
   const users = new Map<string, Boundaries.FakeIdentityUser>();

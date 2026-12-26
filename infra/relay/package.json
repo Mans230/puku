@@ -10,6 +10,7 @@
     "tunnels:census": "node scripts/tunnel-census.ts",
     "web-push:vapid-keys": "node scripts/generate-vapid-keys.ts",
     "destroy": "alchemy destroy",
+    "node:relay": "node src/nodeHost/bin.ts",
     "test": "vp test run --config ../../vite.config.ts --dir .",
     "test:live": "vp test run --config ../../vite.config.ts stories/LiveStage.e2e.test.ts"
   },
@@ -21,8 +22,10 @@
     "@clerk/backend": "catalog:",
     "@distilled.cloud/axiom": "catalog:",
     "@distilled.cloud/cloudflare": "catalog:",
+    "@effect/platform-node": "catalog:",
     "@effect/sql-pg": "catalog:",
     "@effect/sql-sqlite-do": "catalog:",
+    "@electric-sql/pglite": "0.3.15",
     "@noble/curves": "catalog:",
     "@noble/hashes": "catalog:",
     "@t3tools/client-runtime": "workspace:*",
@@ -35,9 +38,7 @@
   "devDependencies": {
     "@alchemy.run/test": "catalog:",
     "@cloudflare/workers-types": "catalog:",
-    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@electric-sql/pglite": "0.3.15",
     "@types/node": "catalog:",
     "drizzle-kit": "1.0.0-rc.5",
     "pg": "catalog:",
