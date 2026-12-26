@@ -135,6 +135,16 @@ export function resolveUserMessageFileCards(message: {
   return remaining.trim() === "" ? files : null;
 }
 
+/** The setup prompt that makes a new bot speak first. No client shows it. */
+export const isBotWelcomePrompt = (message: {
+  readonly id?: string;
+  readonly role: string;
+  readonly createdBy?: OrchestrationV2Actor;
+}) =>
+  message.role === "user" &&
+  message.createdBy === "agent" &&
+  message.id?.startsWith("bot-welcome:") === true;
+
 export function resolveUserMessagePresentation(message: {
   readonly id?: string;
   readonly role: string;

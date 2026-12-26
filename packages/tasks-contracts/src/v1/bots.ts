@@ -139,8 +139,33 @@ export const defaultBotAppearance = (id: string): BotAppearance => ({
 export const BotMemoryMode = Schema.Literals(["upcomputer", "agent"]);
 export type BotMemoryMode = typeof BotMemoryMode.Type;
 
+const shortText = (max: number) => TrimmedNonEmptyString.check(Schema.isMaxLength(max));
+
+/** A first task the person can start with one tap; `prompt` is sent as their own message. */
+export const BotStarter = Schema.Struct({ title: shortText(80), prompt: shortText(1000) });
+export type BotStarter = typeof BotStarter.Type;
+
+/** What the bot says it does, written by the bot itself in its welcome turn. */
+export const BotIntro = Schema.Struct({
+  headline: shortText(200),
+  capabilities: Schema.Array(shortText(200)).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
+  starters: Schema.Array(BotStarter).check(Schema.isMinLength(1), Schema.isMaxLength(4)),
+});
+export type BotIntro = typeof BotIntro.Type;
+
+/**
+ * Whether Up.computer reviews the chat in the background and saves durable facts the bot missed.
+ * It spends the bot's provider usage, so bots from before the setting stay "off".
+ */
+export const BotMemoryReview = Schema.Literals(["on", "off"]);
+export type BotMemoryReview = typeof BotMemoryReview.Type;
+
 export const Bot = Schema.Struct({
   agent: TaskAgent,
+  /** Null until the bot introduced itself. Absent from older servers. */
+  intro: Schema.optional(Schema.NullOr(BotIntro)),
+  /** Absent from older servers, which never review. */
+  memoryReview: Schema.optional(BotMemoryReview),
   /** Absent from older servers, which always keep the memory. */
   memoryMode: Schema.optional(BotMemoryMode),
   /** Missing or null draws `defaultBotAppearance` for older bots and servers. */
@@ -185,6 +210,20 @@ export const BotWriteInput = Schema.Struct({
   appearance: Schema.optional(Schema.NullOr(BotAppearance)),
   /** Omitted keeps the saved mode; a new bot starts with "upcomputer". */
   memoryMode: Schema.optional(BotMemoryMode),
+  /** Omitted keeps the saved setting; a new bot starts with "on". */
+  memoryReview: Schema.optional(BotMemoryReview),
+  /**
+   * How a new bot introduces itself in its chat. Ignored for a saved bot and for a chat turned
+   * into one. Omitted still welcomes, in the language of the instructions.
+   */
+  welcome: Schema.optional(
+    Schema.Struct({
+      /** The app language's English name, such as "German". */
+      language: Schema.optional(shortText(60)),
+      /** The person gave no name: `name` is a placeholder the bot replaces with its own choice. */
+      chooseName: Schema.optional(Schema.Boolean),
+    }),
+  ),
 });
 export type BotWriteInput = typeof BotWriteInput.Type;
 
@@ -344,6 +383,30 @@ export type BotCoordinateInput = typeof BotCoordinateInput.Type;
 export const BotMessageResult = Schema.Struct({ threadId: ThreadId, messageId: MessageId });
 export type BotMessageResult = typeof BotMessageResult.Type;
 
+/** One entry of a group's shared conversation, oldest first. */
+export const BotGroupMessage = Schema.Struct({
+  /** The dispatch's message id; its reply has the same `messageId` and kind "reply". */
+  messageId: MessageId,
+  kind: Schema.Literals(["brief", "message", "reply"]),
+  /** Null when the person wrote it. */
+  senderId: Schema.NullOr(TaskAgentId),
+  recipientId: Schema.NullOr(TaskAgentId),
+  text: Schema.String,
+  /** Of the recipient's turn: a "brief" or "message" stays "working" until its reply is in. */
+  status: Schema.Literals(["queued", "working", "needs-input", "done", "failed"]),
+  /** The chat that holds the message, to open it. */
+  threadId: ThreadId,
+  createdAt: IsoDateTime,
+});
+export type BotGroupMessage = typeof BotGroupMessage.Type;
+
+export const BotIntroduceInput = Schema.Struct({
+  agentId: TaskAgentId,
+  requestId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  language: Schema.optional(shortText(60)),
+});
+export type BotIntroduceInput = typeof BotIntroduceInput.Type;
+
 export const BOTS_RPC_NAMESPACE = "upcomputer.bots.v1";
 export const BOTS_RPC_METHODS = {
   list: `${BOTS_RPC_NAMESPACE}.list`,
@@ -364,10 +427,20 @@ export const BOTS_RPC_METHODS = {
   sendMessage: `${BOTS_RPC_NAMESPACE}.sendMessage`,
   coordinate: `${BOTS_RPC_NAMESPACE}.coordinate`,
   setArchived: `${BOTS_RPC_NAMESPACE}.setArchived`,
+  introduce: `${BOTS_RPC_NAMESPACE}.introduce`,
+  groupFeed: `${BOTS_RPC_NAMESPACE}.groupFeed`,
 } as const;
 const agentInput = Schema.Struct({ agentId: TaskAgentId });
 const entryInput = Schema.Struct({ ...agentInput.fields, id: TrimmedNonEmptyString });
 export const BotsRpcGroup = RpcGroup.make(
+  /** Asks a saved bot to introduce itself again, as after its instructions changed. */
+  Rpc.make(BOTS_RPC_METHODS.introduce, { payload: BotIntroduceInput, error: TaskError }),
+  /** The group's latest messages between the person, its president and its members. */
+  Rpc.make(BOTS_RPC_METHODS.groupFeed, {
+    payload: Schema.Struct({ id: groupId }),
+    success: Schema.Array(BotGroupMessage),
+    error: TaskError,
+  }),
   Rpc.make(BOTS_RPC_METHODS.groups, {
     payload: Schema.Struct({}),
     success: Schema.Array(BotGroup),

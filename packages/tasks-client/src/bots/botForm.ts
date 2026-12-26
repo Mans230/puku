@@ -3,6 +3,7 @@ import {
   BotAppearance,
   type Bot,
   type BotMemoryMode,
+  type BotMemoryReview,
   type BotWriteInput,
   type TaskAgentId,
 } from "@t3tools/tasks-contracts/v1";
@@ -23,6 +24,15 @@ export interface BotForm {
   readonly selection: ModelSelection | undefined;
   readonly runtimeMode: RuntimeMode;
   readonly memoryMode: BotMemoryMode;
+  readonly memoryReview?: BotMemoryReview | undefined;
+  /** For a new bot only: how it introduces itself. */
+  readonly welcome?: BotWriteInput["welcome"];
+}
+
+/** Shown until a bot the person did not name picks its own name: the description's first words. */
+export function placeholderBotName(description: string): string {
+  const line = description.trim().split(/\s+/u).slice(0, 5).join(" ");
+  return [...line].slice(0, 40).join("").trim();
 }
 
 /** The save request for a form, or null while a required field is empty. */
@@ -46,6 +56,8 @@ export function botWriteInput(
     name: form.name,
     appearance: form.appearance,
     memoryMode: form.memoryMode,
+    ...(form.memoryReview ? { memoryReview: form.memoryReview } : {}),
+    ...(form.welcome && !saved && !form.threadId ? { welcome: form.welcome } : {}),
     config: {
       ...saved?.config,
       // Task agents require a role; bots describe themselves through instructions.

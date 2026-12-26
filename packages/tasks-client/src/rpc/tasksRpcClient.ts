@@ -65,6 +65,8 @@ export interface TasksWebRpcClient {
     readonly removeGroup: RpcUnaryMethod<typeof BOTS_RPC_METHODS.removeGroup>;
     readonly sendMessage: RpcUnaryMethod<typeof BOTS_RPC_METHODS.sendMessage>;
     readonly coordinate: RpcUnaryMethod<typeof BOTS_RPC_METHODS.coordinate>;
+    readonly introduce: RpcUnaryMethod<typeof BOTS_RPC_METHODS.introduce>;
+    readonly groupFeed: RpcUnaryMethod<typeof BOTS_RPC_METHODS.groupFeed>;
   };
 
   readonly tasks: {
@@ -286,6 +288,10 @@ export function createTasksWebRpcClient(
         request("bots.sendMessage", "canMutateAgents", BOTS_RPC_METHODS.sendMessage, input),
       coordinate: (input) =>
         request("bots.coordinate", "canMutateAgents", BOTS_RPC_METHODS.coordinate, input),
+      introduce: (input) =>
+        request("bots.introduce", "canMutateAgents", BOTS_RPC_METHODS.introduce, input),
+      groupFeed: (input) =>
+        request("bots.groupFeed", "canReadAgents", BOTS_RPC_METHODS.groupFeed, input),
     },
     tasks: {
       create: (input) => request("tasks.create", "canMutateTasks", TASKS_RPC_METHODS.create, input),
