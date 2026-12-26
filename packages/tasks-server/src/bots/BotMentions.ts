@@ -315,10 +315,25 @@ const make = Effect.gen(function* () {
       messageRoles: ["assistant"],
       messageRunIds: [run.id],
       turnItemRunId: run.id,
-      turnItemTypes: ["error"],
+      turnItemTypes: ["error", "assistant_message"],
     });
+    // Progress notes and helper messages are not the turn's answer.
+    const notAnswers = new Set(
+      records.turnItems.flatMap((item) =>
+        item.type === "assistant_message" &&
+        (item.parentItemId !== null ||
+          item.delivery === "async" ||
+          item.phase === "commentary" ||
+          item.phase === "partial_answer")
+          ? [item.messageId]
+          : [],
+      ),
+    );
     const reply = records.messages
-      .filter((message) => message.runId === run.id && message.text.trim().length > 0)
+      .filter(
+        (message) =>
+          message.runId === run.id && message.text.trim().length > 0 && !notAnswers.has(message.id),
+      )
       .toSorted(
         (a, b) =>
           DateTime.toEpochMillis(b.createdAt) - DateTime.toEpochMillis(a.createdAt) ||

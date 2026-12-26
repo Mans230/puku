@@ -51,9 +51,8 @@ export function createAutosave<T>(initial: T | null, initialWrite: (value: T) =>
       clearTimeout(timer);
       timer = setTimeout(() => void run(), delayMs);
     },
-    /** Saves a scheduled change now, such as when the form closes. */
+    /** Saves an unsaved change now, such as when the form closes, also after a failed save. */
     flush() {
-      if (timer === undefined) return Promise.resolve();
       clearTimeout(timer);
       return run();
     },

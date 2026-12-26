@@ -1636,7 +1636,8 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
       assert.isTrue(options.strictMcpConfig);
       assert.isUndefined(options.extraArgs?.["mcp-config"]);
       assert.deepEqual(options.tools, ["Read", "Glob", "Grep"]);
-      assert.includeMembers(options.allowedTools ?? [], ["Read", "Glob", "Grep"]);
+      // Pre-approved reads would reach files outside the bot's folders.
+      assert.notIncludeMembers(options.allowedTools ?? [], ["Read"]);
       for (const toolName of [
         "Bash",
         "Edit",

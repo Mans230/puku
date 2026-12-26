@@ -135,7 +135,9 @@ export function readOnlyTurnPolicy(
     sandboxPolicy: {
       ...(isReadOnlySandbox(policy.sandboxPolicy)
         ? policy.sandboxPolicy
-        : { type: "readOnly", access: { type: "fullAccess" } }),
+        : // Without full read access, Claude and OpenCode read only the bot's own folders, so
+          // another bot cannot ask for this computer's private files. Codex has no such limit.
+          { type: "readOnly" }),
       networkAccess: false,
       ...(driver === "opencode" ? { t3ReadOnlyTools: readOnlyToolNames() } : {}),
     },

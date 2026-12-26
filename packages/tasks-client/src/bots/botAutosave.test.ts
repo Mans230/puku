@@ -130,6 +130,21 @@ describe("bot settings autosave", () => {
     expect(saves).toEqual([{ ...start, name: "Closing" }]);
   });
 
+  it("tries a failed save again when the form closes", async () => {
+    vi.useFakeTimers();
+    let offline = true;
+    const { autosave, saves, change } = setup(() =>
+      offline ? Promise.reject(new Error("offline")) : Promise.resolve(),
+    );
+    const edited = { ...start, name: "Edited" };
+    change(edited, 0);
+    await vi.runAllTimersAsync();
+    offline = false;
+    await autosave.flush();
+    await autosave.flush();
+    expect(saves).toEqual([edited, edited]);
+  });
+
   it("saving waits for the save already sent, sends newer edits and tells whether they went through", async () => {
     let refuse = false;
     let finish = () => {};

@@ -118,6 +118,8 @@ const harness = Effect.gen(function* () {
     waitResults: new Map<RunId, ReturnType<typeof run>>(),
     reply: "Here is the answer." as string | undefined,
     replyRunId: runId as RunId,
+    /** Set when the bot's last message is a progress note. */
+    replyPhase: undefined as "commentary" | undefined,
     error: undefined as string | undefined,
     errorClass: "provider_error",
     providers: [] as Array<ServerProvider>,
@@ -193,6 +195,7 @@ const harness = Effect.gen(function* () {
                 ? []
                 : [
                     {
+                      id: MessageId.make("reply"),
                       runId: chat.replyRunId,
                       role: "assistant",
                       text: chat.reply,
@@ -200,8 +203,19 @@ const harness = Effect.gen(function* () {
                       updatedAt: at,
                     },
                   ],
-            turnItems:
-              chat.error === undefined
+            turnItems: [
+              ...(chat.replyPhase === undefined
+                ? []
+                : [
+                    {
+                      runId: chat.replyRunId,
+                      type: "assistant_message",
+                      parentItemId: null,
+                      messageId: MessageId.make("reply"),
+                      phase: chat.replyPhase,
+                    },
+                  ]),
+              ...(chat.error === undefined
                 ? []
                 : [
                     {
@@ -211,7 +225,8 @@ const harness = Effect.gen(function* () {
                       status: "failed",
                       failure: { class: chat.errorClass, message: chat.error },
                     },
-                  ],
+                  ]),
+            ],
           } as never),
     getTimelinePage: (threadId: ThreadId, options: unknown) =>
       Effect.sync(() => {
@@ -850,6 +865,25 @@ it.effect("tells the origin why the bot didn't reply when its run fails", () =>
       assert.strictEqual(reply.notification?.outcome, "failed");
       assert.strictEqual(reply.notification?.summary, "Bea didn't reply");
       assert.strictEqual(reply.notification?.detail, "The model is overloaded.");
+      yield* Fiber.interrupt(relay);
+    }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+  }),
+);
+
+it.effect("does not send a progress note back as the bot's answer", () =>
+  Effect.gen(function* () {
+    const { chat, domainEvents, dependencies, service, notifications } = yield* harness;
+    chat.reply = "Let me check the calendar.";
+    chat.replyPhase = "commentary";
+    yield* Effect.gen(function* () {
+      const mentions = yield* BotMentions;
+      const relay = yield* Effect.forkChild(mentions.relay);
+      yield* mentions.mention({ agentId: botId, threadId: botAThread, messageId, text: "Hi" });
+      yield* notifications;
+      yield* Queue.offer(domainEvents, runEvent("run.updated", run("completed")));
+      const reply = yield* notifications;
+      assert.strictEqual(reply.notification?.summary, "Bea didn't reply");
+      assert.notInclude(reply.notification?.detail ?? "", "calendar");
       yield* Fiber.interrupt(relay);
     }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
   }),

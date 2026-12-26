@@ -1015,6 +1015,13 @@ const make = Effect.gen(function* () {
       : (input.threadId ?? ThreadId.make(`bot-chat:${input.id}`));
     if (existing && input.threadId !== undefined && input.threadId !== threadId)
       return yield* fail("A bot has one permanent chat.");
+    // A chat is created once per id, so a removed bot's id would come back without a chat.
+    if (
+      !existing &&
+      input.threadId === undefined &&
+      (yield* threads.hasReceipt(CommandId.make(`bot:create:${input.id}`)))
+    )
+      return yield* fail("A removed bot used this id. Create the bot with a new id.");
     if (!existing && input.threadId !== undefined) {
       const { thread, runs, runtimeRequests } = yield* threads.getThreadRecords(threadId, [
         "runs",

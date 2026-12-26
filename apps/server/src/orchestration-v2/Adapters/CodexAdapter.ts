@@ -9210,9 +9210,9 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             const pending = threadClosings.get(nativeThreadId);
             const closing = pending ?? Deferred.makeUnsafe<void>();
             threadClosings.set(nativeThreadId, closing);
-            const { status } = yield* client.request("thread/unsubscribe", {
-              threadId: nativeThreadId,
-            });
+            const { status } = yield* client
+              .request("thread/unsubscribe", { threadId: nativeThreadId })
+              .pipe(withAppServerDeadline("thread/unsubscribe"));
             if (status === "notLoaded" || (status === "notSubscribed" && pending === undefined)) {
               if (threadClosings.get(nativeThreadId) === closing) {
                 threadClosings.delete(nativeThreadId);
@@ -10149,6 +10149,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               );
               // Clear on interruption; a late turn/started must not be adopted after an interrupted start.
               yield* client.request("thread/compact/start", { threadId }).pipe(
+                withAppServerDeadline("thread/compact/start"),
                 Effect.onError(() =>
                   Ref.update(pendingRootTurns, (current) => {
                     const next = new Map(current);
@@ -10181,6 +10182,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   items: historyResponseItems(input.messages, input.context),
                 })
                 .pipe(
+                  withAppServerDeadline("thread/inject_items"),
                   Effect.as(true),
                   // Retry only unknown-method errors, which precede history mutation. Transport or payload errors leave delivery ambiguous.
                   Effect.catchTags({

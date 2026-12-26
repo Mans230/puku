@@ -74,7 +74,7 @@ export function useBotGroupFeed(
           (error: unknown) => {
             if (stopped) return;
             const unsupported = isUnknownMethodError(error);
-            if (unsupported) polling = false;
+            polling = !unsupported;
             setFeed((current) => ({ ...current, error, unsupported }));
           },
         )

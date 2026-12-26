@@ -24,6 +24,7 @@ import { RefreshControl } from "../../components/ui/RefreshControl";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useAppActive } from "../../lib/appState";
+import { useHardwareBack } from "../../lib/backHandler";
 import { uuidv4 } from "../../lib/uuid";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useProjects, useThreadShells } from "../../state/entities";
@@ -223,6 +224,7 @@ function GroupChat(props: BotGroupChatParams) {
       });
     }
   }
+  useHardwareBack(busy, () => true);
   const refresh = () => {
     if (!access?.canReadAgents) return;
     setError(null);
@@ -233,7 +235,7 @@ function GroupChat(props: BotGroupChatParams) {
   const unavailable = !connected
     ? gt`Computer offline`
     : access?.availability === "unavailable"
-      ? gt`This computer doesn't let this device change bots.`
+      ? gt`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`
       : deleted
         ? gt`This group was deleted. Your edits are still here.`
         : null;

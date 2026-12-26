@@ -55,6 +55,7 @@ import { BotService, layer as BotServiceLayer, type MemoryPage } from "./BotServ
 const timestamp = "2026-10-23T10:00:00.000Z";
 interface Dispatched {
   readonly type: string;
+  readonly commandId?: string;
   readonly modelSelection?: unknown;
   readonly title?: string | undefined;
   readonly regenerateTitle?: boolean | undefined;
@@ -113,7 +114,8 @@ const harness = Effect.gen(function* () {
   const moveRefusal: { reason: string | null } = { reason: null };
   const threads = Layer.mock(ThreadManagementService)({
     streamDomainEvents: Stream.fromQueue(domainEvents),
-    hasReceipt: (id) => Effect.succeed(welcomes.some((send) => send.commandId === id)),
+    hasReceipt: (id) =>
+      Effect.succeed([...welcomes, ...dispatched].some((send) => send.commandId === id)),
     sendToThread: (input) =>
       failing.has("welcome")
         ? Effect.fail(new Error("Send unavailable") as never)
@@ -1844,6 +1846,20 @@ it.effect("removing a bot keeps its unanswered messages, so their chats hear why
       assert.deepStrictEqual(yield* sql`SELECT message_id AS id FROM bot_mentions`, [
         { id: "open" },
       ]);
+    }),
+  ),
+);
+
+it.effect("a removed bot's id cannot create another bot, which would have no chat", () =>
+  runRecorded(() =>
+    Effect.gen(function* () {
+      const bots = yield* BotService;
+      void (yield* seedRoutines);
+      const created = yield* bots.save(newBot());
+      yield* bots.remove(created.agent.id);
+      const again = yield* Effect.flip(bots.save(newBot()));
+      assert.include(again.message, "Create the bot with a new id");
+      assert.lengthOf(yield* bots.list, 0);
     }),
   ),
 );

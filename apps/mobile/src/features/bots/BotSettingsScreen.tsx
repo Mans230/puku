@@ -36,6 +36,7 @@ import { FitSheet } from "../../components/ui/FitSheet";
 import { ListSection } from "../../components/ui/ListSection";
 import { ListToggleRow } from "../../components/ui/ListToggleRow";
 import { SheetHeader } from "../../components/ui/SheetHeader";
+import { useHardwareBack } from "../../lib/backHandler";
 import { cn } from "../../lib/cn";
 import { buildModelOptions, resolveNewTaskModelSelection } from "../../lib/modelOptions";
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
@@ -221,6 +222,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
   const canWrite = connected && access?.canMutateAgents === true;
   const editable = canWrite && !busy && !missing && !waitingForBots;
   const saveFailed = useRef(false);
+  const closed = useRef(false);
 
   // A saved bot saves as it changes; a new one waits for Create bot.
   const autosave = useAutosave(bot && loaded ? draft : null, async (input) => {
@@ -230,12 +232,20 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
       botLists.refreshShown();
     } catch (cause) {
       saveFailed.current = true;
-      setError(
-        gt`Couldn't save ${{ name: input.name }}'s settings: ${{ reason: errorMessage(cause) }}. Try again.`,
-      );
+      const message = gt`Couldn't save ${{ name: input.name }}'s settings: ${{ reason: errorMessage(cause) }}. Try again.`;
+      if (closed.current) Dialog.alert(input.name, message);
+      else setError(message);
       throw cause;
     }
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a save sent as the sheet closes has no sheet left to show its error
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
+  useHardwareBack(busy, () => true);
   const textKey = JSON.stringify([form.name, form.instructions]);
   const choiceKey = JSON.stringify([
     form.appearance,

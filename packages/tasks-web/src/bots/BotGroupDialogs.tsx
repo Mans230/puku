@@ -106,8 +106,11 @@ export function useBotAction() {
   const gt = useGT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Two clicks can land before the busy state renders.
+  const running = useRef(false);
   const run = async (send: () => Promise<void>) => {
-    if (busy) return;
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -115,6 +118,7 @@ export function useBotAction() {
     } catch (cause) {
       setError(errorText(cause, gt));
     }
+    running.current = false;
     setBusy(false);
   };
   return {

@@ -58,6 +58,7 @@ export function BotGroupConversation({
     >
       {group && loaded ? (
         <Conversation
+          key={group.id}
           environmentId={environmentId}
           group={group}
           bots={bots}
