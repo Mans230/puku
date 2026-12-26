@@ -1,0 +1,86 @@
+name: Bot Teams Android preview
+on:
+  push:
+    branches: [build/bot-teams-android]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      APP_VARIANT: preview
+      EXPO_NO_GIT_STATUS: "1"
+      NODE_OPTIONS: --max-old-space-size=6144
+      T3CODE_MOBILE_VERSION: 0.0.45-localtest.1
+      # This fork has its own signing identity and must not install upstream updates.
+      T3CODE_ANDROID_DISTRIBUTION: play
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Make space for native builds on the hosted runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            args:
+              - --filter=@t3tools/mobile...
+              - --filter=@t3tools/scripts...
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Generate the Android project
+        run: |
+          number=$(node -p "require('./.github/scripts/mobile-build-version.cjs').mobileBuildVersion(process.env.T3CODE_MOBILE_VERSION).buildNumber")
+          echo "T3CODE_MOBILE_BUILD_NUMBER=$number" >> "$GITHUB_ENV"
+          cd apps/mobile
+          T3CODE_MOBILE_BUILD_NUMBER="$number" vp exec expo prebuild --platform android --no-install
+      - name: Assemble offline-capable preview for signing outside CI
+        working-directory: apps/mobile/android
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=3 \
+            -x lintVitalAnalyzeRelease -x lintVitalRelease \
+            -PreactNativeArchitectures=arm64-v8a,x86_64
+          apk=app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)
+          "$tools/apksigner" verify "$apk"
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='computer.up.upcomputer.mobile.preview'" "$RUNNER_TEMP/badging"
+          unzip -l "$apk" | grep 'assets/index.android.bundle'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bot-teams-android
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Enable KVM
+        run: sudo chmod 666 /dev/kvm
+      - name: Launch preview and check the foreground activity
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+            adb shell am start -W -n computer.up.upcomputer.mobile.preview/.MainActivity
+            sleep 15
+            adb shell pidof computer.up.upcomputer.mobile.preview
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F computer.up.upcomputer.mobile.preview
+            adb exec-out screencap -p > android-start.png
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-start
+          path: android-start.png
