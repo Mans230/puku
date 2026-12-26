@@ -18,7 +18,10 @@ param(
     # RELAY_WINDOWS_ACCOUNT.
     [Parameter(Mandatory = $true)][string]$User,
     [string]$TaskName = "UpComputerRelay",
-    [string]$Node = ""
+    [string]$Node = "",
+    # The account's password. Windows may refuse a task without one for another account. Task
+    # Scheduler keeps it, readable only to the system.
+    [System.Security.SecureString]$Password
 )
 
 $ErrorActionPreference = "Stop"
@@ -52,7 +55,11 @@ $shell = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.e
 $action = New-ScheduledTaskAction -Execute $shell -Argument $arguments -WorkingDirectory $relayDir
 $trigger = New-ScheduledTaskTrigger -AtStartup
 # S4U keeps no password with the task. The relay only needs local files and outbound HTTPS.
-$principal = New-ScheduledTaskPrincipal -UserId $User -LogonType S4U -RunLevel Limited
+$identity = if ($Password) {
+    @{ User = $User; Password = (New-Object System.Net.NetworkCredential("", $Password)).Password; RunLevel = "Limited" }
+} else {
+    @{ Principal = New-ScheduledTaskPrincipal -UserId $User -LogonType S4U -RunLevel Limited }
+}
 # run-relay.ps1 restarts the relay itself. These settings cover the script itself failing.
 $settings = New-ScheduledTaskSettingsSet `
     -ExecutionTimeLimit ([TimeSpan]::Zero) `
@@ -75,7 +82,7 @@ if ($PSCmdlet.ShouldProcess($TaskName, "Restrict the data folders and register t
     } finally {
         Pop-Location
     }
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings `
-        -Description "Runs the UpComputer Connect relay on loopback behind the reverse proxy." | Out-Null
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger @identity -Settings $settings `
+        -Description "Runs the UpComputer Connect relay on loopback behind the reverse proxy." -ErrorAction Stop | Out-Null
     Write-Output "Registered the task $TaskName. It starts with Windows. Start it now with: Start-ScheduledTask -TaskName $TaskName"
 }

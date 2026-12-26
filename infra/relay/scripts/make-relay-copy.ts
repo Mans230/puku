@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- A copy script run by hand: files, links, one child process and plain output.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, t3code/no-global-process-runtime -- A copy script run by hand: files, links, one child process and plain output.
 /**
  * Copies what the relay needs into a folder of its own, with Node beside it, so the installed
  * relay runs from files only administrators can change. Nothing is downloaded.
@@ -221,9 +221,12 @@ for (const folder of storeFolders) {
       if (entry.name.startsWith("@")) copyPackages(path);
       else {
         // A link inside a package is a test fixture: left out, so nothing in the copy points elsewhere.
+        // Fixture folders can also have paths too long for the Windows access check to read.
         NodeFS.cpSync(NodePath.join(repoRoot, path), NodePath.join(appRoot, path), {
           recursive: true,
-          filter: (source) => !NodeFS.lstatSync(source).isSymbolicLink(),
+          filter: (source) =>
+            !NodeFS.lstatSync(source).isSymbolicLink() &&
+            !toPosix(source).endsWith("/test/fixtures"),
         });
       }
     }
@@ -248,6 +251,23 @@ NodeFS.writeFileSync(
     "",
   ].join("\n"),
 );
+
+// Files the built-in Administrator account makes belong to that account, which the access check
+// refuses. Give them to the Administrators group, with only the access the target folder passes on.
+if (NodeOS.platform() === "win32") {
+  const icacls = NodePath.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "icacls.exe");
+  for (const step of [["/setowner", "*S-1-5-32-544"], ["/reset"]]) {
+    const { status } = NodeChildProcess.spawnSync(icacls, [target, ...step, "/T", "/L", "/Q"], {
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    if (status !== 0) {
+      console.error(
+        `The access to '${target}' could not be set. Run this from an elevated terminal.`,
+      );
+      process.exit(1);
+    }
+  }
+}
 
 // Loads every module the relay loads, from the copy, with the copied Node.
 const relayDir = NodePath.join(appRoot, RELAY);

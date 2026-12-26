@@ -203,7 +203,7 @@ To start with Windows, register the startup task once from an elevated PowerShel
 Start-ScheduledTask -TaskName UpComputerRelay
 ```
 
-Before it loads the settings into anything, the script checks that `RELAY_WINDOWS_ACCOUNT` names the same account, that the account is not an administrator, and that it cannot change the settings file, its folder, Node or any file of the copy (this takes about half a minute). Then it creates the private data folders and registers a task that runs `run-relay.ps1` as that account, signed in or not, with no stored password. Remove the task with `Unregister-ScheduledTask -TaskName UpComputerRelay`.
+Before it loads the settings into anything, the script checks that `RELAY_WINDOWS_ACCOUNT` names the same account, that the account is not an administrator, and that it cannot change the settings file, its folder, Node or any file of the copy (this takes about half a minute). Then it creates the private data folders and registers a task that runs `run-relay.ps1` as that account, signed in or not, with no stored password. If Windows answers `Access is denied`, it does not let you register such a task for another account: add `-Password (Read-Host -AsSecureString)` with the account's password, which Task Scheduler then keeps. Remove the task with `Unregister-ScheduledTask -TaskName UpComputerRelay`.
 
 `run-relay.ps1` starts the relay and starts it again if it fails, waiting a little longer after each quick failure, up to a minute. At every start the relay checks the access to its settings, data, code and Node again, and refuses to start on a problem. The reason and the fixing command are then in `data\logs\service.log`.
 
