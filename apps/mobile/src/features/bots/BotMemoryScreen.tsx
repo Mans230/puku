@@ -84,10 +84,12 @@ function Memory(props: BotMemoryParams) {
     inFlight.current = true;
     setBusy(true);
     setError(null);
+    const send = () =>
+      inclusion
+        ? client.setMemoryInclusion({ agentId, id, inclusion })
+        : client.restoreMemory({ agentId, id });
     try {
-      const saved = inclusion
-        ? await client.setMemoryInclusion({ agentId, id, inclusion })
-        : await client.restoreMemory({ agentId, id });
+      const saved = await send();
       setLoad((current) =>
         current.state === "ready"
           ? { state: "ready", ...applyBotMemoryChange(current, saved) }
@@ -101,10 +103,9 @@ function Memory(props: BotMemoryParams) {
       } else {
         setError({ id, message: cause instanceof Error ? cause.message : String(cause) });
       }
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
     }
+    inFlight.current = false;
+    setBusy(false);
   };
   const inclusionLabels = { essential: gt`Always included`, searchable: gt`Found when needed` };
   const row = (entry: BotMemory, archived: boolean) => (

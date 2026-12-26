@@ -271,22 +271,22 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
       saveFailed.current = false;
       autosave.schedule(0);
       await autosave.flush();
-      if (saveFailed.current) return;
-      await client.introduce({
-        agentId: id,
-        requestId: introRequestId,
-        language: englishLanguageName(locale),
-      });
-      if (navigation.isFocused()) openChat(bot.threadId);
+      if (!saveFailed.current) {
+        await client.introduce({
+          agentId: id,
+          requestId: introRequestId,
+          language: englishLanguageName(locale),
+        });
+        if (navigation.isFocused()) openChat(bot.threadId);
+      }
     } catch (cause) {
       setError(
         isUnknownMethodError(cause)
           ? gt`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`
           : errorMessage(cause),
       );
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const create = async () => {
     if (!draft || busy) return;

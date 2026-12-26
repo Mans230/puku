@@ -74,7 +74,7 @@ export function subscribeForEnvironment(environmentId: EnvironmentId | null) {
 }
 
 /** Counts changes to what features answer from, and has them follow it while mounted. */
-export function useProductRecipientsRevision(environmentId: EnvironmentId | null): number {
+function useProductRecipientsRevision(environmentId: EnvironmentId | null): number {
   return useSyncExternalStore(
     subscribeForEnvironment(environmentId),
     readRecipientsRevision,

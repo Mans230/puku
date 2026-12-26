@@ -38,6 +38,15 @@ import { BotCharacter } from "./character/BotCharacter";
 type BotGroupChatParams = { readonly environmentId: string; readonly group: BotGroup };
 const errorMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
+const readGroupFeed = (environmentId: EnvironmentId, id: string) =>
+  readTasksClient(environmentId)
+    .bots.groupFeed({ id })
+    .then(
+      (entries) => ({ entries }),
+      (cause: unknown) =>
+        isUnknownMethodError(cause) ? { unsupported: true } : { error: errorMessage(cause) },
+    );
+
 function useGroupFeed(
   environmentId: EnvironmentId,
   id: string,
@@ -55,6 +64,8 @@ function useGroupFeed(
   const [revision, setRevision] = useState(0);
   const [load, setLoad] = useState<{
     revision: number;
+    /** The members' turns this conversation was read after. */
+    chats: string;
     entries?: readonly BotGroupMessage[];
     error?: string;
     unsupported?: true;
@@ -66,20 +77,17 @@ function useGroupFeed(
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const read = async () => {
-      try {
-        const entries = await readTasksClient(environmentId).bots.groupFeed({ id });
-        if (cancelled) return;
-        unfinished.current = groupFeedUnfinished(entries);
-        setLoad({ revision, entries });
-      } catch (cause) {
-        if (cancelled) return;
-        if (isUnknownMethodError(cause)) {
-          unfinished.current = false;
-          setLoad({ revision, unsupported: true });
-          return;
-        }
-        setLoad((current) => ({ ...current, revision, error: errorMessage(cause) }));
+      const result = await readGroupFeed(environmentId, id);
+      if (cancelled) return;
+      if ("unsupported" in result) {
+        unfinished.current = false;
+        setLoad({ revision, chats, unsupported: true });
+        return;
       }
+      if ("entries" in result) {
+        unfinished.current = groupFeedUnfinished(result.entries);
+        setLoad({ revision, chats, entries: result.entries });
+      } else setLoad((current) => ({ ...current, revision, chats, error: result.error }));
       if (unfinished.current) timer = setTimeout(() => void read(), 3000);
     };
     void read();
@@ -146,10 +154,9 @@ function GroupChat(props: BotGroupChatParams) {
     } catch (cause) {
       setError(errorMessage(cause));
       list.refresh();
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
     }
+    inFlight.current = false;
+    setBusy(false);
   };
   const choosePresident = (id: string) => {
     const member = members.find((bot) => bot.agent.id === id);

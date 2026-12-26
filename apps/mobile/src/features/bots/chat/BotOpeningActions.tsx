@@ -47,9 +47,8 @@ export function BotOpeningActions(props: {
               ? cause.message
               : String(cause),
         );
-      } finally {
-        setBusy(false);
       }
+      setBusy(false);
     };
     return (
       <View className="gap-1 pb-2">
