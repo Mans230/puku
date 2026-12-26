@@ -229,6 +229,13 @@ export function applyUpcomputerAppConfig(
       },
     },
     plugins: branded.plugins?.flatMap((plugin) => withPluginOptions(plugin, options)),
-    extra: { ...branded.extra, eas },
+    // Public identifiers are opaque. Branding must never rewrite a JWT template or hostname.
+    extra: {
+      ...branded.extra,
+      clerk: config.extra?.clerk,
+      relay: config.extra?.relay,
+      ...(env.T3CODE_HOSTED_APP_URL ? { hostedAppUrl: env.T3CODE_HOSTED_APP_URL } : {}),
+      eas,
+    },
   };
 }

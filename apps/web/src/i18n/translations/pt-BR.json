@@ -6031,6 +6031,7 @@
   "0bb9f236205a2fd7": ["Não foi possível obter a prova de vínculo do ambiente: ", ["detail"]],
   "e2899c8054fbb173": "Não foi possível configurar o acesso do ambiente ao relay.",
   "c378c8beacc25fb8": ["Não foi possível configurar o acesso do ambiente ao relay: ", ["detail"]],
+  "38132ed9e78a79ca": "Sua sessão do UpComputer Connect terminou. Entre novamente.",
   "385a9f8ad88f5675": [["message"], " ID de rastreamento: ", ["traceId"]],
   "2ca15ba9ec14d00b": "Copiar ID de rastreamento",
   "a5f88f29cfa6eec8": "Escolha um ambiente primeiro.",

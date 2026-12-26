@@ -2,6 +2,7 @@ import { DEFAULT_HOSTED_APP_URL } from "./connectAuth.ts";
 import { isLoopbackHost } from "./preview.ts";
 import {
   UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME,
+  UPCOMPUTER_LOCAL_TEST_PROTOCOL_SCHEME,
   UPCOMPUTER_PROTOCOL_SCHEME,
 } from "./upcomputerIdentity.ts";
 
@@ -11,9 +12,11 @@ export function providerAuthReturnUrl(value: string | undefined): string | undef
   try {
     const url = new URL(value);
     const desktop =
-      [`${UPCOMPUTER_PROTOCOL_SCHEME}:`, `${UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME}:`].includes(
-        url.protocol,
-      ) && url.host === "app";
+      [
+        `${UPCOMPUTER_PROTOCOL_SCHEME}:`,
+        `${UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME}:`,
+        `${UPCOMPUTER_LOCAL_TEST_PROTOCOL_SCHEME}:`,
+      ].includes(url.protocol) && url.host === "app";
     const web =
       ["http:", "https:"].includes(url.protocol) &&
       (isLoopbackHost(url.hostname) || url.origin === new URL(DEFAULT_HOSTED_APP_URL).origin);

@@ -20,6 +20,7 @@ import {
   type NavigationState,
 } from "@react-navigation/native";
 import { pipe } from "effect/Function";
+import Constants from "expo-constants";
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
@@ -161,7 +162,11 @@ function getAppStateFromPath(path: string, options: Parameters<typeof getStateFr
 }
 
 const appLinking = {
-  prefixes: [Linking.createURL("/"), ...UPCOMPUTER_APP_LINK_PREFIXES, DEFAULT_HOSTED_APP_URL],
+  prefixes: [
+    Linking.createURL("/"),
+    ...UPCOMPUTER_APP_LINK_PREFIXES,
+    Constants.expoConfig?.extra?.hostedAppUrl ?? DEFAULT_HOSTED_APP_URL,
+  ],
   config: { initialRouteName: "Home" },
   filter: (url: string) => shouldHandleAppLink(url, hasCloudPublicConfig()),
   getInitialURL: async () =>

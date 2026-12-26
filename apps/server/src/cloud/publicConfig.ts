@@ -97,15 +97,22 @@ function makeRelayUrlConfig(fallback = buildTimeRelayUrl) {
 
 export const relayUrlConfig = makeRelayUrlConfig();
 
+declare const __T3CODE_BUILD_HOSTED_APP_URL__: string | undefined;
+const buildTimeHostedAppUrl = readBuildTimeValue(
+  typeof __T3CODE_BUILD_HOSTED_APP_URL__ === "undefined"
+    ? undefined
+    : __T3CODE_BUILD_HOSTED_APP_URL__,
+);
+
 export const hostedAppUrlConfig = makePublicValueConfig(
   "T3CODE_HOSTED_APP_URL",
-  DEFAULT_HOSTED_APP_URL,
+  buildTimeHostedAppUrl || DEFAULT_HOSTED_APP_URL,
 ).pipe(Config.mapEffect(validateHostedAppUrl));
 
 // UpComputer: thread links default to the hosted app; the default above is the site, which serves no threads.
 export const threadLinkAppUrlConfig = makePublicValueConfig(
   "T3CODE_HOSTED_APP_URL",
-  UPCOMPUTER_HOSTED_APP_URL,
+  buildTimeHostedAppUrl || UPCOMPUTER_HOSTED_APP_URL,
 ).pipe(Config.mapEffect(validateHostedAppUrl));
 
 /**
@@ -115,7 +122,7 @@ export const threadLinkAppUrlConfig = makePublicValueConfig(
  */
 export const agentApprovalAppUrlConfig = makePublicValueConfig(
   "T3CODE_HOSTED_APP_URL",
-  UPCOMPUTER_HOSTED_APP_URL,
+  buildTimeHostedAppUrl || UPCOMPUTER_HOSTED_APP_URL,
 ).pipe(Config.mapEffect(validateHostedAppUrl));
 
 function validateHostedAppUrl(value: string) {
@@ -126,6 +133,8 @@ function validateHostedAppUrl(value: string) {
       (url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]");
     if (
       (url.protocol !== "https:" && !isLoopbackHttp) ||
+      url.username ||
+      url.password ||
       url.pathname !== "/" ||
       url.search !== "" ||
       url.hash !== ""

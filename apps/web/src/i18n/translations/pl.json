@@ -6741,6 +6741,7 @@
   "0bb9f236205a2fd7": ["Nie udało się uzyskać dowodu linku środowiska: ", ["detail"]],
   "e2899c8054fbb173": "Nie udało się skonfigurować dostępu relay środowiska.",
   "c378c8beacc25fb8": ["Nie udało się skonfigurować dostępu relay środowiska: ", ["detail"]],
+  "38132ed9e78a79ca": "Sesja UpComputer Connect zakończyła się. Zaloguj się ponownie.",
   "385a9f8ad88f5675": [["message"], " Trace ID: ", ["traceId"]],
   "2ca15ba9ec14d00b": "Skopiuj Trace ID",
   "a5f88f29cfa6eec8": "Najpierw wybierz środowisko.",

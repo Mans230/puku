@@ -58,5 +58,6 @@ export const removeCloudEnvironments = createRuntimeCommand(connectionAtomRuntim
         }),
     });
     yield* registry.removeRelayEnvironments();
+    return environmentIds.size;
   }),
 });

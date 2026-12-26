@@ -11,6 +11,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
+import { Atom } from "effect/reactivity";
 
 import { runtime } from "../../lib/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -79,7 +80,10 @@ const cleanUpCloudAccount = async (
   for (const result of results) {
     reportAtomCommandResult(result, { label: "cloud account cleanup" });
   }
+  return removal.value;
 };
+
+export const connectSessionEndedAtom = Atom.make(false).pipe(Atom.keepAlive);
 
 export const cloudAccountService = createCloudAccountService<ClerkInstance>({
   deactivate: deactivateCloudRelayAccount,
@@ -91,7 +95,12 @@ export const cloudAccountService = createCloudAccountService<ClerkInstance>({
   },
   // A not-yet-presented onboarding request belongs to the account that left.
   onSignOutTransition: clearConnectOnboardingRequest,
-  cleanUp: ({ source, accountId, wasActive }) => cleanUpCloudAccount(source, accountId, wasActive),
+  cleanUp: async ({ source, accountId, wasActive }) => {
+    const removed = await cleanUpCloudAccount(source, accountId, wasActive);
+    if (!source.user && (wasActive || removed > 0)) {
+      appAtomRegistry.set(connectSessionEndedAtom, true);
+    }
+  },
   prepare: async ({ source, accountId, isCurrent }) => {
     const storedAccount = await getComposerCloudAccountId();
     if (storedAccount !== null && storedAccount !== accountId) {
@@ -101,6 +110,7 @@ export const cloudAccountService = createCloudAccountService<ClerkInstance>({
     await restoreCloudComposerDrafts(accountId);
   },
   activate: ({ source, accountId, isAccountTransition }) => {
+    appAtomRegistry.set(connectSessionEndedAtom, false);
     activateCloudRelayAccount(accountId, clerkTokenReader(source));
     // Issued after cleanup so the sheet never lists the previous account's environments.
     if (isAccountTransition) requestConnectOnboarding(accountId);

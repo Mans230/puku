@@ -6081,6 +6081,7 @@
   ],
   "e2899c8054fbb173": "Der Relay-Zugriff der Umgebung konnte nicht konfiguriert werden.",
   "c378c8beacc25fb8": ["Relay-Zugriff der Umgebung konnte nicht konfiguriert werden: ", ["detail"]],
+  "38132ed9e78a79ca": "Deine Sitzung bei UpComputer Connect ist beendet. Melde dich erneut an.",
   "385a9f8ad88f5675": [["message"], " Trace-ID: ", ["traceId"]],
   "2ca15ba9ec14d00b": "Trace-ID kopieren",
   "a5f88f29cfa6eec8": "Wähle zuerst eine Umgebung.",

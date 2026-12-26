@@ -877,6 +877,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         });
         yield* upgrade({ origin: "upcomputer://app" });
         yield* upgrade({ origin: "upcomputer-dev://app" });
+        yield* upgrade({ origin: "upcomputer-localtest://app" });
         yield* upgrade({ origin: "http://localhost:5733" });
         yield* upgrade({});
 

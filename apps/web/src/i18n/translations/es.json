@@ -6035,6 +6035,7 @@
   "0bb9f236205a2fd7": ["No se pudo obtener la prueba de vinculación del entorno: ", ["detail"]],
   "e2899c8054fbb173": "No se pudo configurar el acceso del entorno al relay.",
   "c378c8beacc25fb8": ["No se pudo configurar el acceso del entorno al relay: ", ["detail"]],
+  "38132ed9e78a79ca": "Tu sesión de UpComputer Connect ha terminado. Vuelve a iniciar sesión.",
   "385a9f8ad88f5675": [["message"], " ID de traza: ", ["traceId"]],
   "2ca15ba9ec14d00b": "Copiar ID de traza",
   "a5f88f29cfa6eec8": "Elige primero un entorno.",

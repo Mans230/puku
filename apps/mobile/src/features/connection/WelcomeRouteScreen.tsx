@@ -1,10 +1,11 @@
 import { useAuth } from "@clerk/expo";
+import { connectSessionEndedAtom } from "../cloud/cloudAccountService";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
-import { Pressable, StatusBar, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Alert, Pressable, StatusBar, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -17,6 +18,8 @@ import { useControlTheme } from "../../components/ui/useControlTheme";
 import { releaseLaunchSplashForWelcome } from "../../lib/launch-splash";
 import { resetRootStack } from "../../lib/root-stack-reset";
 import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { composerCloudDraftsAtom } from "../../state/use-composer-drafts";
 import { environmentCatalog } from "../../connection/catalog";
 import { accountSheetPresentedAtom, openAccount } from "../layout/account-presentation";
 
@@ -42,6 +45,7 @@ export function WelcomeRouteScreen() {
   const gt = useGT();
   const navigation = useNavigation<NativeStackNavigationProp<ReactNavigation.RootParamList>>();
   const insets = useSafeAreaInsets();
+  const returning = useAtomValue(composerCloudDraftsAtom, (cloud) => cloud.accountId !== null);
   const signIn = gt`Sign in to ${{ product: "UpComputer Connect" }}`;
   const pair = gt`Connect locally instead`;
   const focused = useIsFocused();
@@ -123,7 +127,9 @@ export function WelcomeRouteScreen() {
             className="mt-3 max-w-[246px] text-center"
             style={{ fontSize: 17, lineHeight: 24, color: colors.muted }}
           >
-            {gt`Sign in once to connect to all your computers.`}
+            {returning
+              ? gt`Your UpComputer Connect session ended. Sign in again.`
+              : gt`Sign in once to connect to all your computers.`}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -183,20 +189,31 @@ export function WelcomeAfterSignOut() {
   const empty = useAtomValue(environmentCatalog.catalogValueAtom, (catalog) =>
     catalog.isReady ? catalog.entries.size === 0 : undefined,
   );
+  const sessionEnded = useAtomValue(connectSessionEndedAtom);
   const { colorScheme } = useControlTheme();
   const colors = palettes[colorScheme];
   const accountPresented = useAtomValue(accountSheetPresentedAtom);
-  const wasSignedIn = useRef(false);
+  const gt = useGT();
   const [cover, setCover] = useState<"hidden" | "fading" | "ready">("hidden");
   const covering = cover !== "hidden";
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Clerk and the catalog change outside React; a sign-out that empties the catalog starts the cover.
   useEffect(() => {
-    if (isSignedIn) wasSignedIn.current = true;
-    if (isSignedIn !== false || !empty || !wasSignedIn.current) return;
-    wasSignedIn.current = false;
-    setCover("fading");
-  }, [empty, isSignedIn]);
+    if (!sessionEnded || empty === undefined || accountPresented || isSignedIn !== false) return;
+    appAtomRegistry.set(connectSessionEndedAtom, false);
+    whenRootNavigationReady(() => {
+      if (rootNavigationRef.getCurrentRoute()?.name === "Welcome") return;
+      if (empty) {
+        setCover("fading");
+        return;
+      }
+      // A directly paired computer keeps Welcome closed.
+      Alert.alert(gt`Your UpComputer Connect session ended. Sign in again.`, undefined, [
+        { text: gt`Cancel`, style: "cancel" },
+        { text: gt`Sign in`, onPress: openAccount },
+      ]);
+    });
+  }, [accountPresented, empty, gt, isSignedIn, sessionEnded]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep the cover until Welcome reports its native presentation has finished.
   useEffect(() => {

@@ -14,6 +14,8 @@ import * as Electron from "electron";
 import {
   resolveUpcomputerLocalBuildIdentity,
   UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME,
+  UPCOMPUTER_LOCAL_TEST_APP_ID,
+  UPCOMPUTER_LOCAL_TEST_PROTOCOL_SCHEME,
   UPCOMPUTER_PROTOCOL_SCHEME,
 } from "@t3tools/shared/upcomputerIdentity";
 
@@ -25,17 +27,28 @@ export const DESKTOP_HOST = "app";
 const DESKTOP_PRODUCTION_SCHEME = UPCOMPUTER_PROTOCOL_SCHEME;
 const DESKTOP_DEVELOPMENT_SCHEME = UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME;
 
+declare const __UPCOMPUTER_LOCAL_TEST_CONNECT__: boolean | undefined;
+function usesLocalTestScheme() {
+  return (
+    typeof __UPCOMPUTER_LOCAL_TEST_CONNECT__ !== "undefined" && __UPCOMPUTER_LOCAL_TEST_CONNECT__
+  );
+}
+
 export function getDesktopScheme(isDevelopment: boolean): string {
+  if (!isDevelopment && usesLocalTestScheme()) return UPCOMPUTER_LOCAL_TEST_PROTOCOL_SCHEME;
   return isDevelopment ? DESKTOP_DEVELOPMENT_SCHEME : DESKTOP_PRODUCTION_SCHEME;
 }
 
 /**
- * Local test and demo builds load the same renderer scheme as the installed
- * app, but they must never become the OS handler for it: sign-in callbacks
- * and links meant for Alpha or Nightly would open them instead.
+ * Clerk registers the renderer scheme at launch. Local builds may only
+ * claim their dedicated callback, never the installed app's scheme.
  */
 export function claimsDesktopSchemeHandler(appVersion: string): boolean {
-  return resolveUpcomputerLocalBuildIdentity(appVersion) === undefined;
+  const identity = resolveUpcomputerLocalBuildIdentity(appVersion);
+  return (
+    identity === undefined ||
+    (identity.appId === UPCOMPUTER_LOCAL_TEST_APP_ID && usesLocalTestScheme())
+  );
 }
 
 export function getDesktopOrigin(isDevelopment: boolean): string {

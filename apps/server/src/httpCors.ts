@@ -1,6 +1,7 @@
 import { ORCHESTRATION_PROTOCOL_HEADER } from "@t3tools/contracts";
 import {
   UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME,
+  UPCOMPUTER_LOCAL_TEST_PROTOCOL_SCHEME,
   UPCOMPUTER_PROTOCOL_SCHEME,
 } from "@t3tools/shared/upcomputerIdentity";
 
@@ -21,6 +22,7 @@ export const browserApiCorsExposedHeaders = ["etag"] as const;
 export const DESKTOP_RENDERER_ORIGINS = [
   `${UPCOMPUTER_PROTOCOL_SCHEME}://app`,
   `${UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME}://app`,
+  `${UPCOMPUTER_LOCAL_TEST_PROTOCOL_SCHEME}://app`,
 ] as const;
 
 /** MCP refuses every browser Origin with 403, so the browser CORS layer must not answer for it. */

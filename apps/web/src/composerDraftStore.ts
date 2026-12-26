@@ -1836,7 +1836,10 @@ export function questionAttachmentDraftEnvironmentPrefix(environmentId: Environm
   return `${encodeURIComponent(JSON.stringify(environmentId))}:question-`;
 }
 
-function draftKeyBelongsToEnvironment(draftKey: string, environmentId: EnvironmentId): boolean {
+export function draftKeyBelongsToEnvironment(
+  draftKey: string,
+  environmentId: EnvironmentId,
+): boolean {
   return (
     (queuedRunEditThreadRef(draftKey) ?? parseScopedThreadKey(draftKey))?.environmentId ===
       environmentId || draftKey.startsWith(questionAttachmentDraftEnvironmentPrefix(environmentId))
@@ -2792,7 +2795,7 @@ export function partializeComposerDraftStoreState(
   };
 }
 
-function normalizeCurrentPersistedComposerDraftStoreState(
+export function normalizeCurrentPersistedComposerDraftStoreState(
   persistedState: unknown,
 ): PersistedComposerDraftStoreState {
   if (!persistedState || typeof persistedState !== "object") {
@@ -3017,7 +3020,7 @@ export function hydrateImagesFromPersisted(
   });
 }
 
-function toHydratedThreadDraft(
+export function toHydratedThreadDraft(
   persistedDraft: PersistedComposerThreadDraftState,
 ): ComposerThreadDraftState {
   const modelSelectionByProvider: Partial<Record<ProviderInstanceId, ModelSelection>> =
@@ -3073,7 +3076,7 @@ function toHydratedThreadDraft(
   };
 }
 
-function toHydratedDraftThreadState(
+export function toHydratedDraftThreadState(
   persistedDraftThread: PersistedDraftThreadState,
 ): DraftThreadState {
   return {
@@ -5002,6 +5005,10 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
 composerDraftLoadedState = partializeComposerDraftStoreState(composerDraftStore.getState());
 
 export const useComposerDraftStore = composerDraftStore;
+
+export function flushComposerDrafts() {
+  return composerDebouncedStorage.flush() && composerDraftPendingWrite === composerDraftLastWrite;
+}
 
 export function subscribeComposerDraftModelReconciliation(input: {
   readonly registry: AtomRegistry.AtomRegistry;

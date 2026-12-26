@@ -58,6 +58,8 @@ export const UPCOMPUTER_SUPPORT_EMAIL = "support@up.computer";
 export const UPCOMPUTER_LOCAL_TEST_APP_NAME = "UpComputer Local Test";
 export const UPCOMPUTER_LOCAL_TEST_APP_ID = "computer.up.upcomputer.localtest";
 export const UPCOMPUTER_LOCAL_TEST_HOME_DIRECTORY_NAME = ".upcomputer-local-test";
+/** Renderer and sign-in callback scheme of a local test build that carries Connect. */
+export const UPCOMPUTER_LOCAL_TEST_PROTOCOL_SCHEME = "upcomputer-localtest";
 
 function isUpcomputerLocalTestVersion(version: string): boolean {
   return /^\d+\.\d+\.\d+-localtest\.\d+$/.test(version);

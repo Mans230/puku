@@ -5982,6 +5982,7 @@
   "0bb9f236205a2fd7": ["Kunde inte hämta miljöns länkbevis: ", ["detail"]],
   "e2899c8054fbb173": "Kunde inte konfigurera miljöns reläåtkomst.",
   "c378c8beacc25fb8": ["Kunde inte konfigurera miljöns reläåtkomst: ", ["detail"]],
+  "38132ed9e78a79ca": "Din session i UpComputer Connect har avslutats. Logga in igen.",
   "385a9f8ad88f5675": [["message"], " Spårnings-ID: ", ["traceId"]],
   "2ca15ba9ec14d00b": "Kopiera spårnings-ID",
   "a5f88f29cfa6eec8": "Välj en miljö först.",

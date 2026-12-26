@@ -5459,6 +5459,7 @@
   "0bb9f236205a2fd7": ["无法获取环境关联证明：", ["detail"]],
   "e2899c8054fbb173": "无法配置环境中继访问。",
   "c378c8beacc25fb8": ["无法配置环境的中继访问：", ["detail"]],
+  "38132ed9e78a79ca": "你的 UpComputer Connect 会话已结束。请重新登录。",
   "385a9f8ad88f5675": [["message"], " 追踪 ID：", ["traceId"]],
   "2ca15ba9ec14d00b": "复制追踪 ID",
   "a5f88f29cfa6eec8": "请先选择一个环境。",
