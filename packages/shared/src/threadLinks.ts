@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified, type Processor } from "unified";
 
+import { hostedAppOrigin } from "./hostedAppOrigin.ts";
 import { UPCOMPUTER_HOSTED_APP_URL } from "./upcomputerIdentity.ts";
 import { UNFINISHED_DRIVE_PATH } from "./markdownLinks.ts";
 import { remarkKeepWindowsPaths } from "./markdownWindowsPaths.ts";
@@ -15,9 +16,14 @@ export const THREAD_LINK_PROTOCOL = "t3-thread";
 const V1_PREFIX = `${THREAD_LINK_PROTOCOL}://v1/`;
 const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;
 // Up.computer's hosted app; its default hosted URL in connectAuth is the site.
-const HOSTED_PREFIX = `${UPCOMPUTER_HOSTED_APP_URL}/threads/`;
+const HOSTED_ORIGINS = new Set([UPCOMPUTER_HOSTED_APP_URL]);
+if (hostedAppOrigin) HOSTED_ORIGINS.add(hostedAppOrigin);
+const HOSTED_PREFIXES = Array.from(HOSTED_ORIGINS, (origin) => `${origin}/threads/`);
+const HOSTED_PREFIX_PATTERN = HOSTED_PREFIXES.map((prefix) =>
+  prefix.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"),
+).join("|");
 const HOSTED_SEGMENT = "[A-Za-z0-9_%-]+(?:\\.+[A-Za-z0-9_%-]+)*";
-const HOSTED_LINK = `${HOSTED_PREFIX.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}${HOSTED_SEGMENT}/${HOSTED_SEGMENT}`;
+const HOSTED_LINK = `(?:${HOSTED_PREFIX_PATTERN})${HOSTED_SEGMENT}/${HOSTED_SEGMENT}`;
 const THREAD_HREF = String.raw`t3-thread:\/\/v[12]\/`;
 // Unescaped brackets end a label, so consecutive unclosed brackets cannot restart a long scan.
 // Code spans and autolinks bind tighter than brackets, so a label holding ` or < is left to the parser.
@@ -194,7 +200,10 @@ const hostedSegment = (id: string) =>
   );
 
 /** Opens the thread from anywhere: the hosted app offers the desktop app, the mobile app, or itself. */
-export function hostedThreadLink(ref: ScopedThreadRef, origin = UPCOMPUTER_HOSTED_APP_URL): string {
+export function hostedThreadLink(
+  ref: ScopedThreadRef,
+  origin = hostedAppOrigin ?? UPCOMPUTER_HOSTED_APP_URL,
+): string {
   const path = `/threads/${hostedSegment(ref.environmentId)}/${hostedSegment(ref.threadId)}`;
   return new URL(path, origin).toString();
 }
@@ -228,13 +237,18 @@ const NON_THREAD_SEGMENTS = new Set([
 ]);
 
 function parseAppThreadLink(href: string, appOrigins: ReadonlyArray<string>): ThreadLink | null {
+  if (!appOrigins.length && !href.includes("/threads/")) return null;
   const url = parseUrl(href);
   // Opaque origins all serialize as "null", so they never name an app.
-  if (!url || url.origin === "null" || url.search || url.hash) return null;
-  if (!appOrigins.some((origin) => parseUrl(origin)?.origin === url.origin)) return null;
+  if (!url || url.origin === "null" || url.username || url.password || url.search || url.hash)
+    return null;
+  const app = appOrigins.some((origin) => parseUrl(origin)?.origin === url.origin);
   if (url.pathname.startsWith("/threads/")) {
+    if (!app && (!HOSTED_ORIGINS.has(url.origin) || href !== url.origin + url.pathname))
+      return null;
     return parseHostedThreadLinkPath(url.pathname.slice("/threads/".length));
   }
+  if (!app) return null;
   const path = url.pathname.slice(1);
   return NON_THREAD_SEGMENTS.has(path.slice(0, path.indexOf("/")))
     ? null
@@ -250,10 +264,7 @@ export function parseThreadLinkHref(
   href: string,
   appOrigins: ReadonlyArray<string> = [],
 ): ThreadLink | null {
-  if (href.startsWith(HOSTED_PREFIX)) {
-    return parseHostedThreadLinkPath(href.slice(HOSTED_PREFIX.length));
-  }
-  if (appOrigins.length > 0 && /^https?:/i.test(href)) return parseAppThreadLink(href, appOrigins);
+  if (/^https?:/i.test(href)) return parseAppThreadLink(href, appOrigins);
   if (href.startsWith(V1_PREFIX)) {
     const threadId = Option.getOrNull(decodeThreadId(href.slice(V1_PREFIX.length)));
     return threadId === null ? null : { environmentId: null, threadId };
@@ -382,7 +393,10 @@ export function formatHostedThreadLink(
 
 /** @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace. */
 export function hasThreadLinks(markdown: string): boolean {
-  return markdown.includes(`${THREAD_LINK_PROTOCOL}://v`) || markdown.includes(HOSTED_PREFIX);
+  return (
+    markdown.includes(`${THREAD_LINK_PROTOCOL}://v`) ||
+    HOSTED_PREFIXES.some((prefix) => markdown.includes(prefix))
+  );
 }
 
 /** Every thread the markdown's links can name, so their titles are keyed reads. */
@@ -615,7 +629,7 @@ function readDestination(markdown: string, match: RegExpExecArray) {
 
 function readParsedThreadDestination(destination: string, decoded: string) {
   // Hosted URLs allow Markdown escapes. Custom-scheme IDs keep their literal spelling.
-  if (decoded.startsWith(HOSTED_PREFIX)) return decoded;
+  if (/^https?:/i.test(decoded)) return decoded;
   const source = destination + ")";
   const match = PARSED_THREAD_DESTINATION.exec(source);
   return match?.groups?.customHref ? readDestination(source, match).href : match?.groups?.angleHref;

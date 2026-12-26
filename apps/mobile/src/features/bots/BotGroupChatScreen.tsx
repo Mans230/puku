@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RelativeTime } from "../../components/RelativeTime";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ListSection } from "../../components/ui/ListSection";
@@ -25,12 +26,18 @@ import { SheetHeader } from "../../components/ui/SheetHeader";
 import { useAppActive } from "../../lib/appState";
 import { uuidv4 } from "../../lib/uuid";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
-import { useThreadShells } from "../../state/entities";
+import { useProjects, useThreadShells } from "../../state/entities";
 import { useWorkspaceState } from "../../state/workspace";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import { TaskMarkdown } from "../tasks/TaskMarkdown";
 import { readTasksClient, useTasksAccess } from "../tasks/tasksRpc";
 import { BotMenuRow } from "./BotMenuRow";
-import { createBotDispatch, groupFeedUnfinished, projectBots } from "./botGroups";
+import {
+  createBotDispatch,
+  groupChatDetails,
+  groupEntryContent,
+  groupFeedUnfinished,
+} from "./botGroups";
 import { botLists } from "./botsData";
 import { useBotGroups } from "./useBotGroups";
 import { BotCharacter } from "./character/BotCharacter";
@@ -57,7 +64,12 @@ function useGroupFeed(
   const chats = JSON.stringify(
     useThreadShells()
       .filter((shell) => shell.environmentId === environmentId && chatThreadIds.includes(shell.id))
-      .map((shell) => [shell.id, shell.latestRun?.runId, shell.latestRun?.status]),
+      .map((shell) => [
+        shell.id,
+        shell.latestRun?.runId,
+        shell.latestRun?.status,
+        shell.hasPendingUserInput,
+      ]),
   );
   const active = useAppActive();
   const focused = useIsFocused();
@@ -128,21 +140,23 @@ function GroupChat(props: BotGroupChatParams) {
   const loaded = list.groups?.find((entry) => entry.id === props.group.id);
   const deleted = list.groups !== undefined && !loaded;
   const group = loaded ?? props.group;
-  const allMembers = bots.filter((bot) => group.memberIds.includes(bot.agent.id));
-  const members = projectBots(bots, group.projectId, group);
-  const president = members.find((bot) => bot.agent.id === group.presidentId);
+  const project = useProjects().find(
+    (entry) => entry.environmentId === environmentId && entry.id === group.projectId,
+  );
+  const canManage = access?.canMutateAgents === true && !deleted;
+  const { members, president, forms } = groupChatDetails(group, bots, canManage);
   const feed = useGroupFeed(
     environmentId,
     group.id,
     !deleted && access?.canReadAgents === true,
-    allMembers.map((bot) => bot.threadId),
+    members.map((bot) => bot.threadId),
   );
   const [dispatch] = useState(() => createBotDispatch(uuidv4));
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const editable = access?.canMutateAgents === true && !busy && !deleted;
+  const editable = canManage && !busy && list.section?.state === "ready" && !list.section.saved;
   const write = async (send: () => Promise<void>) => {
     if (!editable || inFlight.current) return;
     inFlight.current = true;
@@ -188,6 +202,27 @@ function GroupChat(props: BotGroupChatParams) {
     navigation.dispatch(StackActions.pop(2));
     selectDetail({ name: "Thread", params: { environmentId, threadId } });
   };
+  const menu: AppBarMenuItem[] = forms.map((fromChat) => ({
+    id: fromChat.kind,
+    title: fromChat.kind === "edit" ? gt`Edit group` : gt`Bot-to-bot message`,
+    icon: fromChat.kind === "edit" ? "pencil" : "bubble.left.and.bubble.right",
+    disabled: !editable,
+    onPress: () => {
+      Keyboard.dismiss();
+      navigation.navigate("BotGroups", { environmentId, fromChat });
+    },
+  }));
+  if (!deleted) {
+    for (const bot of members) {
+      menu.push({
+        id: `chat:${bot.agent.id}`,
+        title: gt`Open chat with ${{ name: bot.agent.name }}`,
+        icon: bot === president ? "crown" : "bubble.left.and.bubble.right",
+        disabled: busy,
+        onPress: () => openThread(bot.threadId),
+      });
+    }
+  }
   const refresh = () => {
     if (!access?.canReadAgents) return;
     setError(null);
@@ -207,21 +242,7 @@ function GroupChat(props: BotGroupChatParams) {
       <SheetHeader
         title={group.name}
         menus={
-          allMembers.length && !deleted
-            ? [
-                {
-                  title: gt`Members`,
-                  icon: "up.users",
-                  items: allMembers.map((bot) => ({
-                    id: bot.agent.id,
-                    title: gt`Open chat with ${{ name: bot.agent.name }}`,
-                    icon: "bubble.left.and.bubble.right",
-                    disabled: busy,
-                    onPress: () => openThread(bot.threadId),
-                  })),
-                },
-              ]
-            : []
+          menu.length ? [{ title: gt`Bot groups & messages`, icon: "up.users", items: menu }] : []
         }
         subtitle={
           president ? gt`President Bot: ${{ name: president.agent.name }}` : gt`Work together`
@@ -249,12 +270,24 @@ function GroupChat(props: BotGroupChatParams) {
               enabled={access?.canReadAgents === true}
             />
           }
-          renderItem={({ item }) => <GroupEntry entry={item} bots={bots} openThread={openThread} />}
+          renderItem={({ item }) => (
+            <GroupEntry
+              entry={item}
+              bots={bots}
+              openThread={openThread}
+              environmentId={environmentId}
+              cwd={project?.workspaceRoot ?? null}
+            />
+          )}
           ListEmptyComponent={
             unavailable || feed.error ? null : feed.unsupported ? (
-              <Text className="text-center text-base text-foreground-muted">{gt`The President Bot receives your brief and can ask group members for help.`}</Text>
+              <Text className="text-center text-base text-foreground-muted">{gt`This computer runs an older Up.computer that can't show the group's conversation. Update it, or read the replies in the President Bot's chat.`}</Text>
             ) : feed.entries ? (
-              <Text className="text-center text-base text-foreground-muted">{gt`No group messages yet.`}</Text>
+              <Text className="text-center text-base text-foreground-muted">
+                {president && canManage
+                  ? gt`Nothing here yet. Tell ${{ bot: president.agent.name }} what the group should do.`
+                  : gt`No group messages yet.`}
+              </Text>
             ) : (
               <AppActivityIndicator
                 className="my-8"
@@ -276,7 +309,7 @@ function GroupChat(props: BotGroupChatParams) {
           {(feed.error || list.error) && !unavailable ? (
             <Button tone="text" label={gt`Retry`} onPress={refresh} />
           ) : null}
-          {!president ? (
+          {!canManage ? null : !president ? (
             <ListSection>
               <BotMenuRow
                 title={gt`Choose a President Bot`}
@@ -297,8 +330,8 @@ function GroupChat(props: BotGroupChatParams) {
               <TextInput
                 multiline
                 editable={editable}
-                accessibilityLabel={gt`What should the group work on?`}
-                placeholder={gt`What should the group work on?`}
+                accessibilityLabel={gt`Message ${{ bot: president.agent.name }}`}
+                placeholder={gt`Tell ${{ bot: president.agent.name }} what the group should do`}
                 placeholderTextColorClassName="accent-foreground-muted"
                 maxLength={8000}
                 value={draft}
@@ -321,6 +354,8 @@ function GroupChat(props: BotGroupChatParams) {
 }
 
 function GroupEntry(props: {
+  readonly environmentId: EnvironmentId;
+  readonly cwd: string | null;
   readonly entry: BotGroupMessage;
   readonly bots: readonly Bot[];
   readonly openThread: (threadId: ThreadId) => void;
@@ -328,45 +363,48 @@ function GroupEntry(props: {
   const gt = useGT();
   const { entry, bots } = props;
   const name = (id: TaskAgentId | null) =>
-    id === null ? gt`You` : (bots.find((bot) => bot.agent.id === id)?.agent.name ?? id);
+    id === null
+      ? gt`You`
+      : (bots.find((bot) => bot.agent.id === id)?.agent.name ?? gt`Removed bot`);
   const sender = bots.find((bot) => bot.agent.id === entry.senderId);
   const kind = {
     brief: gt({ context: "group assignment" })`Brief`,
     message: gt`Message`,
     reply: gt({ context: "a bot's response" })`Reply`,
   }[entry.kind];
-  const status = {
+  const { status, output, chatThreadId } = groupEntryContent(entry, props.environmentId, props.cwd);
+  const statusLabel = {
     queued: gt`Queued`,
     working: gt`Working`,
     "needs-input": gt`Needs input`,
     done: gt`Done`,
     failed: gt`Failed`,
-  }[entry.status];
+  }[status];
   return (
     <View className="mb-3 gap-2 rounded-[20px] bg-grouped-card p-4">
       <View className="flex-row items-center gap-2">
-        {sender ? (
-          <BotCharacter id={sender.agent.id} appearance={sender.appearance} size={24} />
+        {entry.senderId ? (
+          <BotCharacter id={entry.senderId} appearance={sender?.appearance} size={24} />
         ) : null}
         <Text className="flex-1 text-base font-t3-medium text-foreground">
           {gt`${{ sender: name(entry.senderId) }} to ${{ recipient: name(entry.recipientId) }}`}
         </Text>
       </View>
-      <Text selectable className="text-base leading-6 text-foreground">
-        {entry.text}
-      </Text>
+      <TaskMarkdown {...output} />
       <Text className="text-sm text-foreground-muted">
         {kind}
         {" · "}
-        {status}
+        <Text className={status === "failed" ? "text-danger-foreground" : "text-foreground-muted"}>
+          {statusLabel}
+        </Text>
         {" · "}
         <RelativeTime timestamp={entry.createdAt} />
       </Text>
-      {entry.status === "needs-input" ? (
+      {chatThreadId !== null ? (
         <Button
           label={gt`Open chat`}
           accessibilityLabel={gt`Open chat with ${{ name: name(entry.recipientId) }}`}
-          onPress={() => props.openThread(entry.threadId)}
+          onPress={() => props.openThread(chatThreadId)}
         />
       ) : null}
     </View>

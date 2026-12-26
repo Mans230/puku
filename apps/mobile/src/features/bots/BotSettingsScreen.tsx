@@ -1,6 +1,5 @@
 import { useNavigation, useRoute, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { englishLanguageName } from "@t3tools/client-runtime/locales";
 import {
   DEFAULT_RUNTIME_MODE,
   EnvironmentId,
@@ -63,7 +62,7 @@ import {
 import { botColors, botShapes } from "./character/catalog";
 import { changeBotForm, forgetBotForm, useBotFormChanges } from "./botFormStore";
 import { botLists, useBotSections } from "./botsData";
-import { newBotIdentity } from "./botState";
+import { createBotIntroduction, newBotIdentity } from "./botState";
 import { useBotArchive } from "./useBotArchive";
 
 export type BotSettingsParams = {
@@ -262,7 +261,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
     navigation.goBack();
     selectDetail({ name: "Thread", params: { environmentId: String(environmentId), threadId } });
   };
-  const [introRequestId] = useState(uuidv4);
+  const [requestIntroduction] = useState(() => createBotIntroduction(uuidv4));
   const introduce = async () => {
     if (!bot || !draft || !editable) return;
     Keyboard.dismiss();
@@ -276,11 +275,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
       autosave.schedule(0);
       await autosave.flush();
       if (!saveFailed.current) {
-        await client.introduce({
-          agentId: id,
-          requestId: introRequestId,
-          language: englishLanguageName(locale),
-        });
+        await requestIntroduction(client, id, locale);
         if (navigation.isFocused()) openChat(bot.threadId);
       }
     } catch (cause) {

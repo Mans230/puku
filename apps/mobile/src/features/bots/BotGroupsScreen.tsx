@@ -1,4 +1,4 @@
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, type ProjectId } from "@t3tools/contracts";
 import type { Bot, BotGroup, BotMessageResult, TaskAgentId } from "@t3tools/tasks-contracts/v1";
 import { useGT } from "gt-react-native";
@@ -19,7 +19,7 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { readTasksClient, useTasksAccess } from "../tasks/tasksRpc";
 import { BotGroupEditor, BotMessageForm } from "./BotGroupForms";
 import { BotMenuRow } from "./BotMenuRow";
-import { projectBots } from "./botGroups";
+import { projectBots, type GroupChatForm } from "./botGroups";
 import { botLists } from "./botsData";
 import { useBotGroups } from "./useBotGroups";
 
@@ -27,6 +27,7 @@ type BotGroupsParams = {
   readonly environmentId: string;
   readonly projectId?: string;
   readonly messageFrom?: { readonly senderId: TaskAgentId; readonly projectId: ProjectId };
+  readonly fromChat?: GroupChatForm;
 };
 
 type Form =
@@ -60,9 +61,10 @@ function BotGroups(props: BotGroupsParams) {
   const loaded = section?.state === "ready" && !section.saved;
   const bots = loaded ? section.bots : [];
   const client = readTasksClient(environmentId).bots;
-  const [form, setForm] = useState<Form | null>(() =>
-    props.messageFrom ? { kind: "message", ...props.messageFrom } : null,
-  );
+  const [form, setForm] = useState<Form | null>(() => {
+    if (props.fromChat) return { ...props.fromChat, projectId: props.fromChat.group.projectId };
+    return props.messageFrom ? { kind: "message", ...props.messageFrom } : null;
+  });
   const latest =
     form?.group && groups
       ? (groups.find((entry) => entry.id === form.group?.id) ?? null)
@@ -85,7 +87,7 @@ function BotGroups(props: BotGroupsParams) {
   const canWrite = loaded && access?.canMutateAgents === true;
   const close = () => {
     if (inFlight.current) return;
-    if (!form || props.messageFrom) navigation.goBack();
+    if (!form || props.messageFrom || props.fromChat) navigation.goBack();
     else {
       Keyboard.dismiss();
       setError(null);
@@ -97,7 +99,7 @@ function BotGroups(props: BotGroupsParams) {
     return true;
   });
 
-  const submit = async (write: () => Promise<BotMessageResult | void>) => {
+  const submit = async (write: () => Promise<BotMessageResult | "deleted" | void>) => {
     if (!canWrite || inFlight.current) return;
     inFlight.current = true;
     Keyboard.dismiss();
@@ -115,9 +117,12 @@ function BotGroups(props: BotGroupsParams) {
     inFlight.current = false;
     setBusy(false);
     if (result === null || !navigation.isFocused()) return;
-    if (result) {
-      navigation.goBack();
+    if (result && result !== "deleted") {
+      if (props.fromChat) navigation.dispatch(StackActions.pop(3));
+      else navigation.goBack();
       selectDetail({ name: "Thread", params: { environmentId, threadId: result.threadId } });
+    } else if (props.fromChat) {
+      navigation.dispatch(StackActions.pop(result === "deleted" ? 2 : 1));
     } else {
       setForm(null);
       refresh();
@@ -180,7 +185,12 @@ function BotGroups(props: BotGroupsParams) {
                   await client.saveGroup(input);
                 })
               }
-              onDelete={(id) => void submit(() => client.removeGroup({ id }))}
+              onDelete={(id) =>
+                void submit(async () => {
+                  await client.removeGroup({ id });
+                  return "deleted" as const;
+                })
+              }
             />
           ) : (
             <BotMessageForm

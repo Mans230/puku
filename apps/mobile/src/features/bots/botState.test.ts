@@ -4,13 +4,19 @@ import type {
 } from "@t3tools/client-runtime/state/models";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { EMPTY_BOT_LIST } from "@t3tools/tasks-client/bots/botList";
-import { TaskAgentId, type Bot, type BotMemory } from "@t3tools/tasks-contracts/v1";
-import { describe, expect, it } from "vite-plus/test";
+import {
+  TaskAgentId,
+  type Bot,
+  type BotIntroduceInput,
+  type BotMemory,
+} from "@t3tools/tasks-contracts/v1";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   applyBotMemoryChange,
   archivedBots,
   changeBotFact,
+  createBotIntroduction,
   botMentionMessage,
   botMentionText,
   botOpening,
@@ -54,6 +60,19 @@ const shell = (patch: Partial<EnvironmentThreadShell>) =>
 
 const nova = bot("Nova");
 const release = bot("Release helper", { projectId: site });
+
+it("retries a lost introduction by id but starts a fresh one after success", async () => {
+  let id = 0;
+  const request = createBotIntroduction(() => String(++id));
+  const introduce = vi
+    .fn(async (_input: BotIntroduceInput) => {})
+    .mockRejectedValueOnce(new Error("timeout"));
+  const again = () => request({ introduce }, nova.agent.id, "de");
+  await expect(again()).rejects.toThrow("timeout");
+  await again();
+  await again();
+  expect(introduce.mock.calls.map(([input]) => input.requestId)).toEqual(["1", "1", "2"]);
+});
 
 it("only offers controls for schedules bound to this bot's permanent chat", () => {
   const routine = { threadId: nova.threadId, enabled: false };

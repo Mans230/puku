@@ -1,4 +1,3 @@
-import { englishLanguageName } from "@t3tools/client-runtime/locales";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { isUnknownMethodError } from "@t3tools/tasks-client/rpc";
 import type { Bot } from "@t3tools/tasks-contracts/v1";
@@ -10,6 +9,7 @@ import { AppText } from "../../../components/ui/AppText";
 import { Button } from "../../../components/ui/Button";
 import { uuidv4 } from "../../../lib/uuid";
 import { readTasksClient, useTasksAccess } from "../../tasks/tasksRpc";
+import { createBotIntroduction } from "../botState";
 
 export function BotOpeningActions(props: {
   readonly bot: Bot;
@@ -20,7 +20,7 @@ export function BotOpeningActions(props: {
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const [requestId, setRequestId] = useState(uuidv4);
+  const [requestIntroduction] = useState(() => createBotIntroduction(uuidv4));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A bot can say hello without saving what it can do; asking again is then the only way to start.
@@ -32,13 +32,11 @@ export function BotOpeningActions(props: {
       setBusy(true);
       setError(null);
       try {
-        await readTasksClient(props.environmentId).bots.introduce({
-          agentId: props.bot.agent.id,
-          requestId,
-          language: englishLanguageName(locale),
-        });
-        // A lost response repeats this request; a later failed welcome needs a new one.
-        setRequestId(uuidv4());
+        await requestIntroduction(
+          readTasksClient(props.environmentId).bots,
+          props.bot.agent.id,
+          locale,
+        );
       } catch (cause) {
         setError(
           isUnknownMethodError(cause)

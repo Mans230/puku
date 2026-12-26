@@ -36,6 +36,19 @@ export function newBotIdentity(name: string, instructions: string, locale: strin
   };
 }
 
+// A lost response retries the same welcome. After confirmation the next one is intentional.
+export function createBotIntroduction(uuid: () => string) {
+  let requestId = uuid();
+  return async (
+    client: Pick<TasksWebRpcClient["bots"], "introduce">,
+    agentId: TaskAgentId,
+    locale: string,
+  ) => {
+    await client.introduce({ agentId, requestId, language: englishLanguageName(locale) });
+    requestId = uuid();
+  };
+}
+
 const UNFINISHED_RUN = new Set(["preparing", "queued", "starting", "running", "waiting"]);
 
 export function botOpening(

@@ -1,4 +1,4 @@
-import { MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   BotGroup,
   BotGroupWriteInput,
@@ -14,6 +14,8 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import {
   createBotDispatch,
   currentMembers,
+  groupChatDetails,
+  groupEntryContent,
   groupFeedUnfinished,
   groupWriteInput,
   mergeGroupEdits,
@@ -127,6 +129,32 @@ describe("bot groups on mobile", () => {
     expect(projectBots(bots, projectId)).toEqual([bots[0], bots[2]]);
     expect(projectBots(bots, projectId, group)).toEqual([bots[0]]);
     expect(projectBots(bots, other, group)).toEqual([]);
+    expect(groupChatDetails(group, bots, true).forms).toEqual([{ kind: "edit", group }]);
+    const active = [bot(alice), bot(bob)];
+    expect(groupChatDetails(group, active, true).forms).toEqual([
+      { kind: "message", group },
+      { kind: "edit", group },
+    ]);
+    expect(groupChatDetails(group, active, false).forms).toEqual([]);
+  });
+
+  it("keeps Markdown in the group's workspace and opens the chat for failures and input requests", () => {
+    const environmentId = EnvironmentId.make("desktop");
+    const entry = {
+      kind: "message",
+      threadId: ThreadId.make("chat-bob"),
+      text: "**See** [report](./report.md)",
+    } as const;
+    for (const status of ["needs-input", "failed"] as const) {
+      expect(groupEntryContent({ ...entry, status }, environmentId, "/project")).toEqual({
+        status,
+        output: { markdown: entry.text, environmentId, cwd: "/project" },
+        chatThreadId: entry.threadId,
+      });
+    }
+    expect(
+      groupEntryContent({ ...entry, kind: "reply", status: "failed" }, environmentId, null),
+    ).toMatchObject({ status: "done", chatThreadId: null });
   });
 
   it("keeps an archived president of the saved group and clears a removed one", () => {
@@ -230,7 +258,8 @@ describe("bot groups on mobile", () => {
   });
 
   it("follows a waiting member even when the president has already replied", () => {
-    expect(groupFeedUnfinished([{ status: "needs-input" }, { status: "done" }])).toBe(true);
-    expect(groupFeedUnfinished([{ status: "done" }, { status: "failed" }])).toBe(false);
+    const reply = { kind: "reply", status: "working" } as const;
+    expect(groupFeedUnfinished([{ kind: "message", status: "needs-input" }, reply])).toBe(true);
+    expect(groupFeedUnfinished([{ kind: "brief", status: "failed" }, reply])).toBe(false);
   });
 });

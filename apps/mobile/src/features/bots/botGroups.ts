@@ -1,4 +1,4 @@
-import type { ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { activeBots } from "@t3tools/tasks-client/bots/bots";
 import type { TasksWebRpcClient } from "@t3tools/tasks-client/rpc";
 import {
@@ -39,10 +39,28 @@ export function watchGroupChanges(
   };
 }
 
-export function groupFeedUnfinished(entries: readonly Pick<BotGroupMessage, "status">[]) {
-  return entries.some(
-    ({ status }) => status === "queued" || status === "working" || status === "needs-input",
-  );
+function groupEntryStatus(entry: Pick<BotGroupMessage, "kind" | "status">) {
+  return entry.kind === "reply" ? "done" : entry.status;
+}
+
+export function groupEntryContent(
+  entry: Pick<BotGroupMessage, "kind" | "status" | "threadId" | "text">,
+  environmentId: EnvironmentId,
+  cwd: string | null,
+) {
+  const status = groupEntryStatus(entry);
+  return {
+    status,
+    output: { markdown: entry.text, environmentId, cwd },
+    chatThreadId: status === "needs-input" || status === "failed" ? entry.threadId : null,
+  };
+}
+
+export function groupFeedUnfinished(entries: readonly Pick<BotGroupMessage, "kind" | "status">[]) {
+  return entries.some((entry) => {
+    const status = groupEntryStatus(entry);
+    return status !== "done" && status !== "failed";
+  });
 }
 
 export function projectBots(bots: readonly Bot[], projectId?: ProjectId, group?: BotGroup) {
@@ -52,6 +70,19 @@ export function projectBots(bots: readonly Bot[], projectId?: ProjectId, group?:
       (!projectId || bot.projectId === projectId) &&
       (!group || (group.projectId === bot.projectId && group.memberIds.includes(bot.agent.id))),
   );
+}
+
+export type GroupChatForm = { readonly kind: "edit" | "message"; readonly group: BotGroup };
+
+export function groupChatDetails(group: BotGroup, bots: readonly Bot[], canManage: boolean) {
+  const members = projectBots(bots, group.projectId, group);
+  const president = members.find((bot) => bot.agent.id === group.presidentId);
+  const forms: GroupChatForm[] = [];
+  if (canManage) {
+    if (members.length > 1) forms.push({ kind: "message", group });
+    forms.push({ kind: "edit", group });
+  }
+  return { members, president, forms };
 }
 
 type Membership = Pick<BotGroup, "memberIds" | "presidentId">;
