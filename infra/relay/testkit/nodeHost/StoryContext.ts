@@ -26,6 +26,9 @@ const ACCOUNT_ID = "story-account";
 const ZONE_ID = "story-zone";
 const API_TOKEN = "story-cloudflare-token";
 
+/** Accounts a story takes off the allowed list after the relay issued them a token. */
+export const removedUsers = new Set<string>();
+
 /**
  * The story context on the Node host: the relay stories run against `nodeHost/assembly.ts` with
  * its own database wrapper, durable queues, hook inbox, HTTP front and Cloudflare clients. Only
@@ -138,6 +141,7 @@ export const makeNodeHostStoryContext = Effect.fn("RelayStory.makeNodeHostContex
       userIds: new Set(),
       emails: new Set(),
     }).pipe(Layer.provide(base.identity.layer)),
+    isUserAllowed: (userId) => Effect.sync(() => !removedUsers.has(userId)),
     layerCloudflare: CloudflareClients.layer({
       apiToken: Redacted.make(API_TOKEN),
       accountId: ACCOUNT_ID,

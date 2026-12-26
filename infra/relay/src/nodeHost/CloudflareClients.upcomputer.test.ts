@@ -107,6 +107,48 @@ describe("Node Cloudflare clients over the Cloudflare HTTP API", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("leaves a record alone that does not point at a tunnel", () =>
+    Effect.gen(function* () {
+      const { state, context } = yield* setup();
+      const owned: ReadonlyArray<FakeCloudflareApi.FakeZoneRecord> = [
+        { id: "site-a", name: HOSTNAME, type: "A", content: "203.0.113.7", proxied: true },
+        {
+          id: "site-txt",
+          name: HOSTNAME,
+          type: "TXT",
+          content: "x.cfargotunnel.com",
+          proxied: false,
+        },
+        { id: "site-cname", name: HOSTNAME, content: "pages.example.net", proxied: true },
+        {
+          id: "site-suffix",
+          name: HOSTNAME,
+          content: "x.cfargotunnel.com.example.net",
+          proxied: true,
+        },
+      ];
+      for (const record of owned) state.dnsRecords.set(record.id, { ...record });
+      yield* Effect.gen(function* () {
+        const dns = yield* ManagedEndpointProvider.ManagedEndpointDnsClient;
+        for (const record of owned) {
+          for (const change of [
+            dns.updateRecord(record.id, dnsRecord("tunnel-1.cfargotunnel.com")),
+            dns.deleteRecord(record.id),
+          ]) {
+            const refused = yield* Effect.flip(Effect.asVoid(change));
+            expect((refused.cause as { readonly _tag?: string })._tag).toBe("DnsRecordNotOurs");
+          }
+          expect(state.dnsRecords.get(record.id)).toEqual(record);
+        }
+        // The relay's own record at the same name is still changed and removed.
+        const ours = yield* dns.createRecord(dnsRecord("tunnel-1.cfargotunnel.com"));
+        yield* dns.updateRecord(ours.id, dnsRecord("tunnel-2.cfargotunnel.com"));
+        yield* dns.deleteRecord(ours.id);
+        expect([...state.dnsRecords.keys()]).toEqual(owned.map((record) => record.id));
+      }).pipe(Effect.provide(context));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("a 429 pauses every later call without sending it", () =>
     Effect.gen(function* () {
       const { state, api, context } = yield* setup();

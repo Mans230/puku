@@ -2,6 +2,7 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
@@ -15,6 +16,15 @@ export class DataAccessError extends Schema.TaggedError<DataAccessError>()("Data
 }) {
   override get message(): string {
     return `Could not restrict '${this.path}' to the relay's account: ${this.detail}`;
+  }
+}
+
+/** The relay's files are open to accounts that must not reach them. Each problem names its fix. */
+export class DataAccessOpen extends Schema.TaggedError<DataAccessOpen>()("DataAccessOpen", {
+  problems: Schema.Array(Schema.String),
+}) {
+  override get message(): string {
+    return ["The relay's files are not closed to other accounts:", ...this.problems].join("\n");
   }
 }
 
@@ -66,17 +76,19 @@ try {
 const WINDOWS_HINT =
   "Set RELAY_WINDOWS_ACCOUNT to the account the relay runs as, then run the 'secure' command from an elevated terminal.";
 
-const restrictOnWindows = (targets: ReadonlyArray<AccessTarget>, settings: DataAccessSettings) => {
-  // The full path, so a `powershell` planted earlier on PATH is never the one that runs.
-  const powershell = NodePath.join(
+// The full path, so a `powershell` planted earlier on PATH is never the one that runs.
+const windowsPowerShell = () =>
+  NodePath.join(
     process.env.SystemRoot ?? "C:\\Windows",
     "System32",
     "WindowsPowerShell",
     "v1.0",
     "powershell.exe",
   );
+
+const restrictOnWindows = (targets: ReadonlyArray<AccessTarget>, settings: DataAccessSettings) => {
   const output = NodeChildProcess.execFileSync(
-    powershell,
+    windowsPowerShell(),
     [
       "-NoProfile",
       "-NonInteractive",
@@ -133,6 +145,27 @@ export const restrict = Effect.fn("relay.node.data_access.restrict")(function* (
   });
 });
 
+/**
+ * Creates the data folder closed, when it does not exist yet. An existing folder is never
+ * rewritten here, since a mistyped path would close someone else's tree: `verifyAccess` refuses
+ * it instead and prints the command.
+ */
+export const createDataFolder = Effect.fn("relay.node.data_access.create")(function* (
+  dataDir: string,
+  settings: DataAccessSettings,
+) {
+  if (NodeFS.existsSync(dataDir)) return;
+  yield* Effect.try({
+    try: () => NodeFS.mkdirSync(dataDir, { recursive: true, mode: 0o700 }),
+    catch: (cause) =>
+      new DataAccessError({
+        path: dataDir,
+        detail: cause instanceof Error ? cause.message : "the folder could not be created.",
+      }),
+  });
+  yield* restrict([{ path: dataDir, kind: "folder" }], settings);
+});
+
 /** Every folder that holds secrets or personal data: keys, database, backups, held webhooks, logs. */
 export const privateFolders = (dataDir: string): ReadonlyArray<string> => {
   const paths = dataPaths(dataDir);
@@ -149,6 +182,7 @@ export const secureDataFolders = Effect.fn("relay.node.data_access.secure")(func
   settings: DataAccessSettings,
 ) {
   const folders = privateFolders(dataDir);
+  yield* createDataFolder(dataDir, settings);
   yield* Effect.try({
     try: () => {
       for (const folder of folders) NodeFS.mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -167,4 +201,98 @@ export const secureDataFolders = Effect.fn("relay.node.data_access.secure")(func
     ],
     settings,
   ).pipe(Effect.mapError((error) => new DataAccessError({ path: dataDir, detail: error.detail })));
+});
+
+export interface AccessTargets {
+  readonly dataDir: string;
+  /** The file Node loaded the settings from, when it was started with `--env-file`. */
+  readonly settingsFile: string | null;
+  /** The folder holding the relay's code, and Node. Null skips them, as a development run does. */
+  readonly program: { readonly codeRoot: string; readonly nodeExe: string } | null;
+}
+
+const WINDOWS_CHECK = NodeURL.fileURLToPath(
+  new URL("../../windows/test-relay-access.ps1", import.meta.url),
+);
+
+const verifyOnWindows = (targets: AccessTargets, settings: DataAccessSettings) => {
+  const result = NodeChildProcess.spawnSync(
+    windowsPowerShell(),
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      WINDOWS_CHECK,
+      "-Account",
+      settings.windowsAccount ?? "",
+      "-DataDir",
+      targets.dataDir,
+      "-SettingsFile",
+      targets.settingsFile ?? "",
+      "-CodeRoot",
+      targets.program?.codeRoot ?? "",
+      "-NodeExe",
+      targets.program?.nodeExe ?? "",
+    ],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
+  );
+  const lines = (text: string) =>
+    text
+      .split(/\r?\n/u)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+  if (result.status === 0) return [];
+  // Anything but a clean list of problems is a problem too: the check must never pass by failing.
+  const problems = result.status === 1 ? lines(result.stdout) : [];
+  return problems.length > 0
+    ? problems
+    : [`The access check could not run: ${lines(result.stderr).join(" ") || "no output"}`];
+};
+
+const verifyOnPosix = (targets: AccessTargets) => {
+  const problems: Array<string> = [];
+  const mode = (path: string) => (NodeFS.existsSync(path) ? NodeFS.statSync(path).mode : 0);
+  if ((mode(targets.dataDir) & 0o077) !== 0) {
+    problems.push(
+      `The data folder '${targets.dataDir}' is open to other accounts. Fix: chmod 700 '${targets.dataDir}'`,
+    );
+  }
+  if (targets.settingsFile !== null) {
+    const folder = NodePath.dirname(targets.settingsFile);
+    if ((mode(targets.settingsFile) & 0o077) !== 0) {
+      problems.push(
+        `The settings file '${targets.settingsFile}' is open to other accounts. Fix: chmod 600 '${targets.settingsFile}'`,
+      );
+    }
+    if ((mode(folder) & 0o022) !== 0) {
+      problems.push(
+        `The settings folder '${folder}' can be changed by other accounts. Fix: chmod go-w '${folder}'`,
+      );
+    }
+  }
+  return problems;
+};
+
+/**
+ * Fails unless the settings file, its folder and the data folder are closed to every account
+ * but the relay's, SYSTEM and Administrators, and (when `program` is given) the code and Node
+ * can be changed by administrators only. It changes nothing.
+ */
+export const verifyAccess = Effect.fn("relay.node.data_access.verify")(function* (
+  targets: AccessTargets,
+  settings: DataAccessSettings,
+) {
+  const platform = yield* HostProcess.Platform;
+  const problems = yield* Effect.try({
+    try: () => (platform === "win32" ? verifyOnWindows(targets, settings) : verifyOnPosix(targets)),
+    catch: (cause) =>
+      new DataAccessOpen({
+        problems: [
+          `The access check could not run: ${cause instanceof Error ? cause.message : "unknown error"}`,
+        ],
+      }),
+  });
+  if (problems.length > 0) return yield* new DataAccessOpen({ problems });
 });

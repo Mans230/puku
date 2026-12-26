@@ -119,10 +119,13 @@ const tunnelView = (tunnel: FakeCloudflareTunnel, accountId: string) => ({
   metadata: {},
 });
 
-const recordView = (record: FakeDnsRecord) => ({
+/** A record of another type, as the zone's owner may keep beside the relay's own. */
+export type FakeZoneRecord = FakeDnsRecord & { readonly type?: string };
+
+const recordView = (record: FakeZoneRecord) => ({
   id: record.id,
   name: record.name,
-  type: "CNAME",
+  type: record.type ?? "CNAME",
   content: record.content,
   proxied: record.proxied,
   proxiable: true,
@@ -405,6 +408,10 @@ export const make = (state: FakeCloudflareState, options: FakeCloudflareApiOptio
       return failed({ status: 405, code: 10000, message: "Method not allowed" });
     }
 
+    if (method === "GET") {
+      const record = state.dnsRecords.get(recordId);
+      return record ? ok(recordView(record)) : failed(RECORD_NOT_FOUND);
+    }
     if (method === "PUT" || method === "PATCH") {
       const injected = yield* beforeDnsOp("dns.update", recordId);
       if (injected) return failed(injected);

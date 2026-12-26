@@ -231,6 +231,10 @@ describe("Node relay HTTP front as a listener", () => {
       "/openapi.json",
       "/openapi.json?download=1",
       "/OpenAPI.json/",
+      "/v1/../docs",
+      "/%2e%2e/docs",
+      "/./openapi.json",
+      "/v1/x/..\\..\\..\\docs/",
     ]) {
       expect([target, HttpFront.isApiDocsPath(target)]).toEqual([target, true]);
     }
@@ -243,7 +247,13 @@ describe("Node relay HTTP front as a listener", () => {
       return new Response("the relay answered");
     };
     await withServer(handler, { hideApiDocs: true }, async (port) => {
-      for (const path of ["/", "/docs", "/openapi.json"]) {
+      for (const path of [
+        "/",
+        "/docs",
+        "/openapi.json",
+        "/v1/../docs",
+        "/health/%2e%2e/openapi.json",
+      ]) {
         const reply = await send(port, { path });
         expect([path, reply.status, reply.body]).toEqual([path, 404, ""]);
       }
@@ -256,32 +266,101 @@ describe("Node relay HTTP front as a listener", () => {
     });
   });
 
-  it("refuses credentials from an address after repeated rejections", async () => {
+  it("refuses an address after repeated rejections, wherever the credential travelled", async () => {
     let asked = 0;
+    // The token exchange takes its token in the body and sends no Authorization header.
     const rejects = async (request: Request) => {
       asked += 1;
-      return new Response(null, { status: request.headers.has("authorization") ? 401 : 200 });
+      const path = new URL(request.url).pathname;
+      return new Response(null, { status: path === "/v1/client/dpop-token" ? 401 : 200 });
     };
-    await withServer(rejects, { authFailuresPerMinute: 3 }, async (port) => {
-      const from = (address: string, credentials: boolean) =>
-        send(port, {
-          path: "/v1/client/devices",
-          headers: {
-            "x-forwarded-for": address,
-            ...(credentials ? { authorization: "Bearer oat_made_up_value_0001" } : {}),
-          },
-        });
-      for (let attempt = 0; attempt < 3; attempt++) {
-        expect((await from("203.0.113.5", true)).status).toBe(401);
+    const exempt = (path: string) => path === "/health";
+    await withServer(
+      rejects,
+      { authFailuresPerMinute: 3, isAuthLimitExempt: exempt },
+      async (port) => {
+        const from = (address: string, path: string) =>
+          send(port, {
+            method: path === "/v1/client/dpop-token" ? "POST" : "GET",
+            path,
+            headers: { "x-forwarded-for": address, "content-length": "0" },
+          });
+        for (let attempt = 0; attempt < 3; attempt++) {
+          expect((await from("203.0.113.5", "/v1/client/dpop-token")).status).toBe(401);
+        }
+        const refused = await from("203.0.113.5", "/v1/client/dpop-token");
+        expect(refused.status).toBe(429);
+        expect(Number(refused.headers["retry-after"])).toBeGreaterThan(0);
+        // Every other route is closed to that address too, so no route is left to probe.
+        expect((await from("203.0.113.5", "/v1/client/devices")).status).toBe(429);
+        expect(asked).toBe(3);
+        // The exempt path and another caller are not affected.
+        expect((await from("203.0.113.5", "/health")).status).toBe(200);
+        expect((await from("203.0.113.5", "/v1/../health")).status).toBe(200);
+        expect((await from("203.0.113.6", "/v1/client/dpop-token")).status).toBe(401);
+      },
+    );
+  });
+
+  it("answers 405, 400 or 500 and keeps running when a request cannot be handled", async () => {
+    let asked = 0;
+    const handler = async (request: Request) => {
+      asked += 1;
+      if (new URL(request.url).pathname === "/throws") throw new Error("handler failed");
+      return new Response("ok");
+    };
+    await withServer(handler, {}, async (port) => {
+      // `new Request` throws for these, which used to end the process.
+      for (const method of ["TRACE", "PROPFIND", "PURGE", "MKCOL"]) {
+        const reply = await send(port, { method, path: "/v1/x" });
+        expect([method, reply.status]).toEqual([method, 405]);
+        expect(reply.headers.allow).toContain("GET");
       }
-      const refused = await from("203.0.113.5", true);
-      expect(refused.status).toBe(429);
-      expect(Number(refused.headers["retry-after"])).toBeGreaterThan(0);
-      expect(asked).toBe(3);
-      // Another caller, and the same caller without credentials, are not affected.
-      expect((await from("203.0.113.6", true)).status).toBe(401);
-      expect((await from("203.0.113.5", false)).status).toBe(200);
+      for (const path of ["http://attacker.example/v1/x", "*", "relay.example.test:443"]) {
+        expect([path, (await send(port, { method: "OPTIONS", path })).status]).toEqual([path, 400]);
+      }
+      expect(asked).toBe(0);
+      expect((await send(port, { path: "/throws" })).status).toBe(500);
+      expect((await send(port, { path: "/v1/x" })).body).toBe("ok");
     });
+    // A handler that throws before it returns a promise is answered too.
+    const throwsAtOnce = (() => {
+      throw new Error("handler failed at once");
+    }) as (request: Request) => Promise<Response>;
+    await withServer(throwsAtOnce, {}, async (port) => {
+      expect((await send(port, { path: "/v1/x" })).status).toBe(500);
+      expect((await send(port, { path: "/v1/x" })).status).toBe(500);
+    });
+  });
+
+  it("closes paths this host turns off, and the connection of an unread body", async () => {
+    for (const path of ["/v1/host-requests", "/v1/host-requests/hr_1/poll"]) {
+      expect([path, HttpFront.isHostRequestPath(path)]).toEqual([path, true]);
+    }
+    for (const path of ["/v1/client/host-requests", "/v1/host-requestsx", "/v1/hooks/a/b/c"]) {
+      expect([path, HttpFront.isHostRequestPath(path)]).toEqual([path, false]);
+    }
+    const seen: Array<string> = [];
+    const handler = async (request: Request) => {
+      seen.push(new URL(request.url).pathname);
+      return new Response("the relay answered");
+    };
+    await withServer(handler, { isClosedPath: HttpFront.isHostRequestPath }, async (port) => {
+      for (const path of [
+        "/v1/host-requests",
+        "/V1/Host-Requests/hr_1/link",
+        "/v1//host-requests/",
+        "/v1/client/../host-requests/hr_1/poll",
+        "/v1/%68ost-requests",
+      ]) {
+        const reply = await send(port, { method: "POST", path, chunks: [Buffer.alloc(64, "c")] });
+        expect([path, reply.status]).toEqual([path, 404]);
+        // The body was never read, so the connection is not kept for another request.
+        expect(reply.headers.connection).toBe("close");
+      }
+      expect((await send(port, { path: "/v1/client/host-requests" })).status).toBe(200);
+    });
+    expect(seen).toEqual(["/v1/client/host-requests"]);
   });
 
   it("counts rejections per address, per IPv6 /64, and forgets them after the window", () => {

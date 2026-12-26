@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Command entry point: reads argv and request files in the data folder.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -44,11 +45,41 @@ const waitUntil = Effect.fn("relay.node.cli.wait_until")(function* <E, R>(
   return yield* done;
 });
 
+// To standard error: run-relay.ps1 keeps that stream, so a failed start is in service.log.
 const fail = (message: string) =>
-  Console.log(message).pipe(Effect.andThen(Effect.sync(() => void (process.exitCode = 1))));
+  Console.error(message).pipe(Effect.andThen(Effect.sync(() => void (process.exitCode = 1))));
+
+/** The file given to Node's `--env-file`, which is where the settings and their secrets live. */
+const settingsFileFromArguments = (): string | null => {
+  const args = process.execArgv;
+  for (let index = args.length - 1; index >= 0; index--) {
+    const [, inline] = /^--env-file(?:-if-exists)?=(.*)$/u.exec(args[index]!) ?? [];
+    if (inline !== undefined) return NodePath.resolve(inline);
+    if (/^--env-file(?:-if-exists)?$/u.test(args[index]!) && args[index + 1] !== undefined) {
+      return NodePath.resolve(args[index + 1]!);
+    }
+  }
+  return null;
+};
+
+const accessTargets = (settings: NodeRelayConfig.RelayNodeSettings): DataAccess.AccessTargets => ({
+  dataDir: settings.dataDir,
+  settingsFile: settingsFileFromArguments(),
+  // A named account means a real install, which must not run from files that account can change.
+  program:
+    settings.access.windowsAccount === null
+      ? null
+      : {
+          codeRoot: NodeURL.fileURLToPath(new URL("../../../../", import.meta.url)),
+          nodeExe: process.execPath,
+        },
+});
 
 const serve = Effect.gen(function* () {
   const settings = yield* NodeRelayConfig.load;
+  // Before anything is loaded or written: the relay does not run on files open to other accounts.
+  yield* DataAccess.createDataFolder(settings.dataDir, settings.access);
+  yield* DataAccess.verifyAccess(accessTargets(settings), settings.access);
   const Host = yield* loadHost;
   const paths = HostFiles.dataPaths(settings.dataDir);
   // The one writer of relay.log: the request lines and the relay's own log lines share it.
@@ -87,6 +118,13 @@ const check = Effect.gen(function* () {
           : "off"
       }`,
       `API description:      ${settings.publicDocs ? "public" : "hidden"}`,
+      `Host requests:        ${settings.hostRequests ? "on" : "off"}`,
+      `Clerk issuer:         ${settings.clerkIssuer}`,
+      `OAuth applications:   ${
+        settings.oauthClientIds === null
+          ? "any of the Clerk instance"
+          : `${settings.oauthClientIds.size} allowed`
+      }`,
       `Clerk audience:       ${relay.clerkJwtAudience}`,
       `Tunnel zone:          ${relay.managedEndpointBaseDomain ?? "not configured (linking is off)"}`,
       `Tunnel name prefix:   ${relay.managedEndpointNamespace}`,
@@ -109,6 +147,8 @@ const check = Effect.gen(function* () {
       `Running relay:        ${running ? `yes (process ${HostFiles.recordedPid(settings.dataDir) ?? "unknown"})` : "no"}`,
     ].join("\n"),
   );
+  yield* DataAccess.verifyAccess(accessTargets(settings), settings.access);
+  yield* Console.log("File access:          closed to other accounts");
 });
 
 const stop = Effect.gen(function* () {
@@ -251,6 +291,7 @@ program.pipe(
     ConfigError: (error) => fail(`Configuration problem: ${error.message}`),
     RelayHostError: (error) => fail(error.message),
     DataAccessError: (error) => fail(error.message),
+    DataAccessOpen: (error) => fail(error.message),
   }),
   Effect.provide(Layer.merge(NodeServices.layer, Logging.layerConsoleOnly)),
   NodeRuntime.runMain,

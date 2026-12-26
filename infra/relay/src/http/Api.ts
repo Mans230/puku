@@ -1212,6 +1212,8 @@ export const layerClientApi = HttpApiBuilder.group(
             userId,
             environmentId: params.environmentId,
             managedEndpointNamespace: config.managedEndpointNamespace,
+            // The link is revoked first, so the online machine's connector is dropped, not kept.
+            forceDisconnect: true,
           }).pipe(
             Effect.catchTags({
               SqlError: () => relayInternalErrorResponse("internal_error"),

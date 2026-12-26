@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import type * as Redacted from "effect/Redacted";
+import * as Schema from "effect/Schema";
 
 import * as ManagedEndpointProvider from "../environments/ManagedEndpointProvider.ts";
 import * as ManagedTunnelBinding from "../environments/ManagedTunnelBinding.ts";
@@ -29,6 +30,49 @@ const noRuntimeContext: Alchemy.BaseRuntimeContext = {
   set: (id) => Effect.succeed(id),
 };
 
+export class DnsRecordNotOurs extends Schema.TaggedError<DnsRecordNotOurs>()("DnsRecordNotOurs", {
+  dnsRecordId: Schema.String,
+}) {
+  override get message(): string {
+    return `DNS record ${this.dnsRecordId} does not point at a Cloudflare tunnel, so the relay leaves it alone.`;
+  }
+}
+
+/** The only records the relay makes: a CNAME to a tunnel's own name. */
+const isTunnelRecord = (record: { readonly type?: unknown; readonly content?: unknown }) =>
+  record.type === "CNAME" &&
+  typeof record.content === "string" &&
+  /^[a-z0-9-]+\.cfargotunnel\.com\.?$/iu.test(record.content);
+
+/**
+ * Reads a record before changing or deleting it and refuses unless it points at a tunnel. The
+ * relay reconciles by host name, and its token can edit the whole zone: a record of the owner's
+ * that happens to sit at a generated name must survive. A record that is gone stays "not found".
+ */
+export const guardDnsClient = (
+  client: Cloudflare.DNS.ReadWriteDnsClient,
+): Cloudflare.DNS.ReadWriteDnsClient => {
+  const requireTunnelRecord = (dnsRecordId: string) =>
+    client
+      .getDnsRecord(dnsRecordId)
+      .pipe(
+        Effect.flatMap((record) =>
+          isTunnelRecord(record) ? Effect.void : Effect.fail(new DnsRecordNotOurs({ dnsRecordId })),
+        ),
+      );
+  return {
+    ...client,
+    updateDnsRecord: ((dnsRecordId, request) =>
+      requireTunnelRecord(dnsRecordId).pipe(
+        Effect.andThen(client.updateDnsRecord(dnsRecordId, request)),
+      )) as Cloudflare.DNS.ReadWriteDnsClient["updateDnsRecord"],
+    deleteDnsRecord: ((dnsRecordId) =>
+      requireTunnelRecord(dnsRecordId).pipe(
+        Effect.andThen(client.deleteDnsRecord(dnsRecordId)),
+      )) as Cloudflare.DNS.ReadWriteDnsClient["deleteDnsRecord"],
+  };
+};
+
 /**
  * The tunnel and DNS clients the Worker binds, built on the same Cloudflare API operations with a
  * token from configuration. Rate-limit pauses, timeouts and error mapping stay in
@@ -51,7 +95,7 @@ export const layer = (settings: CloudflareApiSettings) =>
       };
       return ManagedEndpointProvider.layerCloudflareClients(
         ManagedTunnelBinding.makeClient(auth),
-        Cloudflare.DNS.dnsReadWriteClient(auth, Effect.succeed(settings.zoneId)),
+        guardDnsClient(Cloudflare.DNS.dnsReadWriteClient(auth, Effect.succeed(settings.zoneId))),
         noRuntimeContext,
       );
     }),

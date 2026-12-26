@@ -289,9 +289,11 @@ const proxyServer = NodeHttp.createServer((request, response) => {
 
 // ── The relay process ────────────────────────────────────────────────────────────────────────
 
-const dataDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "relay-node-e2e-"));
-const preloadPath = NodePath.join(dataDir, "reroute-fetch.mjs");
-const relayOutput = NodePath.join(dataDir, "relay-stdout.log");
+const workDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "relay-node-e2e-"));
+// Not created here: the relay makes its data folder itself, closed to other accounts.
+const dataDir = NodePath.join(workDir, "data");
+const preloadPath = NodePath.join(workDir, "reroute-fetch.mjs");
+const relayOutput = NodePath.join(workDir, "relay-stdout.log");
 let relayEnv: NodeJS.ProcessEnv = {};
 let relay: NodeChildProcess.ChildProcess | undefined;
 
@@ -363,6 +365,20 @@ const call = async (
   const text = await response.text();
   return { status: response.status, body: Boundaries.decodeJsonOrText(text) as never, text };
 };
+
+// For methods `fetch` refuses to send.
+const rawCall = (method: string, path: string) =>
+  new Promise<number>((resolve, reject) => {
+    const request = NodeHttp.request(
+      { host: "127.0.0.1", port: proxyPort, method, path, agent: false },
+      (answer) => {
+        answer.resume();
+        resolve(answer.statusCode ?? 0);
+      },
+    );
+    request.on("error", reject);
+    request.end();
+  });
 
 const bearerJson = (token: string) => ({
   authorization: `Bearer ${token}`,
@@ -468,6 +484,8 @@ const main = async () => {
     RELAY_DATA_DIR: dataDir,
     RELAY_LISTEN_PORT: String(relayPort),
     RELAY_TRUSTED_PROXY_HOPS: "1",
+    // Every refused sign-in of this run comes from one address, so the limit is raised for it.
+    RELAY_AUTH_FAILURES_PER_MINUTE: "40",
     RELAY_ALLOWED_EMAILS: "alice@example.test, carol@example.test",
     RELAY_BACKUP_INTERVAL_HOURS: "0",
     RELAY_TUNNEL_NAMESPACE: "e2e",
@@ -543,6 +561,21 @@ const main = async () => {
     const page = await call("GET", path);
     check(`hidden: GET ${path} answers 404`, page.status === 404, page.status);
   }
+
+  // Requests the relay cannot handle are answered, and the process stays up.
+  const traced = await rawCall("TRACE", "/v1/environments");
+  const afterTrace = await call("GET", "/health");
+  check(
+    "methods: TRACE answers 405 and the relay keeps running",
+    traced === 405 && afterTrace.status === 200 && relay?.exitCode === null,
+    { traced, health: afterTrace.status },
+  );
+  for (const path of ["/v1/host-requests", "/v1/host-requests/abc/approve"]) {
+    const closed = await call("POST", path, { body: "{}" });
+    check(`closed: POST ${path} answers 404`, closed.status === 404, closed.status);
+  }
+  const dotted = await rawCall("GET", "/x/../docs");
+  check("hidden: GET /x/../docs answers 404", dotted === 404, dotted);
 
   // Link: the relay provisions a tunnel, its configuration and a DNS record at Cloudflare.
   const linkedA = await linkEnvironment(alice, hostA);
@@ -758,13 +791,14 @@ const main = async () => {
     backup.status === 0 && backup.stdout.includes("Backup written"),
     backup.stdout,
   );
-  // Last, because it blocks this address: rejected credentials are limited per address.
+  // Last, because it blocks this address: rejected credentials are limited per address. These
+  // travel in the body of the token exchange, not in the Authorization header.
   let blockedAt = 0;
-  for (let attempt = 1; attempt <= 30 && blockedAt === 0; attempt++) {
-    const rejected = await call("POST", "/v1/client/environment-link-challenges", {
-      headers: bearerJson(`oat_e2e_made_up_token_${attempt}`),
-      body: LINK_OPTIONS,
-    });
+  for (let attempt = 1; attempt <= 60 && blockedAt === 0; attempt++) {
+    const rejected = await exchangeDpopToken(
+      `oat_e2e_made_up_token_${attempt}`,
+      Crypto.makeTestDpopKey(),
+    );
     if (rejected.status === 429) blockedAt = attempt;
   }
   const clerkCallsWhenBlocked = clerkRequests.length;
@@ -776,7 +810,7 @@ const main = async () => {
   check(
     "limit: repeated rejected credentials from one address get 429, and Clerk is not asked again",
     blockedAt > 1 &&
-      blockedAt <= 21 &&
+      blockedAt <= 41 &&
       blockedValid.status === 429 &&
       clerkRequests.length === clerkCallsWhenBlocked,
     { blockedAt, status: blockedValid.status },
@@ -831,7 +865,7 @@ try {
     server.close();
   }
   if (process.env.RELAY_E2E_KEEP !== "1") {
-    NodeFS.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    NodeFS.rmSync(workDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   }
 }
 const failures = results.filter((result) => !result.ok);

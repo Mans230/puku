@@ -5,7 +5,8 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
 import * as RelayConfiguration from "../Config.ts";
-import type { AllowedUsersSettings } from "./AllowedUsers.ts";
+import { type AllowedUsersSettings, normalizeEmail } from "./AllowedUsers.ts";
+import { issuerFromPublishableKey } from "./ClerkInstance.ts";
 import type { CloudflareApiSettings } from "./CloudflareClients.ts";
 
 const invalid = (name: string, expected: string) =>
@@ -134,7 +135,7 @@ const allowedUsersConfig = Config.all({
   Config.map(({ allowAll, userIds, emails }): AllowedUsersSettings => ({
     allowAll,
     userIds: new Set(userIds),
-    emails: new Set(emails.map((email) => email.toLowerCase())),
+    emails: new Set(emails.map(normalizeEmail)),
   })),
 );
 
@@ -165,6 +166,17 @@ export const load = Effect.gen(function* () {
   // Off unless both are set: this host has no default chat service address.
   const t3ChatLinkSecret = yield* optionalRedacted("T3CHAT_LINK_SECRET");
   const t3ChatBaseUrl = yield* optionalString("T3CHAT_URL");
+  const clerkPublishableKey = yield* Config.NonEmptyString("CLERK_PUBLISHABLE_KEY");
+  const clerkIssuer = issuerFromPublishableKey(clerkPublishableKey);
+  if (clerkIssuer === null) {
+    return yield* Effect.fail(
+      invalid(
+        "CLERK_PUBLISHABLE_KEY",
+        "the publishable key of the Clerk instance (pk_live_... or pk_test_...)",
+      ),
+    );
+  }
+  const oauthClientIds = yield* list("RELAY_OAUTH_CLIENT_IDS");
   return {
     publicOrigin,
     dataDir,
@@ -176,6 +188,13 @@ export const load = Effect.gen(function* () {
     // The API description pages are for the public deploy; a private relay answers 404 for them.
     publicDocs: yield* Config.Boolean("RELAY_PUBLIC_DOCS").pipe(Config.withDefault(false)),
     access: { windowsAccount: (yield* optionalString("RELAY_WINDOWS_ACCOUNT")) ?? null },
+    // Signed tokens must name this address as their issuer. It comes from the publishable key.
+    clerkIssuer,
+    // The OAuth applications whose tokens are accepted. Null accepts any of the Clerk instance.
+    oauthClientIds: oauthClientIds.length === 0 ? null : new Set(oauthClientIds),
+    // A machine asking an account to link it, by email address, without signing in. Off: anyone
+    // who knows an address could fill that account's pending requests.
+    hostRequests: yield* Config.Boolean("RELAY_HOST_REQUESTS").pipe(Config.withDefault(false)),
     allowedUsers: yield* allowedUsersConfig,
     cloudflare: cloudflare?.api ?? null,
     log: {
@@ -192,7 +211,7 @@ export const load = Effect.gen(function* () {
       ...(fcmServiceAccount ? { fcmServiceAccount } : {}),
       webPush,
       clerkSecretKey: yield* Config.Redacted("CLERK_SECRET_KEY"),
-      clerkPublishableKey: yield* Config.NonEmptyString("CLERK_PUBLISHABLE_KEY"),
+      clerkPublishableKey,
       clerkJwtAudience: (yield* optionalString("CLERK_JWT_AUDIENCE")) ?? "t3-code-relay",
       ...(clerkWebhookSigningSecret ? { clerkWebhookSigningSecret } : {}),
       managedEndpointBaseDomain: cloudflare?.zoneName,

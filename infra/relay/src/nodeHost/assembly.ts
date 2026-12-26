@@ -24,6 +24,7 @@ import * as FcmDeliveryQueueSender from "../agentActivity/FcmDeliveryQueueSender
 import * as WebPushDeliveryQueueConsumer from "../agentActivity/WebPushDeliveryQueueConsumer.ts";
 import * as WebPushDeliveryQueueSender from "../agentActivity/WebPushDeliveryQueueSender.ts";
 import type * as IdentityProvider from "../auth/IdentityProvider.ts";
+import * as RelayTokens from "../auth/RelayTokens.ts";
 import * as RelayConfiguration from "../Config.ts";
 import * as CloudflareApiPause from "../environments/CloudflareApiPause.ts";
 import * as HostRequests from "../environments/HostRequests.ts";
@@ -140,6 +141,11 @@ export interface RelayNodeBoundaries {
   readonly queues: DurableQueues;
   readonly hookInbox: HookInboxFiles;
   readonly layerIdentity: Layer.Layer<IdentityProvider.IdentityProvider>;
+  /**
+   * Asked for the account of every relay token a client presents. A token the relay issued
+   * before an account left the allowed list stops working at once, not when it expires.
+   */
+  readonly isUserAllowed?: (userId: string) => Effect.Effect<boolean>;
   readonly layerHttpClient: Layer.Layer<HttpClient.HttpClient>;
   /** The tunnel and DNS clients: `CloudflareClients.layer`, or the not-configured stand-in. */
   readonly layerCloudflare: Layer.Layer<
@@ -251,7 +257,25 @@ export const make = Effect.fn("relay.node.assemble")(function* (boundaries: Rela
     }),
   );
 
-  const runtimeContext = yield* Layer.build(layerRuntime);
+  const builtContext = yield* Layer.build(layerRuntime);
+  const relayTokens = Context.get(builtContext, RelayTokens.RelayTokens);
+  const { isUserAllowed } = boundaries;
+  const runtimeContext =
+    isUserAllowed === undefined
+      ? builtContext
+      : Context.add(
+          builtContext,
+          RelayTokens.RelayTokens,
+          RelayTokens.RelayTokens.of({
+            ...relayTokens,
+            verifyDpopAccessToken: Effect.fn("relay.node.verify_dpop_access_token")(
+              function* (input) {
+                const claims = yield* relayTokens.verifyDpopAccessToken(input);
+                return claims !== null && (yield* isUserAllowed(claims.sub)) ? claims : null;
+              },
+            ),
+          }),
+        );
   const layerApp = RelayRuntime.layerRelayHttpApp.pipe(
     Layer.provide(
       Layer.mergeAll(layerRateLimiters, boundaries.layerMobileTelemetry ?? layerMobileTelemetryOff),

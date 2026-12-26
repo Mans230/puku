@@ -506,7 +506,8 @@ const preloadPath = NodePath.join(root, "preload.mjs");
 const blockedLog = NodePath.join(root, "blocked-hosts.log");
 const relayOutput = NodePath.join(root, "relay-stdout.log");
 const serverOutput = NodePath.join(root, "server-stdout.log");
-for (const folder of [relayDataDir, serverHome, workspace]) NodeFS.mkdirSync(folder);
+// The relay makes its data folder itself, closed to other accounts.
+for (const folder of [serverHome, workspace]) NodeFS.mkdirSync(folder);
 
 const inheritedEnv = Object.fromEntries(
   Object.entries(process.env).filter(
@@ -815,6 +816,7 @@ const main = async () => {
     RELAY_LISTEN_PORT: String(relayPort),
     RELAY_TRUSTED_PROXY_HOPS: "1",
     RELAY_ALLOWED_EMAILS: "alice@example.test, carol@example.test",
+    RELAY_OAUTH_CLIENT_IDS: CLI_OAUTH_CLIENT_ID,
     RELAY_BACKUP_INTERVAL_HOURS: "0",
     RELAY_TUNNEL_NAMESPACE: "e2e",
     RELAY_TUNNEL_CLEANUP_MODE: "enabled",

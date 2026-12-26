@@ -16,6 +16,7 @@ import * as RelayConfiguration from "../Config.ts";
 import * as HookForwarder from "../hooks/HookForwarder.ts";
 import * as AllowedUsers from "./AllowedUsers.ts";
 import * as Assembly from "./assembly.ts";
+import * as ClerkInstance from "./ClerkInstance.ts";
 import * as CloudflareClients from "./CloudflareClients.ts";
 import * as DataAccess from "./DataAccess.ts";
 import * as DurableQueue from "./DurableQueue.ts";
@@ -130,6 +131,7 @@ export const serve = Effect.fn("relay.node.serve")(function* (
   options: { readonly onAccess?: (access: HttpFront.HttpFrontAccess) => void } = {},
 ) {
   const paths = dataPaths(settings.dataDir);
+  yield* DataAccess.createDataFolder(settings.dataDir, settings.access);
   yield* acquireInstanceLock(settings.dataDir);
   NodeFS.rmSync(paths.stopRequest, { force: true });
   NodeFS.rmSync(paths.backupRequest, { force: true });
@@ -166,17 +168,29 @@ export const serve = Effect.fn("relay.node.serve")(function* (
     );
   }
 
+  const clerk = ClerkInstance.make(config);
+  const allowed = yield* AllowedUsers.make(settings.allowedUsers).pipe(
+    Effect.provide(
+      TokenShape.layer({
+        issuer: settings.clerkIssuer,
+        loadKeyIds: clerk.loadKeyIds,
+        ...(settings.oauthClientIds === null
+          ? {}
+          : { oauth: { clientIds: settings.oauthClientIds, inspect: clerk.inspectOAuthToken } }),
+      }).pipe(
+        Layer.provide(IdentityProvider.layerClerk),
+        Layer.provide(Layer.succeed(RelayConfiguration.RelayConfiguration, config)),
+      ),
+    ),
+  );
   const relay = yield* Assembly.make({
     config,
     db,
     queues: DurableQueue.make(db),
     hookInbox,
     layerHttpClient,
-    layerIdentity: AllowedUsers.layer(settings.allowedUsers).pipe(
-      Layer.provide(TokenShape.layer),
-      Layer.provide(IdentityProvider.layerClerk),
-      Layer.provide(Layer.succeed(RelayConfiguration.RelayConfiguration, config)),
-    ),
+    layerIdentity: Layer.succeed(IdentityProvider.IdentityProvider, allowed.identityProvider),
+    isUserAllowed: allowed.isAllowed,
     layerCloudflare:
       settings.cloudflare === null
         ? Assembly.layerCloudflareNotConfigured
@@ -228,6 +242,8 @@ export const serve = Effect.fn("relay.node.serve")(function* (
       maxBodyBytes: MAX_BODY_BYTES,
       hideApiDocs: !settings.publicDocs,
       authFailuresPerMinute: settings.authFailuresPerMinute,
+      isAuthLimitExempt,
+      ...(settings.hostRequests ? {} : { isClosedPath: HttpFront.isHostRequestPath }),
     },
     options.onAccess,
   );
@@ -242,6 +258,10 @@ export const serve = Effect.fn("relay.node.serve")(function* (
   yield* Effect.logInfo("Stop requested; shutting down");
   NodeFS.rmSync(paths.stopRequest, { force: true });
 });
+
+// Webhook senders are third parties that share addresses, and their route has its own limits.
+const isAuthLimitExempt = (path: string) =>
+  path === "/health" || HookForwarder.isRelayHookPath(path);
 
 /** Redacts the one path that carries a secret, for the access log. */
 export const accessLogPath = (path: string) =>

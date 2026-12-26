@@ -15,11 +15,18 @@ export interface HttpFrontSettings {
   /** Answer 404 for the API description pages (`/`, `/docs`, `/openapi.json`). */
   readonly hideApiDocs?: boolean;
   /**
-   * Requests with rejected credentials one address may send per minute. Past that, its requests
-   * that carry credentials get 429 until the minute ends. 0 or absent turns the limit off.
+   * Requests the relay answers 401 that one address may send per minute. Past that, every request
+   * from the address gets 429 until the minute ends. 0 or absent turns the limit off.
    */
   readonly authFailuresPerMinute?: number;
+  /** Paths the limit above neither counts nor blocks, such as `/health`. */
+  readonly isAuthLimitExempt?: (path: string) => boolean;
+  /** Paths this host answers 404 for without asking the relay. Given the path `routePath` returns. */
+  readonly isClosedPath?: (path: string) => boolean;
 }
+
+// The methods the relay's routes use. Others, such as TRACE, are refused before a request is built.
+const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 
 const HOP_BY_HOP = new Set([
   "connection",
@@ -116,15 +123,46 @@ export const toRelayRequest = (
     }),
   );
   const method = (incoming.method ?? "GET").toUpperCase();
+  if (!ALLOWED_METHODS.has(method)) return null;
   const hasBody = body !== undefined && method !== "GET" && method !== "HEAD";
-  // Appended, not resolved: a target such as `//host/path` must stay a path of the public origin.
-  const url = new URL(`${publicUrl.origin}${target}`);
-  if (url.origin !== publicUrl.origin) return null;
-  return new Request(url, {
-    method,
-    headers,
-    ...(hasBody ? { body, duplex: "half" } : {}),
-  } as RequestInit);
+  const url = toRelayUrl(target, publicUrl.origin);
+  if (url === null) return null;
+  try {
+    return new Request(url, {
+      method,
+      headers,
+      ...(hasBody ? { body, duplex: "half" } : {}),
+    } as RequestInit);
+  } catch {
+    return null;
+  }
+};
+
+/** The URL the relay sees for a request target, or null when the target is not a path of ours. */
+const toRelayUrl = (target: string, publicOrigin: string): URL | null => {
+  if (!target.startsWith("/")) return null;
+  try {
+    // Appended, not resolved: a target such as `//host/path` must stay a path of the public origin.
+    const url = new URL(`${publicOrigin}${target}`);
+    return url.origin === publicOrigin ? url : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * A path as the relay's router could match it, for this host's own path rules: decoded, with
+ * `\` as `/`, repeated and trailing slashes dropped, in lower case. Pass the path of the URL the
+ * relay sees, where `.` and `..` segments are already resolved.
+ */
+export const routePath = (pathname: string): string => {
+  let decoded = pathname;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    // Not valid percent-encoding: no route matches it, so the plain text is compared.
+  }
+  return decoded.replaceAll("\\", "/").replaceAll(/\/+/gu, "/").replace(/\/$/u, "").toLowerCase();
 };
 
 export interface HttpFrontAccess {
@@ -136,20 +174,15 @@ export interface HttpFrontAccess {
 
 /** Whether a request target names one of the relay's API description pages, however it is spelled. */
 export const isApiDocsPath = (target: string): boolean => {
-  const raw = target.split(/[?#]/u)[0] ?? "";
-  let decoded = raw;
-  try {
-    decoded = decodeURIComponent(raw);
-  } catch {
-    // Not valid percent-encoding: no route matches it, so the plain text is compared.
-  }
-  const path = decoded
-    .replaceAll("\\", "/")
-    .replaceAll(/\/+/gu, "/")
-    .replace(/\/$/u, "")
-    .toLowerCase();
+  // Resolved as the relay resolves it, so `/x/../docs` is the docs page here too.
+  const resolved = toRelayUrl(target, "https://relay.invalid")?.pathname;
+  const path = routePath(resolved ?? target.split(/[?#]/u)[0] ?? "");
   return path === "" || path === "/docs" || path.startsWith("/docs/") || path === "/openapi.json";
 };
+
+/** The routes a machine uses without signing in to ask an account, by email address, to link it. */
+export const isHostRequestPath = (path: string): boolean =>
+  path === "/v1/host-requests" || path.startsWith("/v1/host-requests/");
 
 // A /64 is one customer line, so one caller cannot spread its failures over its own addresses.
 const addressGroup = (address: string) => {
@@ -164,7 +197,7 @@ const addressGroup = (address: string) => {
 
 const MAX_TRACKED_ADDRESSES = 50_000;
 
-/** Counts rejected credentials per address in fixed windows. `now` is in milliseconds. */
+/** Counts requests the relay answered 401 per address in fixed windows. `now` is in milliseconds. */
 export const makeAuthFailureLimiter = (
   limit: number,
   periodMs: number,
@@ -179,7 +212,7 @@ export const makeAuthFailureLimiter = (
     return undefined;
   };
   return {
-    /** Seconds until the address may send credentials again, or 0 when it is not blocked. */
+    /** Seconds until the address is served again, or 0 when it is not blocked. */
     blockedForSeconds: (address: string): number => {
       if (limit < 1) return 0;
       const window = current(addressGroup(address));
@@ -254,103 +287,134 @@ export const createServer = (
     settings.authFailuresPerMinute ?? 0,
     AUTH_FAILURE_PERIOD_MS,
   );
+  const serveRequest = (incoming: NodeHttp.IncomingMessage, outgoing: NodeHttp.ServerResponse) => {
+    const startedAt = performance.now();
+    const method = (incoming.method ?? "GET").toUpperCase();
+    const url = toRelayUrl(incoming.url ?? "", settings.publicOrigin);
+    // The resolved path, so a spelling with `..` cannot hide a webhook token from the access log.
+    const path = url?.pathname ?? "(invalid)";
+    let finished = false;
+    const finish = (status: number) => {
+      if (finished) return;
+      finished = true;
+      onAccess?.({
+        method: incoming.method ?? "GET",
+        path,
+        status,
+        durationMs: Math.round(performance.now() - startedAt),
+      });
+    };
+    const declared = Number(incoming.headers["content-length"] ?? "0");
+    const sendsBody = declared > 0 || incoming.headers["transfer-encoding"] !== undefined;
+    // An answer sent before the body was read closes the connection, so the rest is never read.
+    const refuse = (status: number, headers: NodeHttp.OutgoingHttpHeaders = {}) => {
+      if (outgoing.headersSent) return;
+      const unread = sendsBody && !incoming.complete;
+      outgoing.writeHead(status, { ...headers, ...(unread ? { connection: "close" } : {}) }).end();
+      finish(status);
+    };
+
+    if (!ALLOWED_METHODS.has(method)) {
+      refuse(405, { allow: [...ALLOWED_METHODS].join(", ") });
+      return;
+    }
+    if (url === null) {
+      refuse(400);
+      return;
+    }
+    const route = routePath(url.pathname);
+    if (
+      (settings.hideApiDocs === true && isApiDocsPath(url.pathname)) ||
+      settings.isClosedPath?.(route) === true
+    ) {
+      refuse(404);
+      return;
+    }
+    if (Number.isFinite(declared) && declared > settings.maxBodyBytes) {
+      refuse(413);
+      return;
+    }
+    const address = resolveClientAddress({
+      peerAddress: incoming.socket.remoteAddress,
+      forwardedFor: [incoming.headers["x-forwarded-for"]].flat().join(", ") || undefined,
+      trustedProxyHops: settings.trustedProxyHops,
+    });
+    // Every 401 counts, wherever the credential travelled: the token exchange takes its in the body.
+    const limited = settings.isAuthLimitExempt?.(route) !== true;
+    const blockedFor = limited ? authFailures.blockedForSeconds(address) : 0;
+    if (blockedFor > 0) {
+      refuse(429, { "retry-after": String(blockedFor) });
+      return;
+    }
+
+    const body =
+      method === "GET" || method === "HEAD"
+        ? undefined
+        : readBody(incoming, settings.maxBodyBytes, () => refuse(413));
+    const request = toRelayRequest(
+      {
+        method: incoming.method,
+        url: incoming.url,
+        rawHeaders: incoming.rawHeaders,
+        peerAddress: incoming.socket.remoteAddress,
+      },
+      body?.stream,
+      settings,
+    );
+    if (request === null) {
+      body?.discardRest();
+      refuse(400);
+      return;
+    }
+    handler(request)
+      .then(
+        async (response) => {
+          // Already answered 413: the relay's own reply to the cut-off body is dropped.
+          if (outgoing.headersSent) return;
+          const headers: Record<string, string | Array<string>> = {};
+          response.headers.forEach((value, name) => {
+            if (name !== "set-cookie") headers[name] = value;
+          });
+          const cookies = response.headers.getSetCookie();
+          if (cookies.length > 0) headers["set-cookie"] = cookies;
+          outgoing.writeHead(response.status, headers);
+          if (response.body === null) {
+            outgoing.end();
+          } else {
+            await NodeStream.promises.pipeline(
+              NodeStream.Readable.fromWeb(response.body as never),
+              outgoing,
+            );
+          }
+          finish(response.status);
+          if (response.status === 401 && limited) authFailures.recordFailure(address);
+          body?.discardRest();
+        },
+        () => {
+          if (!outgoing.headersSent) outgoing.writeHead(500);
+          if (!outgoing.writableEnded) outgoing.end();
+          finish(500);
+        },
+      )
+      .catch(() => {
+        outgoing.destroy();
+      });
+  };
   return NodeHttp.createServer(
     { requestTimeout: 60_000, headersTimeout: 15_000 },
     (incoming, outgoing) => {
-      const startedAt = performance.now();
-      const path = (incoming.url ?? "").split("?")[0] ?? "";
-      let finished = false;
-      const finish = (status: number) => {
-        if (finished) return;
-        finished = true;
-        onAccess?.({
-          method: incoming.method ?? "GET",
-          path,
-          status,
-          durationMs: Math.round(performance.now() - startedAt),
-        });
-      };
-      const refuse = (status: number, headers: NodeHttp.OutgoingHttpHeaders = {}) => {
-        if (outgoing.headersSent) return;
-        outgoing.writeHead(status, headers).end();
-        finish(status);
-      };
-
-      if (settings.hideApiDocs === true && isApiDocsPath(incoming.url ?? "")) {
-        refuse(404);
-        return;
-      }
-      const declared = Number(incoming.headers["content-length"] ?? "0");
-      if (Number.isFinite(declared) && declared > settings.maxBodyBytes) {
-        refuse(413, { connection: "close" });
-        return;
-      }
-      const address = resolveClientAddress({
-        peerAddress: incoming.socket.remoteAddress,
-        forwardedFor: [incoming.headers["x-forwarded-for"]].flat().join(", ") || undefined,
-        trustedProxyHops: settings.trustedProxyHops,
-      });
-      // Only requests that carry credentials can make the relay ask the identity provider.
-      const carriesCredentials = incoming.headers.authorization !== undefined;
-      const blockedFor = carriesCredentials ? authFailures.blockedForSeconds(address) : 0;
-      if (blockedFor > 0) {
-        refuse(429, { "retry-after": String(blockedFor) });
-        return;
-      }
-
-      const method = (incoming.method ?? "GET").toUpperCase();
-      const body =
-        method === "GET" || method === "HEAD"
-          ? undefined
-          : readBody(incoming, settings.maxBodyBytes, () => refuse(413, { connection: "close" }));
-      const request = toRelayRequest(
-        {
-          method: incoming.method,
-          url: incoming.url,
-          rawHeaders: incoming.rawHeaders,
-          peerAddress: incoming.socket.remoteAddress,
-        },
-        body?.stream,
-        settings,
-      );
-      if (request === null) {
-        refuse(400);
-        body?.discardRest();
-        return;
-      }
-      handler(request)
-        .then(
-          async (response) => {
-            // Already answered 413: the relay's own reply to the cut-off body is dropped.
-            if (outgoing.headersSent) return;
-            const headers: Record<string, string | Array<string>> = {};
-            response.headers.forEach((value, name) => {
-              if (name !== "set-cookie") headers[name] = value;
-            });
-            const cookies = response.headers.getSetCookie();
-            if (cookies.length > 0) headers["set-cookie"] = cookies;
-            outgoing.writeHead(response.status, headers);
-            if (response.body === null) {
-              outgoing.end();
-            } else {
-              await NodeStream.promises.pipeline(
-                NodeStream.Readable.fromWeb(response.body as never),
-                outgoing,
-              );
-            }
-            finish(response.status);
-            if (response.status === 401 && carriesCredentials) authFailures.recordFailure(address);
-            body?.discardRest();
-          },
-          () => {
-            if (!outgoing.headersSent) outgoing.writeHead(500);
-            if (!outgoing.writableEnded) outgoing.end();
-            finish(500);
-          },
-        )
-        .catch(() => {
+      // An `error` event nobody listens for ends the process, and so does a throw in this listener.
+      incoming.on("error", () => {});
+      outgoing.on("error", () => {});
+      try {
+        serveRequest(incoming, outgoing);
+      } catch {
+        if (outgoing.headersSent) {
           outgoing.destroy();
-        });
+        } else {
+          outgoing.writeHead(500, { connection: "close" }).end();
+        }
+      }
     },
   );
 };
