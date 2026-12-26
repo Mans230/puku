@@ -120,6 +120,7 @@ const withService = <A, E>(
     readonly applyRelayConfig: CloudLink.CloudLink["Service"]["applyRelayConfig"];
     readonly linkFromHostRequest: CloudLink.CloudLink["Service"]["linkFromHostRequest"];
     readonly secrets: ServerSecretStore.ServerSecretStore["Service"];
+    readonly auth: EnvironmentAuth.EnvironmentAuth["Service"];
     readonly listSecretNames: () => Effect.Effect<ReadonlyArray<string>>;
     readonly relayCalls: Array<boolean>;
     readonly connectCredentialRequests: Array<
@@ -256,6 +257,7 @@ const withService = <A, E>(
         applyRelayConfig: link.applyRelayConfig,
         linkFromHostRequest: link.linkFromHostRequest,
         secrets,
+        auth: yield* EnvironmentAuth.EnvironmentAuth,
         listSecretNames,
         relayCalls,
         connectCredentialRequests,
@@ -516,6 +518,20 @@ it.effect("keeps a new link retryable when the tunnel config cannot be saved", (
       assert.strictEqual(error._tag, "CloudLinkInternalError");
       assert.isTrue(Option.isSome(yield* secrets.get(RELAY_ENVIRONMENT_CREDENTIAL_SECRET)));
       assert.isTrue(Option.isNone(yield* secrets.get(CLOUD_LINKED_USER_ID)));
+    }),
+  ),
+);
+
+it.effect("unlink ends the sessions that came through the relay and keeps the others", () =>
+  withService({}, ({ unlink, auth }) =>
+    Effect.gen(function* () {
+      yield* auth.issueSession({ subject: EnvironmentAuth.CLOUD_CONNECT_SUBJECT });
+      const paired = yield* auth.issueSession({ subject: "one-time-token" });
+      yield* unlink();
+      assert.deepEqual(
+        (yield* auth.listSessions()).map((session) => session.sessionId),
+        [paired.sessionId],
+      );
     }),
   ),
 );

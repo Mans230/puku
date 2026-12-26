@@ -1557,10 +1557,30 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
     Effect.catchIf(ServerSecretStore.isSecretStoreError, internalError("read-relay-config")),
   );
 
+  // Devices that signed in through the relay lose their sessions and unused sign-in codes with
+  // the link. Without this they stay valid on every other route, and after the next link.
+  const revokeConnectAccess = Effect.gen(function* () {
+    const viaConnect = (entry: { readonly subject: string }) =>
+      entry.subject === EnvironmentAuth.CLOUD_CONNECT_SUBJECT;
+    yield* Effect.forEach(
+      (yield* environmentAuth.listSessions()).filter(viaConnect),
+      (session) => environmentAuth.revokeSession(session.sessionId),
+      { discard: true },
+    );
+    yield* Effect.forEach(
+      (yield* environmentAuth.listPairingLinks()).filter(viaConnect),
+      (link) => environmentAuth.revokePairingLink(link.id),
+      { discard: true },
+    );
+  }).pipe(
+    Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, internalError("remove-relay-config")),
+  );
+
   const unlink = Effect.fn("environment.cloud.unlink")(
     function* () {
       const result = yield* endpointRuntime.withLinkStateLock(
         Effect.gen(function* () {
+          yield* revokeConnectAccess;
           // Drop any open host request under its lock so an in-flight approval cannot reinstall a link.
           const hostRequest = yield* HostEnrollment.withHostRequestLock(
             HostEnrollment.removeLocalHostRequestUnlocked(),
