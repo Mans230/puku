@@ -113,6 +113,8 @@ function createDesktopClerkBridge(tokenDirectory: string, isDevelopment: boolean
     renderer: {
       scheme: ElectronProtocol.getDesktopScheme(isDevelopment),
       host: ElectronProtocol.DESKTOP_HOST,
+      // The bridge registers the scheme again, which replaces our own registration.
+      ...(isDevelopment ? {} : { privileges: { codeCache: true } }),
     },
   });
 }

@@ -27,7 +27,10 @@ export const removeCloudEnvironments = createRuntimeCommand(connectionAtomRuntim
       yield* Effect.try({
         try: () => archiveConnectDrafts(localStorage, owner, ids),
         catch: (cause) => new ConnectDraftArchiveError({ cause }),
-      });
+      }).pipe(
+        // Full browser storage must not keep a signed-out account's computers connected.
+        Effect.catch((cause) => Effect.logWarning("Could not keep unsent drafts", { cause })),
+      );
     }
     yield* registry.removeRelayEnvironments();
   }),

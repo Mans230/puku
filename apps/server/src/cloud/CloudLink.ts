@@ -1562,14 +1562,15 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
   const revokeConnectAccess = Effect.gen(function* () {
     const viaConnect = (entry: { readonly subject: string }) =>
       entry.subject === EnvironmentAuth.CLOUD_CONNECT_SUBJECT;
-    yield* Effect.forEach(
-      (yield* environmentAuth.listSessions()).filter(viaConnect),
-      (session) => environmentAuth.revokeSession(session.sessionId),
-      { discard: true },
-    );
+    // Codes first: one exchanged meanwhile is a session by the time the sessions are listed.
     yield* Effect.forEach(
       (yield* environmentAuth.listPairingLinks()).filter(viaConnect),
       (link) => environmentAuth.revokePairingLink(link.id),
+      { discard: true },
+    );
+    yield* Effect.forEach(
+      (yield* environmentAuth.listSessions()).filter(viaConnect),
+      (session) => environmentAuth.revokeSession(session.sessionId),
       { discard: true },
     );
   }).pipe(
@@ -1580,7 +1581,6 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
     function* () {
       const result = yield* endpointRuntime.withLinkStateLock(
         Effect.gen(function* () {
-          yield* revokeConnectAccess;
           // Drop any open host request under its lock so an in-flight approval cannot reinstall a link.
           const hostRequest = yield* HostEnrollment.withHostRequestLock(
             HostEnrollment.removeLocalHostRequestUnlocked(),
@@ -1602,6 +1602,8 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
             { concurrency: 10 },
           );
           yield* setCliDesiredCloudLink(false).pipe(withSecrets);
+          // After the tunnel and the mint key are gone, so no phone can sign in behind it.
+          yield* revokeConnectAccess;
           return {
             hostRequest,
             result: {

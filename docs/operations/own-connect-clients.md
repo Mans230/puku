@@ -95,7 +95,7 @@ This builds the renderer, Electron and bundled server together. Rebuild when cha
 
 ### Android preview
 
-Set the same five names as GitHub **repository variables** under Settings, Secrets and variables, Actions, Variables. Either prefix works. The Bot Teams Android preview workflow checks that the set is complete before prebuild. No values builds with Connect disabled. The phone needs the relay, JWT template and publishable key for sign-in and the hosted origin for links. The CLI client ID stays out of the phone bundle.
+Set the same five names as GitHub **repository variables** under Settings, Secrets and variables, Actions, Variables. Either prefix works. The Bot Teams Android preview workflow checks that all five are set before prebuild. It stops when any value is missing, so an APK never ships without Connect by accident. The phone needs the relay, JWT template and publishable key for sign-in and the hosted origin for links. The CLI client ID stays out of the phone bundle.
 
 ## Verification after deployment
 
