@@ -25,7 +25,13 @@ if (targetArgument === undefined || !NodePath.isAbsolute(targetArgument)) {
   );
   process.exit(1);
 }
-const target = NodePath.resolve(targetArgument);
+// The long form of a path. The links in the copy hold full paths, and the access check compares
+// them with the folder they are in, so a short name such as PROGRA~1 must not get into them.
+const longPath = (path: string): string =>
+  NodeFS.existsSync(path)
+    ? NodeFS.realpathSync.native(path)
+    : NodePath.join(longPath(NodePath.dirname(path)), NodePath.basename(path));
+const target = longPath(NodePath.resolve(targetArgument));
 const appRoot = NodePath.join(target, "app");
 const nodeDir = NodePath.join(target, "node");
 

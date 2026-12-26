@@ -47,6 +47,18 @@ function Get-AccountName([string]$Sid) {
     }
 }
 
+# A short name such as PROGRA~1 as its long name, so two spellings of one folder compare equal.
+function Get-LongPath([string]$Path) {
+    if ($Path -notmatch '~') { return $Path }
+    $root = [System.IO.Path]::GetPathRoot($Path)
+    $long = $root
+    foreach ($part in $Path.Substring($root.Length).Split('\', [System.StringSplitOptions]::RemoveEmptyEntries)) {
+        $found = @(if ([System.IO.Directory]::Exists($long)) { [System.IO.Directory]::GetFileSystemEntries($long, $part) })
+        $long = if ($found.Count -eq 1) { $found[0] } else { Join-Path $long $part }
+    }
+    $long
+}
+
 $relay = if ($Account -eq "") { [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value } else { Resolve-Sid $Account }
 $problems = New-Object System.Collections.Generic.List[string]
 
@@ -112,7 +124,7 @@ if ($NodeExe -ne "" -and (Test-Path -LiteralPath $NodeExe)) {
     if (Test-ReadOnly $NodeExe "Node") { [void](Test-ReadOnly (Split-Path -Parent $NodeExe) "Node's folder") }
 }
 if ($CodeRoot -ne "" -and (Test-Path -LiteralPath $CodeRoot)) {
-    $CodeRoot = (Resolve-Path -LiteralPath $CodeRoot).Path
+    $CodeRoot = Get-LongPath (Resolve-Path -LiteralPath $CodeRoot).Path
     $sound = Test-ReadOnly $CodeRoot "The relay's code folder"
     $above = Split-Path -Parent $CodeRoot
     if ($sound -and $above) { $sound = Test-ReadOnly $above "The folder that holds the relay's code" }
@@ -133,7 +145,7 @@ if ($CodeRoot -ne "" -and (Test-Path -LiteralPath $CodeRoot)) {
                     }
                     if (($attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
                         $target = [string]((Get-Item -LiteralPath $shown -Force).Target | Select-Object -First 1)
-                        if (-not $target.StartsWith($CodeRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+                        if (-not (Get-LongPath $target).StartsWith($CodeRoot + "\", [System.StringComparison]::OrdinalIgnoreCase)) {
                             $problems.Add("A link in the relay's code '$shown' points outside it, to '$target'. Make the copy again with make-relay-copy.ts.")
                         }
                     } elseif (($attributes -band [System.IO.FileAttributes]::Directory) -ne 0) {
