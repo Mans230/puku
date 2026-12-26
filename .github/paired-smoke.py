@@ -72,6 +72,22 @@ try:
     tap('Work together')
     find('Send')
     shot('03-brief')
+    import sqlite3
+    db=sqlite3.connect('file:/tmp/bot-test/userdata/statev2.sqlite?mode=ro', uri=True)
+    fields=[n for n in snap() if n['class']=='android.widget.EditText']
+    assert len(fields)==1,len(fields)
+    press(fields[0])
+    shell('input','text','AndroidBrief942')
+    shell('input','keyevent','KEYCODE_BACK')
+    time.sleep(1)
+    tap('Send',exact=True,last=True)
+    for i in range(12):
+        if db.execute("select 1 from bot_dispatches where group_id='team' and recipient_id='bot-0' and thread_id='launch-check-thread' and sent=1").fetchone():break
+        time.sleep(1)
+    else: raise RuntimeError('No confirmed delivery to President Bot')
+    print('Server confirmed Android brief delivered to President Bot',flush=True)
+    find('AndroidBrief942',timeout=14)
+    print('President chat displays the Android brief',flush=True)
 except Exception:
     if not code:
         shot('form')

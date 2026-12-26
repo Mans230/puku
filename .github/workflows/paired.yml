@@ -24,9 +24,20 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           github-token: ${{ github.token }}
-          run-id: 51886412440
+          run-id: 51929602031
           name: bot-teams-android
           path: /tmp/teams
+      - name: Prefer the signed preview when available
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api -H 'Accept: application/octet-stream' repos/Mans230/upcomputer/releases/assets/945766610 >/tmp/signed.apk; then
+            echo "e7e587cc8b863cde4bc2d722f42c2dcaf5a497bae615943f3a852d03f63f6087  /tmp/signed.apk" | sha256sum -c -
+            cp /tmp/signed.apk /tmp/teams/app-release.apk
+            echo "Testing the signed release file"
+          else
+            echo "Draft asset unavailable with read-only permissions. Testing the CI artifact."
+          fi
       - name: Start isolated host
         run: |
           mkdir -p /tmp/bot-test/userdata /tmp/t3-launch-check-workspace
