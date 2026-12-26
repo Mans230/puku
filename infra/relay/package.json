@@ -14,6 +14,7 @@
     "node:relay:e2e": "node scripts/node-host-e2e.ts",
     "node:relay:e2e:server": "node scripts/node-host-server-e2e.ts",
     "node:relay:cloudflare-check": "node scripts/cloudflare-live-check.ts",
+    "node:relay:copy": "node scripts/make-relay-copy.ts",
     "test": "vp test run --config ../../vite.config.ts --dir .",
     "test:live": "vp test run --config ../../vite.config.ts stories/LiveStage.e2e.test.ts"
   },

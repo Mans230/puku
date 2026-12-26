@@ -6,9 +6,9 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$EnvFile,
-    [string]$Node = "node",
-    # This script's own notes and anything Node writes to standard error. The relay's own log is
-    # relay.log in the data folder.
+    [string]$Node = "",
+    # This script's own notes and anything Node writes to standard error, such as why a start
+    # failed. Default: logs\service.log in the data folder, beside the relay's own relay.log.
     [string]$ServiceLog = ""
 )
 
@@ -16,12 +16,29 @@ param(
 $ErrorActionPreference = "Continue"
 
 $EnvFile = (Resolve-Path -LiteralPath $EnvFile).Path
-if ($ServiceLog -eq "") { $ServiceLog = Join-Path (Split-Path -Parent $EnvFile) "service.log" }
 $relayDir = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot "relay-paths.ps1")
+if ($Node -eq "") { $Node = Get-RelayNode $relayDir }
+if ($ServiceLog -eq "") {
+    $ServiceLog = Join-Path (Join-Path (Get-RelaySetting $EnvFile "RELAY_DATA_DIR") "logs") "service.log"
+}
 Set-Location -LiteralPath $relayDir
 
+# The same shapes the relay removes from its own log: a crash message can quote a token.
+function Remove-Secrets([string]$Text) {
+    $Text = $Text -replace 'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*', '[redacted-jwt]'
+    $Text = $Text -replace '(?i)\b(Bearer|DPoP|Basic)\s+[A-Za-z0-9._~+/=-]{8,}', '$1 [redacted]'
+    $Text = $Text -replace '\b(sk|pk|whsec)_(live|test)?_?[A-Za-z0-9+/=_-]{8,}', '[redacted-key]'
+    $Text = $Text -replace '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[redacted-email]'
+    $Text = $Text -replace '(?i)((?:token|secret|password|credential|authorization|cookie|api_?key)[A-Za-z0-9_.-]*"?\s*[:=]\s*)"?[^\s",}]{8,}"?', '$1[redacted]'
+    $Text = $Text -replace '(/hooks/[A-Za-z0-9_-]+)/[^\s"?]+', '$1/[redacted]'
+    $Text -replace '((?:https?://|/)[^\s"''?#\\]*)\?[^\s"''\\]+', '$1?[redacted]'
+}
+
 function Write-ServiceLog([string]$Message) {
-    $line = "{0} {1}" -f (Get-Date).ToUniversalTime().ToString("o"), $Message
+    $folder = Split-Path -Parent $ServiceLog
+    if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
+    $line = "{0} {1}" -f (Get-Date).ToUniversalTime().ToString("o"), (Remove-Secrets $Message)
     Add-Content -LiteralPath $ServiceLog -Value $line -Encoding utf8
 }
 

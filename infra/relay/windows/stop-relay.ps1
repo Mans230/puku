@@ -5,10 +5,13 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$EnvFile,
-    [string]$Node = "node"
+    [string]$Node = ""
 )
 
 $EnvFile = (Resolve-Path -LiteralPath $EnvFile).Path
-Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+$relayDir = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot "relay-paths.ps1")
+if ($Node -eq "") { $Node = Get-RelayNode $relayDir }
+Set-Location -LiteralPath $relayDir
 & $Node "--env-file=$EnvFile" "src/nodeHost/bin.ts" "stop"
 exit $LASTEXITCODE
