@@ -107,6 +107,7 @@ import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { ManagedNotice } from "../ManagedPolicy";
 import { readEnvironmentScope } from "~/state/session";
+import { useScheduledPromptForThread } from "../../product/useScheduledPromptForThread";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { EnvironmentRow, useEnvironmentTransportLabel } from "./EnvironmentRow";
 import { SettingsGroup } from "./SettingsGroup";
@@ -424,6 +425,7 @@ function statusVariant(status: ScheduledTask["lastRunStatus"]) {
 export function ScheduledTasksSettings(target: {
   readonly environmentId?: EnvironmentId | undefined;
   readonly taskId?: ScheduledTaskId | undefined;
+  readonly threadId?: ThreadId | undefined;
 }) {
   const setting = useSearchableSetting();
   const gt = useGT();
@@ -469,10 +471,10 @@ export function ScheduledTasksSettings(target: {
   const navigate = useNavigate({ from: "/settings/scheduled-tasks" });
   const closeEditor = () => {
     setEditor(null);
-    if (target.taskId === undefined) return;
+    if (target.taskId === undefined && target.threadId === undefined) return;
     void navigate({
       to: "/settings/scheduled-tasks",
-      search: ({ taskId: _closed, ...rest }) => rest,
+      search: ({ taskId: _closed, threadId: _thread, ...rest }) => rest,
       replace: true,
     });
   };
@@ -484,6 +486,9 @@ export function ScheduledTasksSettings(target: {
   const permittedEnvironments = connectedEnvironments.filter(
     (_entry, index) => createPermissions[index],
   );
+  useScheduledPromptForThread(target, permittedEnvironments, (environmentId, template) => {
+    if (editor === null) setEditor({ environmentId, task: null, template });
+  });
   const creationEnvironment =
     permittedEnvironments.find(
       (entry) => entry.environmentId === defaultEnvironment?.environmentId,
@@ -1701,7 +1706,7 @@ function ScheduledTaskEditorForm({
       : {
           ...EMPTY_DRAFT,
           ...template,
-          projectId: defaultScheduledTaskProjectId(scopedProjects, scope),
+          projectId: template?.projectId || defaultScheduledTaskProjectId(scopedProjects, scope),
         },
   );
   // Pinned first. The chosen project stays listed after it is archived.

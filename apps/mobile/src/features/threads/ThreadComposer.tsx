@@ -138,6 +138,7 @@ import { useComposerCommandMenu } from "./use-composer-command-menu";
 import { routeBotMention } from "../bots/botMention";
 import { useBotComposerItems } from "../bots/botComposer";
 import { useThreadBot } from "../bots/botsData";
+import { BotOpeningActions } from "../bots/chat/BotOpeningActions";
 import { useRoomyBotComposer } from "../bots/chat/botChatComposer";
 import type { ComposerEnvironmentCandidate } from "@t3tools/client-runtime/composerThreadItems";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
@@ -165,6 +166,7 @@ export const THREAD_COMPOSER_BOTTOM_GUTTER = COMPOSER_BOTTOM_GUTTER;
 const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 
 export interface ThreadComposerProps {
+  readonly botOpening?: "starters" | "welcomed" | "retry" | null | undefined;
   readonly isDraft?: boolean;
   readonly canOperateThread: boolean;
   readonly placeholder: string;
@@ -223,6 +225,7 @@ export interface ThreadComposerProps {
   readonly onSendMessage: (
     followUp?: ActiveTurnComposerAction,
     stillSendable?: () => boolean,
+    starterPrompt?: string,
   ) => Promise<MessageId | null>;
   readonly onShowUsageLimits: (report: UsageLimitsReport | null) => void;
   readonly canSwitchProvider: boolean;
@@ -725,8 +728,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     settingsSheetPresentation.onEditorFocusChange(false);
     onEditorFocusChange?.(false);
   };
-  const handleSend = async (followUp?: ActiveTurnComposerAction) => {
+  const handleSend = async (followUp?: ActiveTurnComposerAction, starterPrompt?: string) => {
     if (isSubmissionLocked || sendBlockedReason !== null) return;
+    if (starterPrompt !== undefined && nativePasteSubmit.isPending()) return;
     // Native can accept a paste before the render that disables Send.
     if (nativePasteSubmit.deferSend(followUp)) return;
     if (usageLimitsOffered && isUsageLimitsCommand(draftMessage) && draftAttachments.length === 0) {
@@ -734,7 +738,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       return;
     }
     if (
-      await routeBotMention({
+      starterPrompt === undefined &&
+      (await routeBotMention({
         blocked: props.isDraft === true || queuedEdit !== null || props.redirectsApproval,
         environmentId: props.environmentId,
         threadId: props.selectedThread.id,
@@ -743,7 +748,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         hasAttachments: draftAttachments.length > 0 || draftContext !== undefined,
         navigation,
         onSent: () => onChangeDraftMessage(""),
-      })
+      }))
     )
       return;
     const threadKey = scopedThreadKey(props.environmentId, props.selectedThread.id);
@@ -753,7 +758,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     if (
       !flushed ||
       !ownsActiveDraft() ||
-      nativePasteSubmit.deferSend(followUp) ||
+      (starterPrompt === undefined
+        ? nativePasteSubmit.deferSend(followUp)
+        : nativePasteSubmit.isPending()) ||
       appAtomRegistry.get(composerContextImportsAtom)[composerDraftKey]
     ) {
       inFlightThreadIdsRef.current.delete(threadKey);
@@ -771,7 +778,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         )
       );
     };
-    const sent = await settlePromise(() => onSendMessage(followUp, stillSendable));
+    const sent = await settlePromise(() => onSendMessage(followUp, stillSendable, starterPrompt));
     inFlightThreadIdsRef.current.delete(threadKey);
     if (AsyncResult.isFailure(sent)) {
       console.error("[composer] send failed", squashAtomCommandFailure(sent));
@@ -890,8 +897,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   ) : null;
 
   // A bot's model is set in its settings, so its chat has no model picker.
-  const isBotChat = useThreadBot(props.environmentId, props.selectedThread.id) !== null;
-  const modelControl = isBotChat ? null : (
+  const bot = useThreadBot(props.environmentId, props.selectedThread.id);
+  const modelControl = bot ? null : (
     // Only the expanded label can truncate; shrinking the icon-only control clips the icon.
     <View className={compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
       <ComposerModelControl
@@ -963,6 +970,26 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         style={{ maxWidth: props.contentMaxWidth }}
       >
         {props.draftControls}
+        {bot &&
+        bot.intro !== undefined &&
+        props.botOpening &&
+        !props.redirectsApproval &&
+        !queuedEdit &&
+        !draftMessage &&
+        !hasEditingAttachments &&
+        !draftContext &&
+        !isSubmissionLocked &&
+        canSendAfterDictation &&
+        !isRecordingDictation ? (
+          <BotOpeningActions
+            key={composerOwnerKey}
+            bot={bot}
+            environmentId={props.environmentId}
+            connected={props.connectionState === "connected"}
+            opening={props.botOpening}
+            onSend={(prompt) => void handleSend(undefined, prompt)}
+          />
+        ) : null}
         {showsCommandMenu || showDictationLevel ? (
           <ComposerPopoverAnchor passthrough={!showsCommandMenu}>
             <View className="gap-2">

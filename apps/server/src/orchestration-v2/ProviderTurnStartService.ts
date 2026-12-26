@@ -3427,7 +3427,7 @@ export const layer: Layer.Layer<
                           createdBy: "agent",
                           interactionMode: projection.thread.interactionMode,
                         }).pipe(
-                          Effect.map((snapshot) => snapshot.text),
+                          Effect.map((snapshot) => snapshot.recovery?.() ?? snapshot.text),
                           Effect.orElseSucceed(() => ""),
                         ),
                       }

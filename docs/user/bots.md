@@ -9,14 +9,25 @@ helper" or "Research assistant", and say in the instructions what the job covers
 
 ## Create a bot
 
-- From scratch: click **+** next to **Bots** in the sidebar. Set it up on the **New bot** page and
-  click **Create bot**. Its chat opens.
+- From scratch: click **+** next to **Bots** in the sidebar and describe what the bot should do.
+  That is all it needs. Leave the name empty and the bot picks its own. Look, model, permissions
+  and project are under **Customize**.
 - From an existing chat: right-click the chat in the sidebar, or click its title in the chat
   header, and choose **Turn into bot**. The chat keeps its history, model and permissions. A chat
   that is still running, archived, or a worker's run can't become a bot.
 - On your phone: tap **+** next to **Bots** in the **Chats** tab.
 - By asking: tell a bot or any chat to create a bot, such as "make me a release helper bot".
   The agent creates it with the same settings, and can also change bots when you ask.
+
+## The first message
+
+A new bot writes first. It says who it is, lists what it can do for you in its role, and offers a
+few first tasks. Click one to start it, or write your own. The welcome is a normal turn, so it uses
+the bot's provider.
+
+The list stays on the bot's page under **What it can do**. After you change the instructions, or
+for a bot made before this existed, choose **Introduce again** there. A chat you turn into a bot
+keeps its history and gets no welcome.
 
 ## One permanent chat
 
@@ -52,13 +63,16 @@ on Android. Connect to the computer that hosts your bots. Both clients need the 
    president later. Deleting the group leaves its bots and their chats intact.
 3. Choose **Work together** and give the president a brief. For example, “Ask the tester for a
    release checklist and the reviewer for risks. Combine both answers into a go/no-go decision.”
-4. Follow the work in the president's chat. It can ask members for input and collect their answers.
-   If a member needs approval, open that bot's chat.
+4. Open the group to follow one shared conversation: your briefs, what the bots ask each other and
+   their answers. Write there to give the president another brief. When a member needs an approval
+   or an answer, the conversation links to that bot's chat.
 
 Use **Bot-to-bot message** to choose a sender and a recipient yourself. The question goes to the
 recipient's permanent chat and the answer returns to the sender. A group limits the choices to
-its members. The president gets no extra permissions. A bot answering a peer can't start another
-exchange, and a coordinating turn can send up to eight messages. Each bot uses its own provider
+its members. The president gets no extra permissions. While a bot answers a peer, its Up.computer
+tools only read: it can't send messages, change tasks, bots, schedules or settings, or save memories.
+A coordinating turn can send up to
+eight messages. An archived member keeps its place in the group, but gets no messages. Each bot uses its own provider
 and can incur usage charges.
 
 ## Change a bot
@@ -77,6 +91,16 @@ waits until the bot is idle. A bot works in one project; to tell it about others
 instructions. If its chat's folder goes missing and you choose **Continue without project**, the
 bot moves to **No project** with its chat.
 
+### When an account runs out
+
+When a bot's account reaches its usage limit in the middle of a message, the bot moves to another
+account and finishes the message there. It takes another signed-in account with the same model
+first, then **Claude Opus 5.6**. The chat says which one it uses now, and the bot stays there until
+you change its **Model**. If no other account can take over, the chat shows the limit as usual.
+
+To keep bots off an account, turn that account off in **Settings → Providers**. This covers a bot's
+own chat, not its background tasks, and only usage limits, not other errors.
+
 ## Memory
 
 Memory is a list of facts that belongs to the bot. It stays the same when you change the bot's
@@ -88,14 +112,23 @@ model or project.
   The colon is required. Only your own messages save this way, not messages agents post into the
   chat.
 
+- **Up.computer reviews the chat in the background** and saves facts the bot missed, after 20 of
+  your messages, or after a quiet period with at least three. It can correct or remove only facts
+  the bot saved, never yours.
+  Each review is a small extra request on the bot's provider, currently for Claude, Codex and
+  Antigravity bots. It is on for new bots and off for older ones. Change it with **Review chats for
+  things to remember** on the bot's page.
+
 To see and edit memory, open the bot's page and scroll to **Memory**. Click a fact to edit it
 (Enter saves, Escape cancels), or delete it. The bot can forget facts it saved itself, but it can't
 change or forget a fact you saved or edited.
 
 A bot keeps up to 200 active facts. Each fresh snapshot includes essential facts that fit in
 about 12,000 characters, yours first, then the newest. The bot can search for details outside
-that snapshot. When space runs out, the least recently used searchable fact saved by the bot
-is archived. If all active facts are essential or belong to you, remove one before saving more.
+that snapshot. Choose per fact whether it is **Always included** or **Found when
+needed**. When space runs out, the least recently used **Found when needed** fact saved by the bot
+is archived, and its chat says so. Restore it under **Archived facts**. If no fact can be archived,
+remove one before saving more.
 
 ### Agents with their own memory
 
@@ -120,6 +153,12 @@ and the bot replies when the work finishes. See
 
 Background tasks can read untrusted pages and files, so they can't save memory. What a task found
 comes back in its result, and the bot decides in its own chat what to remember.
+
+## Routines
+
+A bot can work on a schedule in its own chat, such as a summary every Monday morning. On your
+computer, add one under **Routines** on the bot's page. Routines are
+[scheduled prompts](./project-settings.md#scheduled-prompts-and-webhooks) and show there too.
 
 ## Bot status
 

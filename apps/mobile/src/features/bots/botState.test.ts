@@ -1,16 +1,23 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type {
+  EnvironmentThreadShell,
+  ThreadStructureTurnItem,
+} from "@t3tools/client-runtime/state/models";
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { EMPTY_BOT_LIST } from "@t3tools/tasks-client/bots/botList";
-import { TaskAgentId, type Bot } from "@t3tools/tasks-contracts/v1";
+import { TaskAgentId, type Bot, type BotMemory } from "@t3tools/tasks-contracts/v1";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  applyBotMemoryChange,
   botMentionMessage,
   botMentionText,
+  botOpening,
   botSectionOf,
   botStatusOf,
+  loadBotMemory,
   matchMentionBots,
   newBotEnvironmentId,
+  newBotIdentity,
   shownBots,
   type BotSection,
 } from "./botState";
@@ -45,7 +52,74 @@ const shell = (patch: Partial<EnvironmentThreadShell>) =>
 const nova = bot("Nova");
 const release = bot("Release helper", { projectId: site });
 
+describe("bot memory", () => {
+  const fact: BotMemory = {
+    agentId: nova.agent.id,
+    id: "fact",
+    owner: "bot",
+    text: "Prefers short replies",
+    source: "Chat",
+    inclusion: "searchable",
+    projectId: null,
+    createdAt: "2026-12-01T09:00:00Z",
+    updatedAt: "2026-12-01T09:00:00Z",
+  };
+  it("moves a restored fact into the active list exactly once, preserving its owner when pinned", async () => {
+    const page = await loadBotMemory(
+      { memory: async () => [], archivedMemory: async () => [fact] },
+      nova.agent.id,
+    );
+    const restored = applyBotMemoryChange(page, fact);
+    expect(restored).toEqual({ entries: [fact], archived: [] });
+    const pinned = { ...fact, inclusion: "essential" as const };
+    expect(applyBotMemoryChange(restored, pinned)).toEqual({ entries: [pinned], archived: [] });
+  });
+  it("keeps active memories readable without exposing controls on an older computer", async () => {
+    const page = await loadBotMemory(
+      {
+        memory: async () => [fact],
+        archivedMemory: async () => {
+          throw new Error("Unknown request tag: upcomputer.bots.v1.archivedMemory");
+        },
+      },
+      nova.agent.id,
+    );
+    expect(page).toEqual({ entries: [fact], archived: null });
+  });
+});
+
 describe("Bots section", () => {
+  it("invites a bot to rename only the temporary name and uses the app language", () => {
+    const description = "Review my changes and flag bugs";
+    expect(newBotIdentity("   ", description, "de")).toEqual({
+      name: "Review my changes and flag",
+      welcome: { language: "German", chooseName: true },
+    });
+    expect(newBotIdentity("Nova", description, "de")).toEqual({
+      name: "Nova",
+      welcome: { language: "German", chooseName: false },
+    });
+  });
+
+  it("offers a retry for a failed introduction and stops starters at the first personal send, even offline", () => {
+    const welcome = { userMessageId: "bot-welcome:nova", status: "failed" };
+    const row = (createdBy: "user" | "agent") => ({
+      item: { type: "user_message", createdBy } as ThreadStructureTurnItem,
+    });
+    const visibleTurnItems = [row("agent")];
+    expect(botOpening(shell({}), { visibleTurnItems, runs: [welcome] }, false)).toBe("retry");
+    const chat = { visibleTurnItems, runs: [{ ...welcome, status: "completed" }] };
+    expect(botOpening(shell({}), chat, false)).toBe("welcomed");
+    const running = { visibleTurnItems, runs: [{ ...welcome, status: "running" }] };
+    expect(botOpening(shell({}), running, false)).toBeNull();
+    expect(botOpening(shell({}), chat, true)).toBeNull();
+    expect(
+      botOpening(shell({ latestUserAuthoredMessageAt: "2026-12-01T10:00:00Z" }), chat, false),
+    ).toBeNull();
+    visibleTurnItems.push(row("user"));
+    expect(botOpening(shell({}), chat, false)).toBeNull();
+  });
+
   it("shows a computer's list once loaded, and nothing for one without bots", () => {
     expect(botSectionOf(here, "loading", EMPTY_BOT_LIST)).toEqual({
       environmentId: here,

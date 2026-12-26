@@ -82,6 +82,22 @@ export interface ThreadTitleGenerationResult {
   needsRefinement?: boolean | undefined;
 }
 
+export interface BotMemoryReviewInput {
+  readonly cwd: string;
+  readonly modelSelection: ModelSelection;
+  readonly projectId: ProjectId;
+  readonly messages: ReadonlyArray<{ readonly role: "user" | "assistant"; readonly text: string }>;
+  readonly memories: ReadonlyArray<{
+    readonly id: string;
+    readonly owner: "user" | "bot";
+    readonly inclusion: "essential" | "searchable";
+    readonly text: string;
+  }>;
+}
+
+export type BotMemoryReviewResult =
+  typeof import("./textGenerationPrompts.ts").BotMemoryReviewOutput.Type;
+
 export interface ReviewGuideStackLayer {
   readonly number: number;
   readonly title: string | null;
@@ -141,6 +157,11 @@ export interface ProviderTextGeneration {
   readonly generateThreadTitle: (
     input: ThreadTitleGenerationInput,
   ) => Effect.Effect<ThreadTitleGenerationResult, TextGenerationError>;
+
+  /** Only runners that can disable tools. A lazy provider may discover missing support on load. */
+  readonly generateBotMemoryReview?: (
+    input: BotMemoryReviewInput,
+  ) => Effect.Effect<BotMemoryReviewResult | null, TextGenerationError>;
 
   readonly generateReviewGuide: (
     input: ReviewGuideGenerationInput,

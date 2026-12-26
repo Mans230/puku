@@ -158,6 +158,7 @@ import {
   isCheckpointRestoreIsolated,
   SHARED_WORKSPACE_RESTORE_MESSAGE,
 } from "./CheckpointRestoreSafety.ts";
+import { ensureNotBotTurn, isBotOwnTurn } from "./BotOwnTurn.ts";
 import { CheckpointServiceV2 } from "./CheckpointService.ts";
 import {
   CanRememberProjectApproval,
@@ -9174,6 +9175,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         activeTurn !== undefined &&
         providerThread?.providerSessionId != null &&
         (!goalNotice || providerThread.goal?.status === "active") &&
+        !isBotOwnTurn(projection.runs, active.id) &&
         (activeMessage === undefined || !isNativeMaintenanceCommand(activeMessage))
       ) {
         const session = yield* providerSessions
@@ -14063,6 +14065,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: "A message that starts a fresh session can't steer the current turn.",
       });
     }
+    yield* ensureNotBotTurn(queuedMessage.id, projection.runs, command.targetRunId).pipe(
+      mapDispatchError(command),
+    );
     // Steering joins a turn that was not asked for this message's result, so it would be lost.
     if (queuedRun.outputSchema !== undefined) {
       return yield* new OrchestratorDispatchError({

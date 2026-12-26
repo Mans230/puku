@@ -1,9 +1,9 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId, type ProjectId } from "@t3tools/contracts";
-import type { Bot, BotGroup, BotMessageResult } from "@t3tools/tasks-contracts/v1";
+import type { Bot, BotGroup, BotMessageResult, TaskAgentId } from "@t3tools/tasks-contracts/v1";
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
-import { Keyboard, View } from "react-native";
+import { useRef, useState } from "react";
+import { Keyboard, Pressable, View } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -20,19 +20,29 @@ import { readTasksClient, useTasksAccess } from "../tasks/tasksRpc";
 import { BotGroupEditor, BotMessageForm } from "./BotGroupForms";
 import { BotMenuRow } from "./BotMenuRow";
 import { projectBots } from "./botGroups";
-import { botLists, useBotSections } from "./botsData";
+import { botLists } from "./botsData";
+import { useBotGroups } from "./useBotGroups";
 
-type BotGroupsParams = { readonly environmentId: string; readonly projectId?: string };
+type BotGroupsParams = {
+  readonly environmentId: string;
+  readonly projectId?: string;
+  readonly messageFrom?: { readonly senderId: TaskAgentId; readonly projectId: ProjectId };
+};
 
 type Form =
   | { kind: "edit"; projectId: ProjectId; group?: BotGroup }
-  | { kind: "message"; projectId: ProjectId; group?: BotGroup }
+  | { kind: "message"; projectId: ProjectId; group?: BotGroup; senderId?: TaskAgentId }
   | { kind: "coordinate"; projectId: ProjectId; group: BotGroup };
 
 const errorMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 export function BotGroupsScreen({ route }: StaticScreenProps<BotGroupsParams>) {
-  return <BotGroups key={route.params.environmentId} {...route.params} />;
+  return (
+    <BotGroups
+      key={JSON.stringify([route.params.environmentId, route.params.messageFrom?.senderId])}
+      {...route.params}
+    />
+  );
 }
 
 function BotGroups(props: BotGroupsParams) {
@@ -46,19 +56,17 @@ function BotGroups(props: BotGroupsParams) {
   const connected = environment?.connectionState === "connected";
   const access = useTasksAccess(connected ? environmentId : null);
   const readable = access?.canReadAgents === true;
-  const section = useBotSections([environmentId])[0];
+  const { section, groups, error: loadError, refresh } = useBotGroups(environmentId, readable);
   const loaded = section?.state === "ready" && !section.saved;
   const bots = loaded ? section.bots : [];
   const client = readTasksClient(environmentId).bots;
-  const [load, setLoad] = useState<{
-    version: number;
-    groups?: readonly BotGroup[];
-    error?: string;
-  } | null>(null);
-  const [refresh, setRefresh] = useState(0);
-  const groups = load?.version === refresh ? load.groups : undefined;
-  const loadError = load?.version === refresh ? load.error : undefined;
-  const [form, setForm] = useState<Form | null>(null);
+  const [form, setForm] = useState<Form | null>(() =>
+    props.messageFrom ? { kind: "message", ...props.messageFrom } : null,
+  );
+  const latest =
+    form?.group && groups
+      ? (groups.find((entry) => entry.id === form.group?.id) ?? null)
+      : undefined;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -77,7 +85,7 @@ function BotGroups(props: BotGroupsParams) {
   const canWrite = loaded && access?.canMutateAgents === true;
   const close = () => {
     if (inFlight.current) return;
-    if (!form) navigation.goBack();
+    if (!form || props.messageFrom) navigation.goBack();
     else {
       Keyboard.dismiss();
       setError(null);
@@ -89,23 +97,6 @@ function BotGroups(props: BotGroupsParams) {
     return true;
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- read the computer's groups on open, reconnect and after writes
-  useEffect(() => {
-    if (!readable) return;
-    let cancelled = false;
-    void client.groups({}).then(
-      (result) => {
-        if (!cancelled) setLoad({ version: refresh, groups: result });
-      },
-      (cause: unknown) => {
-        if (!cancelled) setLoad({ version: refresh, error: errorMessage(cause) });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [client, readable, refresh]);
-
   const submit = async (write: () => Promise<BotMessageResult | void>) => {
     if (!canWrite || inFlight.current) return;
     inFlight.current = true;
@@ -113,7 +104,12 @@ function BotGroups(props: BotGroupsParams) {
     setBusy(true);
     setError(null);
     const result = await write().catch((cause: unknown) => {
-      setError(errorMessage(cause));
+      if (form?.kind === "edit") {
+        refresh();
+        setError(
+          gt`Couldn't update the group. Your edits are still here. ${{ reason: errorMessage(cause) }}`,
+        );
+      } else setError(errorMessage(cause));
       return null;
     });
     inFlight.current = false;
@@ -124,7 +120,7 @@ function BotGroups(props: BotGroupsParams) {
       selectDetail({ name: "Thread", params: { environmentId, threadId: result.threadId } });
     } else {
       setForm(null);
-      setRefresh((value) => value + 1);
+      refresh();
     }
   };
 
@@ -144,7 +140,7 @@ function BotGroups(props: BotGroupsParams) {
       : null;
   const retry = () => {
     botLists.refreshShown();
-    setRefresh((value) => value + 1);
+    refresh();
   };
   return (
     <FitSheet
@@ -172,9 +168,11 @@ function BotGroups(props: BotGroupsParams) {
         <View className="gap-4" pointerEvents={busy ? "none" : "auto"}>
           {form.kind === "edit" ? (
             <BotGroupEditor
-              bots={projectBots(bots, form.projectId)}
+              bots={bots}
               projectId={form.projectId}
               group={form.group}
+              latest={latest}
+              onReviewed={() => setError(null)}
               disabled={!canWrite}
               busy={busy}
               onSave={(input) =>
@@ -186,17 +184,19 @@ function BotGroups(props: BotGroupsParams) {
             />
           ) : (
             <BotMessageForm
-              bots={projectBots(bots, form.projectId, form.group)}
-              group={form.group}
+              bots={projectBots(bots, form.projectId, latest ?? form.group)}
+              group={latest ?? form.group}
+              senderId={form.kind === "message" ? form.senderId : undefined}
               coordinate={form.kind === "coordinate"}
-              disabled={!canWrite}
+              disabled={!canWrite || latest === null}
               busy={busy}
               onSend={(send) => void submit(() => send(client))}
             />
           )}
-          {error ? (
+          {loadError && form.group ? <Button label={gt`Retry`} onPress={retry} /> : null}
+          {error || (loadError && form.group) || (latest === null && form.kind !== "edit") ? (
             <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">
-              {error}
+              {error ?? loadError ?? gt`This group was deleted. Your edits are still here.`}
             </Text>
           ) : null}
         </View>
@@ -231,8 +231,10 @@ function BotGroups(props: BotGroupsParams) {
           <GroupList
             projectId={projectId}
             bots={projectBots(bots, projectId)}
+            supportsChat={bots.length === 0 || bots.some((bot) => bot.intro !== undefined)}
             groups={groups.filter((group) => group.projectId === projectId)}
             disabled={!canWrite}
+            onOpenChat={(group) => navigation.navigate("BotGroupChat", { environmentId, group })}
             open={setForm}
           />
           <Button label={gt`Refresh`} tone="text" onPress={retry} />
@@ -249,10 +251,12 @@ function GroupList(props: {
   readonly bots: readonly Bot[];
   readonly groups: readonly BotGroup[];
   readonly disabled: boolean;
+  readonly onOpenChat: (group: BotGroup) => void;
+  readonly supportsChat: boolean;
   readonly open: (form: Form) => void;
 }) {
   const gt = useGT();
-  const { projectId, bots, groups, disabled, open } = props;
+  const { projectId, bots, groups, disabled, open, supportsChat } = props;
   return (
     <>
       <ListSection>
@@ -275,12 +279,19 @@ function GroupList(props: {
       {groups.map((group) => {
         const members = projectBots(bots, projectId, group);
         const president = members.find((bot) => bot.agent.id === group.presidentId);
+        const openGroup = () => {
+          if (supportsChat) props.onOpenChat(group);
+          else open({ kind: president ? "coordinate" : "edit", projectId, group });
+        };
         return (
           <ListSection key={group.id}>
-            <View className="gap-1 px-4 pt-4 pb-2">
-              <Text accessibilityRole="header" className="text-lg font-t3-bold text-foreground">
-                {group.name}
-              </Text>
+            <Pressable
+              accessibilityRole="button"
+              disabled={!supportsChat && disabled}
+              onPress={openGroup}
+              className="gap-1 px-4 pt-4 pb-2 active:bg-subtle"
+            >
+              <Text className="text-lg font-t3-bold text-foreground">{group.name}</Text>
               {group.description ? (
                 <Text className="text-sm text-foreground-muted" numberOfLines={3}>
                   {group.description}
@@ -289,7 +300,7 @@ function GroupList(props: {
               <Text className="text-sm text-foreground">
                 {members.length ? members.map((bot) => bot.agent.name).join(", ") : gt`No bots yet`}
               </Text>
-            </View>
+            </Pressable>
             <ListRow
               icon="up.star"
               label={gt`Work together`}
@@ -298,8 +309,8 @@ function GroupList(props: {
                   ? gt`President Bot: ${{ name: president.agent.name }}`
                   : gt`Edit the group to assign a President Bot.`
               }
-              disabled={disabled || !president}
-              onPress={() => open({ kind: "coordinate", projectId, group })}
+              disabled={!supportsChat && disabled}
+              onPress={openGroup}
             />
             {members.length > 1 ? (
               <ListRow

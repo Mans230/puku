@@ -24,6 +24,9 @@ import {
   currentMembers,
   groupWriteInput,
   MAX_GROUP_MEMBERS,
+  mergeGroupEdits,
+  messageParticipants,
+  projectBots,
   toggleMember,
 } from "./botGroups";
 import { BotCharacter } from "./character/BotCharacter";
@@ -40,23 +43,45 @@ const option = (bot: Bot) => ({ id: bot.agent.id, title: bot.agent.name });
 export function BotGroupEditor(
   props: FormProps & {
     readonly projectId: ProjectId;
+    readonly latest: BotGroup | null | undefined;
+    readonly onReviewed: () => void;
     readonly onSave: (input: BotGroupWriteInput) => void;
     readonly onDelete: (id: string) => void;
   },
 ) {
   const gt = useGT();
-  const { group, bots, busy, disabled } = props;
+  const { bots, busy, disabled, latest } = props;
+  const [group, setGroup] = useState(props.group);
   const [id] = useState(() => group?.id ?? uuidv4());
   const [name, setName] = useState(group?.name ?? "");
   const [description, setDescription] = useState(group?.description ?? "");
-  const [selection, setSelection] = useState<Pick<BotGroup, "memberIds" | "presidentId">>(
-    () => group ?? { memberIds: [], presidentId: null },
+  const [selection, setSelection] = useState<Pick<BotGroup, "memberIds" | "presidentId">>(() => ({
+    memberIds: group?.memberIds ?? [],
+    presidentId: group?.presidentId ?? null,
+  }));
+  const active = projectBots(bots, props.projectId);
+  const members = currentMembers(selection, active, group);
+  const selected = active.filter((bot) => members.memberIds.includes(bot.agent.id));
+  const inactive = (group?.memberIds ?? []).filter(
+    (id) => !active.some((bot) => bot.agent.id === id),
   );
-  const members = currentMembers(selection, bots);
-  const selected = bots.filter((bot) => members.memberIds.includes(bot.agent.id));
-  const president = selected.find((bot) => bot.agent.id === members.presidentId);
+  const changed = group && latest !== undefined && group.updatedAt !== latest?.updatedAt;
+  const memberName = (id: TaskAgentId) => bots.find((bot) => bot.agent.id === id)?.agent.name ?? id;
+  const presidents = bots.filter(
+    (bot) => selected.includes(bot) || bot.agent.id === members.presidentId,
+  );
+  const president = presidents.find((bot) => bot.agent.id === members.presidentId);
   const editable = !busy && !disabled;
-  const input = groupWriteInput({ id, projectId: props.projectId, name, description, ...members });
+  const input = groupWriteInput(
+    {
+      id,
+      projectId: props.projectId,
+      name,
+      description,
+      ...members,
+    },
+    group,
+  );
   return (
     <>
       <ListSection>
@@ -87,28 +112,38 @@ export function BotGroupEditor(
         title={gt`Members`}
         trailing={
           <Text className="px-4 text-sm text-foreground-muted">
-            {selected.length} / {MAX_GROUP_MEMBERS}
+            {members.memberIds.length} / {MAX_GROUP_MEMBERS}
           </Text>
         }
       >
-        {bots.length === 0 ? (
+        {active.length === 0 && !inactive.length ? (
           <Text className="p-4 text-sm text-foreground-muted">{gt`No bots yet`}</Text>
         ) : null}
-        {bots.map((bot) => {
-          const checked = members.memberIds.includes(bot.agent.id);
-          const locked = !editable || (!checked && selected.length >= MAX_GROUP_MEMBERS);
+        {[...active.map((bot) => bot.agent.id), ...inactive].map((id) => {
+          const bot = bots.find((entry) => entry.agent.id === id);
+          const label = inactive.includes(id)
+            ? gt`${{ name: bot?.agent.name ?? id }} (archived)`
+            : (bot?.agent.name ?? id);
+          const checked = members.memberIds.includes(id);
+          const locked = !editable || (!checked && members.memberIds.length >= MAX_GROUP_MEMBERS);
           return (
             <Pressable
-              key={bot.agent.id}
+              key={id}
               accessibilityRole="checkbox"
-              accessibilityLabel={bot.agent.name}
+              accessibilityLabel={label}
               accessibilityState={{ checked, disabled: locked }}
               disabled={locked}
-              onPress={() => setSelection(toggleMember(members, bot.agent.id))}
+              onPress={() => {
+                const next = toggleMember(members, id);
+                // Nobody can write to a group without a president, so its first member starts as it.
+                setSelection(
+                  !group && members.memberIds.length === 0 ? { ...next, presidentId: id } : next,
+                );
+              }}
               className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:bg-subtle disabled:opacity-45"
             >
-              <BotCharacter id={bot.agent.id} appearance={bot.appearance} size={24} />
-              <Text className="min-w-0 flex-1 text-base text-foreground">{bot.agent.name}</Text>
+              <BotCharacter id={id} appearance={bot?.appearance} size={24} />
+              <Text className="min-w-0 flex-1 text-base text-foreground">{label}</Text>
               <UpIcon
                 name={checked ? "circle-check" : "circle"}
                 size={22}
@@ -125,21 +160,66 @@ export function BotGroupEditor(
           title={gt`President Bot`}
           value={president?.agent.name ?? gt`None`}
           selected={members.presidentId ?? "none"}
-          options={[{ id: "none", title: gt`None` }, ...selected.map(option)]}
-          disabled={!editable || !selected.length}
+          options={[{ id: "none", title: gt`None` }, ...presidents.map(option)]}
+          disabled={!editable || !presidents.length}
           onSelect={(value) =>
             setSelection({
               ...members,
-              presidentId: selected.find((bot) => bot.agent.id === value)?.agent.id ?? null,
+              presidentId: presidents.find((bot) => bot.agent.id === value)?.agent.id ?? null,
             })
           }
         />
       </ListSection>
+      {changed ? (
+        <>
+          <Text accessibilityRole="alert" className="text-sm text-foreground-muted">
+            {latest
+              ? gt`This group changed elsewhere. Review your edits alongside the latest changes before saving.`
+              : gt`This group was deleted. Your edits are still here.`}
+          </Text>
+          {latest && group ? (
+            <ListSection title={gt`Latest version`}>
+              <View className="gap-1 px-4 py-3">
+                <Text selectable className="text-base font-t3-medium text-foreground">
+                  {latest.name}
+                </Text>
+                {latest.description ? (
+                  <Text selectable className="text-sm text-foreground-muted">
+                    {latest.description}
+                  </Text>
+                ) : null}
+                <Text className="text-sm text-foreground">
+                  {latest.memberIds.map(memberName).join(", ")}
+                </Text>
+                <Text className="text-sm text-foreground-muted">
+                  {gt`President Bot: ${{ name: latest.presidentId ? memberName(latest.presidentId) : gt`None` }}`}
+                </Text>
+                <Button
+                  label={gt`Review changes`}
+                  disabled={!editable}
+                  onPress={() => {
+                    const next = mergeGroupEdits(
+                      group,
+                      { name, description, ...selection },
+                      latest,
+                    );
+                    setName(next.name);
+                    setDescription(next.description);
+                    setSelection({ memberIds: next.memberIds, presidentId: next.presidentId });
+                    setGroup(latest);
+                    props.onReviewed();
+                  }}
+                />
+              </View>
+            </ListSection>
+          ) : null}
+        </>
+      ) : null}
       <Button
         fullWidth
         tone="primary"
         label={group ? gt`Save` : gt`Create group`}
-        disabled={!editable || !input}
+        disabled={!editable || !input || changed}
         loading={busy}
         onPress={() => {
           if (input) props.onSave(input);
@@ -150,7 +230,7 @@ export function BotGroupEditor(
           <ListActionRow
             label={gt`Delete group`}
             tone="danger"
-            disabled={!editable}
+            disabled={!editable || changed}
             onPress={() =>
               void Dialog.confirm({
                 title: gt`Delete ${{ name: group.name }}?`,
@@ -170,6 +250,7 @@ export function BotGroupEditor(
 export function BotMessageForm(
   props: FormProps & {
     readonly coordinate: boolean;
+    readonly senderId?: TaskAgentId | undefined;
     readonly onSend: (
       send: (client: TasksWebRpcClient["bots"]) => Promise<BotMessageResult>,
     ) => void;
@@ -179,11 +260,11 @@ export function BotMessageForm(
   const { group, coordinate, bots, busy, disabled } = props;
   const [dispatch] = useState(() => createBotDispatch(uuidv4));
   const [text, setText] = useState("");
-  const [senderId, setSenderId] = useState<TaskAgentId | undefined>(bots[0]?.agent.id);
-  const [recipientId, setRecipientId] = useState<TaskAgentId | undefined>(bots[1]?.agent.id);
-  const sender = bots.find((bot) => bot.agent.id === senderId);
-  const recipients = bots.filter((bot) => bot.agent.id !== senderId);
-  const recipient = recipients.find((bot) => bot.agent.id === recipientId);
+  const [senderId, setSenderId] = useState(props.senderId ?? bots[0]?.agent.id);
+  const [recipientId, setRecipientId] = useState(
+    () => messageParticipants(bots, senderId).recipient?.agent.id,
+  );
+  const { sender, recipients, recipient } = messageParticipants(bots, senderId, recipientId);
   const president = bots.find((bot) => bot.agent.id === group?.presidentId);
   const editable = !busy && !disabled;
   const message = text.trim();
@@ -206,6 +287,9 @@ export function BotMessageForm(
   return (
     <>
       {group ? <Text className="text-lg font-t3-bold text-foreground">{group.name}</Text> : null}
+      {!coordinate && bots.length < 2 && !disabled ? (
+        <Text className="text-sm text-foreground-muted">{gt`Choose a project with at least two active bots.`}</Text>
+      ) : null}
       {coordinate ? (
         <ListSection
           footer={gt`The President Bot receives your brief and can ask group members for help.`}
@@ -230,7 +314,7 @@ export function BotMessageForm(
             options={bots.map(option)}
             disabled={!editable}
             onSelect={(id) => {
-              if (id === recipientId) setRecipientId(senderId);
+              if (id === recipient?.agent.id) setRecipientId(sender?.agent.id);
               setSenderId(bots.find((bot) => bot.agent.id === id)?.agent.id);
             }}
           />

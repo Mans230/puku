@@ -356,10 +356,17 @@ export const BotGroupWriteInput = Schema.Struct({
   description: Schema.String.check(Schema.isMaxLength(2000)),
   memberIds: Schema.Array(TaskAgentId).check(Schema.isMinLength(1), Schema.isMaxLength(32)),
   presidentId: Schema.NullOr(TaskAgentId),
+  /**
+   * The `updatedAt` of the group being edited, or null to create one. A mismatch is refused, so
+   * an open editor cannot undo another client's edit or bring back a deleted group. Omitted by
+   * older clients, which overwrite.
+   */
+  expectedUpdatedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
 });
 export type BotGroupWriteInput = typeof BotGroupWriteInput.Type;
+const { expectedUpdatedAt: _expected, ...groupFields } = BotGroupWriteInput.fields;
 export const BotGroup = Schema.Struct({
-  ...BotGroupWriteInput.fields,
+  ...groupFields,
   // Moving or removing a group's last bot leaves its settings available for reassignment.
   memberIds: Schema.Array(TaskAgentId),
   createdAt: IsoDateTime,
@@ -429,10 +436,31 @@ export const BOTS_RPC_METHODS = {
   setArchived: `${BOTS_RPC_NAMESPACE}.setArchived`,
   introduce: `${BOTS_RPC_NAMESPACE}.introduce`,
   groupFeed: `${BOTS_RPC_NAMESPACE}.groupFeed`,
+  archivedMemory: `${BOTS_RPC_NAMESPACE}.archivedMemory`,
+  restoreMemory: `${BOTS_RPC_NAMESPACE}.restoreMemory`,
+  setMemoryInclusion: `${BOTS_RPC_NAMESPACE}.setMemoryInclusion`,
 } as const;
 const agentInput = Schema.Struct({ agentId: TaskAgentId });
 const entryInput = Schema.Struct({ ...agentInput.fields, id: TrimmedNonEmptyString });
 export const BotsRpcGroup = RpcGroup.make(
+  /** Facts archived to make room, most recently archived first. */
+  Rpc.make(BOTS_RPC_METHODS.archivedMemory, {
+    payload: agentInput,
+    success: Schema.Array(BotMemory),
+    error: TaskError,
+  }),
+  /** Makes an archived fact active again; refused while memory is full. */
+  Rpc.make(BOTS_RPC_METHODS.restoreMemory, {
+    payload: entryInput,
+    success: BotMemory,
+    error: TaskError,
+  }),
+  /** Changes when a fact is shown to the bot. Its text and owner stay the same. */
+  Rpc.make(BOTS_RPC_METHODS.setMemoryInclusion, {
+    payload: Schema.Struct({ ...entryInput.fields, inclusion: BotMemoryInclusion }),
+    success: BotMemory,
+    error: TaskError,
+  }),
   /** Asks a saved bot to introduce itself again, as after its instructions changed. */
   Rpc.make(BOTS_RPC_METHODS.introduce, { payload: BotIntroduceInput, error: TaskError }),
   /** The group's latest messages between the person, its president and its members. */

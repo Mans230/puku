@@ -6,6 +6,7 @@ import {
   BotCoordinateInput,
   TaskAgentId,
   type Bot,
+  type TaskChange,
 } from "@t3tools/tasks-contracts/v1";
 import * as Schema from "effect/Schema";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -13,9 +14,13 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import {
   createBotDispatch,
   currentMembers,
+  groupFeedUnfinished,
   groupWriteInput,
+  mergeGroupEdits,
+  messageParticipants,
   projectBots,
   toggleMember,
+  watchGroupChanges,
 } from "./botGroups";
 
 const decodeMessage = Schema.decodeSync(BotMessageInput);
@@ -41,6 +46,52 @@ const bot = (id: TaskAgentId, project = projectId, archived = false, enabled = t
   ({ projectId: project, agent: { id, enabled, archivedAt: archived ? now : null } }) as Bot;
 
 describe("bot groups on mobile", () => {
+  it("reads on focus, follows agent changes and resyncs, and cancels pending reads on blur", async () => {
+    const refresh = vi.fn();
+    const unsubscribe = vi.fn();
+    let emit: (change: TaskChange) => void = () => {};
+    const watch = () =>
+      watchGroupChanges(
+        {
+          subscribe: (listener) => {
+            emit = listener;
+            return unsubscribe;
+          },
+        },
+        refresh,
+      );
+    const change: TaskChange = {
+      kind: "changed",
+      sequence: 1,
+      taskIds: [],
+      rootThreadIds: [],
+      listChanged: true,
+      runsChanged: false,
+    };
+    const blur = watch();
+    await Promise.resolve();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    emit(change);
+    await Promise.resolve();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    emit({ ...change, agentsChanged: true });
+    await Promise.resolve();
+    expect(refresh).toHaveBeenCalledTimes(2);
+    emit({ ...change, kind: "sync" });
+    await Promise.resolve();
+    expect(refresh).toHaveBeenCalledTimes(3);
+    emit({ ...change, agentsChanged: true });
+    blur();
+    await Promise.resolve();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(refresh).toHaveBeenCalledTimes(3);
+    const stop = watch();
+    emit({ ...change, kind: "sync" });
+    await Promise.resolve();
+    expect(refresh).toHaveBeenCalledTimes(4);
+    stop();
+  });
+
   it("keeps the saved group id and validates the name, members and presidency", () => {
     const input = {
       id: group.id,
@@ -52,9 +103,11 @@ describe("bot groups on mobile", () => {
     };
     expect(decodeGroup(groupWriteInput(input))).toEqual({
       ...input,
+      expectedUpdatedAt: null,
       name: "Review",
       description: "Plan",
     });
+    expect(groupWriteInput(input, group)?.expectedUpdatedAt).toBe(group.updatedAt);
     expect(groupWriteInput({ ...input, name: "  " })).toBeNull();
     expect(groupWriteInput({ ...input, name: "a".repeat(101) })).toBeNull();
     expect(groupWriteInput({ ...input, memberIds: [], presidentId: null })).toBeNull();
@@ -76,13 +129,55 @@ describe("bot groups on mobile", () => {
     expect(projectBots(bots, other, group)).toEqual([]);
   });
 
-  it("clears the presidency when its member is removed, archived or moved", () => {
+  it("keeps an archived president of the saved group and clears a removed one", () => {
     const removed = toggleMember(group, alice);
     expect(removed).toEqual({ memberIds: [bob], presidentId: null });
     expect(toggleMember(removed, alice)).toEqual({ memberIds: [bob, alice], presidentId: null });
     expect(currentMembers(group, [bot(bob)])).toEqual(removed);
+    const active = projectBots([
+      bot(alice, projectId, true),
+      bot(bob),
+      bot(charlie, projectId, false, false),
+    ]);
+    expect(currentMembers(toggleMember(group, charlie), active, group)).toEqual({
+      memberIds: [alice, bob],
+      presidentId: alice,
+    });
+    expect(currentMembers(group, [], group).memberIds).toEqual([alice, bob]);
+    expect(currentMembers(removed, active, group)).toEqual(removed);
     expect(currentMembers(group, [])).toEqual({ memberIds: [], presidentId: null });
     expect(toggleMember(group, bob)).toEqual({ memberIds: [alice], presidentId: alice });
+  });
+
+  it("keeps local edits without dropping another client's newly added member or reviving its removed one", () => {
+    const latest = {
+      ...group,
+      name: "Renamed",
+      memberIds: [alice, charlie],
+      presidentId: charlie,
+      updatedAt: "2026-12-01T10:00:00.000Z",
+    };
+    const merged = mergeGroupEdits(group, { ...group, description: "Local changes" }, latest);
+    expect(merged).toEqual({
+      name: "Renamed",
+      description: "Local changes",
+      memberIds: [alice, charlie],
+      presidentId: charlie,
+    });
+    expect(groupWriteInput({ ...merged, id: group.id, projectId }, latest)?.expectedUpdatedAt).toBe(
+      latest.updatedAt,
+    );
+  });
+
+  it("keeps the bot whose menu was opened as sender and never defaults to a different bot if it disappeared", () => {
+    const bots = [bot(alice), bot(bob)];
+    expect(messageParticipants(bots, bob)).toEqual({
+      sender: bots[1],
+      recipients: [bots[0]],
+      recipient: bots[0],
+    });
+    expect(messageParticipants(bots, charlie).sender).toBeUndefined();
+    expect(messageParticipants(bots, bob, bob).recipient).toBeUndefined();
   });
 
   it("keeps a full group editable without exceeding 32 members", () => {
@@ -97,7 +192,9 @@ describe("bot groups on mobile", () => {
     const sendMessage = vi
       .fn(async (_input: BotMessageInput) => result)
       .mockRejectedValueOnce(new Error("timeout"));
-    const coordinate = vi.fn(async (_input: BotCoordinateInput) => result);
+    const coordinate = vi
+      .fn(async (_input: BotCoordinateInput) => result)
+      .mockRejectedValueOnce(new Error("timeout"));
     const client = { sendMessage, coordinate };
     let id = 0;
     const dispatch = createBotDispatch(() => String(++id));
@@ -117,7 +214,10 @@ describe("bot groups on mobile", () => {
     expect(sendMessage.mock.calls[2]?.[0]).toMatchObject({ groupId: group.id, requestId: "2" });
     await dispatch(client, { ...message, groupId: group.id, text: "Review again" });
     expect(sendMessage.mock.calls[3]?.[0]).toMatchObject({ text: "Review again", requestId: "3" });
-    await dispatch(client, { groupId: group.id, text: "Plan" });
+    const brief = { groupId: group.id, text: "Plan" };
+    await expect(dispatch(client, brief)).rejects.toThrow("timeout");
+    await dispatch(client, brief);
+    expect(coordinate.mock.calls[0]).toEqual(coordinate.mock.calls[1]);
     expect(coordinate).toHaveBeenCalledWith(
       decodeBrief({
         groupId: group.id,
@@ -125,5 +225,12 @@ describe("bot groups on mobile", () => {
         requestId: "4",
       }),
     );
+    await dispatch(client, brief);
+    expect(coordinate.mock.calls[2]?.[0].requestId).toBe("5");
+  });
+
+  it("follows a waiting member even when the president has already replied", () => {
+    expect(groupFeedUnfinished([{ status: "needs-input" }, { status: "done" }])).toBe(true);
+    expect(groupFeedUnfinished([{ status: "done" }, { status: "failed" }])).toBe(false);
   });
 });

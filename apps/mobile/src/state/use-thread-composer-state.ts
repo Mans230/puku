@@ -648,6 +648,7 @@ export function useThreadComposerState(input: {
       hasAttachmentsOrContext: boolean,
     ) => Promise<boolean | "responded">,
     onWillEnqueue?: () => void,
+    starterPrompt?: string,
   ) => {
     if (
       selectedThreadShell &&
@@ -676,7 +677,13 @@ export function useThreadComposerState(input: {
     const draft = getComposerDraftSnapshot(threadKey);
     if (appAtomRegistry.get(composerContextImportsAtom)[threadKey]) return null;
     const thread = selectedThreadShell;
-    const text = trimMessageText(draft.text);
+    // A bot's starter is plain text. Never send a pending paste with it or interpret it as a command.
+    if (
+      starterPrompt !== undefined &&
+      (draft.text || draft.attachments.length || draft.context || beforeDispatch)
+    )
+      return null;
+    const text = trimMessageText(starterPrompt ?? draft.text);
     const attachments = draft.attachments;
     if (
       composerAttachmentUploadBlockReason(
@@ -727,7 +734,10 @@ export function useThreadComposerState(input: {
     }
 
     // A redirect's text answers its approval, so `/side` there is that text, not the command.
-    const sideChatCommand = beforeDispatch === undefined ? parseSideChatCommand(text) : null;
+    const sideChatCommand =
+      beforeDispatch === undefined && starterPrompt === undefined
+        ? parseSideChatCommand(text)
+        : null;
     if (sideChatCommand) {
       if (sideChatUnavailableReason !== null) {
         Dialog.alert(resolve(msg("Side chat not started")), sideChatUnavailableReason);
@@ -811,6 +821,7 @@ export function useThreadComposerState(input: {
     // A redirect's text answers its approval, so /clear there is that text, not the command.
     if (
       beforeDispatch === undefined &&
+      starterPrompt === undefined &&
       selectedEnvironmentRuntime?.serverConfig?.environment.capabilities.freshContext === true &&
       thread.latestRun != null &&
       attachments.length === 0 &&
@@ -830,7 +841,7 @@ export function useThreadComposerState(input: {
       (entry) => entry.instanceId === modelSelection.instanceId,
     );
     const feedbackCommand =
-      attachments.length === 0 && provider?.driver === "codex"
+      starterPrompt === undefined && attachments.length === 0 && provider?.driver === "codex"
         ? parseCodexFeedbackCommand(text)
         : null;
     if (feedbackCommand) {

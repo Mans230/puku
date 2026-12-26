@@ -45,6 +45,7 @@ import { TaskAgentService } from "../agents/TaskAgentService.ts";
 import { TASK_MIGRATION_CONTRIBUTION } from "../persistence/migrations/index.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
 import { TaskRepositoryLive } from "../persistence/TaskRepositoryLive.ts";
+import { withMentionNote } from "./BotMentions.ts";
 import { BotService, layer as BotServiceLayer, type MemoryPage } from "./BotService.ts";
 
 const timestamp = "2026-10-23T10:00:00.000Z";
@@ -56,7 +57,11 @@ interface Dispatched {
   readonly runtimeMode?: string | undefined;
   readonly threadId?: string | undefined;
   readonly notification?:
-    | { readonly summary: string; readonly source: { readonly kind: string } }
+    | {
+        readonly summary: string;
+        readonly detail?: string | undefined;
+        readonly source: { readonly kind: string };
+      }
     | undefined;
 }
 const project = ProjectId.make("project-bot");
@@ -86,12 +91,16 @@ const harness = Effect.gen(function* () {
   const entered = yield* Deferred.make<void>();
   const gate = yield* Deferred.make<void>();
   const dispatched: Array<Dispatched> = [];
+  const welcomes: Array<Parameters<ThreadManagementService["Service"]["sendToThread"]>[0]> = [];
   /** Every thread command as it is dispatched, for a test to wait on. */
   const sent = yield* Queue.unbounded<Dispatched>();
   /** Thread commands of these types fail, as when the chat cannot be written. */
   const failing = new Set<string>();
   const domainEvents = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
   const chats = new Map<ThreadId, ChatState>();
+  /** The turns of the bot's chat and the messages that started them. */
+  const turns: Array<Record<string, unknown>> = [];
+  const messagesById = new Map<string, Record<string, unknown>>();
   /** Folders that exist on disk. */
   const folders = new Set<string>();
   const workspaceMoves: Array<{ readonly threadId: ThreadId; readonly projectId: ProjectId }> = [];
@@ -99,7 +108,14 @@ const harness = Effect.gen(function* () {
   const moveRefusal: { reason: string | null } = { reason: null };
   const threads = Layer.mock(ThreadManagementService)({
     streamDomainEvents: Stream.fromQueue(domainEvents),
-    hasReceipt: () => Effect.succeed(false),
+    hasReceipt: (id) => Effect.succeed(welcomes.some((send) => send.commandId === id)),
+    sendToThread: (input) =>
+      failing.has("welcome")
+        ? Effect.fail(new Error("Send unavailable") as never)
+        : Effect.sync(() => {
+            welcomes.push(input);
+            return {} as never;
+          }),
     dispatch: (command) =>
       failing.has(command.type)
         ? Effect.fail(new Error("The chat could not be written.") as never)
@@ -108,6 +124,7 @@ const harness = Effect.gen(function* () {
             Effect.andThen(Deferred.await(gate)),
             Effect.as({} as never),
           ),
+    getThreadShell: () => Effect.succeed(null),
     getThreadRecords: (threadId: ThreadId) =>
       Effect.succeed({
         thread: {
@@ -127,9 +144,10 @@ const harness = Effect.gen(function* () {
               }
             : {}),
         },
-        runs: threadId === busyChat ? [{ status: "running" }] : [],
+        runs: threadId === busyChat ? [{ status: "running" }] : turns,
         runtimeRequests: [],
       } as never),
+    getMessagesById: () => Effect.succeed(messagesById as never),
   });
   const database = Layer.effectDiscard(
     runExperimentalFeatureMigrations([TASK_MIGRATION_CONTRIBUTION]),
@@ -178,10 +196,13 @@ const harness = Effect.gen(function* () {
     entered,
     gate,
     dispatched,
+    welcomes,
     sent,
     failing,
     domainEvents,
     chats,
+    turns,
+    messagesById,
     folders,
     workspaceMoves,
     moveRefusal,
@@ -628,6 +649,84 @@ it.effect("a new bot and its chat get full access, like a new thread", () =>
   ),
 );
 
+it.effect(
+  "only new chats recover an unsent welcome, including its language and naming choice",
+  () =>
+    Effect.gen(function* () {
+      const { gate, services, welcomes, failing } = yield* harness;
+      yield* Deferred.succeed(gate, undefined);
+      yield* Effect.gen(function* () {
+        const bots = yield* BotService;
+        const sql = yield* SqlClient.SqlClient;
+        yield* seedBot;
+        const input = { ...newBot(), welcome: { language: "German", chooseName: true } };
+        failing.add("welcome");
+        const created = yield* bots.save(input);
+        assert.equal(created.memoryReview, "on");
+        assert.isNull(created.intro);
+        assert.equal((yield* bots.get(botId)).memoryReview, "off");
+        failing.clear();
+        yield* bots.recover;
+        assert.lengthOf(welcomes, 1);
+        const first = welcomes[0]!;
+        assert.equal(first.messageId, `bot-welcome:${input.id}`);
+        assert.include(first.text, "German");
+        assert.include(first.text, "Choose a short name");
+        // The command committed before the server could clear its pending prompt.
+        yield* sql`UPDATE bots SET welcome_prompt = ${first.text} WHERE agent_id = ${input.id}`;
+        yield* bots.recover;
+        yield* bots.save({ ...input, memoryReview: "off" });
+        assert.equal((yield* bots.save(input)).memoryReview, "off");
+        assert.lengthOf(welcomes, 1);
+        const again = { agentId: botId, requestId: "again" };
+        yield* bots.introduce(again);
+        yield* bots.introduce(again);
+        assert.lengthOf(welcomes, 2);
+        assert.equal(welcomes[1]!.messageId, `bot-welcome:${botId}:again`);
+        assert.include(welcomes[1]!.text, "Keep your name");
+        yield* bots.setArchived(botId, true);
+        yield* Effect.flip(bots.introduce({ ...again, requestId: "archived" }));
+      }).pipe(Effect.provide(services));
+    }),
+);
+
+it.effect("a continued welcome turn still introduces the bot, and no other turn can", () =>
+  Effect.gen(function* () {
+    const { gate, services, turns, messagesById } = yield* harness;
+    yield* Deferred.succeed(gate, undefined);
+    yield* Effect.gen(function* () {
+      const bots = yield* BotService;
+      yield* seedBot;
+      const welcome = `bot-welcome:${botId}`;
+      const intro = {
+        headline: "I help with plans.",
+        capabilities: ["Plan a week"],
+        starters: [{ title: "Plan", prompt: "Plan my week." }],
+      };
+      messagesById.set(welcome, { createdBy: "agent", creationSource: "server" });
+      messagesById.set("hello", { createdBy: "user" });
+      messagesById.set("resumed", { createdBy: "agent", creationSource: "server" });
+      const turn = (id: string, userMessageId: string, extra: object = {}) => ({
+        id,
+        threadId: botThread,
+        userMessageId,
+        status: "running",
+        ...extra,
+      });
+      const first = turn("first", welcome, { status: "interrupted" });
+
+      turns.push(first, turn("user", "hello"));
+      assert.include(
+        (yield* Effect.flip(bots.saveIntro(botThread, intro as never))).message,
+        "welcome turn",
+      );
+      turns.splice(1, 1, turn("next", "resumed", { restartContinuationOfRunId: "first" }));
+      yield* bots.saveIntro(botThread, intro as never);
+      assert.isNotNull((yield* bots.get(botId)).intro);
+    }).pipe(Effect.provide(services));
+  }),
+);
+
 it.effect("a bot saved before permissions were stored recovers its chat with full access", () =>
   runRecorded((dispatched) =>
     Effect.gen(function* () {
@@ -1039,6 +1138,63 @@ it.effect("the snapshot says how much memory it shows, the user's entries first"
   ),
 );
 
+// Claude Code replaces a hook's additionalContext over 10,000 characters with a file preview.
+it.effect("the recovery after a compaction fits the hook cap with the note first", () =>
+  runRecorded(() =>
+    Effect.gen(function* () {
+      const bots = yield* BotService;
+      const sql = yield* SqlClient.SqlClient;
+      yield* overfill;
+      const sent = '"sent":[{"messageId":"bot-peer:last"}]}\n</bot_president>';
+      const president = `\n<bot_president>Coordinate the brief.\n{"id":"team",${sent}`;
+      const recover = (instructions: string, note: string) =>
+        Effect.gen(function* () {
+          yield* sql`UPDATE task_agents SET config_json = ${JSON.stringify({ ...config, instructions })}
+            WHERE id = ${botId}`;
+          // What ProviderTurnStartService passes: no text, so no "remember:" to replay.
+          const context = withMentionNote(yield* bots.context(turn(botThread, "", "agent")), note);
+          const recovery = context.recovery?.() ?? context.text;
+          assert.isAtMost(recovery.length, 10_000);
+          assert.isTrue(recovery.isWellFormed());
+          const shown: ReadonlyArray<{ id: string }> = JSON.parse(
+            dataLine(recovery, "upcomputer_bot"),
+          );
+          assert.strictEqual(shown[0]?.id, "user-fact");
+          assert.include(
+            recovery,
+            `Showing ${shown.length} of 11 memories. The rest is available through bot_memory and bot_memory_search.`,
+          );
+          return recovery;
+        });
+
+      const normal = yield* recover("Always answer in French.", president);
+      assert.isTrue(normal.startsWith(president.trim()));
+      assert.isBelow(normal.indexOf("Always answer in French."), normal.indexOf('"user-fact"'));
+      assert.notInclude(normal, "[Up.computer shortened");
+
+      const long = yield* recover(`Start.${"😀".repeat(15_000)}`, president);
+      assert.isTrue(long.startsWith(president.trim()));
+      assert.include(long, "Start.😀");
+      assert.include(long, "[Up.computer shortened these instructions");
+
+      // The start says what the note is; the end holds sent message ids or the latest messages.
+      const huge = `\n<bot_president>Coordinate the brief.\n{"id":"${"😀".repeat(15_000)}",${sent}`;
+      const both = yield* recover("Rule. ".repeat(5_000), huge);
+      assert.isTrue(both.startsWith("<bot_president>Coordinate the brief."));
+      assert.include(both, "[Up.computer shortened this note");
+      assert.include(both, `${sent}\n<upcomputer_bot>`);
+      assert.include(both, "Instructions:\nRule. Rule.");
+
+      yield* sql`UPDATE bots SET memory_mode = 'agent' WHERE agent_id = ${botId}`;
+      const own = withMentionNote(yield* bots.context(turn(botThread, "", "agent")), huge);
+      const recovery = own.recovery?.() ?? own.text;
+      assert.isAtMost(recovery.length, 10_000);
+      assert.include(recovery, "you manage your own memory");
+      assert.notInclude(recovery, "user-fact");
+    }),
+  ),
+);
+
 it.effect("an entry the budget left out reaches the model once it fits", () =>
   run(
     Effect.gen(function* () {
@@ -1158,8 +1314,9 @@ it.effect(
 );
 
 it.effect("overflow archives only the least recently retrieved eligible fact, atomically", () =>
-  runRecorded(() =>
+  runRecorded((dispatched) =>
     Effect.gen(function* () {
+      const notices = () => dispatched.flatMap(({ notification }) => notification?.summary ?? []);
       const bots = yield* BotService;
       const sql = yield* SqlClient.SqlClient;
       yield* seedBot;
@@ -1189,9 +1346,16 @@ it.effect("overflow archives only the least recently retrieved eligible fact, at
         WHERE status = 'archived'`,
         [{ id: "unused", text: "unused", deleted_at: null }],
       );
+      // The person's own save shows no card, but the fact it pushed out does.
+      assert.deepStrictEqual(notices(), ["Saved: popular", "Saved: unused", "Archived: unused"]);
+      const card = dispatched.at(-1);
+      assert.equal(card?.threadId, botThread);
+      assert.equal(card?.notification?.source.kind, "memory");
+      assert.include(card?.notification?.detail, "restore it from Memory");
       assert.equal((yield* bots.searchMemory(botId, "unused", 0)).total, 0);
       const suggestion = yield* bots.propose({ ...detail("suggestion"), runId: "run" });
       yield* bots.acceptProposal(botId, suggestion!.id);
+      assert.deepStrictEqual(notices().slice(3), ["Saved: suggestion", "Archived: popular"]);
       assert.equal((yield* bots.searchMemory(botId, "popular", 0)).total, 0);
       const before = yield* bots.memory(botId);
       assert.include(ids(before), "protected");
@@ -1199,6 +1363,37 @@ it.effect("overflow archives only the least recently retrieved eligible fact, at
       assert.include(refusal.message, "Memory is full");
       assert.deepStrictEqual(yield* bots.memory(botId), before);
       assert.equal((yield* bots.searchMemory(botId, "rejected", 0)).total, 0);
+      assert.deepStrictEqual(
+        (yield* bots.archivedMemory(botId)).map((item) => item.id),
+        ["popular", "unused"],
+      );
+      assert.equal(notices().length, 5);
+      const full = yield* Effect.flip(bots.restoreMemory(botId, "unused"));
+      assert.include(full.message, "Memory is full");
+      yield* bots.forget(botId, "incoming", "user");
+      const restored = yield* bots.restoreMemory(botId, "unused");
+      assert.equal(restored.owner, "bot");
+      const pinned = yield* bots.setMemoryInclusion(botId, restored.id, "essential");
+      assert.equal(pinned.owner, "bot");
+      assert.equal(pinned.inclusion, "essential");
+      assert.equal(pinned.text, restored.text);
+      assert.equal((yield* bots.searchMemory(botId, "unused", 0)).total, 1);
+      assert.deepStrictEqual(ids(yield* bots.archivedMemory(botId)), ["popular"]);
+      const mine = yield* bots.setMemoryInclusion(botId, "protected", "essential");
+      assert.equal(mine.owner, "user");
+      // Search also matches substrings, so read the index itself.
+      assert.deepStrictEqual(
+        yield* sql`SELECT id, text FROM bot_memory_search WHERE bot_memory_search
+          MATCH 'popular OR protected OR unused' ORDER BY id`,
+        [
+          { id: "protected", text: "protected" },
+          { id: "unused", text: "unused" },
+        ],
+      );
+      yield* bots.setMemoryInclusion(botId, "essential-1", "searchable");
+      yield* bots.context(turn(botThread, "Remember: tea"));
+      yield* TestClock.adjust("1 second");
+      assert.deepStrictEqual(notices().slice(5).sort(), ["Archived: Essential", "Saved: tea"]);
     }),
   ),
 );
@@ -1263,8 +1458,14 @@ it.effect("the bot cannot change or forget the user's entries; the user can", ()
       yield* bots.remember(write("mine", "Deploys go out on Mondays"), "user");
       assert.deepStrictEqual(yield* text, ["Deploys go out on Mondays"]);
       // A bot entry the user edits becomes the user's.
-      yield* bots.remember(write("bots", "Tests run in CI"), "bot");
+      const beforeEdit = yield* bots.remember(write("bots", "Tests run in CI"), "bot", null);
       yield* bots.remember(write("bots", "Tests run in CI and locally"), "user");
+      assert.isNull(yield* bots.remember(write("bots", "Only in CI"), "bot", beforeEdit));
+      yield* bots.forget(botId, "bots", "bot", beforeEdit);
+      assert.equal(
+        (yield* bots.memory(botId)).find((entry) => entry.id === "bots")?.text,
+        "Tests run in CI and locally",
+      );
       assert.equal((yield* bots.memory(botId)).find((entry) => entry.id === "bots")?.owner, "user");
       yield* bots.forget(botId, "mine", "user");
       assert.deepStrictEqual(yield* text, ["Tests run in CI and locally"]);
@@ -1403,13 +1604,34 @@ it.effect("removing a bot's agent names the memories it would take", () =>
   ),
 );
 
+it.effect("removing a bot keeps its unanswered messages, so their chats hear why", () =>
+  run(
+    Effect.gen(function* () {
+      const bots = yield* BotService;
+      const sql = yield* SqlClient.SqlClient;
+      yield* seedBot;
+      yield* sql`INSERT INTO bot_mentions
+        (message_id, agent_id, bot_thread_id, origin_thread_id, status, context, created_at) VALUES
+        ('open', ${botId}, ${botThread}, ${plainThread}, 'pending', '{}', ${timestamp}),
+        ('answered', ${botId}, ${botThread}, ${plainThread}, 'done', '{}', ${timestamp})`;
+      yield* bots.remove(botId);
+      assert.deepStrictEqual(yield* sql`SELECT message_id AS id FROM bot_mentions`, [
+        { id: "open" },
+      ]);
+    }),
+  ),
+);
+
 it.effect("a remember message is the user's entry and shows in the chat", () =>
   Effect.gen(function* () {
     const { entered, services } = yield* harness;
     yield* Effect.gen(function* () {
       const bots = yield* BotService;
       yield* seedBot;
-      const { text } = yield* bots.context(turn(botThread, "Remember: the staging host is blue"));
+      const { text, recovery } = yield* bots.context(
+        turn(botThread, "Remember: the staging host is blue"),
+      );
+      assert.notInclude(recovery?.() ?? text, "already saved as memory");
       // The model is told, so it does not save the same fact a second time.
       assert.include(text, "is already saved as memory");
       // The row is recorded off the turn start; the first thread command is that row.

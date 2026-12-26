@@ -1,6 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { BOTS_RPC_METHODS } from "@t3tools/tasks-contracts/v1";
 import { addressableBots } from "@t3tools/tasks-client/bots/bots";
+import { placeholderBotName } from "@t3tools/tasks-client/bots/botForm";
 import { msg } from "gt-react";
 import { BotIcon } from "lucide-react";
 import { newMessageId } from "../../../../apps/web/src/lib/utils.ts";
@@ -9,8 +10,10 @@ import {
   subscribeExperimentalFeatureRpcPermission,
 } from "../../../../apps/web/src/extensionApi.ts";
 import type {
+  ExperimentalWebChatWelcome,
   ExperimentalWebComposerRecipient,
   ExperimentalWebComposerRecipientContext,
+  ExperimentalWebThreadAccessoryProps,
 } from "../../../../apps/web/src/product/WebFeature.ts";
 import {
   readTasksWebAccess,
@@ -85,4 +88,21 @@ export function botComposerRecipients({
         params: { environmentId, threadId: bot.threadId },
       }),
   }));
+}
+
+/** The welcome of a bot's own chat; null for any other chat. */
+export function botChatWelcome({
+  environmentId,
+  threadId,
+}: ExperimentalWebThreadAccessoryProps): ExperimentalWebChatWelcome | null {
+  if (!readTasksWebAccess(environmentId).canReadAgents) return null;
+  const bot = readShownBots(environmentId)?.find((entry) => entry.threadId === threadId);
+  if (bot === undefined) return null;
+  const { id, name, config } = bot.agent;
+  return {
+    name: name === placeholderBotName(config.instructions) ? null : name,
+    introduce: (requestId, language) =>
+      readTasksWebClient(environmentId).bots.introduce({ agentId: id, requestId, language }),
+    starters: bot.intro?.starters ?? [],
+  };
 }

@@ -14,19 +14,24 @@ import {
 
 let testRequest: TasksWebRpcRequest | null = null;
 
-const access = createTasksEnvironmentAccess(
-  (environmentId) => (execute, authorization) =>
-    testRequest
-      ? testRequest(execute, authorization)
-      : requestExperimentalFeatureRpc(environmentId, TasksWebRpcGroup, execute, authorization),
-);
+const createAccess = () =>
+  createTasksEnvironmentAccess(
+    (environmentId) => (execute, authorization) =>
+      testRequest
+        ? testRequest(execute, authorization)
+        : requestExperimentalFeatureRpc(environmentId, TasksWebRpcGroup, execute, authorization),
+  );
+let access = createAccess();
 
 /** Answers every environment's Tasks calls with a fake server until disposed. */
 export function __setTasksServerForTests(request: TasksWebRpcRequest): Disposable {
   testRequest = request;
+  // An environment is asked once whether it serves Tasks, and an earlier test may have asked.
+  access = createAccess();
   return {
     [Symbol.dispose]: () => {
       testRequest = null;
+      access = createAccess();
     },
   };
 }

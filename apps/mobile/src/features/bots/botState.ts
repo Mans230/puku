@@ -1,7 +1,11 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { englishLanguageName } from "@t3tools/client-runtime/locales";
+import { isBotWelcomeRun, personHasWrittenInThread } from "@t3tools/client-runtime/user-message";
 import type { EnvironmentId, ScopedProjectRef, ThreadId } from "@t3tools/contracts";
 import type { BotList } from "@t3tools/tasks-client/bots/botList";
+import { placeholderBotName } from "@t3tools/tasks-client/bots/botForm";
 import { activeBots, addressableBots } from "@t3tools/tasks-client/bots/bots";
+import { isUnknownMethodError, type TasksWebRpcClient } from "@t3tools/tasks-client/rpc";
 import {
   botTaskRunRequest,
   botTaskRunRequestStatus,
@@ -15,10 +19,40 @@ import {
   parseComposerRecipientMessage,
   sameComposerRecipientName,
 } from "@t3tools/tasks-client/composerRecipients";
-import { botMemoryContext, type Bot, type BotMemory } from "@t3tools/tasks-contracts/v1";
+import {
+  botMemoryContext,
+  type Bot,
+  type BotMemory,
+  type TaskAgentId,
+} from "@t3tools/tasks-contracts/v1";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { resolveThreadListRowStatus, threadHasUnseenCompletion } from "../threads/threadList";
+
+export function newBotIdentity(name: string, instructions: string, locale: string) {
+  return {
+    name: name.trim() || placeholderBotName(instructions),
+    welcome: { language: englishLanguageName(locale), chooseName: !name.trim() },
+  };
+}
+
+const UNFINISHED_RUN = new Set(["preparing", "queued", "starting", "running", "waiting"]);
+
+export function botOpening(
+  shell: Pick<EnvironmentThreadShell, "latestUserAuthoredMessageAt">,
+  detail: {
+    readonly visibleTurnItems: Parameters<typeof personHasWrittenInThread>[1];
+    readonly runs: readonly { readonly status: string; readonly userMessageId: string }[];
+  } | null,
+  pending: boolean,
+) {
+  if (!detail || pending || personHasWrittenInThread(shell, detail.visibleTurnItems)) return null;
+  const last = detail.runs.at(-1);
+  // A starter sent during a turn would steer it, and the welcome turn does no work.
+  if (last && UNFINISHED_RUN.has(last.status)) return null;
+  if (!last || !isBotWelcomeRun(last)) return "starters";
+  return last.status === "failed" ? "retry" : "welcomed";
+}
 
 /** One computer's bots, or where its list stands. */
 export type BotSection =
@@ -229,6 +263,26 @@ export function botMentionMessage(input: {
   return { kind: "send", bot, text: message.text };
 }
 
-/** A bot's memory as its turns see it: your entries, then the bot's, each newest first. */
-export const orderedBotMemory = (memories: ReadonlyArray<BotMemory>) =>
-  botMemoryContext(memories).entries;
+export async function loadBotMemory(
+  client: Pick<TasksWebRpcClient["bots"], "memory" | "archivedMemory">,
+  agentId: TaskAgentId,
+) {
+  const [active, archived] = await Promise.all([
+    client.memory({ agentId }),
+    client.archivedMemory({ agentId }).catch((cause: unknown) => {
+      if (isUnknownMethodError(cause)) return null;
+      throw cause;
+    }),
+  ]);
+  return { entries: botMemoryContext(active).entries, archived };
+}
+
+export type BotMemoryPage = Awaited<ReturnType<typeof loadBotMemory>>;
+
+export function applyBotMemoryChange(page: BotMemoryPage, saved: BotMemory): BotMemoryPage {
+  const other = page.entries.filter((entry) => entry.id !== saved.id);
+  return {
+    entries: botMemoryContext([...other, saved]).entries,
+    archived: page.archived?.filter((entry) => entry.id !== saved.id) ?? null,
+  };
+}

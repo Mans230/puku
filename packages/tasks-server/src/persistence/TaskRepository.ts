@@ -320,6 +320,11 @@ export interface TaskRepositoryShape {
   ) => Effect.Effect<RenameTaskStatusResult, TaskRepositoryError>;
   /** Tells clients the instruction updates' mode or states changed. */
   readonly announceInstructionUpdatesChanged: () => Effect.Effect<void>;
+  /**
+   * Tells clients to refetch bots and bot groups, for a write that saves no agent. Inside
+   * `withChangeTransaction` it is sent once the transaction commits.
+   */
+  readonly announceAgentsChanged: () => Effect.Effect<void>;
   readonly reorder: (input: TaskReorderInput) => Effect.Effect<Task, TaskRepositoryError>;
   /** Moves the tasks as one block in their current relative order; returns them in that order. */
   readonly reorderMany: (

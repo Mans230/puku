@@ -540,6 +540,8 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           payloads.filter(
             (row) =>
               row.type !== "user_input_request" &&
+              // Clients never show a bot's setup prompt.
+              !(row.type === "user_message" && row.entryId.startsWith("bot-welcome:")) &&
               !(row.type === "user_message" && foldedAnswerRunIds.get(row.entryId) === row.runId),
           );
         const documents = new Map<number, FindDocument & RenderedDocument>();

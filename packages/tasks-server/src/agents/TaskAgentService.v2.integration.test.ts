@@ -35,6 +35,7 @@ import {
   TaskAgentId,
   TaskId,
   TasksRpcGroup,
+  type Bot,
   type Task,
   type TaskAgent,
 } from "@t3tools/tasks-contracts/v1";
@@ -135,6 +136,7 @@ const perThreadCapabilities = {
 };
 
 interface StartedTurn {
+  readonly messageId: MessageId;
   readonly threadId: ThreadId;
   readonly model: string;
   readonly cwd: string | null;
@@ -243,6 +245,7 @@ function makeTaskAgentAdapter(
               yield* Ref.update(started, (turns) => [
                 ...turns,
                 {
+                  messageId: input.message.messageId,
                   threadId: input.threadId,
                   model: input.modelSelection.model,
                   cwd: input.runtimePolicy.cwd,
@@ -2264,6 +2267,7 @@ it.live(
             "bot_peers",
             "bot_message",
             "bot_wait",
+            "bot_introduce",
             ...Object.keys(ArtifactToolkit.tools),
           ]),
         );
@@ -2303,6 +2307,32 @@ it.live(
     ),
 );
 
+const welcomeRun = Effect.fn("welcomeRun")(function* (bot: Bot) {
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const { threadId } = bot;
+  const { messages, runs } = yield* threads.getThreadRecords(threadId, ["messages", "runs"]);
+  const prompts = messages.filter((message) => message.id.startsWith("bot-welcome:"));
+  const welcomes = runs.filter((run) => run.userMessageId.startsWith("bot-welcome:"));
+  assert.lengthOf(prompts, 1);
+  assert.lengthOf(welcomes, 1);
+  assert.equal(prompts[0]!.id, `bot-welcome:${bot.agent.id}`);
+  assert.equal(prompts[0]!.createdBy, "agent");
+  assert.equal(prompts[0]!.creationSource, "server");
+  assert.equal(welcomes[0]!.userMessageId, prompts[0]!.id);
+  return welcomes[0]!;
+});
+
+const waitForWelcome = Effect.fn("waitForWelcome")(function* (bot: Bot) {
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const ended = yield* threads.waitForThread({
+    projectId: bot.projectId,
+    threadId: bot.threadId,
+    runId: (yield* welcomeRun(bot)).id,
+    timeoutMs: 10000,
+  });
+  assert.equal(ended.run?.status, "completed");
+});
+
 it.live("bots retain one chat and inject current isolated memory into real provider turns", () =>
   runSlice("bots-memory-turns", ({ threads, started, cwd }) =>
     Effect.gen(function* () {
@@ -2340,6 +2370,7 @@ it.live("bots retain one chat and inject current isolated memory into real provi
       };
       const created = yield* Effect.all([bots.save(input), bots.save(input)], { concurrency: 2 });
       const bot = created[0]!;
+      yield* waitForWelcome(bot);
       assert.equal(created[1]!.threadId, bot.threadId);
       assert.equal((yield* bots.list).length, 1);
       const send = (number: number, text: string) =>
@@ -2437,6 +2468,7 @@ it.live("bots retain one chat and inject current isolated memory into real provi
         },
       });
       assert.equal(second.agent.config.runtimeMode, "full-access");
+      yield* waitForWelcome(second);
       const context = yield* bots.context({
         threadId: second.threadId,
         projectId,
@@ -2448,7 +2480,7 @@ it.live("bots retain one chat and inject current isolated memory into real provi
       assert.notInclude(context.text, "other-project-marker");
       assert.equal(
         (yield* threads.getThreadRecords(bot.threadId, ["messages"])).messages.filter(
-          (message) => message.role === "user",
+          (message) => message.role === "user" && message.createdBy === "user",
         ).length,
         3,
       );
@@ -2661,6 +2693,7 @@ it.live(
           name: "Ada",
           config: agent.config,
         });
+        yield* waitForWelcome(bot);
         const tag = `bot:${bot.agent.id}`;
         // Task tools write only from a live turn, so the bot chat holds one open.
         yield* sendAsPerson(bot.threadId, `Have another agent write a poem. ${HOLD}`);
@@ -2668,7 +2701,12 @@ it.live(
           "the bot chat's turn",
           Ref.get(started).pipe(
             Effect.map((turns) =>
-              Option.fromNullishOr(turns.find((item) => item.threadId === bot.threadId)),
+              Option.fromNullishOr(
+                turns.find(
+                  (item) =>
+                    item.threadId === bot.threadId && !item.messageId.startsWith("bot-welcome:"),
+                ),
+              ),
             ),
           ),
         );
@@ -2741,7 +2779,7 @@ it.live(
 );
 
 it.live("a group brief over RPC lets its president consult a member through MCP", () =>
-  runSlice("bots-group", ({ cwd, v2Runs, started }) =>
+  runSlice("bots-group", ({ cwd, v2Runs, started, threads }) =>
     Effect.gen(function* () {
       const projects = yield* ProjectStore.ProjectStoreV2;
       yield* projects.apply({
@@ -2788,6 +2826,8 @@ it.live("a group brief over RPC lets its president consult a member through MCP"
         });
       const president = yield* create("Ada");
       const member = yield* create("Bea");
+      yield* waitForWelcome(president);
+      yield* waitForWelcome(member);
       const group = yield* writer[BOTS_RPC_METHODS.saveGroup]({
         id: "launch",
         projectId,
@@ -2797,6 +2837,20 @@ it.live("a group brief over RPC lets its president consult a member through MCP"
         description: "",
       });
       assert.deepStrictEqual(yield* reader[BOTS_RPC_METHODS.groups]({}), [group]);
+      const first = yield* writer[BOTS_RPC_METHODS.coordinate]({
+        groupId: group.id,
+        requestId: "first",
+        text: "Any news?",
+      });
+      const firstRun = (yield* v2Runs(first.threadId)).find(
+        (run) => run.userMessageId === first.messageId,
+      )!;
+      yield* threads.waitForThread({
+        projectId,
+        threadId: first.threadId,
+        runId: firstRun.id,
+        timeoutMs: 10000,
+      });
       const brief = { groupId: group.id, requestId: "brief", text: `Consult Bea. ${HOLD}` };
       const denied = yield* reader[BOTS_RPC_METHODS.coordinate](brief).pipe(Effect.flip);
       assert.strictEqual(denied._tag, "EnvironmentAuthorizationError");
@@ -2823,7 +2877,35 @@ it.live("a group brief over RPC lets its president consult a member through MCP"
       });
       assert.isFalse(response.isError, response.text);
       assert.include(response.text, "Done.");
-      const turns = yield* Ref.get(started);
+      const feed = yield* reader[BOTS_RPC_METHODS.groupFeed]({ id: group.id });
+      assert.deepStrictEqual(
+        feed.map((entry) => [
+          entry.kind,
+          entry.senderId,
+          entry.recipientId,
+          entry.status,
+          entry.text.split("\n")[0],
+        ]),
+        [
+          ["brief", null, president.agent.id, "done", "Any news?"],
+          ["reply", president.agent.id, null, "done", "Done."],
+          ["brief", null, president.agent.id, "working", brief.text],
+          ["message", president.agent.id, member.agent.id, "done", input.text],
+          ["reply", member.agent.id, president.agent.id, "done", "Done."],
+        ],
+      );
+      // A restart stops the president's turn and continues it in another run.
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE orchestration_v2_projection_runs SET status = 'cancelled'
+        WHERE run_id = ${firstRun.id}`;
+      yield* sql`UPDATE orchestration_v2_projection_runs SET payload_json =
+        json_set(payload_json, '$.restartContinuationOfRunId', ${firstRun.id})
+        WHERE thread_id = ${threadId} AND status = 'running'`;
+      const [continued] = yield* reader[BOTS_RPC_METHODS.groupFeed]({ id: group.id });
+      assert.strictEqual(continued?.status, "working");
+      const turns = (yield* Ref.get(started)).filter(
+        (turn) => !turn.messageId.startsWith("bot-welcome:") && turn.messageId !== first.messageId,
+      );
       assert.include(turns.find((t) => t.threadId === president.threadId)!.text, "<bot_president>");
       const asked = turns.filter((t) => t.threadId === member.threadId);
       assert.lengthOf(asked, 1);
@@ -2890,6 +2972,7 @@ it.live(
           },
         };
         const first = yield* writer[BOTS_RPC_METHODS.save](input);
+        yield* waitForWelcome(first);
         assert.deepStrictEqual(first.appearance, defaultBotAppearance(input.id));
         yield* bots.remember(
           {
@@ -2957,6 +3040,7 @@ it.live(
           appearance: { ...appearance, accessory: "bunny" },
         });
         assert.deepStrictEqual(second.appearance, { ...appearance, accessory: "bunny" });
+        yield* waitForWelcome(second);
         assert.deepStrictEqual((yield* bots.forThread(first.threadId))?.appearance, appearance);
         const original = yield* writer[BOTS_RPC_METHODS.save]({ ...input, appearance: null });
         assert.equal(original.appearance, null);
@@ -3079,6 +3163,7 @@ it.live("a bot conversation receives memory once per native session, then only c
         config: agent.config,
       };
       const bot = yield* bots.save(input);
+      yield* waitForWelcome(bot);
       let sent = 0;
       const send = (text: string) =>
         Effect.gen(function* () {
@@ -3224,6 +3309,7 @@ it.live(
           name: "Other threads bot",
           config: agent.config,
         });
+        yield* waitForWelcome(bot);
         const markers = (threadId: ThreadId) =>
           threads
             .getThreadRecords(threadId, ["attempts"])
@@ -3332,6 +3418,7 @@ it.live("bot memory suggestions stay outside the 200-entry limit until accepted"
         name: "Limit bot",
         config: agent.config,
       });
+      yield* waitForWelcome(bot);
       const entry = (id: string) => ({
         agentId: bot.agent.id,
         id,
@@ -3414,6 +3501,7 @@ it.live(
           config: agent.config,
         };
         const bot = yield* bots.save(input);
+        yield* waitForWelcome(bot);
         const agentOf = repository
           .getAgentById({ id: bot.agent.id })
           .pipe(Effect.map(Option.getOrThrow));
@@ -3458,32 +3546,84 @@ it.live(
     ),
 );
 
+const createBotProject = Effect.fn("createBotProject")(function* (cwd: string) {
+  const projects = yield* ProjectStore.ProjectStoreV2;
+  yield* projects.apply({
+    sequence: 1,
+    eventId: EventId.make("validation-project"),
+    aggregateKind: "project",
+    aggregateId: projectId,
+    occurredAt: timestamp,
+    commandId: null,
+    causationEventId: null,
+    correlationId: null,
+    metadata: {},
+    type: "project.created",
+    payload: {
+      projectId,
+      title: "Bots",
+      workspaceRoot: cwd,
+      defaultModelSelection: agentModel,
+      scripts: [],
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+  });
+});
+
+it.live("bot_introduce saves the welcome and replaces only an untouched placeholder", () =>
+  runSlice("bots-introduction", ({ cwd, threads, v2Runs }) =>
+    Effect.gen(function* () {
+      yield* createBotProject(cwd);
+      const bots = yield* BotService;
+      const intro = {
+        headline: "I help with releases",
+        capabilities: ["Draft release notes"],
+        starters: [{ title: "Draft", prompt: "Write release notes" }],
+      };
+      for (const [id, chooseName, expected] of [
+        ["placeholder", true, "Ada"],
+        ["named", false, "Editor"],
+        ["renamed", true, "Writer"],
+      ] as const) {
+        const input = {
+          id: TaskAgentId.make(id),
+          projectId,
+          allowedProjectIds: [projectId],
+          name: "Editor",
+          config: { ...agent.config, instructions: `Help with releases. ${HOLD}` },
+          welcome: { chooseName },
+        };
+        const bot = yield* bots.save(input);
+        const run = yield* welcomeRun(bot);
+        yield* eventually(
+          "the welcome to run",
+          v2Runs(bot.threadId).pipe(
+            Effect.map((runs) =>
+              Option.fromNullishOr(runs.find((r) => r.id === run.id && r.status === "running")),
+            ),
+          ),
+        );
+        if (id === "renamed") yield* bots.save({ ...input, name: "Writer" });
+        const result = yield* callTaskTool(bot.threadId, "bot_introduce", {
+          ...intro,
+          name: "Ada",
+        });
+        assert.isFalse(result.isError, result.text);
+        const saved = yield* bots.get(input.id);
+        assert.deepStrictEqual(saved.intro, intro);
+        assert.equal(saved.agent.name, expected);
+        assert.equal((yield* threads.getThreadRecords(bot.threadId, [])).thread.title, expected);
+      }
+    }),
+  ),
+);
+
 it.live("bot tools answer invalid arguments with what is wrong and what is allowed", () =>
   runSlice("bots-tool-validation", ({ cwd, sendAsPerson, v2Runs }) =>
     Effect.gen(function* () {
       const bots = yield* BotService;
-      const projects = yield* ProjectStore.ProjectStoreV2;
-      yield* projects.apply({
-        sequence: 1,
-        eventId: EventId.make("validation-project"),
-        aggregateKind: "project",
-        aggregateId: projectId,
-        occurredAt: timestamp,
-        commandId: null,
-        causationEventId: null,
-        correlationId: null,
-        metadata: {},
-        type: "project.created",
-        payload: {
-          projectId,
-          title: "Bots",
-          workspaceRoot: cwd,
-          defaultModelSelection: agentModel,
-          scripts: [],
-          createdAt: timestamp,
-          updatedAt: timestamp,
-        },
-      });
+      yield* createBotProject(cwd);
       const bot = yield* bots.save({
         id: TaskAgentId.make("validation-bot"),
         projectId,
@@ -3492,6 +3632,7 @@ it.live("bot tools answer invalid arguments with what is wrong and what is allow
         config: agent.config,
       });
       // Write tools answer only a turn that is running.
+      yield* waitForWelcome(bot);
       const held = yield* sendAsPerson(bot.threadId, `Remember things. ${HOLD}`);
       yield* eventually(
         "the bot's turn to run",
@@ -3503,6 +3644,13 @@ it.live("bot tools answer invalid arguments with what is wrong and what is allow
           ),
         ),
       );
+      const refused = yield* callTaskTool(bot.threadId, "bot_introduce", {
+        headline: "No",
+        capabilities: ["No"],
+        starters: [{ title: "No", prompt: "No" }],
+      });
+      assert.isTrue(refused.isError);
+      assert.include(refused.text, "welcome turn");
       // A bot has one memory: what it saves belongs to no project. Sessions started with the
       // older tool may still send a scope, which is ignored.
       const saved = yield* callTaskTool(bot.threadId, "bot_remember", {

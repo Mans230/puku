@@ -72,6 +72,7 @@ type CodexTextGenerationSnapshot = Pick<ServerProvider, "models" | "version" | "
 // Codex's own snake_case feature names; Codex special-cases an ephemeral "thread_title".
 const CODEX_THREAD_SOURCE = {
   generateThreadTitle: "thread_title",
+  generateBotMemoryReview: "bot_memory_review",
   generateCommitMessage: "commit_message",
   generatePrContent: "pr_content",
   generateBranchName: "branch_name",
@@ -284,6 +285,8 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     );
 
     const runCodexCommand = Effect.fn("runCodexJson.runCodexCommand")(function* () {
+      const review = operation === "generateBotMemoryReview";
+      if (review) cwd = path.dirname(outputPath);
       const resolved = resolveRuntime
         ? yield* resolveRuntime.pipe(
             Effect.mapError(
@@ -366,6 +369,18 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
           ...execLaunchArgs,
           // A user's MCP server could act on the text-generation prompt.
           ...CODEX_NO_PLUGIN_ARGS,
+          ...(review
+            ? [
+                "--config",
+                "features.shell_tool=false",
+                "--config",
+                "features.unified_exec=false",
+                "--config",
+                "features.multi_agent=false",
+                "--config",
+                'web_search="disabled"',
+              ]
+            : []),
           ...(mcpServersOff && launchArgsSetMcpTable ? ["--config", mcpServersOff] : []),
           // After launch args, so a launch arg's enabled=true cannot turn a server back on.
           ...codexMcpServerOffFlags(enabledMcpServers),
@@ -485,6 +500,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
   });
 
   return TextGenerationOperations.fromRunner("CodexTextGeneration", runCodexJson, {
+    supportsBotMemoryReview: true,
     enforcesOutputSchema: true,
   });
 });

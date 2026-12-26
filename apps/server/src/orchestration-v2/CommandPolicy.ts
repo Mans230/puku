@@ -20,6 +20,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
+import { isBotOwnTurn } from "./BotOwnTurn.ts";
+
 export const CanRememberProjectApproval = Context.Reference<boolean>(
   "t3/orchestration-v2/CanRememberProjectApproval",
   { defaultValue: () => false },
@@ -135,6 +137,11 @@ export function resolveMessageDispatchIntent(
   deliveryIntent?: "auto" | "steer" | "restart",
 ): MessageDispatchMode {
   const mode = resolveDeliveryIntent(projection, requestedMode, deliveryIntent);
+  if (
+    (mode.type === "steer_active" || mode.type === "restart_active") &&
+    isBotOwnTurn(projection.runs, mode.targetRunId)
+  )
+    return { type: "queue_after_active" };
   if (mode.type !== "steer_active") return mode;
   // Compaction and sign-out cannot accept steers; queue follow-ups.
   const target = projection.runs.find((run) => run.id === mode.targetRunId);
@@ -232,7 +239,7 @@ export function unattendedSteerAllowed(
   hasAttachments: boolean,
 ): boolean {
   const target = projection.runs.find((run) => run.id === targetRunId);
-  if (target?.status !== "running") return false;
+  if (target?.status !== "running" || isBotOwnTurn(projection.runs, targetRunId)) return false;
   const targetMessage = projection.messages.find((message) => message.id === target.userMessageId);
   const turns = providerTurnCapabilities(projection, target);
   return (

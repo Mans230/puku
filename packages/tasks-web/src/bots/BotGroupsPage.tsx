@@ -38,7 +38,7 @@ import { useSidebarProjectSnapshots } from "../ui/useWorkspaceData.ts";
 import { BotAvatar, botPage, botsChanged, errorText, useBots } from "./botData.tsx";
 import { BotGroupEditor, BotMessageDialog } from "./BotGroupDialogs.tsx";
 
-function useBotGroups(environmentId: EnvironmentId, enabled: boolean) {
+export function useBotGroups(environmentId: EnvironmentId, enabled: boolean) {
   const [groups, setGroups] = useState<readonly BotGroup[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const request = useRef(0);
@@ -228,6 +228,7 @@ export function BotGroupsPage({
             environmentId={environmentId}
             projectId={projectId}
             bots={bots.filter((bot) => bot.projectId === projectId)}
+            allBots={list.bots}
             groups={groups.filter((group) => group.projectId === projectId)}
             initialSender={initialSender?.projectId === projectId ? initialSender : undefined}
             refresh={refresh}
@@ -250,13 +251,13 @@ export function BotGroupsPage({
 
 type GroupAction =
   | { kind: "edit"; group?: BotGroup }
-  | { kind: "message"; group?: BotGroup; sender?: Bot }
-  | { kind: "coordinate"; group: BotGroup };
+  | { kind: "message"; group?: BotGroup; sender?: Bot };
 
 function ProjectGroups({
   environmentId,
   projectId,
   bots,
+  allBots,
   groups,
   initialSender,
   refresh,
@@ -266,6 +267,8 @@ function ProjectGroups({
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly bots: readonly Bot[];
+  /** With archived and turned off ones, which can still be group members. */
+  readonly allBots: readonly Bot[];
   readonly groups: readonly BotGroup[];
   readonly initialSender: Bot | undefined;
   readonly refresh: () => void;
@@ -387,18 +390,19 @@ function ProjectGroups({
                   {gt`Message`}
                 </Button>
               )}
-              {president && canManage ? (
-                <Button
-                  size="sm"
-                  onClick={() => setAction({ kind: "coordinate", group })}
-                >{gt`Work together`}</Button>
-              ) : !president && canManage && bots.length > 0 ? (
+              {!president && canManage && bots.length > 0 && (
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => setAction({ kind: "edit", group })}
                 >{gt`Assign President Bot`}</Button>
-              ) : null}
+              )}
+              <Button
+                size="sm"
+                onClick={() =>
+                  void navigate(botPage(environmentId, { groups: true, group: group.id }))
+                }
+              >{gt`Open conversation`}</Button>
             </div>
           </section>
         );
@@ -407,7 +411,7 @@ function ProjectGroups({
         <BotGroupEditor
           environmentId={environmentId}
           projectId={projectId}
-          bots={bots}
+          bots={allBots}
           group={action.group}
           close={close}
           saved={() => {
@@ -422,8 +426,7 @@ function ProjectGroups({
           bots={bots.filter(
             (bot) => !action.group || action.group.memberIds.includes(bot.agent.id),
           )}
-          sender={action.kind === "message" ? action.sender : undefined}
-          coordinate={action.kind === "coordinate"}
+          sender={action.sender}
           close={close}
         />
       ) : null}

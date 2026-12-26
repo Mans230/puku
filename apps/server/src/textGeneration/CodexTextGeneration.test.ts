@@ -12,7 +12,7 @@ import * as Scope from "effect/Scope";
 import { createModelSelection } from "@t3tools/shared/model";
 import { expect } from "vite-plus/test";
 
-import { CodexSettings, ProviderInstanceId } from "@t3tools/contracts";
+import { CodexSettings, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
 
 import * as ServerConfig from "../config.ts";
 import { makeProcessProbe, processProbeSource } from "../testUtils/processProbe.ts";
@@ -240,6 +240,29 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
             expect(result.title).toBe("Live title");
           }),
       ),
+  );
+
+  it.effect("disables shell, subagents and web search for private memory review", () =>
+    withFakeCodexEnv(
+      {
+        output: JSON.stringify({ operations: [{ type: "forget", id: "obsolete" }] }),
+        requireArg:
+          '--config features.shell_tool=false --config features.unified_exec=false --config features.multi_agent=false --config web_search="disabled"',
+      },
+      (generation) =>
+        Effect.gen(function* () {
+          const result = yield* generation.generateBotMemoryReview!({
+            cwd: process.cwd(),
+            modelSelection: DEFAULT_TEST_MODEL_SELECTION,
+            projectId: ProjectId.make("bot"),
+            messages: [{ role: "user", text: "That address is obsolete." }],
+            memories: [
+              { id: "obsolete", text: "Old address", owner: "bot", inclusion: "searchable" },
+            ],
+          });
+          expect(result).toEqual({ operations: [{ type: "forget", id: "obsolete" }] });
+        }),
+    ),
   );
 
   it.effect("preserves custom PR instructions while allowing checkout inspection", () =>

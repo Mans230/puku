@@ -35,6 +35,7 @@ import {
   contextCompactionLabel,
   workEntryIndicatesToolFailure,
 } from "@t3tools/client-runtime/work-log/presentation";
+import { turnItemIsBotWelcomePrompt } from "@t3tools/client-runtime/user-message";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
 import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads";
 import type {
@@ -652,6 +653,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "checkpoint") continue;
     if (turnItemIsWithdrawnReply(item)) continue;
+    if (turnItemIsBotWelcomePrompt(item)) continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&

@@ -1,5 +1,6 @@
 import { useNavigation, useRoute, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { englishLanguageName } from "@t3tools/client-runtime/locales";
 import {
   DEFAULT_RUNTIME_MODE,
   EnvironmentId,
@@ -11,6 +12,7 @@ import {
 import { buildTraitsTriggerDisplay } from "@t3tools/client-runtime/model-traits";
 import { createAutosave } from "@t3tools/tasks-client/bots/botAutosave";
 import { isBotArchived } from "@t3tools/tasks-client/bots/bots";
+import { isUnknownMethodError } from "@t3tools/tasks-client/rpc";
 import {
   botWriteInput,
   DEFAULT_BOT_INSTRUCTIONS,
@@ -22,8 +24,8 @@ import {
   type BotMemoryMode,
   type BotWriteInput,
 } from "@t3tools/tasks-contracts/v1";
-import { n, part, plural, useGT, useMessages } from "gt-react-native";
-import { useEffect, useState, type ReactNode } from "react";
+import { n, part, plural, useGT, useLocale, useMessages } from "gt-react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Keyboard, Pressable, View } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 
@@ -33,6 +35,7 @@ import { UpIcon, type UpIconName } from "../../components/up-icons/UpIcon";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { FitSheet } from "../../components/ui/FitSheet";
 import { ListSection } from "../../components/ui/ListSection";
+import { ListToggleRow } from "../../components/ui/ListToggleRow";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { cn } from "../../lib/cn";
 import { buildModelOptions, resolveNewTaskModelSelection } from "../../lib/modelOptions";
@@ -59,6 +62,7 @@ import {
 import { botColors, botShapes } from "./character/catalog";
 import { changeBotForm, forgetBotForm, useBotFormChanges } from "./botFormStore";
 import { botLists, useBotSections } from "./botsData";
+import { newBotIdentity } from "./botState";
 
 export type BotSettingsParams = {
   readonly environmentId: string;
@@ -102,13 +106,9 @@ function useAutosave(value: BotWriteInput | null, write: (value: BotWriteInput) 
   return autosave;
 }
 
-/**
- * The desktop's bot page as a sheet: New bot, or a saved bot's settings. Sections in the
- * desktop's order: Appearance, Instructions, Model and Permissions, Project; a saved bot adds
- * Memory and Remove.
- */
 export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams>) {
   const gt = useGT();
+  const locale = useLocale();
   const m = useMessages();
   const navigation = useNavigation();
   const formKey = useRoute().key;
@@ -186,13 +186,17 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
           option.selection.model === selection.model,
       )
     : undefined;
+  const creating = route.params.agentId === undefined && threadId === undefined;
+  const [customize, setCustomize] = useState(false);
   const form = {
     id,
     ...(threadId && !bot ? { threadId } : {}),
-    name: changes.name ?? bot?.agent.name ?? source?.title ?? gt`New bot`,
+    name: changes.name ?? bot?.agent.name ?? source?.title ?? (creating ? "" : gt`New bot`),
     appearance: changes.appearance ?? bot?.appearance ?? defaultBotAppearance(id),
     instructions:
-      changes.instructions ?? bot?.agent.config.instructions ?? DEFAULT_BOT_INSTRUCTIONS,
+      changes.instructions ??
+      bot?.agent.config.instructions ??
+      (creating ? "" : DEFAULT_BOT_INSTRUCTIONS),
     projectId,
     selection,
     // A chat turned into a bot keeps its permissions; a new bot gets a new thread's.
@@ -202,12 +206,18 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
       source?.runtimeMode ??
       DEFAULT_RUNTIME_MODE,
     memoryMode: changes.memoryMode ?? bot?.memoryMode ?? ("upcomputer" as BotMemoryMode),
+    memoryReview:
+      bot?.memoryReview === undefined ? undefined : (changes.memoryReview ?? bot.memoryReview),
   };
-  const draft = botWriteInput(form, bot?.agent);
+  const draft = botWriteInput(
+    creating ? { ...form, ...newBotIdentity(form.name, form.instructions, locale) } : form,
+    bot?.agent,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canWrite = connected && access?.canMutateAgents === true;
   const editable = canWrite && !busy && !missing && !waitingForBots;
+  const saveFailed = useRef(false);
 
   // A saved bot saves as it changes; a new one waits for Create bot.
   const autosave = useAutosave(bot && loaded ? draft : null, async (input) => {
@@ -216,6 +226,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
       setError(null);
       botLists.refreshShown();
     } catch (cause) {
+      saveFailed.current = true;
       setError(
         gt`Couldn't save ${{ name: input.name }}'s settings: ${{ reason: errorMessage(cause) }}. Try again.`,
       );
@@ -229,6 +240,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
     form.runtimeMode,
     form.projectId,
     form.memoryMode,
+    form.memoryReview,
   ]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- text saves to the computer after a pause in typing
   useEffect(() => {
@@ -245,6 +257,36 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
   const openChat = (threadId: string) => {
     navigation.goBack();
     selectDetail({ name: "Thread", params: { environmentId: String(environmentId), threadId } });
+  };
+  const [introRequestId] = useState(uuidv4);
+  const introduce = async () => {
+    if (!bot || !draft || !editable) return;
+    Keyboard.dismiss();
+    setBusy(true);
+    setError(null);
+    try {
+      // Wait for edits to the instructions, including any queued behind an earlier save.
+      await autosave.stop();
+      autosave.resume();
+      saveFailed.current = false;
+      autosave.schedule(0);
+      await autosave.flush();
+      if (saveFailed.current) return;
+      await client.introduce({
+        agentId: id,
+        requestId: introRequestId,
+        language: englishLanguageName(locale),
+      });
+      if (navigation.isFocused()) openChat(bot.threadId);
+    } catch (cause) {
+      setError(
+        isUnknownMethodError(cause)
+          ? gt`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`
+          : errorMessage(cause),
+      );
+    } finally {
+      setBusy(false);
+    }
   };
   const create = async () => {
     if (!draft || busy) return;
@@ -416,146 +458,210 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
         </ListSection>
       ) : null}
 
-      <ListSection title={gt`Appearance`}>
-        <View className="items-center gap-2 px-4 pt-6 pb-4">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Randomize appearance`}
-            disabled={!editable}
-            hitSlop={8}
-            onPress={() => change({ appearance: randomBotAppearance() })}
-            className="absolute top-3 right-3 size-11 items-center justify-center rounded-full active:bg-subtle disabled:opacity-40"
-          >
-            <UpIcon name="dice-roll" size={24} tintColorClassName="accent-icon-muted" />
-          </Pressable>
-          <BotCharacter id={id} appearance={form.appearance} size={100} />
-          <TextInput
-            accessibilityLabel={gt`Name`}
-            placeholder={gt`Name`}
-            placeholderTextColorClassName="accent-foreground-muted"
-            editable={editable}
-            value={form.name}
-            onChangeText={(name) => change({ name })}
-            onBlur={saveNow}
-            className="min-h-11 w-full border-0 bg-transparent py-1 text-center text-xl font-t3-bold text-foreground"
-          />
-        </View>
-        <PickerRow title={gt`Shape`}>
-          {botShapes.map((shape) => (
-            <Tile
-              key={shape.id}
-              label={m(BOT_SHAPE_LABELS[shape.id])}
-              selected={form.appearance.shape === shape.id}
-              disabled={!editable}
-              onSelect={() => change({ appearance: { ...form.appearance, shape: shape.id } })}
-            >
-              <BotCharacter
-                id={id}
-                appearance={{ ...form.appearance, shape: shape.id, accessory: "none" }}
-                size={27}
-              />
-            </Tile>
-          ))}
-        </PickerRow>
-        <PickerRow title={gt`Color`}>
-          {botColors.map((color) => (
-            <Tile
-              key={color.id}
-              label={m(BOT_COLOR_LABELS[color.id])}
-              round
-              selected={form.appearance.color === color.id}
-              disabled={!editable}
-              onSelect={() => change({ appearance: { ...form.appearance, color: color.id } })}
-            >
-              <ColorDot id={color.id} fill={color.fill} shade={color.shade} />
-            </Tile>
-          ))}
-        </PickerRow>
-        <PickerRow title={gt`Accessories`}>
-          {BOT_ACCESSORIES.map((accessory) => (
-            <Tile
-              key={accessory}
-              label={m(BOT_ACCESSORY_LABELS[accessory])}
-              selected={form.appearance.accessory === accessory}
-              disabled={!editable}
-              onSelect={() => change({ appearance: { ...form.appearance, accessory } })}
-            >
-              {accessory === "none" ? (
-                <UpIcon name="no-entry" size={28} tintColorClassName="accent-icon-muted" />
-              ) : (
-                <BotAccessoryIcon accessory={accessory} size={36} />
-              )}
-            </Tile>
-          ))}
-        </PickerRow>
-      </ListSection>
-
-      <ListSection>
-        <View className="gap-1 px-4 pt-3 pb-2">
-          <Text className="text-base font-t3-medium text-foreground">{gt`Instructions`}</Text>
-          <TextInput
-            multiline
-            accessibilityLabel={gt`Instructions`}
-            placeholder={gt`What the bot does and how`}
-            placeholderTextColorClassName="accent-foreground-muted"
-            editable={editable}
+      {creating ? (
+        <>
+          <NewBotDescription
             value={form.instructions}
-            onChangeText={(instructions) => change({ instructions })}
-            onBlur={saveNow}
-            className="min-h-24 border-0 bg-transparent px-0 py-1 text-base text-foreground"
-            style={{ textAlignVertical: "top" }}
+            editable={editable}
+            onChange={(instructions) => change({ instructions })}
           />
-        </View>
-      </ListSection>
+          <ListSection>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: customize }}
+              onPress={() => setCustomize(!customize)}
+              className="min-h-14 flex-row items-center gap-3 px-4 py-3 active:bg-subtle"
+            >
+              <Text className="flex-1 text-base font-t3-medium text-foreground">{gt`Customize`}</Text>
+              <UpIcon
+                name={customize ? "chevron-up" : "chevron-down"}
+                size={18}
+                tintColorClassName="accent-chevron"
+              />
+            </Pressable>
+          </ListSection>
+          {!customize && (!projectId || !selection) ? (
+            <Text className="text-sm text-foreground-muted">
+              {!projectId ? gt`Choose a project` : gt`Configure a provider first`}
+            </Text>
+          ) : null}
+        </>
+      ) : null}
+      {bot && bot.intro !== undefined ? (
+        <ListSection title={gt`What it can do`}>
+          {bot.intro ? (
+            <>
+              <View className="gap-2 p-4">
+                <Text selectable className="text-base font-t3-medium text-foreground">
+                  {bot.intro.headline}
+                </Text>
+                {bot.intro.capabilities.map((capability) => (
+                  <View key={capability} className="flex-row gap-2">
+                    <UpIcon name="circle-check" size={18} tintColorClassName="accent-icon-muted" />
+                    <Text selectable className="flex-1 text-base text-foreground">
+                      {capability}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+              <Divider />
+            </>
+          ) : null}
+          <SettingRow
+            title={gt`Introduce again`}
+            value=""
+            disabled={!editable || !draft || isBotArchived(bot)}
+            onPress={() => void introduce()}
+          />
+        </ListSection>
+      ) : null}
+      {!creating || customize ? (
+        <>
+          <ListSection title={gt`Appearance`}>
+            <View className="items-center gap-2 px-4 pt-6 pb-4">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Randomize appearance`}
+                disabled={!editable}
+                hitSlop={8}
+                onPress={() => change({ appearance: randomBotAppearance() })}
+                className="absolute top-3 right-3 size-11 items-center justify-center rounded-full active:bg-subtle disabled:opacity-40"
+              >
+                <UpIcon name="dice-roll" size={24} tintColorClassName="accent-icon-muted" />
+              </Pressable>
+              <BotCharacter id={id} appearance={form.appearance} size={100} />
+              <TextInput
+                accessibilityLabel={creating ? gt`Name (optional)` : gt`Name`}
+                placeholder={creating ? gt`Name (optional)` : gt`Name`}
+                placeholderTextColorClassName="accent-foreground-muted"
+                editable={editable}
+                value={form.name}
+                onChangeText={(name) => change({ name })}
+                onBlur={saveNow}
+                className="min-h-11 w-full border-0 bg-transparent py-1 text-center text-xl font-t3-bold text-foreground"
+              />
+            </View>
+            <PickerRow title={gt`Shape`}>
+              {botShapes.map((shape) => (
+                <Tile
+                  key={shape.id}
+                  label={m(BOT_SHAPE_LABELS[shape.id])}
+                  selected={form.appearance.shape === shape.id}
+                  disabled={!editable}
+                  onSelect={() => change({ appearance: { ...form.appearance, shape: shape.id } })}
+                >
+                  <BotCharacter
+                    id={id}
+                    appearance={{ ...form.appearance, shape: shape.id, accessory: "none" }}
+                    size={27}
+                  />
+                </Tile>
+              ))}
+            </PickerRow>
+            <PickerRow title={gt`Color`}>
+              {botColors.map((color) => (
+                <Tile
+                  key={color.id}
+                  label={m(BOT_COLOR_LABELS[color.id])}
+                  round
+                  selected={form.appearance.color === color.id}
+                  disabled={!editable}
+                  onSelect={() => change({ appearance: { ...form.appearance, color: color.id } })}
+                >
+                  <ColorDot id={color.id} fill={color.fill} shade={color.shade} />
+                </Tile>
+              ))}
+            </PickerRow>
+            <PickerRow title={gt`Accessories`}>
+              {BOT_ACCESSORIES.map((accessory) => (
+                <Tile
+                  key={accessory}
+                  label={m(BOT_ACCESSORY_LABELS[accessory])}
+                  selected={form.appearance.accessory === accessory}
+                  disabled={!editable}
+                  onSelect={() => change({ appearance: { ...form.appearance, accessory } })}
+                >
+                  {accessory === "none" ? (
+                    <UpIcon name="no-entry" size={28} tintColorClassName="accent-icon-muted" />
+                  ) : (
+                    <BotAccessoryIcon accessory={accessory} size={36} />
+                  )}
+                </Tile>
+              ))}
+            </PickerRow>
+          </ListSection>
 
-      <ListSection>
-        <SettingRow
-          title={gt`Model`}
-          value={modelLabel ?? gt`Configure a provider first`}
-          disabled={!editable || selection === undefined}
-          onPress={() => {
-            Keyboard.dismiss();
-            navigation.navigate("BotModel", {
-              formKey,
-              environmentId: String(environmentId),
-              ...(projectId === null ? {} : { projectId: String(projectId) }),
-              ...(selection === undefined ? {} : { selection }),
-              runtimeMode: form.runtimeMode,
-            });
-          }}
-        />
-        <Divider />
-        <BotMenuRow
-          title={gt`Permissions`}
-          description={gt`For the bot's chat and its background tasks.`}
-          value={m(runtimeChoice.label)}
-          icon={RUNTIME_MODE_ROW_ICONS[runtimeChoice.mode]}
-          disabled={!editable}
-          options={runtimeChoices.map((choice) => ({
-            id: choice.mode,
-            title: m(choice.label),
-            subtitle: m(choice.description),
-            image: RUNTIME_MODE_ICONS[choice.mode],
-          }))}
-          selected={form.runtimeMode}
-          onSelect={(mode) => change({ runtimeMode: mode as RuntimeMode })}
-        />
-      </ListSection>
+          {!creating ? (
+            <ListSection>
+              <View className="gap-1 px-4 pt-3 pb-2">
+                <Text className="text-base font-t3-medium text-foreground">{gt`Instructions`}</Text>
+                <TextInput
+                  multiline
+                  accessibilityLabel={gt`Instructions`}
+                  placeholder={gt`What the bot does and how`}
+                  placeholderTextColorClassName="accent-foreground-muted"
+                  editable={editable}
+                  value={form.instructions}
+                  onChangeText={(instructions) => change({ instructions })}
+                  onBlur={saveNow}
+                  className="min-h-24 border-0 bg-transparent px-0 py-1 text-base text-foreground"
+                  style={{ textAlignVertical: "top" }}
+                />
+              </View>
+            </ListSection>
+          ) : null}
 
-      <ListSection>
-        <BotMenuRow
-          title={gt`Project`}
-          description={gt`Where the bot works. Its chat moves with it, and its memory stays the same.`}
-          value={project?.title ?? gt`Choose a project`}
-          disabled={!editable || projects.length === 0}
-          options={projects.map((entry) => ({ id: String(entry.id), title: entry.title }))}
-          selected={projectId === null ? "" : String(projectId)}
-          onSelect={(next) =>
-            change({ projectId: projects.find((entry) => String(entry.id) === next)?.id ?? null })
-          }
-        />
-      </ListSection>
+          <ListSection>
+            <SettingRow
+              title={gt`Model`}
+              value={modelLabel ?? gt`Configure a provider first`}
+              disabled={!editable || selection === undefined}
+              onPress={() => {
+                Keyboard.dismiss();
+                navigation.navigate("BotModel", {
+                  formKey,
+                  environmentId: String(environmentId),
+                  ...(projectId === null ? {} : { projectId: String(projectId) }),
+                  ...(selection === undefined ? {} : { selection }),
+                  runtimeMode: form.runtimeMode,
+                });
+              }}
+            />
+            <Divider />
+            <BotMenuRow
+              title={gt`Permissions`}
+              description={gt`For the bot's chat and its background tasks.`}
+              value={m(runtimeChoice.label)}
+              icon={RUNTIME_MODE_ROW_ICONS[runtimeChoice.mode]}
+              disabled={!editable}
+              options={runtimeChoices.map((choice) => ({
+                id: choice.mode,
+                title: m(choice.label),
+                subtitle: m(choice.description),
+                image: RUNTIME_MODE_ICONS[choice.mode],
+              }))}
+              selected={form.runtimeMode}
+              onSelect={(mode) => change({ runtimeMode: mode as RuntimeMode })}
+            />
+          </ListSection>
 
+          <ListSection>
+            <BotMenuRow
+              title={gt`Project`}
+              description={gt`Where the bot works. Its chat moves with it, and its memory stays the same.`}
+              value={project?.title ?? gt`Choose a project`}
+              disabled={!editable || projects.length === 0}
+              options={projects.map((entry) => ({ id: String(entry.id), title: entry.title }))}
+              selected={projectId === null ? "" : String(projectId)}
+              onSelect={(next) =>
+                change({
+                  projectId: projects.find((entry) => String(entry.id) === next)?.id ?? null,
+                })
+              }
+            />
+          </ListSection>
+        </>
+      ) : null}
       {bot ? (
         <>
           <ListSection title={gt`Memory`}>
@@ -572,6 +678,18 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
               selected={form.memoryMode}
               onSelect={(mode) => change({ memoryMode: mode as BotMemoryMode })}
             />
+            {form.memoryMode !== "agent" && form.memoryReview !== undefined ? (
+              <>
+                <Divider />
+                <ListToggleRow
+                  label={gt`Review chats for things to remember`}
+                  description={gt`Reviews count toward the bot's provider usage.`}
+                  value={form.memoryReview === "on"}
+                  disabled={!editable}
+                  onValueChange={(enabled) => change({ memoryReview: enabled ? "on" : "off" })}
+                />
+              </>
+            ) : null}
             <Divider />
             <SettingRow
               title={gt`Memory`}
@@ -602,6 +720,73 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
         </>
       ) : null}
     </FitSheet>
+  );
+}
+
+function NewBotDescription(props: {
+  readonly value: string;
+  readonly editable: boolean;
+  readonly onChange: (value: string) => void;
+}) {
+  const gt = useGT();
+  const question = gt`What should this bot do?`;
+  const examples = [
+    [
+      gt`Release helper`,
+      gt`Help me prepare releases. Summarize changes, flag risks and draft release notes.`,
+    ],
+    [gt`Code reviewer`, gt`Review my code for bugs and missing tests. Suggest specific fixes.`],
+    [
+      gt`Research assistant`,
+      gt`Research my questions, compare sources and summarize findings with links.`,
+    ],
+    [
+      gt`Issue triage`,
+      gt`Triage new issues, flag duplicates and suggest priorities and next steps.`,
+    ],
+  ] as const;
+  // An example never replaces the person's own words.
+  const written =
+    props.value.trim() !== "" && !examples.some(([, example]) => example === props.value);
+  return (
+    <View className="gap-3">
+      <Text accessibilityRole="header" className="text-xl font-t3-bold text-foreground">
+        {question}
+      </Text>
+      <ListSection>
+        <TextInput
+          multiline
+          accessibilityLabel={question}
+          placeholder={gt`What the bot does and how`}
+          placeholderTextColorClassName="accent-foreground-muted"
+          editable={props.editable}
+          value={props.value}
+          onChangeText={props.onChange}
+          className="min-h-32 p-4 text-base text-foreground"
+          style={{ textAlignVertical: "top" }}
+        />
+      </ListSection>
+      <View className="flex-row flex-wrap gap-2">
+        {examples.map(([label, example]) => (
+          <Pressable
+            key={label}
+            accessibilityRole="button"
+            accessibilityHint={example}
+            accessibilityState={{ selected: props.value === example }}
+            disabled={!props.editable || written}
+            onPress={() => props.onChange(example)}
+            className={cn(
+              "min-h-12 max-w-full justify-center rounded-full border px-4 py-2 active:bg-subtle disabled:opacity-45",
+              props.value === example
+                ? "border-foreground-muted bg-subtle"
+                : "border-border bg-grouped-card",
+            )}
+          >
+            <Text className="text-sm font-t3-medium text-foreground">{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
   );
 }
 

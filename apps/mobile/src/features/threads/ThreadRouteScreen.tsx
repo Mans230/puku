@@ -154,6 +154,9 @@ import {
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { ChatThreadHeader } from "../side-panel/ChatThreadHeader";
 import { BotChatPanelSource } from "../bots/chat/BotChatPanelLayer";
+import { isBotWelcomePrompt } from "@t3tools/client-runtime/user-message";
+import { botOpening } from "../bots/botState";
+import { useThreadBot } from "../bots/botsData";
 import { BotChatPanelContext } from "../bots/chat/botChatPanelContext";
 import {
   useAndroidWorkspaceBack,
@@ -1434,7 +1437,9 @@ function ThreadRouteContent(
   };
   const startLocalThread = useAtomCommand(threadEnvironment.startTurn, "work locally");
   const localResendBusy = useRef(false);
-  const setupMessage = selectedThreadDetail?.messages.find((message) => message.role === "user");
+  const setupMessage = selectedThreadDetail?.messages.find(
+    (message) => message.role === "user" && !isBotWelcomePrompt(message),
+  );
   const handleWorkLocally = async () => {
     if (!selectedThread || !selectedThreadProject || !setupMessage || localResendBusy.current)
       return;
@@ -1593,6 +1598,19 @@ function ThreadRouteContent(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
   const activityItems: AppBarMenuItem[] = [];
+  const sender = useThreadBot(selectedThread?.environmentId ?? null, selectedThread?.id ?? null);
+  if (sender?.agent.enabled && sender.agent.archivedAt === null && environmentId) {
+    activityItems.push({
+      id: "message-another-bot",
+      title: gt`Message another bot`,
+      icon: "bubble.left.and.bubble.right",
+      onPress: () =>
+        navigation.navigate("BotGroups", {
+          environmentId,
+          messageFrom: { senderId: sender.agent.id, projectId: sender.projectId },
+        }),
+    });
+  }
   if (hasSubagents && !props.inspectorPresentation) {
     activityItems.push({
       id: "thread-agents",
@@ -1761,6 +1779,12 @@ function ThreadRouteContent(
         projectWorkspaceRoot={selectedThreadProject?.workspaceRoot ?? null}
         threadCwd={selectedThreadCwd}
         selectedThreadQueueCount={composer.selectedThreadQueueCount}
+        botOpening={botOpening(
+          selectedThread,
+          selectedThreadDetail,
+          composer.selectedThreadQueueCount > 0 ||
+            composer.selectedThreadPendingAcknowledgedMessages.length > 0,
+        )}
         promptSuggestion={composer.promptSuggestion}
         queuedMessages={
           selectedThreadCreation && selectedThreadCreation.outcome?.kind !== "delivered"

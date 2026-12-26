@@ -504,6 +504,8 @@ const make = Effect.gen(function* () {
                   message.streaming ||
                   message.notification !== undefined ||
                   message.delegatedCompletion !== undefined ||
+                  // A bot's hidden setup prompt would arrive as something the person wrote.
+                  message.id.startsWith("bot-welcome:") ||
                   message.text.trim() === ""
                 )
                   continue;

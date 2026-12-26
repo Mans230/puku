@@ -539,7 +539,7 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
       "DESKTOP_APP_ID = UPCOMPUTER_APP_ID",
       "resolveDesktopAppId(version)",
       '"Up.computer-${version}-${arch}.${ext}"',
-      "name: UPCOMPUTER_EXECUTABLE_NAME",
+      "name: resolveDesktopPackageName(",
       "executableName: UPCOMPUTER_EXECUTABLE_NAME",
       "protocols: resolveDesktopProtocols(version)",
       "hasMacPasskeySigningConfiguration(releaseEnv)",

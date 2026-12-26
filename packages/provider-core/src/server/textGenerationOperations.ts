@@ -8,6 +8,7 @@ import { extractJsonObject } from "@t3tools/shared/schemaJson";
 
 import type { ProviderTextGeneration } from "./textGeneration.ts";
 import {
+  buildBotMemoryReviewPrompt,
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
   buildPrContentPrompt,
@@ -125,6 +126,8 @@ export function fromRunner(
     readonly timesResponse?: boolean;
     /** The runner makes the model reply in `outputSchema`, so prompts need not ask for JSON. */
     readonly enforcesOutputSchema?: boolean;
+    /** The runner disables tools for this operation. */
+    readonly supportsBotMemoryReview?: boolean;
   },
 ): ProviderTextGeneration {
   const run: Runner = options?.timesResponse
@@ -195,6 +198,16 @@ export function fromRunner(
     return { branch: formatGeneratedBranchName(generated.branch, input.naming) };
   });
 
+  const generateBotMemoryReview: NonNullable<ProviderTextGeneration["generateBotMemoryReview"]> =
+    Effect.fn(`${name}.generateBotMemoryReview`)(function* (input) {
+      return yield* run({
+        operation: "generateBotMemoryReview",
+        cwd: input.cwd,
+        modelSelection: input.modelSelection,
+        ...buildBotMemoryReviewPrompt(input),
+      });
+    });
+
   const generateThreadTitle: ProviderTextGeneration["generateThreadTitle"] = Effect.fn(
     `${name}.generateThreadTitle`,
   )(function* (input) {
@@ -249,6 +262,7 @@ export function fromRunner(
     generatePrContent,
     generateBranchName,
     generateThreadTitle,
+    ...(options?.supportsBotMemoryReview ? { generateBotMemoryReview } : {}),
     generateReviewGuide,
     generateTranscriptionPostProcessing,
   } satisfies ProviderTextGeneration;

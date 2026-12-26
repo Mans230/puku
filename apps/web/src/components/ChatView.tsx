@@ -397,6 +397,7 @@ import type {
 import { CONVERSATION_UNDER_HIDDEN_HEADER_CLASS } from "./chat/chatHeaderLayout";
 import { isFailedHistoryLoad } from "./chat/MessagesTimeline.logic";
 import { ThreadTimeline } from "./chat/ThreadTimeline";
+import { useChatWelcome } from "../product/chatWelcome";
 import { answeringAgentSetupOffer, useAgentSetupOffer } from "../onboardingSurface/AgentSetupOffer";
 import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
@@ -3683,6 +3684,16 @@ export default function ChatView(props: ChatViewProps) {
     setPendingServerThreadStartFromOriginByThreadId,
     scheduleComposerFocus: scheduleComposerFocusStable,
   });
+  // UpComputer: a bot's chat, where the bot writes first.
+  const chatWelcome = useChatWelcome({
+    threadRef: routeThreadDetailRef,
+    items: serverVisibleTurnItems,
+    runs: serverProjection?.runs,
+    activeRunId: isWorking ? (activeActivityRun?.runId ?? null) : null,
+    shell: serverThreadShell,
+    canSend: canOperateThread && !isWorking && optimisticUserMessages.length === 0,
+    onSend: (text) => void sendStandaloneCommand(text, "send the message"),
+  });
   const onProviderFailureAction = (action: ProviderFailureAction, runId: RunId | null) => {
     const run =
       runId === null ? undefined : serverProjection?.runs.find((entry) => entry.id === runId);
@@ -3704,6 +3715,7 @@ export default function ChatView(props: ChatViewProps) {
       else void navigate({ to: "/settings/providers" });
       return;
     }
+    if (chatWelcome.retry(run)) return;
     const failedMessage =
       runId === null
         ? undefined
@@ -4409,7 +4421,7 @@ export default function ChatView(props: ChatViewProps) {
                     agentSetupOffer?.messageFooter({
                       send: sendAgentSetupReplyStable,
                       focusComposer: focusComposerStable,
-                    }) ?? null
+                    }) ?? chatWelcome.messageFooter
                   }
                   activeThreadKey={activeThreadKey}
                   syncing={threadSyncPhase !== null}
@@ -4444,9 +4456,10 @@ export default function ChatView(props: ChatViewProps) {
                   }
                   activeTurnStartedAt={activeWorkStartedAt}
                   providerStartingLabel={
-                    providerStartingRun?.providerStartingLabelMsg
+                    chatWelcome.workingLabel ??
+                    (providerStartingRun?.providerStartingLabelMsg
                       ? messages(providerStartingRun.providerStartingLabelMsg)
-                      : null
+                      : null)
                   }
                   providerStarting={
                     providerStartingRun?.providerStartingLabelMsg

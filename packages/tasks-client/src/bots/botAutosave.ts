@@ -57,6 +57,14 @@ export function createAutosave<T>(initial: T | null, initialWrite: (value: T) =>
       clearTimeout(timer);
       return run();
     },
+    /** Saves the current form now; false while it is invalid or its save failed. */
+    async save() {
+      clearTimeout(timer);
+      timer = undefined;
+      while (running) await inFlight;
+      await run();
+      return latest !== null && keyOf(latest) === saved;
+    },
     /** Sends nothing more; resolves once a save already sent has settled. */
     stop() {
       stopped = true;

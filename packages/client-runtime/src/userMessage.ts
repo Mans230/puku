@@ -7,6 +7,7 @@ import {
   type OrchestrationV2Actor,
   type OrchestrationV2CreationSource,
   type OrchestrationV2IdleCompaction,
+  type OrchestrationV2TurnItem,
   type OrchestrationV2UserMessageInputIntent,
   type ReviewCommentContextRecord,
   ScheduledTaskId,
@@ -22,6 +23,8 @@ import { isFileQuoteReviewComment } from "@t3tools/shared/reviewCommentFormat";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { videoMimeType } from "@t3tools/shared/video";
 import { msg } from "gt-i18n";
+
+import type { ThreadStructureTurnItem } from "./state/models.ts";
 
 /** The working row while T3 Code's own compaction runs. */
 export const IDLE_COMPACTING_LABELS = {
@@ -144,6 +147,23 @@ export const isBotWelcomePrompt = (message: {
   message.role === "user" &&
   message.createdBy === "agent" &&
   message.id?.startsWith("bot-welcome:") === true;
+
+/** The same for a timeline item; `messageId` is the message it shows. */
+export const turnItemIsBotWelcomePrompt = (item: OrchestrationV2TurnItem) =>
+  item.type === "user_message" &&
+  isBotWelcomePrompt({ id: item.messageId, role: "user", createdBy: item.createdBy });
+
+/** Whether a run answers the setup prompt, so its working row can say the bot is getting ready. */
+export const isBotWelcomeRun = (run: { readonly userMessageId: string }) =>
+  run.userMessageId.startsWith("bot-welcome:");
+
+/** Whether the person has written in a bot's chat, which ends its offer of starters. */
+export const personHasWrittenInThread = (
+  shell: { readonly latestUserAuthoredMessageAt?: unknown } | null | undefined,
+  rows: ReadonlyArray<{ readonly item: ThreadStructureTurnItem }>,
+) =>
+  (shell?.latestUserAuthoredMessageAt ?? null) !== null ||
+  rows.some(({ item }) => item.type === "user_message" && item.createdBy === "user");
 
 export function resolveUserMessagePresentation(message: {
   readonly id?: string;

@@ -654,6 +654,17 @@ function assistantMessage(updatedAt = "2026-06-20T00:00:03.000Z") {
 }
 
 describe("buildThreadFeed", () => {
+  it("never shows the setup prompt that makes a bot speak first", () => {
+    const prompt: OrchestrationV2TurnItem = {
+      ...userMessage(),
+      messageId: MessageId.make("bot-welcome:nova"),
+      createdBy: "agent",
+    };
+    const feed = buildThreadFeed([projected(prompt, 0), projected(assistantMessage(), 1)]);
+    expect(feed).toHaveLength(1);
+    expect(JSON.stringify(feed)).not.toContain(prompt.text);
+  });
+
   it("hides a withdrawn reply after its replacement completes", () => {
     const reply = assistantMessage();
     const withdrawn: OrchestrationV2TurnItem = {

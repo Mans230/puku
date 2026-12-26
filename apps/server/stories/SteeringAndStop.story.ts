@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
   EnvironmentId,
+  MessageId,
   ProviderInstanceId,
   RuntimeRequestId,
   ScheduledTaskId,
@@ -778,6 +779,40 @@ describe("Regressions: Steering & Stop Safety", () => {
         Story.when(Thread.promoteQueued(t1, 0)),
         Story.call(Provider.steerTurn, { threadId: t1 }),
         Story.succeed(Provider.steerTurn),
+      );
+    },
+  );
+
+  it.effect.each(["bot-peer", "bot-president", "bot-welcome"])(
+    "keeps a queued %s message out of the running turn, so it keeps its own rules and reply",
+    (kind) => {
+      const t1 = Thread.ref(`${kind}-send-now`);
+      return story(
+        Story.runningTurn(t1, "the user's work"),
+        Story.when(Thread.queue(t1, "a question", { messageId: MessageId.make(`${kind}:1`) })),
+        Story.when(Thread.promoteQueued(t1, 0)),
+        Story.rejected("OrchestratorDispatchError", /needs its own turn/),
+        Story.runs(t1, ["running", "queued"]),
+        Story.emit(Provider.turnCompleted(t1)),
+        Story.turnStarts(t1, "a question"),
+      );
+    },
+  );
+
+  it.effect.each(["bot-peer", "bot-welcome"])(
+    "runs what the user sends during a %s turn after it, so the answer reaches the user",
+    (kind) => {
+      const t1 = Thread.ref(`${kind}-user-message`);
+      return story(
+        Story.when(Thread.create(t1)),
+        Story.when(Thread.send(t1, "a question", { messageId: MessageId.make(`${kind}:1`) })),
+        Story.turnStarts(t1, "a question"),
+        Story.when(Thread.steer(t1, "the user's work")),
+        Story.runs(t1, ["running", "queued"]),
+        Story.when(Thread.promoteQueued(t1, 0)),
+        Story.rejected("OrchestratorDispatchError", /needs its own turn/),
+        Story.emit(Provider.turnCompleted(t1)),
+        Story.turnStarts(t1, "the user's work"),
       );
     },
   );

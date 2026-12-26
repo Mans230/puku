@@ -323,8 +323,16 @@ export function useThreadSearch(
     };
   }, [settleDelayMs, shownKey]);
   const isSettled = shownKey !== null && settledKey === shownKey;
+  // Search snippets have a source and message id, but no author attribution.
+  const matches = useMemo(
+    () =>
+      visible.matches.filter(
+        (match) => match.source !== "user" || !match.messageId?.startsWith("bot-welcome:"),
+      ),
+    [visible.matches],
+  );
   return {
-    matches: visible.matches,
+    matches,
     query: visible.query,
     isPending,
     isSettled,

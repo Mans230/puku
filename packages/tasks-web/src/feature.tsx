@@ -173,6 +173,7 @@ export const TASKS_WEB_FEATURE = defineExperimentalWebFeature({
   threadActions: (thread) => botMenu?.botThreadActions(thread) ?? [],
   composerRecipients: (context) => botRecipients?.botComposerRecipients(context) ?? [],
   subscribeComposerRecipients: subscribeBotRecipients,
+  chatWelcome: (thread) => botRecipients?.botChatWelcome(thread) ?? null,
   notificationCard: {
     kinds: ["bot_mention"],
     component: BotMentionNotificationCardSlot,

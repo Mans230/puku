@@ -15,7 +15,7 @@ jobs:
       APP_VARIANT: preview
       EXPO_NO_GIT_STATUS: "1"
       NODE_OPTIONS: --max-old-space-size=6144
-      T3CODE_MOBILE_VERSION: 0.0.45-localtest.1
+      T3CODE_MOBILE_VERSION: 0.0.46-localtest.1
       # This fork has its own signing identity and must not install upstream updates.
       T3CODE_ANDROID_DISTRIBUTION: play
     steps:

@@ -3,12 +3,16 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type { ModelSelection, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
 import {
+  DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
   isProviderAvailable,
+  isProviderReady,
   isProviderTextGenerationCapable,
   resolveProjectProviderInstanceEnabled,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { sanitizeAcpStderrExcerpt } from "@t3tools/provider-acp/server/stderr";
 import {
   fallbackTextGenerationModelSelection,
   resolveReadyTextGenerationModelSelection,
@@ -26,6 +30,8 @@ import * as TextGenerators from "./TextGenerators.ts";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
 
 export type {
+  BotMemoryReviewInput,
+  BotMemoryReviewResult,
   BranchNameGenerationInput,
   BranchNameGenerationResult,
   CommitMessageGenerationInput,
@@ -39,6 +45,12 @@ export type {
   TranscriptionPostProcessingInput,
   TranscriptionPostProcessingResult,
 } from "@t3tools/provider-core/server/textGeneration";
+
+export const looksLikeCredential = (value: string) =>
+  sanitizeAcpStderrExcerpt(value, "", {}) !== value.trim() ||
+  /(?:password|passphrase|secret|api[ _-]?key|token|wsTicket|dpop)\s*["']?\s*(?:[:=]|is\b)\s*\S|-----BEGIN [\w ]*PRIVATE KEY-----|\b(?:github_pat_|gh[ousr]_|AKIA|AIza|eyJ[\w-]+\.eyJ)[\w.-]+|:\/\/[^/\s:]+:[^/\s@]+@/iu.test(
+    value,
+  );
 
 export class TextGeneration extends Context.Service<TextGeneration, ProviderTextGeneration>()(
   "t3/textGeneration/TextGeneration",
@@ -179,6 +191,51 @@ export const make = Effect.gen(function* () {
     );
   });
   return TextGeneration.of({
+    // Chat text must stay on the bot's own instance, even when the default generator is unavailable.
+    generateBotMemoryReview: Effect.fn("TextGeneration.generateBotMemoryReview")(function* (input) {
+      const { instanceId } = input.modelSelection;
+      const instance = yield* registry.getInstance(instanceId);
+      const review = instance?.textGeneration.generateBotMemoryReview;
+      if (!instance?.enabled || !review) return null;
+      const provider = yield* instance.snapshot.getSnapshot;
+      if (!isProviderReady(provider) || !isProviderTextGenerationCapable(provider)) return null;
+      const settings = yield* serverSettings.getSettings.pipe(
+        Effect.mapError(
+          (cause) =>
+            new TextGenerationError({
+              operation: "generateBotMemoryReview",
+              detail: "Could not read the bot's model settings.",
+              cause,
+            }),
+        ),
+      );
+      if (!resolveProjectProviderInstanceEnabled(settings, input.projectId, instanceId))
+        return null;
+      const configured = resolveProjectSettings(settings, input.projectId).settings
+        .textGenerationModelSelection;
+      const light = DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[instance.driverKind];
+      const usable = (slug: string) =>
+        provider.models.some(
+          (model) => model.slug === slug && model.supportsTextGeneration !== false,
+        );
+      const modelSelection =
+        configured.instanceId === instanceId && usable(configured.model)
+          ? configured
+          : light && usable(light)
+            ? { instanceId, model: light }
+            : input.modelSelection;
+      if (
+        provider.models.find((model) => model.slug === modelSelection.model)
+          ?.supportsTextGeneration === false ||
+        exhaustedUsageWindow(
+          provider,
+          DateTime.toEpochMillis(yield* DateTime.now),
+          modelSelection.model,
+        )
+      )
+        return null;
+      return yield* installationGate.execute(instanceId, review({ ...input, modelSelection }));
+    }),
     generateCommitMessage: Effect.fn("TextGeneration.generateCommitMessage")(function (input) {
       return generate(
         "generateCommitMessage",

@@ -217,10 +217,21 @@ function BotRow(props: {
           title={bot.agent.name}
           actions={[
             { id: "tasks", title: gt`Tasks`, image: "checkmark.circle" },
+            {
+              id: "message",
+              title: gt`Message another bot`,
+              image: "bubble.left.and.bubble.right",
+              attributes: { disabled: !bot.agent.enabled },
+            },
             { id: "settings", title: gt`Settings`, image: "gearshape" },
           ]}
           onPressAction={({ nativeEvent }) => {
             if (nativeEvent.event === "tasks") openTasks();
+            if (nativeEvent.event === "message")
+              navigation.navigate("BotGroups", {
+                environmentId: props.environmentId,
+                messageFrom: { senderId: bot.agent.id, projectId: bot.projectId },
+              });
             if (nativeEvent.event === "settings") openSettings();
           }}
         >

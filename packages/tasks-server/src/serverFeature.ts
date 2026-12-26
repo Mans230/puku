@@ -32,6 +32,7 @@ import { TaskToolServiceLive } from "./tools/TaskToolService.ts";
 import { TaskFeatureCountsLive } from "./telemetry/featureCounts.ts";
 import * as Bots from "./bots/BotService.ts";
 import * as BotMentions from "./bots/BotMentions.ts";
+import * as BotMemoryReview from "./bots/BotMemoryReview.ts";
 import { BotContextLive, BOTS_RPC_CONTRIBUTION } from "./bots/contributions.ts";
 import { BotMcpToolsLive } from "./bots/BotMcpTools.ts";
 import { ArtifactMcpToolsLive } from "./artifacts/ArtifactMcpTools.ts";
@@ -95,7 +96,7 @@ export const TASKS_SERVER_FEATURE = defineExperimentalServerFeature({
           TaskReminderSweeperLive,
           TaskAgentOrchestrationInstructionsLive,
           TaskChatToolHintsLive,
-          BotContextLive,
+          BotContextLive.pipe(Layer.provide(BotMemoryReview.layer)),
           TaskFeatureCountsLive,
         ).pipe(Layer.provideMerge(TaskServicesLive)),
       ),

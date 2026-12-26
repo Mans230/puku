@@ -24,6 +24,7 @@ import {
   type DispatchModeRefusal,
 } from "../orchestration-v2/DispatchModeLimit.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
+import * as ToolCallGate from "./ToolCallGate.ts";
 import * as ToolFailures from "./ToolFailures.ts";
 import {
   assertFullAccessNamingLink,
@@ -503,7 +504,7 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
       });
   }
   // The MCP result of a declared failure is its message, so its code is noted here for analytics.
-  for (const [name, handle] of Object.entries(handlers)) {
+  for (const [name, handle] of Object.entries(ToolCallGate.gated(toolkit.tools, handlers))) {
     handlers[name] = (params: unknown) =>
       (handle as (params: unknown) => Effect.Effect<unknown, Tool.Failure<Tools[keyof Tools]>>)(
         params,

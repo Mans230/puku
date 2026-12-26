@@ -287,7 +287,7 @@ export function botPage(
   target:
     | { readonly bot: TaskAgentId }
     | { readonly thread: ThreadId }
-    | { readonly groups: true; readonly sender?: TaskAgentId }
+    | { readonly groups: true; readonly sender?: TaskAgentId; readonly group?: string }
     | null = null,
 ) {
   return { to: "/bots", search: { environment: environmentId, ...target } } as never;

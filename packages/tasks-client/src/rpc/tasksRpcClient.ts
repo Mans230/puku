@@ -67,6 +67,9 @@ export interface TasksWebRpcClient {
     readonly coordinate: RpcUnaryMethod<typeof BOTS_RPC_METHODS.coordinate>;
     readonly introduce: RpcUnaryMethod<typeof BOTS_RPC_METHODS.introduce>;
     readonly groupFeed: RpcUnaryMethod<typeof BOTS_RPC_METHODS.groupFeed>;
+    readonly archivedMemory: RpcUnaryMethod<typeof BOTS_RPC_METHODS.archivedMemory>;
+    readonly restoreMemory: RpcUnaryMethod<typeof BOTS_RPC_METHODS.restoreMemory>;
+    readonly setMemoryInclusion: RpcUnaryMethod<typeof BOTS_RPC_METHODS.setMemoryInclusion>;
   };
 
   readonly tasks: {
@@ -292,6 +295,17 @@ export function createTasksWebRpcClient(
         request("bots.introduce", "canMutateAgents", BOTS_RPC_METHODS.introduce, input),
       groupFeed: (input) =>
         request("bots.groupFeed", "canReadAgents", BOTS_RPC_METHODS.groupFeed, input),
+      archivedMemory: (input) =>
+        request("bots.archivedMemory", "canReadAgents", BOTS_RPC_METHODS.archivedMemory, input),
+      restoreMemory: (input) =>
+        request("bots.restoreMemory", "canMutateAgents", BOTS_RPC_METHODS.restoreMemory, input),
+      setMemoryInclusion: (input) =>
+        request(
+          "bots.setMemoryInclusion",
+          "canMutateAgents",
+          BOTS_RPC_METHODS.setMemoryInclusion,
+          input,
+        ),
     },
     tasks: {
       create: (input) => request("tasks.create", "canMutateTasks", TASKS_RPC_METHODS.create, input),

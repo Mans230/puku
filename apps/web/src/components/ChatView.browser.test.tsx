@@ -5,23 +5,26 @@ import {
   scopedThreadKey,
 } from "@t3tools/client-runtime/environment";
 import {
+  MessageId,
   ORCHESTRATION_V2_WS_METHODS,
   ThreadId,
   WS_METHODS,
   type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import type { Bot } from "@t3tools/tasks-contracts/v1";
 import type * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import { expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
+import "../../../../packages/tasks-web/src/bots/BotPage.tsx";
 import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -29,6 +32,8 @@ import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
 import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
 import { openThreadPopout, threadPopoutWindow } from "~/threadPopoutStore";
+import { bot } from "~/uiStates/sidebarRowFixtures";
+import { installBotServer } from "../../test/fakeBotServer";
 import {
   ENVIRONMENT_ID,
   PROJECT_ID,
@@ -38,6 +43,7 @@ import {
   rejectPendingCommand,
   threadWithHistory,
   type FakeDriver,
+  type FakeThread,
 } from "../../test/fakeEnvironment";
 import { act, render, stubGlobal } from "../../test/render";
 
@@ -1282,4 +1288,256 @@ it("F2 right after clicking the open thread's sidebar row still starts its renam
   );
   // The focused surface (a terminal, when one has focus) must not also receive the F2.
   expect(focusedKeys).toEqual([]);
+});
+
+/** A bot's new chat: the setup prompt, which must stay hidden, and the bot's hello. */
+function welcomeChat(id: string): FakeThread {
+  const thread = threadWithHistory(id, 1);
+  const messageId = MessageId.make("bot-welcome:nova");
+  return {
+    ...thread,
+    runs: thread.runs.map((run) => ({ ...run, userMessageId: messageId })),
+    items: thread.items.map((item) =>
+      item.type === "user_message"
+        ? { ...item, messageId, createdBy: "agent" as const, creationSource: "server" as const }
+        : item,
+    ),
+  };
+}
+
+function nova(threadId: FakeThread["id"]): Bot {
+  return {
+    ...bot("nova", "Nova"),
+    threadId,
+    memoryMode: "upcomputer",
+    intro: {
+      headline: "I help you ship.",
+      capabilities: ["Draft release notes"],
+      starters: [{ title: "Plan a release", prompt: "Plan the next release with me." }],
+    },
+  };
+}
+
+async function openApp(path: string) {
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(createMemoryHistory({ initialEntries: [path] }));
+  await router.load();
+  // AppRoot brings its own router.
+  return { router, app: await render(<AppRoot router={router} />, { router: false }) };
+}
+
+// UpComputer: a bot writes first in its chat, and its page opens that chat.
+describe("A new bot", () => {
+  it("needs only a description, says hello first and offers starters until the person writes", async () => {
+    const chat = welcomeChat("nova-hello");
+    using _environment = installFakeEnvironment([chat], { acceptCommands: true });
+    using server = installBotServer([], { created: nova(chat.id) });
+    const { router, app } = await openApp(`/bots?environment=${ENVIRONMENT_ID}`);
+    await using _app = app;
+
+    const create = page.getByRole("button", { name: "Create bot" });
+    await expect.element(create).toBeDisabled();
+    await userEvent.fill(
+      page.getByRole("textbox", { name: "What should this bot do?" }),
+      "Keep our release notes up to date for every version",
+    );
+    await expect.element(create).toBeEnabled();
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${chat.id}`),
+    );
+    expect(server.saved).toHaveLength(1);
+    expect(server.saved[0]).toMatchObject({
+      name: "Keep our release notes up",
+      welcome: { language: "English", chooseName: true },
+      config: { instructions: "Keep our release notes up to date for every version" },
+    });
+
+    await expect.element(page.getByText(`Answer 0 for ${chat.id}.`)).toBeVisible();
+    await expect.element(page.getByText(`${chat.id}: question 0`)).not.toBeInTheDocument();
+    const starter = page
+      .getByRole("group", { name: "Ways to start" })
+      .getByRole("button", { name: "Plan a release" });
+    await userEvent.click(starter);
+    await vi.waitFor(() =>
+      expect(
+        dispatchedCommands().flatMap((command) =>
+          command.type === "message.dispatch" ? [command.text] : [],
+        ),
+      ).toEqual(["Plan the next release with me."]),
+    );
+    await expect.element(starter).not.toBeInTheDocument();
+  });
+
+  it("offers to ask again when the hello came without an introduction", async () => {
+    const chat = welcomeChat("nova-silent");
+    using _environment = installFakeEnvironment([chat]);
+    using server = installBotServer([{ ...nova(chat.id), intro: null }]);
+    const { app } = await openApp(`/${ENVIRONMENT_ID}/${chat.id}`);
+    await using _app = app;
+
+    await userEvent.click(page.getByRole("button", { name: "Ask it to introduce itself" }));
+    await vi.waitFor(() => expect(server.introduced).toHaveLength(1));
+    expect(server.introduced[0]).toMatchObject({ agentId: "nova", language: "English" });
+  });
+
+  it("keeps a name the person chose and starts from an example role", async () => {
+    const chat = welcomeChat("nova-named");
+    using _environment = installFakeEnvironment([chat]);
+    using server = installBotServer([], { created: nova(chat.id) });
+    const { app } = await openApp(`/bots?environment=${ENVIRONMENT_ID}`);
+    await using _app = app;
+
+    await userEvent.click(page.getByRole("button", { name: "Code reviewer" }));
+    await userEvent.fill(page.getByRole("textbox", { name: "Name", exact: true }), "Nova");
+    await userEvent.click(page.getByRole("button", { name: "Create bot" }));
+    await vi.waitFor(() => expect(server.saved).toHaveLength(1));
+    expect(server.saved[0]).toMatchObject({
+      name: "Nova",
+      welcome: { language: "English" },
+      config: { instructions: expect.stringContaining("Review my changes") },
+    });
+    expect(server.saved[0]!.welcome).not.toHaveProperty("chooseName");
+  });
+
+  it("shows what a saved bot can do and asks it to introduce itself again", async () => {
+    const chat = welcomeChat("nova-again");
+    using _environment = installFakeEnvironment([chat]);
+    using server = installBotServer([nova(chat.id)]);
+    const { router, app } = await openApp(`/bots?environment=${ENVIRONMENT_ID}&bot=nova`);
+    await using _app = app;
+
+    await expect.element(page.getByText("I help you ship.")).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Routines" })).toBeVisible();
+    // This server did not say whether it reviews chats.
+    await expect
+      .element(page.getByRole("switch", { name: "Review chats for things to remember" }))
+      .not.toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Introduce again" }));
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${chat.id}`),
+    );
+    expect(server.introduced).toEqual([
+      { agentId: "nova", requestId: expect.any(String), language: "English" },
+    ]);
+  });
+
+  it("switches when a fact is included and restores an archived one", async () => {
+    const chat = welcomeChat("nova-memory");
+    const fact = (id: string, text: string, inclusion: "essential" | "searchable") => ({
+      id,
+      agentId: nova(chat.id).agent.id,
+      projectId: null,
+      text,
+      source: "chat",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      owner: "user" as const,
+      inclusion,
+    });
+    using _environment = installFakeEnvironment([chat]);
+    using server = installBotServer([nova(chat.id)]);
+    server.memory = [
+      fact("tabs", "Use tabs", "essential"),
+      fact("port", "The port is 80", "searchable"),
+    ];
+    server.archived = [fact("old", "Ship on Fridays", "essential")];
+    const { app } = await openApp(`/bots?environment=${ENVIRONMENT_ID}&bot=nova`);
+    await using _app = app;
+
+    const inclusion = page.getByRole("combobox", { name: "When the bot sees this fact" });
+    await expect.element(inclusion.first()).toHaveTextContent("Always included");
+    await expect.element(inclusion.last()).toHaveTextContent("Found when needed");
+    // A searchable fact is left out on purpose, not for lack of room.
+    await expect.element(page.getByText(/fit the chat's context/)).not.toBeInTheDocument();
+    await userEvent.click(inclusion.first());
+    await userEvent.click(page.getByRole("option", { name: "Found when needed" }));
+    await vi.waitFor(() =>
+      expect(server.memory.map((entry) => entry.inclusion)).toEqual(["searchable", "searchable"]),
+    );
+
+    await expect.element(page.getByText("Ship on Fridays")).not.toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: /Archived facts/ }));
+    await userEvent.click(page.getByRole("button", { name: "Restore", exact: true }));
+    await expect.element(page.getByRole("button", { name: "Ship on Fridays" })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: /Archived facts/ }))
+      .not.toBeInTheDocument();
+  });
+
+  it("counts only always included facts as not fitting, on a server without archived facts", async () => {
+    const chat = welcomeChat("nova-old-memory");
+    using _environment = installFakeEnvironment([chat]);
+    using server = installBotServer([nova(chat.id)], { withoutMemoryReview: true });
+    server.memory = [
+      ...Array.from({ length: 12 }, (_, index) => ({
+        id: `long-${index}`,
+        inclusion: "essential" as const,
+        text: "x".repeat(1900),
+      })),
+      { id: "extra", inclusion: "searchable" as const, text: "Looked up" },
+    ].map((entry) => ({
+      ...entry,
+      agentId: nova(chat.id).agent.id,
+      projectId: null,
+      source: "chat",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    }));
+    const { app } = await openApp(`/bots?environment=${ENVIRONMENT_ID}&bot=nova`);
+    await using _app = app;
+
+    await expect.element(page.getByText(/of 12 always included facts/)).toBeVisible();
+    await expect
+      .element(page.getByRole("combobox", { name: "When the bot sees this fact" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("asks the bot again when its hello failed, without showing the setup prompt", async () => {
+    const chat = welcomeChat("nova-failed");
+    const failed: FakeThread = {
+      ...chat,
+      runs: chat.runs.map((run) => ({ ...run, status: "failed" as const })),
+      items: chat.items.map((item) => {
+        if (item.type !== "assistant_message") return item;
+        const { messageId: _id, text: _text, streaming: _streaming, ...base } = item;
+        return {
+          ...base,
+          type: "error" as const,
+          status: "failed" as const,
+          failure: {
+            class: "provider_error" as const,
+            message: "The provider stopped this turn.",
+            code: null,
+            retryable: true,
+          },
+        };
+      }),
+    };
+    using _environment = installFakeEnvironment([failed], { acceptCommands: true });
+    using server = installBotServer([nova(chat.id)]);
+    const { app } = await openApp(`/${ENVIRONMENT_ID}/${chat.id}`);
+    await using _app = app;
+
+    await expect.element(page.getByText("The provider stopped this turn.")).toBeVisible();
+    await expect.element(page.getByText(`${chat.id}: question 0`)).not.toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: /try again|retry/i }));
+    await vi.waitFor(() => expect(server.introduced).toHaveLength(1));
+    expect(dispatchedCommands().some((command) => command.type === "message.dispatch")).toBe(false);
+  });
+
+  it("starts a routine in the bot's own chat", async () => {
+    const chat = welcomeChat("nova-routine");
+    using _environment = installFakeEnvironment([chat]);
+    using _server = installBotServer([nova(chat.id)]);
+    const { app } = await openApp(`/bots?environment=${ENVIRONMENT_ID}&bot=nova`);
+    await using _app = app;
+
+    await userEvent.click(page.getByRole("button", { name: "Add routine" }));
+    await expect.element(page.getByRole("dialog").getByText(chat.title).first()).toBeVisible();
+  });
 });

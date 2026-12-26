@@ -25,8 +25,8 @@ function BotFace(props: {
 }
 
 /**
- * A bot the person asked with `@` from this chat: their message, a question the bot waits on
- * in its own chat, and the bot's reply, which it wrote in its chat.
+ * A bot asked from this chat, by the person with `@` or by the chat's own bot: the message, a
+ * question the bot waits on in its own chat, and the bot's reply, which it wrote in its chat.
  */
 export function BotMentionNotificationCard(props: ExperimentalWebNotificationCardProps) {
   const gt = useGT();
@@ -49,11 +49,15 @@ export function BotMentionNotificationCard(props: ExperimentalWebNotificationCar
     </span>
   );
   if (source.step === "sent") {
+    // Only the summary tells who sent it: the server writes this for a person's message.
+    const byPerson = notification.summary === `Sent to ${source.name}`;
     return (
       <div data-v2-item-type="notification" className="flex flex-col gap-1 px-0.5 py-1">
         <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           <BotFace environmentId={props.environmentId} agentId={source.agentId} size={16} />
-          <span className="min-w-0 flex-1 truncate">{gt`You asked ${{ name: source.name }}`}</span>
+          <span className="min-w-0 flex-1 truncate">
+            {byPerson ? gt`You asked ${{ name: source.name }}` : notification.summary}
+          </span>
           {time}
         </div>
         {notification.detail ? (

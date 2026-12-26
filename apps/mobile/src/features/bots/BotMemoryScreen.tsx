@@ -1,19 +1,23 @@
 import type { StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId } from "@t3tools/contracts";
-import { TaskAgentId, type BotMemory } from "@t3tools/tasks-contracts/v1";
+import { isUnknownMethodError } from "@t3tools/tasks-client/rpc";
+import { TaskAgentId, type BotMemory, type BotMemoryInclusion } from "@t3tools/tasks-contracts/v1";
 import { useGT } from "gt-react-native";
-import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Pressable, View } from "react-native";
 
 import { RelativeTime } from "../../components/RelativeTime";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { Menu } from "../../components/ui/Menu";
+import { UpIcon } from "../../components/up-icons/UpIcon";
 import { useWorkspaceState } from "../../state/workspace";
 import { PullRequestSheetContent } from "../pull-requests/PullRequestSheetContent";
 import { readTasksClient, useTasksAccess } from "../tasks/tasksRpc";
 import { readShownBots } from "./botsData";
-import { orderedBotMemory } from "./botState";
+import { applyBotMemoryChange, loadBotMemory, type BotMemoryPage } from "./botState";
 
 export type BotMemoryParams = {
   readonly environmentId: string;
@@ -23,50 +27,154 @@ export type BotMemoryParams = {
 
 type MemoryLoad =
   | { readonly state: "loading" }
-  | { readonly state: "ready"; readonly entries: ReadonlyArray<BotMemory> }
+  | ({ readonly state: "ready" } & BotMemoryPage)
   | { readonly state: "error"; readonly error: string };
 
-/** What a bot remembers, read-only: the desktop's bot page edits it. */
 export function BotMemoryScreen({ route }: StaticScreenProps<BotMemoryParams>) {
+  return (
+    <Memory
+      key={JSON.stringify([route.params.environmentId, route.params.agentId])}
+      {...route.params}
+    />
+  );
+}
+
+function Memory(props: BotMemoryParams) {
   const gt = useGT();
-  const environmentId = EnvironmentId.make(route.params.environmentId);
-  const agentId = TaskAgentId.make(route.params.agentId);
+  const environmentId = EnvironmentId.make(props.environmentId);
+  const agentId = TaskAgentId.make(props.agentId);
   const { environments } = useWorkspaceState();
   const environment = environments.find((entry) => entry.environmentId === environmentId);
   const connected = environment?.connectionState === "connected";
   const access = useTasksAccess(connected ? environmentId : null);
   const readable = access?.canReadAgents === true;
   const [load, setLoad] = useState<MemoryLoad>({ state: "loading" });
+  const request = useRef(0);
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const [error, setError] = useState<{ id: string; message: string } | null>(null);
+  const client = readTasksClient(environmentId).bots;
   const bot = readShownBots(environmentId)?.find((entry) => entry.agent.id === agentId);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the bot's memory from its computer once access allows it
-  useEffect(() => {
+  const refresh = useCallback(() => {
     if (!readable) return;
-    let cancelled = false;
-    readTasksClient(environmentId)
-      .bots.memory({ agentId })
+    const current = ++request.current;
+    loadBotMemory(client, agentId)
       .then(
-        (memories): MemoryLoad => ({ state: "ready", entries: orderedBotMemory(memories) }),
+        (page): MemoryLoad => ({ state: "ready", ...page }),
         (cause: unknown): MemoryLoad => ({
           state: "error",
           error: cause instanceof Error ? cause.message : String(cause),
         }),
       )
       .then((next) => {
-        if (!cancelled) setLoad(next);
+        if (current === request.current) setLoad(next);
       });
+  }, [readable, client, agentId]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the bot's memory from its computer once access allows it
+  useEffect(() => {
+    refresh();
     return () => {
-      cancelled = true;
+      request.current++;
     };
-  }, [readable, environmentId, agentId]);
+  }, [refresh]);
+
+  const change = async (id: string, inclusion?: BotMemoryInclusion) => {
+    if (!access?.canMutateAgents || inFlight.current) return;
+    request.current++;
+    inFlight.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = inclusion
+        ? await client.setMemoryInclusion({ agentId, id, inclusion })
+        : await client.restoreMemory({ agentId, id });
+      setLoad((current) =>
+        current.state === "ready"
+          ? { state: "ready", ...applyBotMemoryChange(current, saved) }
+          : current,
+      );
+    } catch (cause) {
+      if (isUnknownMethodError(cause)) {
+        setLoad((current) =>
+          current.state === "ready" ? { ...current, archived: null } : current,
+        );
+      } else {
+        setError({ id, message: cause instanceof Error ? cause.message : String(cause) });
+      }
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
+  const inclusionLabels = { essential: gt`Always included`, searchable: gt`Found when needed` };
+  const row = (entry: BotMemory, archived: boolean) => (
+    <View key={entry.id} className="gap-1 rounded-[20px] bg-grouped-card px-4 py-3">
+      <Text selectable className="text-base leading-6 text-foreground">
+        {entry.text}
+      </Text>
+      <Text className="text-xs text-foreground-muted">
+        {entry.owner === "user"
+          ? gt({ context: "who wrote a bot memory entry" })`Saved by you`
+          : entry.source === "memory-review"
+            ? gt`Saved from a chat review`
+            : gt`Saved by ${{ name: props.name }}`}
+        {" · "}
+        <RelativeTime timestamp={entry.updatedAt} />
+      </Text>
+      {access?.canMutateAgents && load.state === "ready" && load.archived !== null ? (
+        archived ? (
+          <Button
+            tone="text"
+            label={gt`Restore`}
+            accessibilityHint={entry.text}
+            disabled={busy}
+            onPress={() => void change(entry.id)}
+          />
+        ) : entry.inclusion ? (
+          <Menu
+            title={gt`Memory`}
+            actions={(["essential", "searchable"] as const).map((id) => ({
+              id,
+              title: inclusionLabels[id],
+              state: entry.inclusion === id ? "on" : "off",
+            }))}
+            onPressAction={({ nativeEvent: { event } }) => {
+              if ((event === "essential" || event === "searchable") && event !== entry.inclusion)
+                void change(entry.id, event);
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={inclusionLabels[entry.inclusion]}
+              accessibilityHint={entry.text}
+              disabled={busy}
+              className="min-h-12 flex-row items-center gap-2 self-start active:opacity-60 disabled:opacity-45"
+            >
+              <Text className="shrink text-base text-primary-text">
+                {inclusionLabels[entry.inclusion]}
+              </Text>
+              <UpIcon name="chevrons-up-down" size={16} tintColorClassName="accent-chevron" />
+            </Pressable>
+          </Menu>
+        ) : null
+      ) : null}
+      {error?.id === entry.id ? (
+        <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">
+          {error.message}
+        </Text>
+      ) : null}
+    </View>
+  );
 
   return (
     <PullRequestSheetContent
-      title={gt`${{ name: route.params.name }}'s memory`}
+      title={gt`${{ name: props.name }}'s memory`}
       subtitle={environment?.environmentLabel ?? ""}
+      busy={busy}
     >
       {bot?.memoryMode === "agent" ? (
         <Text className="text-sm text-foreground-muted">
-          {gt`${{ name: route.params.name }}'s agent keeps its own memory, so new facts aren't saved here. These entries stay for a switch back.`}
+          {gt`${{ name: props.name }}'s agent keeps its own memory, so new facts aren't saved here. These entries stay for a switch back.`}
         </Text>
       ) : null}
       {!connected ? (
@@ -82,32 +190,31 @@ export function BotMemoryScreen({ route }: StaticScreenProps<BotMemoryParams>) {
           accessibilityLabel={gt`Loading memory`}
         />
       ) : load.state === "error" ? (
-        <EmptyState title={gt`Couldn't load this memory`} detail={load.error} variant="plain" />
-      ) : load.entries.length === 0 ? (
+        <>
+          <EmptyState title={gt`Couldn't load this memory`} detail={load.error} variant="plain" />
+          <Button label={gt`Retry`} onPress={refresh} />
+        </>
+      ) : load.entries.length === 0 && !load.archived?.length ? (
         // An agent that keeps its own memory saves nothing here; the note above says so.
         bot?.memoryMode === "agent" ? null : (
           <EmptyState
             title={gt`Nothing remembered yet`}
-            detail={gt`${{ name: route.params.name }} saves what it learns from your chats here.`}
+            detail={gt`${{ name: props.name }} saves what it learns from your chats here.`}
             variant="plain"
           />
         )
       ) : (
         <View className="gap-2">
-          {load.entries.map((entry) => (
-            <View key={entry.id} className="gap-1 rounded-[20px] bg-grouped-card px-4 py-3">
-              <Text selectable className="text-base leading-6 text-foreground">
-                {entry.text}
-              </Text>
-              <Text className="text-xs text-foreground-muted">
-                {entry.owner === "user"
-                  ? gt({ context: "who wrote a bot memory entry" })`Saved by you`
-                  : gt`Saved by ${{ name: route.params.name }}`}
-                {" · "}
-                <RelativeTime timestamp={entry.updatedAt} />
-              </Text>
-            </View>
-          ))}
+          {load.entries.map((entry) => row(entry, false))}
+          {load.archived?.length ? (
+            <>
+              <Text
+                accessibilityRole="header"
+                className="mt-3 text-lg font-t3-bold text-foreground"
+              >{gt`Archived facts`}</Text>
+              {load.archived.map((entry) => row(entry, true))}
+            </>
+          ) : null}
         </View>
       )}
     </PullRequestSheetContent>

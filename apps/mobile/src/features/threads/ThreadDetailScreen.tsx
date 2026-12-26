@@ -1,5 +1,6 @@
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { turnItemIsBotWelcomePrompt } from "@t3tools/client-runtime/user-message";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useSidebarWorkspaceTabs } from "../layout/workspace/useSystemWorkspaceTabBar";
 import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
@@ -365,7 +366,9 @@ export interface ThreadDetailScreenProps {
       hasAttachmentsOrContext: boolean,
     ) => Promise<boolean | "responded">,
     onWillEnqueue?: () => void,
+    starterPrompt?: string,
   ) => Promise<MessageId | null>;
+  readonly botOpening?: ThreadComposerProps["botOpening"];
   /** Queues a standalone text command, such as `/goal clear`, without touching the draft. */
   readonly onSendCommand: (text: string) => Promise<MessageId | null>;
   readonly onReconnectEnvironment: () => void;
@@ -1156,6 +1159,7 @@ function ThreadDetailBody(
       : quietVisibleTurnItems.some(
           ({ item }) =>
             item.type === "user_message" &&
+            !turnItemIsBotWelcomePrompt(item) &&
             ((item.attachments?.length ?? 0) > 0 || item.text.trim().toLowerCase() !== "/compact"),
         )) ||
     (props.historyControls?.hasMoreHistory === true &&
@@ -1510,6 +1514,7 @@ function ThreadDetailBody(
   const handleSendMessage = async (
     followUp?: ActiveTurnComposerAction,
     stillSendable?: () => boolean,
+    starterPrompt?: string,
   ) => {
     const scope = threadScope.current.signal;
     const targetThreadKey = selectedThreadKey;
@@ -1524,7 +1529,9 @@ function ThreadDetailBody(
               .get(
                 environmentThreadDetails.quietVisibleTurnItemsAtom(props.selectedThreadDetailRef),
               )
-              .some(({ item }) => item.type === "user_message"));
+              .some(
+                ({ item }) => item.type === "user_message" && !turnItemIsBotWelcomePrompt(item),
+              ));
     // Runs only once the send path has validated the draft and is about to deliver it, so an
     // empty submit, a queued-message edit, or `/feedback` leaves approvals alone.
     const approvalsToDecline = props.activePendingApprovals;
@@ -1562,17 +1569,22 @@ function ThreadDetailBody(
           }
         : undefined;
     let dismissingKeyboard = false;
-    const messageId = await props.onSendMessage(followUp, declineBeforeDispatch, () => {
-      if (
-        scope.aborted ||
-        Platform.OS !== "ios" ||
-        !hasUserMessage ||
-        !KeyboardController.isVisible()
-      )
-        return;
-      setSendingWithKeyboard(true);
-      dismissingKeyboard = true;
-    });
+    const messageId = await props.onSendMessage(
+      followUp,
+      declineBeforeDispatch,
+      () => {
+        if (
+          scope.aborted ||
+          Platform.OS !== "ios" ||
+          !hasUserMessage ||
+          !KeyboardController.isVisible()
+        )
+          return;
+        setSendingWithKeyboard(true);
+        dismissingKeyboard = true;
+      },
+      starterPrompt,
+    );
     if (messageId === null || scope.aborted) {
       return messageId;
     }
@@ -2242,6 +2254,7 @@ function ThreadDetailBody(
                   ) : (
                     <>
                       <ThreadComposer
+                        botOpening={props.activePendingUserInput === null ? props.botOpening : null}
                         isDraft={Boolean(props.draftMode)}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}

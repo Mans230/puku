@@ -16,6 +16,7 @@ import {
 import { retryOperational } from "../retryOperational.ts";
 import { BotMentions, withMentionNote } from "./BotMentions.ts";
 import { BotService } from "./BotService.ts";
+import * as BotMemoryReview from "./BotMemoryReview.ts";
 
 export const BotContextLive = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -25,6 +26,7 @@ export const BotContextLive = Layer.effectDiscard(
       Effect.zipWith(bots.context(input), mentions.note(input), withMentionNote),
     );
     yield* registerThreadProjectMoveGate(bots.projectMoveRefusal);
+    yield* forkParked((yield* BotMemoryReview.BotMemoryReview).run);
     yield* forkParked(
       bots.recover.pipe(
         Effect.catch((cause) => Effect.logError("Bot chat recovery failed", { cause })),
@@ -50,6 +52,9 @@ export const BOTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
   requiredScopes: {
     [M.list]: AuthOrchestrationReadScope,
     [M.memory]: AuthOrchestrationReadScope,
+    [M.archivedMemory]: AuthOrchestrationReadScope,
+    [M.restoreMemory]: AuthOrchestrationOperateScope,
+    [M.setMemoryInclusion]: AuthOrchestrationOperateScope,
     [M.save]: AuthOrchestrationOperateScope,
     [M.remove]: AuthOrchestrationOperateScope,
     [M.setArchived]: AuthOrchestrationOperateScope,
@@ -66,6 +71,8 @@ export const BOTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
     [M.removeGroup]: AuthOrchestrationOperateScope,
     [M.sendMessage]: AuthOrchestrationOperateScope,
     [M.coordinate]: AuthOrchestrationOperateScope,
+    [M.introduce]: AuthOrchestrationOperateScope,
+    [M.groupFeed]: AuthOrchestrationReadScope,
   },
   handlers: () =>
     BotsRpcGroup.toLayer(
@@ -76,6 +83,12 @@ export const BOTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
         [M.setArchived]: (input) =>
           Effect.flatMap(BotService, (bots) => bots.setArchived(input.agentId, input.archived)),
         [M.memory]: (input) => Effect.flatMap(BotService, (bots) => bots.memory(input.agentId)),
+        [M.archivedMemory]: ({ agentId }) =>
+          Effect.flatMap(BotService, (bots) => bots.archivedMemory(agentId)),
+        [M.restoreMemory]: ({ agentId, id }) =>
+          Effect.flatMap(BotService, (bots) => bots.restoreMemory(agentId, id)),
+        [M.setMemoryInclusion]: ({ agentId, id, inclusion }) =>
+          Effect.flatMap(BotService, (bots) => bots.setMemoryInclusion(agentId, id, inclusion)),
         [M.remember]: (input) =>
           Effect.flatMap(BotService, (bots) =>
             bots.remember(input, "user").pipe(
@@ -102,6 +115,8 @@ export const BOTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
         [M.removeGroup]: ({ id }) => Effect.flatMap(BotMentions, (bots) => bots.removeGroup(id)),
         [M.sendMessage]: (input) => Effect.flatMap(BotMentions, (bots) => bots.sendMessage(input)),
         [M.coordinate]: (input) => Effect.flatMap(BotMentions, (bots) => bots.coordinate(input)),
+        [M.introduce]: (input) => Effect.flatMap(BotService, (bots) => bots.introduce(input)),
+        [M.groupFeed]: ({ id }) => Effect.flatMap(BotMentions, (bots) => bots.groupFeed(id)),
       }),
     ),
 });

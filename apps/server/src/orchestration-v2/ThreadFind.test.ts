@@ -311,6 +311,8 @@ describe("V2 thread find", () => {
     Effect.gen(function* () {
       const projection = yield* setup;
       yield* putItems([
+        // Hidden in every client, so it is never a match.
+        item("bot-welcome:nova", 0, "Check the build", "user_message"),
         item("user", 1, "Check **the build**", "user_message"),
         item("assistant", 2, "check the build twice: check the build"),
         item("plan-item", 3, "# Check the build\nShip it", "proposed_plan"),

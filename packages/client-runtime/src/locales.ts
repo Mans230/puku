@@ -19,6 +19,25 @@ export function nativeLanguageName(locale: string): string {
   return NATIVE_LANGUAGE_NAMES[locale] ?? locale;
 }
 
+// For prompts, whose readers may not know a locale tag. Hermes has no Intl.DisplayNames.
+const ENGLISH_LANGUAGE_NAMES: Readonly<Record<string, string>> = {
+  en: "English",
+  de: "German",
+  es: "Spanish",
+  fr: "French",
+  ja: "Japanese",
+  ko: "Korean",
+  pl: "Polish",
+  "pt-BR": "Brazilian Portuguese",
+  ru: "Russian",
+  sv: "Swedish",
+  zh: "Simplified Chinese",
+};
+
+export function englishLanguageName(locale: string): string {
+  return ENGLISH_LANGUAGE_NAMES[locale] ?? locale;
+}
+
 // Our `zh` is Simplified, so Traditional tags only match an exact locale.
 const TRADITIONAL_CHINESE = /^zh-(hant|tw|hk|mo)\b/;
 

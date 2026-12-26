@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import {
+  DEFAULT_SERVER_SETTINGS,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
   ProjectId,
   ProviderDriverKind,
@@ -64,6 +65,7 @@ const makeRecordingTextGeneration = (
     options.investigatesCheckout === false
       ? TextGenerationOperations.withoutInvestigation("Test", runner)
       : runner,
+    { supportsBotMemoryReview: true },
   );
 };
 
@@ -120,6 +122,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
       options: [{ id: "thinking", value: false }],
     };
     const calls: ModelSelection[] = [];
+    const lightModel = DEFAULT_SERVER_SETTINGS.textGenerationModelSelection;
     const instances: ProviderInstance[] = [primary, fallback].map((instanceId) => {
       const driver = ProviderDriverKind.make(instanceId === primary ? "codex" : "claudeAgent");
       const snapshot: ServerProvider = {
@@ -131,7 +134,10 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         auth: { status: "authenticated" },
         version: null,
         checkedAt: "1970-01-01T00:00:00Z",
-        models: [],
+        models:
+          instanceId === primary
+            ? [{ slug: lightModel.model, name: "Light", isCustom: false, capabilities: null }]
+            : [],
         slashCommands: [],
         skills: [],
         ...(primaryState === "pending" && instanceId === primary
@@ -176,7 +182,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         orchestrationAdapter: makeTestOrchestrationAdapter(instanceId, driver),
         textGeneration: makeRecordingTextGeneration(
           calls,
-          JSON.stringify({ title: "Generated title" }),
+          JSON.stringify({ title: "Generated title", operations: [] }),
         ),
       };
     });
@@ -215,6 +221,16 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         ).pipe(Layer.provideMerge(settingsLayer)),
       ),
     );
+    // Unlike a generated title, private bot history must never follow the fallback selection.
+    const review = yield* service.generateBotMemoryReview!({
+      cwd: "/tmp",
+      projectId,
+      modelSelection: selection,
+      messages: [{ role: "user", text: "My project is private." }],
+      memories: [],
+    });
+    expect(review).toEqual(primaryState === "ready" ? { operations: [] } : null);
+    expect(calls.splice(0)).toEqual(primaryState === "ready" ? [lightModel] : []);
     const generated = yield* service
       .generateThreadTitle({
         cwd: "/tmp",

@@ -1,6 +1,7 @@
 import {
   AuthFilesystemReadScope,
   EnvironmentId,
+  MessageId,
   ProjectId,
   ThreadId,
   type OrchestrationSearchThreadsResult,
@@ -285,6 +286,14 @@ it("keeps ordering unlocked through the final environment response and resets af
     AsyncResult.success({
       matches: [
         {
+          threadId: ThreadId.make("bot"),
+          projectId: projectA,
+          source: "user" as const,
+          messageId: MessageId.make("bot-welcome:nova"),
+          snippet: "redis setup",
+          messageCreatedAt: "2026-10-01T01:00:00.000Z",
+        },
+        {
           threadId: ThreadId.make("a-weak"),
           projectId: projectA,
           source: "assistant" as const,
@@ -341,6 +350,7 @@ it("keeps ordering unlocked through the final environment response and resets af
   render("redis");
   act(() => vi.advanceTimersByTime(180));
   expect(latestSearch!.isSettled).toBe(false);
+  expect(latestSearch!.matches.map((match) => match.threadId)).toEqual(["a-weak"]);
   expect(latestOrder!.keys.slice(0, latestOrder!.shown)).toEqual(["env-a:a-weak"]);
 
   // Env B answers 80ms later (inside the 250ms settle window, flipping isLoading -> false):

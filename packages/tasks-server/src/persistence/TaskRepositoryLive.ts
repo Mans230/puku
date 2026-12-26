@@ -3261,7 +3261,7 @@ const makeTaskRepository = Effect.gen(function* () {
       ),
     );
 
-  // Agents change no task, so this change names none; it tells clients to refetch bots.
+  // Agents and bot groups change no task, so this change names none; it tells clients to refetch bots.
   const agentsChanged = Effect.gen(function* () {
     const event: PendingTaskChange = {
       taskIds: [],
@@ -4044,6 +4044,7 @@ const makeTaskRepository = Effect.gen(function* () {
     renameTaskStatus: (input) =>
       withChanges(renameTaskStatus(input), (result) => (input.dryRun ? [] : result.renamed)),
     announceInstructionUpdatesChanged,
+    announceAgentsChanged: () => agentsChanged,
     reorder: (input) => withChanges(reorder(input), () => [input.id]),
     reorderMany: (input) => withChanges(reorderMany(input), (tasks) => tasks.map(({ id }) => id)),
     deleteTask: (input) =>

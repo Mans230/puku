@@ -50,7 +50,7 @@ const subscribersByEnvironment = new Map<EnvironmentId, (listener: () => void) =
 
 // One stable subscribe function per environment so useSyncExternalStore does not resubscribe
 // even where the React Compiler does not run.
-function subscribeForEnvironment(environmentId: EnvironmentId | null) {
+export function subscribeForEnvironment(environmentId: EnvironmentId | null) {
   if (environmentId === null) return subscribeNever;
   let subscribe = subscribersByEnvironment.get(environmentId);
   if (subscribe === undefined) {
@@ -73,6 +73,15 @@ function subscribeForEnvironment(environmentId: EnvironmentId | null) {
   return subscribe;
 }
 
+/** Counts changes to what features answer from, and has them follow it while mounted. */
+export function useProductRecipientsRevision(environmentId: EnvironmentId | null): number {
+  return useSyncExternalStore(
+    subscribeForEnvironment(environmentId),
+    readRecipientsRevision,
+    readRecipientsRevision,
+  );
+}
+
 /**
  * Who the composer of `threadId` can address, kept current while it is mounted: features load
  * what they answer from, whether or not the view that usually shows it, such as the sidebar, is.
@@ -81,11 +90,7 @@ export function useProductComposerRecipients(
   environmentId: EnvironmentId | null,
   threadId: ThreadId | null,
 ): ReadonlyArray<ExperimentalWebComposerRecipient> {
-  const revision = useSyncExternalStore(
-    subscribeForEnvironment(environmentId),
-    readRecipientsRevision,
-    readRecipientsRevision,
-  );
+  const revision = useProductRecipientsRevision(environmentId);
   return environmentId === null
     ? EMPTY_RECIPIENTS
     : composerRecipientsAt(environmentId, threadId, revision);

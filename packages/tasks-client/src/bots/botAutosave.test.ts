@@ -129,4 +129,24 @@ describe("bot settings autosave", () => {
     await autosave.flush();
     expect(saves).toEqual([{ ...start, name: "Closing" }]);
   });
+
+  it("saving waits for the save already sent, sends newer edits and tells whether they went through", async () => {
+    let refuse = false;
+    let finish = () => {};
+    const { autosave, saves, change } = setup(() =>
+      refuse ? Promise.reject(new Error("refused")) : new Promise((resolve) => (finish = resolve)),
+    );
+    expect(await autosave.save()).toBe(true);
+    expect(saves).toEqual([]);
+    const first = { ...start, name: "First" };
+    const second = { ...start, name: "Second" };
+    change(first, 0);
+    await vi.waitFor(() => expect(saves).toEqual([first]));
+    refuse = true;
+    change(second, 800);
+    const saving = autosave.save();
+    finish();
+    expect(await saving).toBe(false);
+    expect(saves).toEqual([first, second]);
+  });
 });

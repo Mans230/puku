@@ -43,6 +43,7 @@ import {
 import type { Dispatch, RefObject } from "react";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { deriveThreadActivityRun } from "@t3tools/client-runtime/state/thread-execution";
+import { turnItemIsBotWelcomePrompt } from "@t3tools/client-runtime/user-message";
 import type { EnvironmentThreadStatus } from "@t3tools/client-runtime/state/threads";
 import type { TimelineEntry } from "../../session-logic";
 
@@ -303,7 +304,10 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     activeActivityRun !== null &&
     observedRun.runId !== activeActivityRun.runId
       ? serverProjection?.visibleTurnItems.find(
-          (row) => row.item.type === "user_message" && row.item.runId === activeActivityRun.runId,
+          ({ item }) =>
+            item.type === "user_message" &&
+            item.runId === activeActivityRun.runId &&
+            !turnItemIsBotWelcomePrompt(item),
         )
       : undefined;
   const runObservation = observeTimelineRun(observedRun, {

@@ -7,10 +7,19 @@ import {
   type ReactNode,
 } from "react";
 import { useCanGoBack, useLocation, useNavigate } from "@tanstack/react-router";
-import { ArchiveIcon, ArrowLeftIcon, BanIcon, DicesIcon, InfoIcon, XIcon } from "lucide-react";
-import { n as gtN, part, plural, useGT, useMessages } from "gt-react";
+import {
+  ArchiveIcon,
+  ArrowLeftIcon,
+  BanIcon,
+  ChevronRightIcon,
+  DicesIcon,
+  InfoIcon,
+  XIcon,
+} from "lucide-react";
+import { n as gtN, part, plural, useGT, useLocale, useMessages } from "gt-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { describeError } from "@t3tools/client-runtime/errors";
+import { englishLanguageName } from "@t3tools/client-runtime/locales";
 import {
   AuthOrchestrationOperateScope,
   DEFAULT_RUNTIME_MODE,
@@ -28,7 +37,9 @@ import {
   type Bot,
   type BotAppearance,
   type BotMemory,
+  type BotMemoryInclusion,
   type BotMemoryMode,
+  type BotMemoryReview,
   defaultBotAppearance,
 } from "@t3tools/tasks-contracts/v1";
 import {
@@ -73,7 +84,13 @@ import {
   AlertDialogTitle,
 } from "../../../../apps/web/src/components/ui/alert-dialog.tsx";
 import { Button } from "../../../../apps/web/src/components/ui/button.tsx";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "../../../../apps/web/src/components/ui/collapsible.tsx";
 import { Input } from "../../../../apps/web/src/components/ui/input.tsx";
+import { Switch } from "../../../../apps/web/src/components/ui/switch.tsx";
 import { Textarea } from "../../../../apps/web/src/components/ui/textarea.tsx";
 import {
   Select,
@@ -109,12 +126,18 @@ import {
   type BotProjectSync,
   botWriteInput,
   DEFAULT_BOT_INSTRUCTIONS,
+  placeholderBotName,
   randomBotAppearance,
 } from "@t3tools/tasks-client/bots/botForm";
 import { isBotArchived } from "@t3tools/tasks-client/bots/bots";
+import { isUnknownMethodError } from "@t3tools/tasks-client/rpc";
 import { useBotArchive } from "./botArchive.tsx";
 import { useEnvironmentScope } from "../../../../apps/web/src/state/session.ts";
+import { BotGroupConversation } from "./BotGroupConversation.tsx";
 import { BotGroupsPage } from "./BotGroupsPage.tsx";
+import { BotIntroSection } from "./BotIntroSection.tsx";
+import { BotRoutines } from "./BotRoutines.tsx";
+import { NewBotLead } from "./NewBotLead.tsx";
 import { useAutosave } from "./botAutosave.ts";
 import {
   botsChanged,
@@ -144,6 +167,17 @@ export default function BotRoute() {
   const environmentId = environment ? EnvironmentId.make(environment) : primary;
   const canManage = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   if (!environmentId) return null;
+  const group = readSearchString(search, "group");
+  if (search.groups === true && group) {
+    return (
+      <BotGroupConversation
+        key={JSON.stringify([environmentId, group])}
+        environmentId={environmentId}
+        groupId={group}
+        canManage={canManage}
+      />
+    );
+  }
   if (search.groups === true) {
     const sender = readSearchString(search, "sender");
     return (
@@ -221,6 +255,8 @@ function BotForm({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const locale = useLocale();
+  const isNew = bot === undefined && threadId === undefined;
   // The bot's own computer, even when the sidebar shows another one.
   const snapshots = useSidebarProjectSnapshots(false);
   const projects = useMemo(
@@ -235,7 +271,7 @@ function BotForm({
   const [id] = useState(
     () => bot?.agent.id ?? TaskAgentId.make(threadId ? `bot:${threadId}` : `bot:${randomUUID()}`),
   );
-  const [name, setName] = useState(bot?.agent.name ?? source?.title ?? gt`New bot`);
+  const [name, setName] = useState(bot?.agent.name ?? source?.title ?? (isNew ? "" : gt`New bot`));
   // A rename made elsewhere, such as in the chat or by an agent, shows here unless the field
   // holds typing not saved yet. Left stale, the next save of another field would undo it.
   const [savedName, setSavedName] = useState(bot?.agent.name);
@@ -247,10 +283,12 @@ function BotForm({
     () => bot?.appearance ?? defaultBotAppearance(id),
   );
   const [instructions, setInstructions] = useState(
-    bot?.agent.config.instructions ?? DEFAULT_BOT_INSTRUCTIONS,
+    bot?.agent.config.instructions ?? (isNew ? "" : DEFAULT_BOT_INSTRUCTIONS),
   );
-  const initialProject = bot?.projectId ?? source?.projectId ?? projectOptions[0]?.id ?? null;
-  const [projectId, setProjectId] = useState<ProjectId | null>(initialProject);
+  const [pickedProjectId, setProjectId] = useState<ProjectId | null>(
+    bot?.projectId ?? source?.projectId ?? null,
+  );
+  const projectId = pickedProjectId ?? projectOptions[0]?.id ?? null;
   // The chat's workspace actions move the bot too; left stale, the next save moves the chat back.
   const [projectSync, setProjectSync] = useState<BotProjectSync>({
     saved: bot?.projectId,
@@ -270,10 +308,7 @@ function BotForm({
     ? pickerProjectFor(projectOptions, selectedProject)
     : undefined;
   const [selectedOverride, setSelection] = useState<ModelSelection | undefined>(
-    bot?.agent.config.modelSelection ??
-      source?.modelSelection ??
-      projectOptions[0]?.defaultModelSelection ??
-      undefined,
+    bot?.agent.config.modelSelection ?? source?.modelSelection,
   );
   const [memoryMode, setMemoryMode] = useState<BotMemoryMode>(bot?.memoryMode ?? "upcomputer");
   // A switch made elsewhere, such as by an agent, shows here; left stale, the next save undoes it.
@@ -281,6 +316,12 @@ function BotForm({
   if (bot && bot.memoryMode !== savedMemoryMode) {
     setSavedMemoryMode(bot.memoryMode);
     if (bot.memoryMode !== undefined) setMemoryMode(bot.memoryMode);
+  }
+  const [memoryReview, setMemoryReview] = useState(bot?.memoryReview);
+  const [savedMemoryReview, setSavedMemoryReview] = useState(bot?.memoryReview);
+  if (bot && bot.memoryReview !== savedMemoryReview) {
+    setSavedMemoryReview(bot.memoryReview);
+    setMemoryReview(bot.memoryReview);
   }
   // A chat turned into a bot keeps its permissions; a new bot gets a new thread's.
   const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>(
@@ -308,6 +349,7 @@ function BotForm({
     : null;
   const selection =
     selectedOverride ??
+    projectOptions[0]?.defaultModelSelection ??
     resolveDefaultProviderModelSelection(serverProviders, null) ??
     (fallbackInstance && fallbackModel
       ? { instanceId: fallbackInstance, model: fallbackModel }
@@ -331,13 +373,22 @@ function BotForm({
     {
       id,
       ...(threadId ? { threadId } : {}),
-      name,
+      name: isNew && name.trim() === "" ? placeholderBotName(instructions) : name,
       appearance,
       instructions,
       projectId,
       selection,
       runtimeMode,
       memoryMode,
+      memoryReview,
+      ...(isNew
+        ? {
+            welcome: {
+              language: englishLanguageName(locale),
+              ...(name.trim() === "" ? { chooseName: true } : {}),
+            },
+          }
+        : {}),
     },
     bot?.agent,
   );
@@ -371,7 +422,14 @@ function BotForm({
     retrySave.current = () => autosave.schedule(0);
   }, [autosave]);
   const textKey = JSON.stringify([name, instructions]);
-  const choiceKey = JSON.stringify([appearance, selection, runtimeMode, projectId, memoryMode]);
+  const choiceKey = JSON.stringify([
+    appearance,
+    selection,
+    runtimeMode,
+    projectId,
+    memoryMode,
+    memoryReview,
+  ]);
   // Text saves after a pause in typing or when the field loses focus; a pick saves at once.
   useEffect(() => {
     autosave.schedule(800);
@@ -397,9 +455,11 @@ function BotForm({
     }
   };
   const create = () => {
-    if (!draft) return;
+    if (!draft || !editable) return;
     void act(async () => {
       const saved = await client.save(draft);
+      // Before the chat opens, so it knows the chat is a bot's while the bot says hello.
+      botsChanged();
       const ready = await waitForThreadShell(scopeThreadRef(environmentId, saved.threadId));
       if (!ready) {
         throw new Error(
@@ -432,6 +492,184 @@ function BotForm({
     });
   };
 
+  const appearanceSection = (
+    <SettingsSection title={gt`Appearance`}>
+      <div className="relative flex flex-col items-center gap-2 px-3 pt-6 pb-4 sm:px-4">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost-muted"
+                className="absolute top-3 right-3"
+                aria-label={gt`Randomize appearance`}
+                disabled={!editable}
+                onClick={() => setAppearance(randomBotAppearance())}
+              >
+                <DicesIcon />
+              </Button>
+            }
+          />
+          <TooltipPopup side="top">{gt`Randomize appearance`}</TooltipPopup>
+        </Tooltip>
+        <CharacterPreview appearance={appearance} state={status.state} />
+        {isNew ? null : (
+          <div className="w-full max-w-sm text-lg font-semibold [&_input]:text-center">
+            <Input
+              unstyled
+              aria-label={gt`Name`}
+              placeholder={gt`Name`}
+              value={name}
+              disabled={!editable}
+              aria-invalid={name.trim() === ""}
+              onChange={(event) => setName(event.target.value)}
+              onBlur={saveNow}
+            />
+          </div>
+        )}
+      </div>
+      <AppearancePicker
+        appearance={appearance}
+        disabled={!editable}
+        onAppearanceChange={setAppearance}
+      />
+    </SettingsSection>
+  );
+  const instructionsSection = (
+    <SettingsSection title={gt`Instructions`} hideTitle>
+      <SettingsRow title={gt`Instructions`}>
+        <div className="pt-1 pb-2 text-sm text-foreground [&_textarea]:resize-none [&_textarea]:px-0">
+          <Textarea
+            unstyled
+            aria-label={gt`Instructions`}
+            placeholder={gt`What the bot does and how`}
+            value={instructions}
+            disabled={!editable}
+            aria-invalid={instructions.trim() === ""}
+            onChange={(event) => setInstructions(event.target.value)}
+            onBlur={saveNow}
+          />
+        </div>
+      </SettingsRow>
+    </SettingsSection>
+  );
+  const modelSection = (
+    <SettingsSection title={gt`Model`} hideTitle>
+      <SettingsRow
+        title={gt`Model`}
+        control={
+          selection ? (
+            <div className="flex items-center gap-1">
+              <ProviderModelPicker
+                environmentId={environmentId}
+                activeInstanceId={selection.instanceId}
+                model={selection.model}
+                lockedProvider={null}
+                instanceEntries={providers}
+                modelOptionsByInstance={models}
+                disabled={!editable}
+                onInstanceModelChange={(instanceId, model) => setSelection({ instanceId, model })}
+              />
+              {selectedProvider ? (
+                <TraitsPicker
+                  provider={selectedProvider.driverKind}
+                  instanceId={selection.instanceId}
+                  models={selectedProvider.models}
+                  model={selection.model}
+                  modelOptions={selection.options}
+                  onPromptEdit={setInstructions}
+                  onModelOptionsChange={(options) =>
+                    setSelection({
+                      instanceId: selection.instanceId,
+                      model: selection.model,
+                      ...(options ? { options } : {}),
+                    })
+                  }
+                  allowPromptInjectedEffort={false}
+                />
+              ) : null}
+            </div>
+          ) : (
+            <span className="text-sm text-muted-foreground">{gt`Configure a provider first`}</span>
+          )
+        }
+      />
+      <SettingsRow
+        title={gt`Permissions`}
+        description={gt`For the bot's chat and its background tasks.`}
+        control={
+          <Select
+            value={runtimeMode}
+            disabled={!editable}
+            onValueChange={(value) => {
+              if (value) setRuntimeMode(value);
+            }}
+          >
+            <SelectTrigger size="sm" aria-label={gt`Permissions`}>
+              <PermissionIcon className="size-3.5 shrink-0 text-muted-foreground" />
+              <SelectValue>{m(runtimeModeConfig[runtimeMode].label)}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              {runtimeModeOptions.map((mode) => {
+                const option = runtimeModeConfig[mode];
+                const Icon = option.icon;
+                return (
+                  <SelectItem key={mode} value={mode} className="min-w-64">
+                    <div className="grid gap-0.5">
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                        {m(option.label)}
+                      </span>
+                      <span className="text-xs leading-4 text-muted-foreground">
+                        {option.description}
+                      </span>
+                    </div>
+                  </SelectItem>
+                );
+              })}
+            </SelectPopup>
+          </Select>
+        }
+      />
+    </SettingsSection>
+  );
+  const projectSection = (
+    <SettingsSection id={PROJECTS_SECTION_ID} title={gt`Project`} hideTitle>
+      <SettingsRow
+        title={gt`Project`}
+        description={gt`Where the bot works. Its chat moves with it, and its memory stays the same.`}
+        control={
+          <Select
+            value={selectedProjectOption?.id ?? projectId ?? ""}
+            disabled={!editable || projects.length === 0}
+            onValueChange={(value) => {
+              const next = projectOptions.find((project) => project.id === value);
+              if (next && next !== selectedProjectOption) setProjectId(next.id);
+            }}
+          >
+            <SelectTrigger aria-label={gt`Project`} className="min-w-48">
+              <SelectValue>
+                {selectedProject ? (
+                  <ProjectLabel project={selectedProject} />
+                ) : (
+                  gt`Choose a project`
+                )}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup>
+              {projectOptions.map((project) => (
+                <SelectItem key={project.id} value={project.id}>
+                  <ProjectLabel project={project} />
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+        }
+      />
+    </SettingsSection>
+  );
+
   return (
     <WorkspaceViewLayout
       title={bot ? bot.agent.name : threadId ? gt`Turn into bot` : gt`New bot`}
@@ -445,7 +683,7 @@ function BotForm({
         onClick: onBack,
       }}
       action={
-        bot
+        bot || isNew
           ? undefined
           : {
               ariaLabel: gt`Create bot`,
@@ -509,188 +747,67 @@ function BotForm({
             ))}
           </SettingsSection>
         ) : null}
-        <SettingsSection title={gt`Appearance`}>
-          <div className="relative flex flex-col items-center gap-2 px-3 pt-6 pb-4 sm:px-4">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost-muted"
-                    className="absolute top-3 right-3"
-                    aria-label={gt`Randomize appearance`}
-                    disabled={!editable}
-                    onClick={() => setAppearance(randomBotAppearance())}
-                  >
-                    <DicesIcon />
-                  </Button>
-                }
-              />
-              <TooltipPopup side="top">{gt`Randomize appearance`}</TooltipPopup>
-            </Tooltip>
-            <CharacterPreview appearance={appearance} state={status.state} />
-            <div className="w-full max-w-sm text-lg font-semibold [&_input]:text-center">
-              <Input
-                unstyled
-                aria-label={gt`Name`}
-                placeholder={gt`Name`}
-                value={name}
-                disabled={!editable}
-                aria-invalid={name.trim() === ""}
-                onChange={(event) => setName(event.target.value)}
-                onBlur={saveNow}
-              />
-            </div>
-          </div>
-          <AppearancePicker
-            appearance={appearance}
-            disabled={!editable}
-            onAppearanceChange={setAppearance}
-          />
-        </SettingsSection>
-
-        <SettingsSection title={gt`Instructions`} hideTitle>
-          <SettingsRow title={gt`Instructions`}>
-            <div className="pt-1 pb-2 text-sm text-foreground [&_textarea]:resize-none [&_textarea]:px-0">
-              <Textarea
-                unstyled
-                aria-label={gt`Instructions`}
-                placeholder={gt`What the bot does and how`}
-                value={instructions}
-                disabled={!editable}
-                aria-invalid={instructions.trim() === ""}
-                onChange={(event) => setInstructions(event.target.value)}
-                onBlur={saveNow}
-              />
-            </div>
-          </SettingsRow>
-        </SettingsSection>
-
-        <SettingsSection title={gt`Model`} hideTitle>
-          <SettingsRow
-            title={gt`Model`}
-            control={
-              selection ? (
-                <div className="flex items-center gap-1">
-                  <ProviderModelPicker
-                    environmentId={environmentId}
-                    activeInstanceId={selection.instanceId}
-                    model={selection.model}
-                    lockedProvider={null}
-                    instanceEntries={providers}
-                    modelOptionsByInstance={models}
-                    disabled={!editable}
-                    onInstanceModelChange={(instanceId, model) =>
-                      setSelection({ instanceId, model })
-                    }
-                  />
-                  {selectedProvider ? (
-                    <TraitsPicker
-                      provider={selectedProvider.driverKind}
-                      instanceId={selection.instanceId}
-                      models={selectedProvider.models}
-                      model={selection.model}
-                      modelOptions={selection.options}
-                      onPromptEdit={setInstructions}
-                      onModelOptionsChange={(options) =>
-                        setSelection({
-                          instanceId: selection.instanceId,
-                          model: selection.model,
-                          ...(options ? { options } : {}),
-                        })
-                      }
-                      allowPromptInjectedEffort={false}
+        {isNew ? (
+          <>
+            <NewBotLead
+              name={name}
+              description={instructions}
+              disabled={!editable}
+              busy={busy}
+              missing={selection === undefined ? "provider" : projectId === null ? "project" : null}
+              canCreate={editable && draft !== null}
+              onNameChange={setName}
+              onDescriptionChange={setInstructions}
+              onCreate={create}
+            />
+            <Collapsible>
+              <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="group" />}>
+                <ChevronRightIcon className="transition-transform group-aria-expanded:rotate-90" />
+                {gt`Customize`}
+              </CollapsibleTrigger>
+              <CollapsiblePanel>
+                <div className="flex flex-col gap-6 pt-4">
+                  {appearanceSection}
+                  {modelSection}
+                  {projectSection}
+                  <SettingsSection title={gt`Memory`} hideTitle>
+                    <MemoryModeRow
+                      memoryMode={memoryMode}
+                      editable={editable}
+                      onMemoryModeChange={setMemoryMode}
                     />
-                  ) : null}
+                  </SettingsSection>
                 </div>
-              ) : (
-                <span className="text-sm text-muted-foreground">
-                  {gt`Configure a provider first`}
-                </span>
-              )
-            }
-          />
-          <SettingsRow
-            title={gt`Permissions`}
-            description={gt`For the bot's chat and its background tasks.`}
-            control={
-              <Select
-                value={runtimeMode}
-                disabled={!editable}
-                onValueChange={(value) => {
-                  if (value) setRuntimeMode(value);
-                }}
-              >
-                <SelectTrigger size="sm" aria-label={gt`Permissions`}>
-                  <PermissionIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                  <SelectValue>{m(runtimeModeConfig[runtimeMode].label)}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  {runtimeModeOptions.map((mode) => {
-                    const option = runtimeModeConfig[mode];
-                    const Icon = option.icon;
-                    return (
-                      <SelectItem key={mode} value={mode} className="min-w-64">
-                        <div className="grid gap-0.5">
-                          <span className="inline-flex items-center gap-1.5 font-medium">
-                            <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                            {m(option.label)}
-                          </span>
-                          <span className="text-xs leading-4 text-muted-foreground">
-                            {option.description}
-                          </span>
-                        </div>
-                      </SelectItem>
-                    );
-                  })}
-                </SelectPopup>
-              </Select>
-            }
-          />
-        </SettingsSection>
-
-        <SettingsSection id={PROJECTS_SECTION_ID} title={gt`Project`} hideTitle>
-          <SettingsRow
-            title={gt`Project`}
-            description={gt`Where the bot works. Its chat moves with it, and its memory stays the same.`}
-            control={
-              <Select
-                value={selectedProjectOption?.id ?? projectId ?? ""}
-                disabled={!editable || projects.length === 0}
-                onValueChange={(value) => {
-                  const next = projectOptions.find((project) => project.id === value);
-                  if (next && next !== selectedProjectOption) setProjectId(next.id);
-                }}
-              >
-                <SelectTrigger aria-label={gt`Project`} className="min-w-48">
-                  <SelectValue>
-                    {selectedProject ? (
-                      <ProjectLabel project={selectedProject} />
-                    ) : (
-                      gt`Choose a project`
-                    )}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  {projectOptions.map((project) => (
-                    <SelectItem key={project.id} value={project.id}>
-                      <ProjectLabel project={project} />
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            }
-          />
-        </SettingsSection>
+              </CollapsiblePanel>
+            </Collapsible>
+          </>
+        ) : (
+          <>
+            {appearanceSection}
+            {bot ? (
+              <BotIntroSection
+                bot={bot}
+                environmentId={environmentId}
+                archived={archived}
+                beforeIntroduce={() => autosave.save()}
+              />
+            ) : null}
+            {instructionsSection}
+            {modelSection}
+            {projectSection}
+          </>
+        )}
 
         {bot ? (
           <>
+            <BotRoutines bot={bot} environmentId={environmentId} archived={archived} />
             <MemorySections
               bot={bot}
               environmentId={environmentId}
               memoryMode={memoryMode}
+              memoryReview={memoryReview}
               editable={editable}
+              onMemoryReviewChange={setMemoryReview}
               onMemoryModeChange={setMemoryMode}
             />
             <SettingsSection
@@ -972,15 +1089,11 @@ function AppearancePicker({
   );
 }
 
-function MemorySections({
-  bot,
-  environmentId,
+function MemoryModeRow({
   memoryMode,
   editable,
   onMemoryModeChange,
 }: {
-  readonly bot: Bot;
-  readonly environmentId: EnvironmentId;
   readonly memoryMode: BotMemoryMode;
   readonly editable: boolean;
   readonly onMemoryModeChange: (mode: BotMemoryMode) => void;
@@ -996,18 +1109,85 @@ function MemorySections({
       description: gt`For agents with a memory of their own. Up.computer doesn't save or send facts.`,
     },
   };
+  return (
+    <SettingsRow
+      title={gt`Who keeps memory`}
+      description={modes[memoryMode].description}
+      control={
+        <Select
+          value={memoryMode}
+          disabled={!editable}
+          onValueChange={(value) => {
+            if (value) onMemoryModeChange(value);
+          }}
+        >
+          <SelectTrigger size="sm" aria-label={gt`Who keeps memory`}>
+            <SelectValue>{modes[memoryMode].label}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            {(["upcomputer", "agent"] as const).map((mode) => (
+              <SelectItem key={mode} value={mode} className="min-w-64">
+                <div className="grid gap-0.5">
+                  <span className="font-medium">{modes[mode].label}</span>
+                  <span className="text-xs leading-4 text-muted-foreground">
+                    {modes[mode].description}
+                  </span>
+                </div>
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      }
+    />
+  );
+}
+
+/** `archived` is null on a server without archived facts, which cannot switch inclusion either. */
+async function readBotMemory(environmentId: EnvironmentId, agentId: TaskAgentId) {
+  const client = readTasksWebClient(environmentId).bots;
+  const [entries, archived] = await Promise.all([
+    client.memory({ agentId }),
+    client.archivedMemory({ agentId }).catch((cause: unknown) => {
+      if (isUnknownMethodError(cause)) return null;
+      throw cause;
+    }),
+  ]);
+  return { entries, archived };
+}
+
+function MemorySections({
+  bot,
+  environmentId,
+  memoryMode,
+  memoryReview,
+  editable,
+  onMemoryModeChange,
+  onMemoryReviewChange,
+}: {
+  readonly bot: Bot;
+  readonly environmentId: EnvironmentId;
+  readonly memoryMode: BotMemoryMode;
+  /** Undefined on a server that does not review chats. */
+  readonly memoryReview: BotMemoryReview | undefined;
+  readonly editable: boolean;
+  readonly onMemoryModeChange: (mode: BotMemoryMode) => void;
+  readonly onMemoryReviewChange: (review: BotMemoryReview) => void;
+}) {
+  const gt = useGT();
   const managed = memoryMode === "agent";
   const client = readTasksWebClient(environmentId).bots;
   const canWrite = useExperimentalFeatureRpcPermission(environmentId, BOTS_RPC_METHODS.remember);
   const thread = useThreadShell(scopeThreadRef(environmentId, bot.threadId));
   // Null until the first read returns, so the empty line does not flash before it.
-  const [entries, setEntries] = useState<ReadonlyArray<BotMemory> | null>(null);
+  const [memory, setMemory] = useState<Awaited<ReturnType<typeof readBotMemory>> | null>(null);
+  const entries = memory?.entries;
+  const archived = memory?.archived ?? null;
   const [error, setError] = useState<unknown>(null);
   useEffect(() => {
     let disposed = false;
-    client.memory({ agentId: bot.agent.id }).then(
-      (memory) => {
-        if (!disposed) setEntries(memory);
+    readBotMemory(environmentId, bot.agent.id).then(
+      (loaded) => {
+        if (!disposed) setMemory(loaded);
       },
       (cause: unknown) => {
         if (!disposed) setError(cause);
@@ -1017,7 +1197,7 @@ function MemorySections({
       disposed = true;
     };
   }, [
-    client,
+    environmentId,
     bot.agent.id,
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Run changes refresh facts saved through MCP while this page stays open.
     thread?.latestRun?.runId,
@@ -1027,7 +1207,7 @@ function MemorySections({
     setError(null);
     try {
       await run();
-      setEntries(await client.memory({ agentId: bot.agent.id }));
+      setMemory(await readBotMemory(environmentId, bot.agent.id));
     } catch (cause) {
       setError(cause);
     }
@@ -1035,6 +1215,8 @@ function MemorySections({
   // The same selection the server makes for the bot's chat, so the marks match its context.
   const context = botMemoryContext(entries ?? []);
   const inContext = new Set(context.selected.map((entry) => entry.id));
+  const essential = context.entries.filter((entry) => entry.inclusion !== "searchable").length;
+  const outside = essential - context.selected.length;
   return (
     <SettingsSection
       title={gt`Memory`}
@@ -1044,44 +1226,34 @@ function MemorySections({
         </InfoTip>
       }
     >
-      <SettingsRow
-        title={gt`Who keeps memory`}
-        description={modes[memoryMode].description}
-        control={
-          <Select
-            value={memoryMode}
-            disabled={!editable}
-            onValueChange={(value) => {
-              if (value) onMemoryModeChange(value);
-            }}
-          >
-            <SelectTrigger size="sm" aria-label={gt`Who keeps memory`}>
-              <SelectValue>{modes[memoryMode].label}</SelectValue>
-            </SelectTrigger>
-            <SelectPopup align="end" alignItemWithTrigger={false}>
-              {(["upcomputer", "agent"] as const).map((mode) => (
-                <SelectItem key={mode} value={mode} className="min-w-64">
-                  <div className="grid gap-0.5">
-                    <span className="font-medium">{modes[mode].label}</span>
-                    <span className="text-xs leading-4 text-muted-foreground">
-                      {modes[mode].description}
-                    </span>
-                  </div>
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        }
+      <MemoryModeRow
+        memoryMode={memoryMode}
+        editable={editable}
+        onMemoryModeChange={onMemoryModeChange}
       />
+      {managed || memoryReview === undefined ? null : (
+        <SettingsRow
+          title={gt`Review chats for things to remember`}
+          description={gt`Runs in the background after a chat and counts toward the bot's provider usage.`}
+          control={
+            <Switch
+              aria-label={gt`Review chats for things to remember`}
+              checked={memoryReview === "on"}
+              disabled={!editable}
+              onCheckedChange={(checked) => onMemoryReviewChange(checked ? "on" : "off")}
+            />
+          }
+        />
+      )}
       {managed ? (
         context.entries.length > 0 ? (
           <p className="px-3 pt-3 pb-1 text-xs text-muted-foreground sm:px-4">
             {gt`The agent manages its own memory. Facts saved before stay here, and the bot gets them again if you switch back to Up.computer memory.`}
           </p>
         ) : null
-      ) : context.selected.length < context.entries.length ? (
+      ) : outside > 0 ? (
         <p className="px-3 pt-3 pb-1 text-xs text-muted-foreground sm:px-4">
-          {gt`${{ outside: context.entries.length - context.selected.length }} of ${plural({ count: context.entries.length }, { one: part`${gtN} fact`, other: part`${gtN} facts` })} ${plural({ outside: context.entries.length - context.selected.length }, { one: "doesn't fit the chat's context. The bot can still look it up.", other: "don't fit the chat's context. The bot can still look them up." })}`}
+          {gt`${{ outside }} of ${plural({ count: essential }, { one: part`${gtN} always included fact`, other: part`${gtN} always included facts` })} ${plural({ outside }, { one: "doesn't fit the chat's context. The bot can still look it up.", other: "don't fit the chat's context. The bot can still look them up." })}`}
         </p>
       ) : null}
       {context.entries.map((entry) => (
@@ -1090,6 +1262,14 @@ function MemorySections({
           entry={entry}
           inContext={!managed && inContext.has(entry.id)}
           disabled={!canWrite}
+          onInclusionChange={
+            archived === null
+              ? undefined
+              : (inclusion) =>
+                  void mutate(() =>
+                    client.setMemoryInclusion({ agentId: bot.agent.id, id: entry.id, inclusion }),
+                  )
+          }
           onSave={(value) => {
             void mutate(() => client.remember({ ...entry, text: value }));
           }}
@@ -1110,6 +1290,37 @@ function MemorySections({
         <p className="px-3 py-3 text-sm text-muted-foreground sm:px-4">
           {gt`No memories yet. Say “Remember: …” in the chat.`}
         </p>
+      ) : null}
+      {archived?.length ? (
+        <Collapsible>
+          <CollapsibleTrigger className="flex w-full items-center gap-1.5 px-3 py-2.5 text-left text-sm text-muted-foreground hover:text-foreground sm:px-4 [&[data-panel-open]>svg]:rotate-90">
+            <ChevronRightIcon aria-hidden className="size-4 shrink-0" />
+            {gt`Archived facts`}
+            <span className="tabular-nums">{archived.length}</span>
+          </CollapsibleTrigger>
+          <CollapsiblePanel>
+            {archived.map((entry) => (
+              <div key={entry.id} className="flex items-start gap-3 px-3 py-2.5 sm:px-4">
+                <div className="grid min-w-0 flex-1 gap-0.5">
+                  <p className="whitespace-pre-wrap text-sm text-muted-foreground wrap-anywhere">
+                    {entry.text}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {formatRelativeTimeLabel(entry.updatedAt)}
+                  </p>
+                </div>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={!canWrite}
+                  onClick={() =>
+                    void mutate(() => client.restoreMemory({ agentId: bot.agent.id, id: entry.id }))
+                  }
+                >{gt`Restore`}</Button>
+              </div>
+            ))}
+          </CollapsiblePanel>
+        </Collapsible>
       ) : null}
       <BotError error={error} className="px-3 py-3 sm:px-4" />
     </SettingsSection>
@@ -1137,6 +1348,7 @@ function MemoryEntry({
   entry,
   inContext,
   disabled,
+  onInclusionChange,
   onSave,
   onDelete,
 }: {
@@ -1144,6 +1356,8 @@ function MemoryEntry({
   /** Facts past the context budget reach the bot only when it looks them up. */
   readonly inContext: boolean;
   readonly disabled: boolean;
+  /** Undefined on a server that cannot switch it. */
+  readonly onInclusionChange: ((inclusion: BotMemoryInclusion) => void) | undefined;
   readonly onSave: (text: string) => void;
   readonly onDelete: () => void;
 }) {
@@ -1152,6 +1366,8 @@ function MemoryEntry({
   // Saving or cancelling removes the field, which can blur it once more.
   const open = useRef(false);
   const editing = text !== null;
+  const inclusion = entry.inclusion ?? "essential";
+  const inclusionLabels = { essential: gt`Always included`, searchable: gt`Found when needed` };
   const edit = () => {
     open.current = true;
     setText(entry.text);
@@ -1203,9 +1419,32 @@ function MemoryEntry({
             {entry.text}
           </button>
         )}
-        <p className="truncate text-xs text-muted-foreground">
-          {editing ? gt`Enter to save · Esc to cancel` : formatRelativeTimeLabel(entry.updatedAt)}
-        </p>
+        <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+          <span className="truncate">
+            {editing
+              ? gt`Enter to save · Esc to cancel`
+              : entry.source === "memory-review" && entry.owner !== "user"
+                ? gt`Saved from a chat review · ${{ time: formatRelativeTimeLabel(entry.updatedAt) }}`
+                : formatRelativeTimeLabel(entry.updatedAt)}
+          </span>
+          {onInclusionChange && !editing ? (
+            <Select
+              value={inclusion}
+              disabled={disabled}
+              onValueChange={(value) => {
+                if (value !== null && value !== inclusion) onInclusionChange(value);
+              }}
+            >
+              <SelectTrigger size="xs" variant="ghost" aria-label={gt`When the bot sees this fact`}>
+                <SelectValue>{inclusionLabels[inclusion]}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup alignItemWithTrigger={false}>
+                <SelectItem value="essential">{inclusionLabels.essential}</SelectItem>
+                <SelectItem value="searchable">{inclusionLabels.searchable}</SelectItem>
+              </SelectPopup>
+            </Select>
+          ) : null}
+        </div>
       </div>
       {editing ? null : (
         <Tooltip>

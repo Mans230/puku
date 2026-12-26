@@ -743,6 +743,27 @@ it.live("a thread whose subagents were stopped moves with their task and their w
             },
           },
           {
+            type: "message.updated",
+            threadId,
+            runId: asked.id,
+            id: EventId.make("event:laptop:welcome"),
+            occurredAt: stopped!.updatedAt,
+            payload: {
+              id: MessageId.make("bot-welcome:laptop"),
+              threadId,
+              runId: asked.id,
+              nodeId: asked.rootNodeId,
+              role: "user",
+              text: "HIDDEN_SETUP_PROMPT",
+              attachments: [],
+              streaming: false,
+              createdBy: "agent",
+              creationSource: "server",
+              createdAt: stopped!.updatedAt,
+              updatedAt: stopped!.updatedAt,
+            },
+          },
+          {
             type: "subagent.updated",
             threadId,
             id: EventId.make("event:report:latest"),
@@ -792,6 +813,7 @@ it.live("a thread whose subagents were stopped moves with their task and their w
       const history = there.messages.map((message) => message.text).join("\n");
       expect(history).toContain("Check log 0 for retries");
       expect(history).toContain("LOG_RESULT 0 found retries");
+      expect(history).not.toContain("HIDDEN_SETUP_PROMPT");
       expect(reports?.text).toContain(`here as the branch ${branch}, whose last commit holds`);
       expect((yield* git(boxRepo, ["show", `${branch}:bisect.md`])).trim()).toBe(
         "# first bad commit",

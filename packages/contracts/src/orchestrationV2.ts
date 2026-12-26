@@ -1765,6 +1765,8 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
       name: TrimmedNonEmptyString,
       botThreadId: ThreadId,
       step: Schema.Literals(["sent", "request", "reply"]),
+      /** On a reply to another bot's bot_message: the id its bot_wait reads the full reply by. */
+      messageId: Schema.optional(MessageId),
     }),
   ],
   (kind) => Schema.Struct({ kind }),

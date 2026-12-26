@@ -33,6 +33,8 @@ export interface TurnContext {
    * is unchanged; empty when nothing changed. Absent means the full `text` is needed.
    */
   readonly update?: string;
+  /** `text` for a provider hook that restores it after a compaction, within the hook's size cap. */
+  readonly recovery?: (note?: string) => string;
   /** Shown to the person in the thread with this turn, which still runs. */
   readonly notice?: TurnContextNotice;
 }

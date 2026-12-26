@@ -3,6 +3,7 @@ import { createNativeStackScreen } from "@react-navigation/native-stack";
 import { ArtifactRouteScreen } from "../artifacts/ArtifactRouteScreen";
 import { ArtifactVersionsScreen } from "../artifacts/ArtifactVersionsScreen";
 import { BotGroupsScreen } from "../bots/BotGroupsScreen";
+import { BotGroupChatScreen } from "../bots/BotGroupChatScreen";
 import { BotMemoryScreen } from "../bots/BotMemoryScreen";
 import { BotModelScreen } from "../bots/BotModelScreen";
 import { BotSettingsScreen } from "../bots/BotSettingsScreen";
@@ -55,6 +56,11 @@ export const TASK_SCREENS = {
   BotGroups: createNativeStackScreen({
     screen: BotGroupsScreen,
     options: sheetRoute({ detent: "full", androidFit: true }),
+  }),
+  BotGroupChat: createNativeStackScreen({
+    screen: BotGroupChatScreen,
+    // The conversation needs pull to refresh, which Android's bottom sheet intercepts.
+    options: sheetRoute({ detent: "full", android: "fullScreen" }),
   }),
   BotMemory: createNativeStackScreen({
     screen: BotMemoryScreen,

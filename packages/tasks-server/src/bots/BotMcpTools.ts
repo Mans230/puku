@@ -10,6 +10,7 @@ import { McpSchema, McpServer } from "effect/ai";
 import {
   McpInvocationContext,
   McpToolAccess,
+  registerToolCallGate,
   registerToolSearchFilter,
   resultToolkitRegistration,
   ThreadManagementService,
@@ -17,6 +18,7 @@ import {
 import { agentRunModes, broaderRunMode } from "../agents/runModes.ts";
 import { BotService } from "./BotService.ts";
 import { BotMentions } from "./BotMentions.ts";
+import { peerTurnRefusal } from "./BotTurnOrigin.ts";
 import { BotToolkit } from "./BotToolDefinitions.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
 
@@ -45,7 +47,6 @@ const handlers = McpToolAccess.toLayer(
         return yield* new TaskError({
           message: `This chat is in a project ${bot.agent.name} isn't set up for, so its memory and tasks are unavailable here. Ask the user to open the bot's settings and choose its working project again.`,
         });
-      if (write && bot.threadId === thread.id) yield* mentions.checkWrite(bot);
       return { bot, thread };
     });
     const permanent = Effect.fn("BotMcpTools.permanent")(function* (write: boolean) {
@@ -87,6 +88,14 @@ const handlers = McpToolAccess.toLayer(
         }),
       );
     return {
+      bot_introduce: McpToolAccess.writes((input) =>
+        result(
+          Effect.gen(function* () {
+            const { bot } = yield* permanent(false);
+            return yield* bots.saveIntro(bot.threadId, input);
+          }),
+        ),
+      ),
       bot_peers: McpToolAccess.readsAsCaller(({ groupId }) =>
         result(
           Effect.gen(function* () {
@@ -267,7 +276,29 @@ const MemoryToolVisibility = Layer.mergeAll(
   ),
 );
 
-export const BotMcpToolsLive = Layer.merge(
+/**
+ * A request from another bot is untrusted text, so the turn that answers it only reads. The tools
+ * stay listed: the session goes on to serve the user's turns, and many clients list tools once.
+ */
+const PeerTurnGate = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const threads = yield* ThreadManagementService;
+    const bots = yield* BotService;
+    // Only a bot's own chat gets requests from other bots.
+    yield* registerToolCallGate(({ threadId }) =>
+      bots
+        .forThread(threadId)
+        .pipe(
+          Effect.flatMap((bot) =>
+            bot === null ? Effect.succeed(null) : peerTurnRefusal(threads, threadId),
+          ),
+        ),
+    );
+  }),
+);
+
+export const BotMcpToolsLive = Layer.mergeAll(
   resultToolkitRegistration(BotToolkit, handlers),
   MemoryToolVisibility,
+  PeerTurnGate,
 );

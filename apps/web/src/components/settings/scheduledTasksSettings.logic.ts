@@ -12,6 +12,7 @@ import {
   type ScheduledTaskSendMode,
   type ScheduledTaskUpsertSchedule,
   scheduledTaskThreadMode,
+  ThreadId,
   type ModelSelection,
   type RuntimeMode,
   type ProviderInteractionMode,
@@ -107,11 +108,13 @@ export function matchesScheduledTaskScope(
 }
 
 const decodeEnvironmentId = Schema.decodeUnknownOption(EnvironmentId);
+const decodeThreadId = Schema.decodeUnknownOption(ThreadId);
 const decodeScheduledTaskId = Schema.decodeUnknownOption(ScheduledTaskId);
 
 export function validateScheduledTasksSearch(raw: Record<string, unknown>): {
   environmentId?: EnvironmentId | undefined;
   taskId?: ScheduledTaskId | undefined;
+  threadId?: ThreadId | undefined;
 } {
   // A present but invalid key decodes to explicit undefined so the router's search merge cannot
   // keep the raw value; an absent key stays absent so retainSettingsScope still carries the scope.
@@ -121,6 +124,9 @@ export function validateScheduledTasksSearch(raw: Record<string, unknown>): {
       : {}),
     ...(Object.hasOwn(raw, "taskId")
       ? { taskId: Option.getOrUndefined(decodeScheduledTaskId(raw.taskId)) }
+      : {}),
+    ...(Object.hasOwn(raw, "threadId")
+      ? { threadId: Option.getOrUndefined(decodeThreadId(raw.threadId)) }
       : {}),
   };
 }

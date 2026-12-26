@@ -120,6 +120,16 @@ export interface ExperimentalWebComposerRecipient {
   readonly open: (context: ExperimentalWebThreadActionContext) => void;
 }
 
+/** A chat whose own agent writes first, such as a bot's. */
+export interface ExperimentalWebChatWelcome {
+  /** Null while nobody has named the agent. */
+  readonly name: string | null;
+  /** Asks for the first message again; the same `requestId` never asks twice. */
+  readonly introduce: (requestId: string, language: string) => Promise<void>;
+  /** Messages offered as buttons until the person has written, in the agent's own words. */
+  readonly starters: ReadonlyArray<{ readonly title: string; readonly prompt: string }>;
+}
+
 /** A feature-rendered timeline card for its own notification kinds, such as bot mentions. */
 export interface ExperimentalWebNotificationCardProps {
   readonly environmentId: EnvironmentId;
@@ -226,6 +236,10 @@ export interface ExperimentalWebFeatureContribution {
     environmentId: EnvironmentId,
     onChange: () => void,
   ) => () => void;
+  /** The open chat's welcome, asked when what `subscribeComposerRecipients` follows changes. */
+  readonly chatWelcome?: (
+    thread: ExperimentalWebThreadAccessoryProps,
+  ) => ExperimentalWebChatWelcome | null;
   /** Renders timeline cards for the declared notification source kinds. */
   readonly notificationCard?: ExperimentalWebNotificationCardContribution;
   readonly sidebarSection?: ComponentType;
