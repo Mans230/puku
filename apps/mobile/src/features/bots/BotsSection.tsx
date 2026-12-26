@@ -10,6 +10,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { useControlTheme } from "../../components/ui/useControlTheme";
+import { UpIcon } from "../../components/up-icons/UpIcon";
 import { cn } from "../../lib/cn";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
@@ -76,6 +77,37 @@ export function BotsSection(props: {
       />
       {open ? (
         <>
+          {!searching &&
+            sections.map(({ environmentId }) => {
+              const projectId = props.projectRefs?.find(
+                (ref) => ref.environmentId === environmentId,
+              )?.projectId;
+              if (props.projectRefs && !projectId) return null;
+              return (
+                <Pressable
+                  key={environmentId}
+                  accessibilityRole="button"
+                  onPress={() =>
+                    navigation.navigate("BotGroups", {
+                      environmentId,
+                      ...(projectId ? { projectId } : {}),
+                    })
+                  }
+                  className="min-h-12 flex-row items-center gap-3 px-5 py-2 active:bg-row-hover"
+                >
+                  <UpIcon name="users" size={22} tintColorClassName="accent-icon-muted" />
+                  <View className="min-w-0 flex-1">
+                    <Text className="text-base text-foreground">{gt`Bot groups & messages`}</Text>
+                    {several ? (
+                      <Text className="text-xs text-foreground-muted" numberOfLines={1}>
+                        {label(environmentId)}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <UpIcon name="chevron-right" size={16} tintColorClassName="accent-chevron" />
+                </Pressable>
+              );
+            })}
           {bots.map(({ environmentId, bot }) => (
             <BotRow
               key={`${environmentId}:${bot.agent.id}`}

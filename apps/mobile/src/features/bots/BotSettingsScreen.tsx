@@ -33,7 +33,6 @@ import { UpIcon, type UpIconName } from "../../components/up-icons/UpIcon";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { FitSheet } from "../../components/ui/FitSheet";
 import { ListSection } from "../../components/ui/ListSection";
-import { Menu } from "../../components/ui/Menu";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { cn } from "../../lib/cn";
 import { buildModelOptions, resolveNewTaskModelSelection } from "../../lib/modelOptions";
@@ -48,6 +47,7 @@ import {
   RUNTIME_MODE_CHOICES,
   runtimeModeChoicesForSupportedModes,
 } from "../threads/thread-settings-options";
+import { BotMenuRow } from "./BotMenuRow";
 import { BotAccessoryIcon } from "./character/BotAccessoryIcon";
 import { BotCharacter } from "./character/BotCharacter";
 import {
@@ -525,7 +525,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
           }}
         />
         <Divider />
-        <MenuRow
+        <BotMenuRow
           title={gt`Permissions`}
           description={gt`For the bot's chat and its background tasks.`}
           value={m(runtimeChoice.label)}
@@ -543,7 +543,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
       </ListSection>
 
       <ListSection>
-        <MenuRow
+        <BotMenuRow
           title={gt`Project`}
           description={gt`Where the bot works. Its chat moves with it, and its memory stays the same.`}
           value={project?.title ?? gt`Choose a project`}
@@ -559,7 +559,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
       {bot ? (
         <>
           <ListSection title={gt`Memory`}>
-            <MenuRow
+            <BotMenuRow
               title={gt`Who keeps memory`}
               description={memoryModes[form.memoryMode].description}
               value={memoryModes[form.memoryMode].label}
@@ -690,70 +690,5 @@ function SettingRow(props: {
       </Text>
       <UpIcon name="chevron-right" size={18} tintColorClassName="accent-chevron" />
     </Pressable>
-  );
-}
-
-/** A setting whose value is picked from a native menu, as the desktop's selects. */
-function MenuRow(props: {
-  readonly title: string;
-  readonly description?: string;
-  readonly value: string;
-  readonly icon?: UpIconName;
-  readonly disabled?: boolean;
-  readonly options: ReadonlyArray<{
-    readonly id: string;
-    readonly title: string;
-    readonly subtitle?: string;
-    readonly image?: string;
-  }>;
-  readonly selected: string;
-  readonly onSelect: (id: string) => void;
-}) {
-  const row = (
-    <View
-      className={cn(
-        "min-h-14 flex-row items-center gap-3 px-4 py-3",
-        props.disabled && "opacity-45",
-      )}
-    >
-      <View className="min-w-0 flex-1 gap-0.5">
-        <Text className="text-base text-foreground">{props.title}</Text>
-        {props.description ? (
-          <Text className="text-sm text-foreground-muted">{props.description}</Text>
-        ) : null}
-      </View>
-      <View className="max-w-[55%] shrink flex-row items-center gap-1.5">
-        {props.icon ? (
-          <UpIcon name={props.icon} size={18} tintColorClassName="accent-icon-muted" />
-        ) : null}
-        <Text className="shrink text-base text-foreground-muted" numberOfLines={1}>
-          {props.value}
-        </Text>
-        <UpIcon name="chevrons-up-down" size={16} tintColorClassName="accent-chevron" />
-      </View>
-    </View>
-  );
-  if (props.disabled) return row;
-  return (
-    <Menu
-      title={props.title}
-      actions={props.options.map((option) => ({
-        id: option.id,
-        title: option.title,
-        ...(option.subtitle ? { subtitle: option.subtitle } : {}),
-        ...(option.image ? { image: option.image } : {}),
-        state: option.id === props.selected ? "on" : "off",
-      }))}
-      onPressAction={({ nativeEvent }) => props.onSelect(nativeEvent.event)}
-      onOpenMenu={() => Keyboard.dismiss()}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${props.title}, ${props.value}`}
-        className="active:bg-subtle"
-      >
-        {row}
-      </Pressable>
-    </Menu>
   );
 }

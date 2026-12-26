@@ -218,6 +218,9 @@ export const BotUpdateInput = Schema.Struct({
 });
 export type BotUpdateInput = typeof BotUpdateInput.Type;
 
+export const BotMemoryInclusion = Schema.Literals(["essential", "searchable"]);
+export type BotMemoryInclusion = typeof BotMemoryInclusion.Type;
+
 export const BotMemory = Schema.Struct({
   id: TrimmedNonEmptyString,
   agentId: TaskAgentId,
@@ -231,6 +234,8 @@ export const BotMemory = Schema.Struct({
    * (older servers) means the bot's.
    */
   owner: Schema.optional(Schema.Literals(["user", "bot"])),
+  /** Older servers include every entry in snapshot selection. */
+  inclusion: Schema.optional(BotMemoryInclusion),
 });
 export type BotMemory = typeof BotMemory.Type;
 
@@ -241,6 +246,7 @@ export const BOT_MEMORY_CONTEXT_BUDGET = 11998;
 export const botMemoryForModel = (entry: BotMemory) => ({
   id: entry.id,
   owner: entry.owner ?? "bot",
+  inclusion: entry.inclusion ?? "essential",
   text: entry.text,
   updatedAt: entry.updatedAt,
 });
@@ -248,12 +254,12 @@ export const botMemoryForModel = (entry: BotMemory) => ({
 // JSON never needs a raw "<", so escaping it keeps memory text from closing the block's tag.
 export const botMemoryData = (value: unknown) => JSON.stringify(value).replaceAll("<", "\\u003c");
 
-const memoryRank = (entry: BotMemory) => (entry.owner === "user" ? 0 : 1);
+const memoryRank = (entry: BotMemory) =>
+  (entry.inclusion === "searchable" ? 2 : 0) + (entry.owner === "user" ? 0 : 1);
 
 /**
- * The memories a bot turn sees: the user's, then the bot's, each newest first, and the ones
- * that fit the budget. A bot has one memory; an entry's `projectId` is no longer read. Server
- * and bot page both use it; an entry too large to fit is skipped, not the end of the selection.
+ * The server and bot page select essential memories, user's first, newest first per owner.
+ * Skip oversized entries so smaller ones can still fit. Searchable memories are read on demand.
  */
 export function botMemoryContext(memories: ReadonlyArray<BotMemory>) {
   const entries = [...memories].sort(
@@ -265,6 +271,7 @@ export function botMemoryContext(memories: ReadonlyArray<BotMemory>) {
   // The opening bracket, then each entry with the comma or closing bracket after it.
   let size = 1;
   for (const entry of entries) {
+    if (entry.inclusion === "searchable") break;
     const added = botMemoryData(botMemoryForModel(entry)).length + 1;
     if (size + added > BOT_MEMORY_CONTEXT_BUDGET) continue;
     size += added;
@@ -284,6 +291,8 @@ export const BotMemoryWriteInput = Schema.Struct({
   projectId: Schema.NullOr(ProjectId),
   text: BotMemory.fields.text,
   source: BotMemory.fields.source,
+  /** Omit to keep the current inclusion, defaulting to essential on creation. */
+  inclusion: BotMemory.fields.inclusion,
 });
 export type BotMemoryWriteInput = typeof BotMemoryWriteInput.Type;
 /** The person's `@bot` message from `threadId`; the bot's reply comes back to that thread. */
@@ -300,6 +309,41 @@ export const BotMentionResult = Schema.Struct({
 });
 export type BotMentionResult = typeof BotMentionResult.Type;
 
+const groupId = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
+export const BotGroupWriteInput = Schema.Struct({
+  id: groupId,
+  projectId: ProjectId,
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),
+  description: Schema.String.check(Schema.isMaxLength(2000)),
+  memberIds: Schema.Array(TaskAgentId).check(Schema.isMinLength(1), Schema.isMaxLength(32)),
+  presidentId: Schema.NullOr(TaskAgentId),
+});
+export type BotGroupWriteInput = typeof BotGroupWriteInput.Type;
+export const BotGroup = Schema.Struct({
+  ...BotGroupWriteInput.fields,
+  // Moving or removing a group's last bot leaves its settings available for reassignment.
+  memberIds: Schema.Array(TaskAgentId),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+export type BotGroup = typeof BotGroup.Type;
+
+const messageFields = {
+  requestId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  text: TrimmedNonEmptyString.check(Schema.isMaxLength(8000)),
+};
+export const BotMessageInput = Schema.Struct({
+  ...messageFields,
+  senderId: TaskAgentId,
+  recipientId: TaskAgentId,
+  groupId: Schema.optional(groupId),
+});
+export type BotMessageInput = typeof BotMessageInput.Type;
+export const BotCoordinateInput = Schema.Struct({ ...messageFields, groupId });
+export type BotCoordinateInput = typeof BotCoordinateInput.Type;
+export const BotMessageResult = Schema.Struct({ threadId: ThreadId, messageId: MessageId });
+export type BotMessageResult = typeof BotMessageResult.Type;
+
 export const BOTS_RPC_NAMESPACE = "upcomputer.bots.v1";
 export const BOTS_RPC_METHODS = {
   list: `${BOTS_RPC_NAMESPACE}.list`,
@@ -314,11 +358,40 @@ export const BOTS_RPC_METHODS = {
   assign: `${BOTS_RPC_NAMESPACE}.assign`,
   extract: `${BOTS_RPC_NAMESPACE}.extract`,
   mention: `${BOTS_RPC_NAMESPACE}.mention`,
+  groups: `${BOTS_RPC_NAMESPACE}.groups`,
+  saveGroup: `${BOTS_RPC_NAMESPACE}.saveGroup`,
+  removeGroup: `${BOTS_RPC_NAMESPACE}.removeGroup`,
+  sendMessage: `${BOTS_RPC_NAMESPACE}.sendMessage`,
+  coordinate: `${BOTS_RPC_NAMESPACE}.coordinate`,
   setArchived: `${BOTS_RPC_NAMESPACE}.setArchived`,
 } as const;
 const agentInput = Schema.Struct({ agentId: TaskAgentId });
 const entryInput = Schema.Struct({ ...agentInput.fields, id: TrimmedNonEmptyString });
 export const BotsRpcGroup = RpcGroup.make(
+  Rpc.make(BOTS_RPC_METHODS.groups, {
+    payload: Schema.Struct({}),
+    success: Schema.Array(BotGroup),
+    error: TaskError,
+  }),
+  Rpc.make(BOTS_RPC_METHODS.saveGroup, {
+    payload: BotGroupWriteInput,
+    success: BotGroup,
+    error: TaskError,
+  }),
+  Rpc.make(BOTS_RPC_METHODS.removeGroup, {
+    payload: Schema.Struct({ id: groupId }),
+    error: TaskError,
+  }),
+  Rpc.make(BOTS_RPC_METHODS.sendMessage, {
+    payload: BotMessageInput,
+    success: BotMessageResult,
+    error: TaskError,
+  }),
+  Rpc.make(BOTS_RPC_METHODS.coordinate, {
+    payload: BotCoordinateInput,
+    success: BotMessageResult,
+    error: TaskError,
+  }),
   Rpc.make(BOTS_RPC_METHODS.extract, {
     payload: Schema.Struct({ ...agentInput.fields, requestId: TrimmedNonEmptyString }),
     error: TaskError,
