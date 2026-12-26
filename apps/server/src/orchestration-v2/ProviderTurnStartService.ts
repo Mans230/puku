@@ -3415,6 +3415,23 @@ export const layer: Layer.Layer<
                     ? {}
                     : { inlineContextLength: text.length - userText.length }),
                   ...(turnInstructions === undefined ? {} : { turnInstructions }),
+                  ...(session.driver === "claudeAgent" && turnContextMarker !== undefined
+                    ? {
+                        // A long turn can change memories before Claude compacts. Read the
+                        // current snapshot without replaying the user's "remember:" request.
+                        recoverAfterCompaction: turnContextFor({
+                          threadId: projection.thread.id,
+                          projectId: projection.thread.projectId,
+                          messageId: message.id,
+                          text: "",
+                          createdBy: "agent",
+                          interactionMode: projection.thread.interactionMode,
+                        }).pipe(
+                          Effect.map((snapshot) => snapshot.text),
+                          Effect.orElseSucceed(() => ""),
+                        ),
+                      }
+                    : {}),
                 });
           yield* operation.pipe(
             // Clear pending handoff markers for refused prompts so the next turn retains the native session.

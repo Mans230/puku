@@ -21,7 +21,13 @@ import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifi
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { ArchiveIcon, PlusIcon, SettingsIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  MessageSquareIcon,
+  PlusIcon,
+  SettingsIcon,
+  UsersRoundIcon,
+} from "lucide-react";
 import { useGT, useMessages } from "gt-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
@@ -53,7 +59,11 @@ import {
   SidebarRowContextMenu,
   SidebarRowContextMenuTrigger,
 } from "../../../../apps/web/src/sidebarThreadRow/SidebarRowContextMenu.ts";
-import { SidebarMenu, SidebarMenuItem } from "../../../../apps/web/src/components/ui/sidebar.tsx";
+import {
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "../../../../apps/web/src/components/ui/sidebar.tsx";
 import { SidebarEmptyRow } from "../../../../apps/web/src/sidebarProjects/SidebarEmptyRow.tsx";
 import { useSidebarProjectScope } from "../../../../apps/web/src/sidebarProjects/sidebarProjectScope.ts";
 import {
@@ -337,6 +347,10 @@ export function BotsSection({ lists }: { readonly lists: ReadonlyArray<BotSectio
   };
   // New bots go to the first computer shown: this one in All computers.
   const createOn = lists[0]!.environmentId;
+  const groupsActive = useLocation({
+    select: (location) =>
+      location.pathname === "/bots" && (location.search as Record<string, unknown>).groups === true,
+  });
   const canWrite = useExperimentalFeatureRpcPermission(createOn, BOTS_RPC_METHODS.save);
   const navigate = useNavigate();
   const isActive = useIsBotActive();
@@ -401,6 +415,21 @@ export function BotsSection({ lists }: { readonly lists: ReadonlyArray<BotSectio
                 ))}
               </SortableContext>
             </DndContext>
+            <SidebarMenuItem>
+              <SidebarCompactTooltip label={gt`Bot groups`}>
+                <SidebarMenuButton
+                  isActive={groupsActive}
+                  aria-label={gt`Bot groups`}
+                  data-track="bots.groups"
+                  onClick={() =>
+                    void navigate(botPage(shown[0]?.environmentId ?? createOn, { groups: true }))
+                  }
+                >
+                  <UsersRoundIcon />
+                  <span className="flex-1 truncate">{gt`Bot groups`}</span>
+                </SidebarMenuButton>
+              </SidebarCompactTooltip>
+            </SidebarMenuItem>
             {/* The section always shows; the Projects filter only picks its rows. */}
             {shown.length > 0 ? null : lists.some((list) => activeBots(list.bots).length > 0) ? (
               <li className="px-3 py-1 text-xs text-sidebar-muted-foreground [[data-sidebar-compact=true]_&]:hidden">
@@ -469,10 +498,12 @@ export function BotRow({
   const gt = useGT();
   const m = useMessages();
   const status = useBotStatus(environmentId, bot);
+  const navigate = useNavigate();
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const detail = m(status.detail);
   const dragging = useContext(BotDragging);
   const compact = useSidebarCompact();
-  const canRename = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && !compact;
+  const canRename = canOperate && !compact;
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
@@ -631,6 +662,16 @@ export function BotRow({
         </SidebarCompactTooltip>
         {/* A sibling of the row: clicks in the portaled menu do not bubble to the row. */}
         <MenuPopup align="start" sideOffset={2}>
+          {canOperate && bot.agent.enabled && (
+            <MenuItem
+              onClick={() =>
+                void navigate(botPage(environmentId, { groups: true, sender: bot.agent.id }))
+              }
+            >
+              <MessageSquareIcon />
+              {gt`Message another bot`}
+            </MenuItem>
+          )}
           {menuEntries.map((entry) =>
             entry === "settings" ? (
               <MenuItem key={entry} onClick={onSettings}>

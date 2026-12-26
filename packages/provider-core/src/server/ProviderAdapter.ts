@@ -632,6 +632,8 @@ export interface ProviderAdapterTurnInput {
   readonly inlineContextLength?: number;
   /** Per-turn app instructions (such as onboarding notes) that must not be persisted as user text. */
   readonly turnInstructions?: string;
+  /** Read fresh app context only when the running provider has just summarized this turn. */
+  readonly recoverAfterCompaction?: Effect.Effect<string>;
   readonly modelSelection: ModelSelection;
   readonly runtimePolicy: ProviderAdapterRuntimePolicy;
   readonly appContext?: ReadonlyArray<{

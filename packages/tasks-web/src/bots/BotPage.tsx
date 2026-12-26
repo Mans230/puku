@@ -12,6 +12,7 @@ import { n as gtN, part, plural, useGT, useMessages } from "gt-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { describeError } from "@t3tools/client-runtime/errors";
 import {
+  AuthOrchestrationOperateScope,
   DEFAULT_RUNTIME_MODE,
   EnvironmentId,
   ProjectId,
@@ -112,6 +113,8 @@ import {
 } from "@t3tools/tasks-client/bots/botForm";
 import { isBotArchived } from "@t3tools/tasks-client/bots/bots";
 import { useBotArchive } from "./botArchive.tsx";
+import { useEnvironmentScope } from "../../../../apps/web/src/state/session.ts";
+import { BotGroupsPage } from "./BotGroupsPage.tsx";
 import { useAutosave } from "./botAutosave.ts";
 import {
   botsChanged,
@@ -139,7 +142,19 @@ export default function BotRoute() {
   const primary = usePrimaryEnvironmentId();
   const environment = readSearchString(search, "environment");
   const environmentId = environment ? EnvironmentId.make(environment) : primary;
+  const canManage = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   if (!environmentId) return null;
+  if (search.groups === true) {
+    const sender = readSearchString(search, "sender");
+    return (
+      <BotGroupsPage
+        key={JSON.stringify([environmentId, sender])}
+        environmentId={environmentId}
+        canManage={canManage}
+        sender={sender}
+      />
+    );
+  }
   return (
     <BotRouteContent
       environmentId={environmentId}

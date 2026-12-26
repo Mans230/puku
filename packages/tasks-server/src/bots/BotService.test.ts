@@ -1068,6 +1068,141 @@ it.effect("an entry the budget left out reaches the model once it fits", () =>
   ),
 );
 
+it.effect(
+  "only essential entries reach the snapshot and its deltas, even on same-clock edits",
+  () =>
+    runRecorded(() =>
+      Effect.gen(function* () {
+        const bots = yield* BotService;
+        yield* seedBot;
+        const fact = {
+          agentId: botId,
+          id: "fact",
+          text: "Original",
+          projectId: null,
+          source: "chat",
+        };
+        yield* bots.remember(fact, "bot");
+        const first = yield* bots.context(turn(botThread, "Start"));
+        assert.include(first.text, "Original");
+        yield* bots.remember({ ...fact, inclusion: "searchable", text: "Reference" }, "bot");
+        const second = yield* bots.context({
+          ...turn(botThread, "Next"),
+          deliveredMarker: first.marker!,
+        });
+        assert.include(second.update!, '"removed":["fact"]');
+        assert.notInclude(second.update!, "Reference");
+        const edit = yield* bots.remember({ ...fact, text: "Revised" }, "bot");
+        assert.equal(edit?.inclusion, "searchable");
+        const third = yield* bots.context({
+          ...turn(botThread, "Again"),
+          deliveredMarker: second.marker!,
+        });
+        assert.equal(third.update, "");
+        assert.notInclude(third.text, "Revised");
+        yield* bots.remember({ ...fact, inclusion: "essential", text: "Important" }, "bot");
+        const fourth = yield* bots.context({
+          ...turn(botThread, "Next"),
+          deliveredMarker: third.marker!,
+        });
+        assert.include(fourth.update!, "Important");
+        yield* bots.remember({ ...fact, text: "Correction" }, "bot");
+        const fifth = yield* bots.context({
+          ...turn(botThread, "Next"),
+          deliveredMarker: fourth.marker!,
+        });
+        assert.include(fifth.update!, "Correction");
+      }),
+    ),
+);
+
+it.effect(
+  "memory search ranks active facts for this bot and falls back to literal substrings",
+  () =>
+    runRecorded(() =>
+      Effect.gen(function* () {
+        const bots = yield* BotService;
+        const sql = yield* SqlClient.SqlClient;
+        yield* seedBot;
+        const other = yield* bots.save(newBot());
+        const fact = {
+          agentId: botId,
+          id: "deployment",
+          text: "Café releases on Friday",
+          projectId: null,
+          source: "chat",
+          inclusion: "searchable" as const,
+        };
+        yield* bots.remember(fact, "bot");
+        yield* bots.remember({ ...fact, agentId: other.agent.id, id: "other" }, "bot");
+        yield* bots.propose({ ...fact, id: "pending", runId: "test" });
+        const search = (query: string) => bots.searchMemory(botId, query, 0);
+        const indexed = yield* search("friday cafe");
+        assert.deepStrictEqual(ids(indexed.entries), ["deployment"]);
+        assert.equal(indexed.inContext, 0);
+        assert.deepStrictEqual(ids((yield* search("ploy")).entries), ["deployment"]);
+        yield* bots.remember({ ...fact, text: "Monday 100%_done" }, "bot");
+        assert.equal((yield* search("friday")).total, 0);
+        assert.equal((yield* search('%" OR *')).total, 0);
+        assert.include((yield* search("   ").pipe(Effect.flip)).message, "1 to 200");
+        yield* bots.forget(botId, fact.id, "bot");
+        assert.deepStrictEqual(
+          yield* sql`SELECT id FROM bot_memory_search WHERE agent_id = ${botId}`,
+          [],
+        );
+        yield* bots.remember({ ...fact, id: "fresh", text: "Monday 100%_done" }, "user");
+        yield* sql`DROP TABLE bot_memory_search`;
+        assert.deepStrictEqual(ids((yield* search("DAY 100%_")).entries), ["fresh"]);
+      }),
+    ),
+);
+
+it.effect("overflow archives only the least recently retrieved eligible fact, atomically", () =>
+  runRecorded(() =>
+    Effect.gen(function* () {
+      const bots = yield* BotService;
+      const sql = yield* SqlClient.SqlClient;
+      yield* seedBot;
+      yield* sql`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i < 197)
+        INSERT INTO bot_memories (agent_id, id, text, source, created_at, updated_at)
+        SELECT ${botId}, 'essential-' || i, 'Essential', 'chat', '1969-01-01T00:00:00.000Z',
+          '1969-01-01T00:00:00.000Z' FROM n`;
+      const detail = (id: string) => ({
+        agentId: botId,
+        id,
+        text: id,
+        projectId: null,
+        source: "chat",
+        inclusion: "searchable" as const,
+      });
+      yield* bots.remember(detail("protected"), "user");
+      yield* bots.remember(detail("popular"), "bot");
+      yield* TestClock.adjust("1 second");
+      yield* bots.remember(detail("unused"), "bot");
+      yield* TestClock.adjust("1 second");
+      const [hit] = (yield* bots.searchMemory(botId, "popular", 0)).entries;
+      assert.equal(hit?.updatedAt, "1970-01-01T00:00:00.000Z");
+      yield* bots.remember(detail("incoming"), "user");
+      assert.equal((yield* bots.memory(botId)).length, 200);
+      assert.deepStrictEqual(
+        yield* sql`SELECT id, text, deleted_at FROM bot_memories
+        WHERE status = 'archived'`,
+        [{ id: "unused", text: "unused", deleted_at: null }],
+      );
+      assert.equal((yield* bots.searchMemory(botId, "unused", 0)).total, 0);
+      const suggestion = yield* bots.propose({ ...detail("suggestion"), runId: "run" });
+      yield* bots.acceptProposal(botId, suggestion!.id);
+      assert.equal((yield* bots.searchMemory(botId, "popular", 0)).total, 0);
+      const before = yield* bots.memory(botId);
+      assert.include(ids(before), "protected");
+      const refusal = yield* bots.remember(detail("rejected"), "bot").pipe(Effect.flip);
+      assert.include(refusal.message, "Memory is full");
+      assert.deepStrictEqual(yield* bots.memory(botId), before);
+      assert.equal((yield* bots.searchMemory(botId, "rejected", 0)).total, 0);
+    }),
+  ),
+);
+
 it.effect("bot_memory pages are bounded and cover every entry once", () =>
   run(
     Effect.gen(function* () {

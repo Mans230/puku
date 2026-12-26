@@ -43,6 +43,7 @@ import {
   isUnusedClaudeCompaction,
   parseUnusedClaudeCompaction,
 } from "./claudePreparedCompaction.ts";
+import { claudeCompactionRecovery } from "./claudeCompactionRecovery.ts";
 
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
@@ -2806,6 +2807,7 @@ export function makeClaudeQueryOptions(input: {
   readonly onElicitation?: ClaudeQueryOptions["onElicitation"];
   readonly onStop?: HookCallback;
   readonly onUserPromptSubmit?: HookCallback;
+  readonly onCompactStart?: HookCallback;
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   readonly appendSystemPromptFileText?: string;
@@ -2990,6 +2992,7 @@ export function makeClaudeQueryOptions(input: {
     ...(deviceInstructions ||
     browserInstructions ||
     input.onStop !== undefined ||
+    input.onCompactStart !== undefined ||
     input.onUserPromptSubmit !== undefined
       ? {
           hooks: {
@@ -3012,6 +3015,9 @@ export function makeClaudeQueryOptions(input: {
                 }
               : {}),
             ...(input.onStop === undefined ? {} : { Stop: [{ hooks: [input.onStop] }] }),
+            ...(input.onCompactStart === undefined
+              ? {}
+              : { SessionStart: [{ matcher: "compact", hooks: [input.onCompactStart] }] }),
             ...(input.onUserPromptSubmit === undefined
               ? {}
               : { UserPromptSubmit: [{ hooks: [input.onUserPromptSubmit] }] }),
@@ -15509,6 +15515,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 return pendingWake !== undefined && (yield* pendingWake) ? { continue: false } : {};
               }),
             );
+          const onCompactStart: HookCallback = (event) =>
+            runPromise(claudeCompactionRecovery(event, Ref.get(activeTurn)));
           // Per-turn app notes travel via hook additionalContext so Claude never stores them as user text.
           const onUserPromptSubmit: HookCallback = () =>
             runPromise(
@@ -15831,6 +15839,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             onUserDialog,
             onElicitation,
             onStop,
+            onCompactStart,
             onUserPromptSubmit,
             supportedDialogKinds: ["resume_return"],
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),

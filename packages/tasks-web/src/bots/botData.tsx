@@ -284,7 +284,11 @@ export function useBotSectionLists(
 /** Navigation to a bot's page: an existing bot, a chat to turn into one, or a new bot. */
 export function botPage(
   environmentId: EnvironmentId,
-  target: { readonly bot: TaskAgentId } | { readonly thread: ThreadId } | null = null,
+  target:
+    | { readonly bot: TaskAgentId }
+    | { readonly thread: ThreadId }
+    | { readonly groups: true; readonly sender?: TaskAgentId }
+    | null = null,
 ) {
   return { to: "/bots", search: { environment: environmentId, ...target } } as never;
 }

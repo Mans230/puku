@@ -16,6 +16,7 @@ import {
 } from "../../../../apps/server/src/extensionApi.ts";
 import { agentRunModes, broaderRunMode } from "../agents/runModes.ts";
 import { BotService } from "./BotService.ts";
+import { BotMentions } from "./BotMentions.ts";
 import { BotToolkit } from "./BotToolDefinitions.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
 
@@ -25,6 +26,7 @@ const handlers = McpToolAccess.toLayer(
   BotToolkit,
   Effect.gen(function* () {
     const bots = yield* BotService;
+    const mentions = yield* BotMentions;
     const repository = yield* TaskRepository;
     const threads = yield* ThreadManagementService;
     const caller = Effect.fn("BotMcpTools.caller")(function* (write: boolean) {
@@ -43,7 +45,24 @@ const handlers = McpToolAccess.toLayer(
         return yield* new TaskError({
           message: `This chat is in a project ${bot.agent.name} isn't set up for, so its memory and tasks are unavailable here. Ask the user to open the bot's settings and choose its working project again.`,
         });
+      if (write && bot.threadId === thread.id) yield* mentions.checkWrite(bot);
       return { bot, thread };
+    });
+    const permanent = Effect.fn("BotMcpTools.permanent")(function* (write: boolean) {
+      const { bot, thread } = yield* caller(write);
+      const invocation = yield* McpInvocationContext;
+      if (
+        invocation.client ||
+        invocation.thread?.subagent ||
+        bot.threadId !== thread.id ||
+        thread.projectId !== bot.projectId ||
+        bot.agent.archivedAt !== null ||
+        !bot.agent.enabled
+      )
+        return yield* new TaskError({
+          message: "Use an active bot's permanent chat for bot messages.",
+        });
+      return { bot, runtimeModeCeiling: invocation.runtimeModeCeiling };
     });
     const result = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       effect.pipe(
@@ -68,11 +87,52 @@ const handlers = McpToolAccess.toLayer(
         }),
       );
     return {
+      bot_peers: McpToolAccess.readsAsCaller(({ groupId }) =>
+        result(
+          Effect.gen(function* () {
+            const { bot } = yield* permanent(false);
+            return yield* mentions.peers(bot.agent.id, bot.projectId, groupId ?? null);
+          }),
+        ),
+      ),
+      bot_message: McpToolAccess.writes(({ groupId, recipientId, requestId, text }) =>
+        result(
+          Effect.gen(function* () {
+            const { bot, runtimeModeCeiling } = yield* permanent(true);
+            return yield* mentions.sendMessage(
+              {
+                senderId: bot.agent.id,
+                recipientId,
+                requestId,
+                text,
+                ...(groupId == null ? {} : { groupId }),
+              },
+              { threadId: bot.threadId, runtimeModeCeiling },
+            );
+          }),
+        ),
+      ),
+      bot_wait: McpToolAccess.readsAsCaller(({ messageId }) =>
+        result(
+          Effect.gen(function* () {
+            const { bot } = yield* permanent(false);
+            return yield* mentions.wait(bot, messageId);
+          }),
+        ),
+      ),
       bot_memory: McpToolAccess.readsAsCaller((input) =>
         result(
           Effect.gen(function* () {
             const { bot } = yield* caller(false);
             return yield* bots.memoryPage(bot.agent.id, input.offset ?? 0);
+          }),
+        ),
+      ),
+      bot_memory_search: McpToolAccess.readsAsCaller((input) =>
+        result(
+          Effect.gen(function* () {
+            const { bot } = yield* caller(false);
+            return yield* bots.searchMemory(bot.agent.id, input.query, input.offset ?? 0);
           }),
         ),
       ),
@@ -93,6 +153,7 @@ const handlers = McpToolAccess.toLayer(
                 agentId: bot.agent.id,
                 id: input.id,
                 text: input.text,
+                ...(input.inclusion ? { inclusion: input.inclusion } : {}),
                 projectId: null,
                 source: `chat:${thread.id}`,
               },
@@ -160,7 +221,7 @@ const handlers = McpToolAccess.toLayer(
     };
   }),
 );
-const memoryTools = new Set(["bot_memory", "bot_remember", "bot_forget"]);
+const memoryTools = new Set(["bot_memory", "bot_memory_search", "bot_remember", "bot_forget"]);
 
 /**
  * A bot whose agent keeps its own memory gets no memory tools, in its chat or its task runs: they

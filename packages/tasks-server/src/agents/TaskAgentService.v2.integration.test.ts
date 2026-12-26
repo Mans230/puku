@@ -2256,10 +2256,14 @@ it.live(
           new Set([
             ...TASK_TOOL_SPECS.map((spec) => spec.name),
             "bot_memory",
+            "bot_memory_search",
             "bot_remember",
             "bot_forget",
             "bot_history_search",
             "bot_assign",
+            "bot_peers",
+            "bot_message",
+            "bot_wait",
             ...Object.keys(ArtifactToolkit.tools),
           ]),
         );
@@ -2603,6 +2607,7 @@ it.live(
         for (const threadId of [bot.threadId, taskTurn!.threadId])
           for (const [name, args] of [
             ["bot_memory", {}],
+            ["bot_memory_search", { query: "fact" }],
             ["bot_remember", { id: "fact", text: "A fact" }],
             ["bot_forget", { id: "task-fact" }],
           ] as const)
@@ -2733,6 +2738,99 @@ it.live(
         );
       }),
     ),
+);
+
+it.live("a group brief over RPC lets its president consult a member through MCP", () =>
+  runSlice("bots-group", ({ cwd, v2Runs, started }) =>
+    Effect.gen(function* () {
+      const projects = yield* ProjectStore.ProjectStoreV2;
+      yield* projects.apply({
+        sequence: 1,
+        eventId: EventId.make("group-project"),
+        aggregateKind: "project",
+        aggregateId: projectId,
+        occurredAt: timestamp,
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.created",
+        payload: {
+          projectId,
+          title: "Bots",
+          workspaceRoot: cwd,
+          defaultModelSelection: agentModel,
+          scripts: [],
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        },
+      });
+      const client = (scopes: ReadonlyArray<AuthEnvironmentScope>) =>
+        RpcTest.makeClient(BotsRpcGroup.middleware(RpcScopeAuthorization)).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              rpcContributionHandlersLayer(TASKS_PRODUCT.rpc, {
+                currentSessionId: AuthSessionId.make("group-session"),
+              }) as Layer.Layer<Rpc.ToHandler<RpcGroup.Rpcs<typeof BotsRpcGroup>>>,
+              RpcAuthorization.layer(scopes, rpcContributionScopes(TASKS_PRODUCT.rpc)),
+            ),
+          ),
+        );
+      const writer = yield* client([AuthOrchestrationReadScope, AuthOrchestrationOperateScope]);
+      const reader = yield* client([AuthOrchestrationReadScope]);
+      const create = (name: string) =>
+        writer[BOTS_RPC_METHODS.save]({
+          id: TaskAgentId.make(name),
+          projectId,
+          allowedProjectIds: [projectId],
+          name,
+          config: agent.config,
+        });
+      const president = yield* create("Ada");
+      const member = yield* create("Bea");
+      const group = yield* writer[BOTS_RPC_METHODS.saveGroup]({
+        id: "launch",
+        projectId,
+        memberIds: [president.agent.id, member.agent.id],
+        presidentId: president.agent.id,
+        name: "Launch",
+        description: "",
+      });
+      assert.deepStrictEqual(yield* reader[BOTS_RPC_METHODS.groups]({}), [group]);
+      const brief = { groupId: group.id, requestId: "brief", text: `Consult Bea. ${HOLD}` };
+      const denied = yield* reader[BOTS_RPC_METHODS.coordinate](brief).pipe(Effect.flip);
+      assert.strictEqual(denied._tag, "EnvironmentAuthorizationError");
+      const { threadId } = yield* writer[BOTS_RPC_METHODS.coordinate](brief);
+      assert.strictEqual(threadId, president.threadId);
+      yield* eventually(
+        "the president to start",
+        v2Runs(threadId).pipe(
+          Effect.map((runs) => Option.fromNullishOr(runs.find((run) => run.status === "running"))),
+        ),
+      );
+      const input = {
+        groupId: group.id,
+        recipientId: member.agent.id,
+        text: "Check the launch plan.",
+        requestId: "ask",
+      };
+      const sent = yield* callTaskTool(threadId, "bot_message", input);
+      assert.isFalse(sent.isError, sent.text);
+      const retry = yield* callTaskTool(threadId, "bot_message", input);
+      assert.strictEqual(retry.text, sent.text);
+      const response = yield* callTaskTool(threadId, "bot_wait", {
+        messageId: JSON.parse(sent.text).messageId,
+      });
+      assert.isFalse(response.isError, response.text);
+      assert.include(response.text, "Done.");
+      const turns = yield* Ref.get(started);
+      assert.include(turns.find((t) => t.threadId === president.threadId)!.text, "<bot_president>");
+      const asked = turns.filter((t) => t.threadId === member.threadId);
+      assert.lengthOf(asked, 1);
+      assert.include(asked[0]!.text, "<bot_peer>");
+      assert.notInclude(asked[0]!.text, HOLD);
+    }).pipe(Effect.scoped),
+  ),
 );
 
 it.live(
@@ -3018,6 +3116,17 @@ it.live("a bot conversation receives memory once per native session, then only c
       const first = yield* send("First question");
       assert.include(first, "<upcomputer_bot>");
       assert.include(first, "snapshot-marker");
+      yield* bots.remember(
+        {
+          agentId: bot.agent.id,
+          id: "reference",
+          projectId: null,
+          text: "reference-marker",
+          source: "user",
+          inclusion: "searchable",
+        },
+        "user",
+      );
       assert.equal(yield* send("Second question"), "Second question");
       // E26: unchanged memory adds nothing to a long conversation.
       let added = 0;
@@ -3054,6 +3163,9 @@ it.live("a bot conversation receives memory once per native session, then only c
       const compacted = yield* send("After compaction");
       assert.include(compacted, "<upcomputer_bot>");
       assert.include(compacted, "explicit-marker");
+      assert.include(compacted, "delta-marker");
+      assert.notInclude(compacted, "reference-marker");
+      assert.notInclude(compacted, "snapshot-marker");
       assert.equal(yield* send("Quiet again"), "Quiet again");
       // New role or instructions resend the whole bot block.
       yield* bots.save({
@@ -3396,12 +3508,19 @@ it.live("bot tools answer invalid arguments with what is wrong and what is allow
       const saved = yield* callTaskTool(bot.threadId, "bot_remember", {
         id: "fact",
         text: "A fact",
+        inclusion: "searchable",
         scope: "project",
       });
       assert.isFalse(saved.isError, saved.text);
       assert.equal((yield* bots.memory(bot.agent.id))[0]?.projectId, null);
+      const search = yield* callTaskTool(bot.threadId, "bot_memory_search", { query: "fact" });
+      assert.isFalse(search.isError, search.text);
+      assert.include(search.text, "A fact");
+      assert.include(search.text, '"inContext":false');
       for (const [name, args, field] of [
         ["bot_remember", { id: "", text: "A fact" }, "id"],
+        ["bot_remember", { id: "fact", text: "A fact", inclusion: "other" }, "inclusion"],
+        ["bot_memory_search", { query: "" }, "query"],
         ["bot_forget", {}, "id"],
         ["bot_history_search", { query: "x", index: -1 }, "index"],
         ["bot_assign", { requestId: "request" }, "title"],

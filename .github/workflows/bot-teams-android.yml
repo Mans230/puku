@@ -1,7 +1,7 @@
 name: Bot Teams Android preview
 on:
   push:
-    branches: [build/bot-teams-android]
+    branches: [build/bot-teams-android, build/bot-teams-release]
   workflow_dispatch:
 
 permissions:

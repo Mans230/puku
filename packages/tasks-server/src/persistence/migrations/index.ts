@@ -13,6 +13,8 @@ import { InstructionUpdatesMigration } from "./044_InstructionUpdates.ts";
 import { BotMemoryModeMigration } from "./045_BotMemoryMode.ts";
 import { BotMentionsMigration } from "./046_BotMentions.ts";
 import { ArtifactsMigration } from "./047_Artifacts.ts";
+import { BotGroupsMigration } from "./048_BotGroups.ts";
+import { BotMemorySearchMigration } from "./049_BotMemorySearch.ts";
 import { TasksNewestFirstMigration } from "./031_TasksNewestFirst.ts";
 import { BotsMigration } from "./033_Bots.ts";
 import { UpdateDefaultFeedOrderPromptsMigration } from "./030_UpdateDefaultFeedOrderPrompts.ts";
@@ -156,5 +158,7 @@ export const TASK_MIGRATION_CONTRIBUTION = {
     { version: 45, name: "BotMemoryMode", run: BotMemoryModeMigration },
     { version: 46, name: "BotMentions", run: BotMentionsMigration },
     { version: 47, name: "Artifacts", run: ArtifactsMigration },
+    { version: 48, name: "BotGroups", run: BotGroupsMigration },
+    { version: 49, name: "BotMemorySearch", run: BotMemorySearchMigration },
   ],
 } as const;

@@ -61,6 +61,11 @@ export const BOTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
     [M.assign]: AuthOrchestrationOperateScope,
     [M.extract]: AuthOrchestrationOperateScope,
     [M.mention]: AuthOrchestrationOperateScope,
+    [M.groups]: AuthOrchestrationReadScope,
+    [M.saveGroup]: AuthOrchestrationOperateScope,
+    [M.removeGroup]: AuthOrchestrationOperateScope,
+    [M.sendMessage]: AuthOrchestrationOperateScope,
+    [M.coordinate]: AuthOrchestrationOperateScope,
   },
   handlers: () =>
     BotsRpcGroup.toLayer(
@@ -92,6 +97,11 @@ export const BOTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
         [M.extract]: (input) =>
           Effect.flatMap(BotService, (bots) => bots.extract(input.agentId, input.requestId)),
         [M.mention]: (input) => Effect.flatMap(BotMentions, (mentions) => mentions.mention(input)),
+        [M.groups]: () => Effect.flatMap(BotMentions, (bots) => bots.groups),
+        [M.saveGroup]: (input) => Effect.flatMap(BotMentions, (bots) => bots.saveGroup(input)),
+        [M.removeGroup]: ({ id }) => Effect.flatMap(BotMentions, (bots) => bots.removeGroup(id)),
+        [M.sendMessage]: (input) => Effect.flatMap(BotMentions, (bots) => bots.sendMessage(input)),
+        [M.coordinate]: (input) => Effect.flatMap(BotMentions, (bots) => bots.coordinate(input)),
       }),
     ),
 });

@@ -42,6 +42,25 @@ the bot's chat, where you give it.
 A bot's chat uses a compact one-line composer. To get the full composer with its model controls,
 turn on **Settings → Chat → Full composer in bot chats**.
 
+## Work together
+
+Open **Bot groups** under **Bots** on your computer, or **Chats → Bots → Bot groups & messages**
+on Android. Connect to the computer that hosts your bots. Both clients need the updated server.
+
+1. Choose **New group**, name it and select active bots from the same project.
+2. Pick a member as **President Bot** and save. You can edit the group to change or remove the
+   president later. Deleting the group leaves its bots and their chats intact.
+3. Choose **Work together** and give the president a brief. For example, “Ask the tester for a
+   release checklist and the reviewer for risks. Combine both answers into a go/no-go decision.”
+4. Follow the work in the president's chat. It can ask members for input and collect their answers.
+   If a member needs approval, open that bot's chat.
+
+Use **Bot-to-bot message** to choose a sender and a recipient yourself. The question goes to the
+recipient's permanent chat and the answer returns to the sender. A group limits the choices to
+its members. The president gets no extra permissions. A bot answering a peer can't start another
+exchange, and a coordinating turn can send up to eight messages. Each bot uses its own provider
+and can incur usage charges.
+
 ## Change a bot
 
 Hover the bot's row and click its settings button to open its page. There you change:
@@ -73,9 +92,10 @@ To see and edit memory, open the bot's page and scroll to **Memory**. Click a fa
 (Enter saves, Escape cancels), or delete it. The bot can forget facts it saved itself, but it can't
 change or forget a fact you saved or edited.
 
-A bot keeps up to 200 facts. Each new conversation with the model gets as many as fit in about
-12,000 characters, your facts first, then the newest. The page dims the facts that don't fit; the
-bot can still look them up.
+A bot keeps up to 200 active facts. Each fresh snapshot includes essential facts that fit in
+about 12,000 characters, yours first, then the newest. The bot can search for details outside
+that snapshot. When space runs out, the least recently used searchable fact saved by the bot
+is archived. If all active facts are essential or belong to you, remove one before saving more.
 
 ### Agents with their own memory
 

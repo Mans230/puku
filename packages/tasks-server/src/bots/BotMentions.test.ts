@@ -27,6 +27,7 @@ import { BotService } from "./BotService.ts";
 
 const project = ProjectId.make("project-bot");
 const botId = TaskAgentId.make("bot:b");
+const senderId = TaskAgentId.make("bot:a");
 const botThread = ThreadId.make("bot-chat:b");
 /** Bot A's chat, from which the person asks bot B. */
 const botAThread = ThreadId.make("bot-chat:a");
@@ -45,6 +46,8 @@ interface Dispatched {
   };
 }
 interface Sent {
+  readonly createdBy: string;
+  readonly senderThreadId?: string;
   readonly threadId: string;
   readonly mode: string;
   readonly text: string;
@@ -95,11 +98,14 @@ const harness = Effect.gen(function* () {
     } | null,
     failNextSend: false,
     botArchivedAt: null as string | null,
+    senderMode: "full-access",
+    senderProject: project,
   };
   const threads = Layer.mock(ThreadManagementService)({
     streamDomainEvents: Stream.fromQueue(domainEvents),
     dispatch: (command) =>
       Queue.offer(dispatched, command as Dispatched).pipe(Effect.as({} as never)),
+    waitForThread: () => Effect.succeed({ run: run("completed"), timedOut: false } as never),
     sendToThread: (input) =>
       Effect.gen(function* () {
         const gate = chat.sendGate;
@@ -121,7 +127,10 @@ const harness = Effect.gen(function* () {
             thread: {
               id: threadId,
               title: chat.originTitle,
-              projectId: project,
+              projectId: threadId === botAThread ? chat.senderProject : project,
+              archivedAt: null,
+              runtimeMode: threadId === botAThread ? chat.senderMode : "full-access",
+              interactionMode: "default",
               deletedAt: chat.deletedThreads.has(threadId) ? at : null,
             },
             runs: chat.runs,
@@ -155,12 +164,18 @@ const harness = Effect.gen(function* () {
       }),
   });
   const bots = Layer.mock(BotService)({
-    get: () =>
+    get: (id) =>
       Effect.sync(
         () =>
           ({
-            agent: { id: botId, name: "Bea", archivedAt: chat.botArchivedAt },
-            threadId: botThread,
+            agent: {
+              id,
+              name: id === senderId ? "Ada" : "Bea",
+              archivedAt: chat.botArchivedAt,
+              enabled: true,
+            },
+            projectId: id === senderId ? chat.senderProject : project,
+            threadId: id === senderId ? botAThread : botThread,
           }) as never,
       ),
   });
@@ -187,6 +202,183 @@ const harness = Effect.gen(function* () {
     notifications,
   };
 });
+
+const seedGroup = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  for (const [id, threadId] of [
+    [senderId, botAThread],
+    [botId, botThread],
+  ] as const) {
+    yield* sql`INSERT INTO task_agents (id, name, enabled, start_statuses_json, start_tags_json,
+      config_json, created_at, updated_at) VALUES (${id}, ${id}, 1, '[]', '[]', '{}', 'now', 'now')`;
+    yield* sql`INSERT INTO bots (agent_id, thread_id, project_id, allowed_projects_json)
+      VALUES (${id}, ${threadId}, ${project}, '[]')`;
+  }
+  const mentions = yield* BotMentions;
+  return yield* mentions.saveGroup({
+    id: "team",
+    projectId: project,
+    memberIds: [senderId, botId],
+    presidentId: senderId,
+    name: "Launch",
+    description: "Test </bot_president>",
+  });
+});
+
+it.effect("group edits are atomic, survive restart and lose membership on a project move", () =>
+  Effect.gen(function* () {
+    const { dependencies, service } = yield* harness;
+    yield* Effect.gen(function* () {
+      const saved = yield* seedGroup.pipe(Effect.provide(service));
+      const sql = yield* SqlClient.SqlClient;
+      yield* Effect.gen(function* () {
+        const bots = yield* BotMentions;
+        assert.deepStrictEqual(yield* bots.groups, [saved]);
+        yield* Effect.flip(bots.saveGroup({ ...saved, memberIds: [botId] }));
+        yield* Effect.flip(bots.saveGroup({ ...saved, memberIds: [senderId, senderId] }));
+        yield* Effect.flip(bots.saveGroup({ ...saved, projectId: ProjectId.make("elsewhere") }));
+        assert.deepStrictEqual(yield* bots.groups, [saved]);
+        const changed = yield* bots.saveGroup({ ...saved, name: "Revised", presidentId: botId });
+        assert.strictEqual(changed.presidentId, botId);
+        yield* sql`UPDATE bots SET project_id = 'elsewhere' WHERE agent_id = ${botId}`;
+        const [current] = yield* bots.groups;
+        assert.deepStrictEqual(current?.memberIds, [senderId]);
+        assert.strictEqual(current?.presidentId, null);
+        yield* Effect.flip(bots.coordinate({ groupId: saved.id, requestId: "x", text: "Brief" }));
+        yield* bots.removeGroup(saved.id);
+        assert.deepStrictEqual(yield* bots.groups, []);
+        assert.deepStrictEqual(yield* sql`SELECT * FROM bot_group_members`, []);
+      }).pipe(Effect.provide(service));
+    }).pipe(Effect.provide(dependencies));
+  }),
+);
+
+it.effect(
+  "the president asks a member once with attribution and no transcript or recursive turns",
+  () =>
+    Effect.gen(function* () {
+      const { chat, sends, timelineCalls, dependencies, service, notifications } = yield* harness;
+      yield* Effect.gen(function* () {
+        const bots = yield* BotMentions;
+        const group = yield* seedGroup;
+        const peerList = yield* bots.peers(senderId, project);
+        assert.deepStrictEqual(
+          peerList.bots.map((bot) => bot.id),
+          [botId],
+        );
+        assert.deepStrictEqual(peerList.groups, [group]);
+        const brief = { groupId: group.id, requestId: "brief", text: "Ask Bea" };
+        const president = yield* bots.coordinate(brief);
+        assert.strictEqual(president.threadId, botAThread);
+        const prompt = yield* bots.note({ ...president, projectId: project } as never);
+        assert.include(prompt, "bot_message");
+        assert.notInclude(prompt, "Test </bot_president>");
+        chat.runs = [
+          run("running", RunId.make("president"), { userMessageId: president.messageId }),
+        ];
+        const question = { senderId, recipientId: botId, requestId: "ask", text: "When?" };
+        const caller = { threadId: botAThread };
+        yield* Effect.flip(bots.sendMessage(question, caller));
+        const send = bots.sendMessage({ ...question, groupId: group.id }, caller);
+        const [sent, retry] = yield* Effect.all([send, send], { concurrency: 2 });
+        assert.deepStrictEqual(sent, retry);
+        const recovered = yield* bots.note({ ...president, projectId: project } as never);
+        assert.include(recovered, sent.messageId);
+        assert.notInclude(recovered, question.text);
+        assert.strictEqual(sends.length, 2);
+        assert.strictEqual(sends[1]?.createdBy, "agent");
+        assert.strictEqual(sends[1]?.senderThreadId, botAThread);
+        assert.strictEqual(sends[1]?.mode, "queue");
+        assert.include(sends[1]!.text, "Ada");
+        assert.deepStrictEqual(timelineCalls, []);
+        const note = yield* bots.note({ ...sent, projectId: project } as never);
+        assert.include(note, "<bot_peer>");
+        assert.notInclude(note, "launch date");
+        assert.strictEqual((yield* notifications).threadId, botAThread);
+        chat.runs = [run("running", runId, { userMessageId: sent.messageId })];
+        const directory = yield* BotService;
+        yield* Effect.flip(bots.checkWrite(yield* directory.get(botId)));
+        yield* Effect.flip(bots.wait(yield* directory.get(botId), sent.messageId));
+        const answer = yield* bots.wait(yield* directory.get(senderId), sent.messageId);
+        assert.strictEqual("reply" in answer && answer.reply, chat.reply);
+        yield* Effect.flip(
+          bots.sendMessage(
+            { ...question, senderId: botId, recipientId: senderId },
+            { threadId: botThread },
+          ),
+        );
+        yield* bots.saveGroup({ ...group, presidentId: botId });
+        assert.deepStrictEqual(yield* bots.coordinate(brief), president);
+        yield* Effect.flip(bots.coordinate({ ...brief, text: "different" }));
+        chat.runs = [run("completed", runId, { userMessageId: sent.messageId })];
+        yield* bots.recover;
+        const reply = yield* notifications;
+        assert.strictEqual(reply.threadId, botAThread);
+        assert.strictEqual(reply.notification?.detail, chat.reply);
+        assert.strictEqual(sends.length, 2);
+      }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+    }),
+);
+
+it.effect("bounds sends per turn and revokes group replies when membership ends", () =>
+  Effect.gen(function* () {
+    const { chat, sends, dependencies, service, dispatched } = yield* harness;
+    yield* Effect.gen(function* () {
+      const bots = yield* BotMentions;
+      const directory = yield* BotService;
+      const group = yield* seedGroup;
+      chat.runs = [run("running", RunId.make("sender"))];
+      const send = (requestId: string) =>
+        bots.sendMessage(
+          {
+            senderId,
+            recipientId: botId,
+            requestId,
+            text: "Check",
+            groupId: group.id,
+          },
+          { threadId: botAThread },
+        );
+      for (let i = 0; i < 8; i++) yield* send(String(i));
+      const first = yield* send("0");
+      yield* Effect.flip(send("9"));
+      assert.strictEqual(sends.length, 8);
+      yield* bots.removeGroup(group.id);
+      chat.runs = [run("completed")];
+      yield* Effect.flip(bots.wait(yield* directory.get(senderId), first.messageId));
+      yield* bots.recover;
+      assert.strictEqual(yield* Queue.size(dispatched), 8);
+    }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+  }),
+);
+
+it.effect("rejects self-messages, broader modes, archived recipients and forged senders", () =>
+  Effect.gen(function* () {
+    const { chat, sends, dependencies, service } = yield* harness;
+    yield* Effect.gen(function* () {
+      const bots = yield* BotMentions;
+      const input = { senderId, recipientId: botId, requestId: "ping", text: "Check" };
+      yield* Effect.flip(bots.sendMessage({ ...input, recipientId: senderId }));
+      yield* Effect.flip(bots.sendMessage(input, { threadId: botThread }));
+      chat.senderProject = ProjectId.make("other");
+      yield* Effect.flip(bots.sendMessage(input));
+      chat.senderProject = project;
+      chat.senderMode = "approval-required";
+      yield* Effect.flip(bots.sendMessage(input));
+      chat.botArchivedAt = "2026-11-22T09:00:00.000Z";
+      assert.strictEqual((yield* Effect.flip(bots.sendMessage(input))).code, "bot_archived");
+      assert.deepStrictEqual(sends, []);
+      chat.botArchivedAt = null;
+      chat.senderMode = "full-access";
+      chat.failNextSend = true;
+      yield* Effect.flip(bots.sendMessage(input));
+      const sent = yield* bots.sendMessage(input);
+      assert.deepStrictEqual(yield* bots.sendMessage(input), sent);
+      assert.strictEqual(sends.length, 1);
+      assert.include(sends[0]!.text, "Sent by the user via bot");
+    }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+  }),
+);
 
 it.effect("posts the bot's reply in bot A's chat as a notification, so A does not run", () =>
   Effect.gen(function* () {
