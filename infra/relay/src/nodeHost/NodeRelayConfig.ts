@@ -171,6 +171,11 @@ export const load = Effect.gen(function* () {
     listenHost: yield* listenHostConfig,
     listenPort: yield* integer("RELAY_LISTEN_PORT", 8787, 1),
     trustedProxyHops: yield* integer("RELAY_TRUSTED_PROXY_HOPS", 1, 0),
+    // Requests with rejected credentials one address may send per minute. 0 turns the limit off.
+    authFailuresPerMinute: yield* integer("RELAY_AUTH_FAILURES_PER_MINUTE", 20, 0),
+    // The API description pages are for the public deploy; a private relay answers 404 for them.
+    publicDocs: yield* Config.Boolean("RELAY_PUBLIC_DOCS").pipe(Config.withDefault(false)),
+    access: { windowsAccount: (yield* optionalString("RELAY_WINDOWS_ACCOUNT")) ?? null },
     allowedUsers: yield* allowedUsersConfig,
     cloudflare: cloudflare?.api ?? null,
     log: {

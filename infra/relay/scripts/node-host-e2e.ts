@@ -529,6 +529,21 @@ const main = async () => {
   await refusedChallenge("a valid account that is not on the allowed list is refused", bob);
   await refusedChallenge("an unknown OAuth token is refused", "oat_e2e_unknown_token");
 
+  // Junk in the Authorization header is refused by its shape, before Clerk is asked.
+  const clerkCallsBeforeJunk = clerkRequests.length;
+  await refusedChallenge("a bearer token that is not Clerk's is refused", "not-a-clerk-token");
+  check(
+    "junk bearer: no call to Clerk was made for it",
+    clerkRequests.length === clerkCallsBeforeJunk,
+    clerkRequests.slice(clerkCallsBeforeJunk),
+  );
+
+  // The API description pages are for the public deploy.
+  for (const path of ["/", "/docs", "/openapi.json"]) {
+    const page = await call("GET", path);
+    check(`hidden: GET ${path} answers 404`, page.status === 404, page.status);
+  }
+
   // Link: the relay provisions a tunnel, its configuration and a DNS record at Cloudflare.
   const linkedA = await linkEnvironment(alice, hostA);
   check("link: alice links environment A", linkedA.status === 200, linkedA.text.slice(0, 200));
@@ -743,6 +758,31 @@ const main = async () => {
     backup.status === 0 && backup.stdout.includes("Backup written"),
     backup.stdout,
   );
+  // Last, because it blocks this address: rejected credentials are limited per address.
+  let blockedAt = 0;
+  for (let attempt = 1; attempt <= 30 && blockedAt === 0; attempt++) {
+    const rejected = await call("POST", "/v1/client/environment-link-challenges", {
+      headers: bearerJson(`oat_e2e_made_up_token_${attempt}`),
+      body: LINK_OPTIONS,
+    });
+    if (rejected.status === 429) blockedAt = attempt;
+  }
+  const clerkCallsWhenBlocked = clerkRequests.length;
+  const blockedValid = await call("POST", "/v1/client/environment-link-challenges", {
+    headers: bearerJson(alice),
+    body: LINK_OPTIONS,
+  });
+  const openHealth = await call("GET", "/health");
+  check(
+    "limit: repeated rejected credentials from one address get 429, and Clerk is not asked again",
+    blockedAt > 1 &&
+      blockedAt <= 21 &&
+      blockedValid.status === 429 &&
+      clerkRequests.length === clerkCallsWhenBlocked,
+    { blockedAt, status: blockedValid.status },
+  );
+  check("limit: requests without credentials still pass", openHealth.status === 200);
+
   const stopped = cli("stop");
   await new Promise((resolve) =>
     relay?.exitCode === null ? relay.once("exit", resolve) : resolve(null),

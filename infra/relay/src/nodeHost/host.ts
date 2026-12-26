@@ -17,6 +17,7 @@ import * as HookForwarder from "../hooks/HookForwarder.ts";
 import * as AllowedUsers from "./AllowedUsers.ts";
 import * as Assembly from "./assembly.ts";
 import * as CloudflareClients from "./CloudflareClients.ts";
+import * as DataAccess from "./DataAccess.ts";
 import * as DurableQueue from "./DurableQueue.ts";
 import * as HookInboxFiles from "./HookInboxFiles.ts";
 import { acquireInstanceLock, dataPaths, RelayHostError } from "./HostFiles.ts";
@@ -24,6 +25,7 @@ import * as HttpFront from "./HttpFront.ts";
 import * as NodeRelayConfig from "./NodeRelayConfig.ts";
 import * as PgliteRelayDb from "./PgliteRelayDb.ts";
 import * as SecretKeys from "./SecretKeys.ts";
+import * as TokenShape from "./TokenShape.ts";
 
 // Hooks are capped at 1 MiB and app telemetry at 2 MiB by their own routes; this bounds the rest.
 const MAX_BODY_BYTES = 4 * 1_048_576;
@@ -132,7 +134,14 @@ export const serve = Effect.fn("relay.node.serve")(function* (
   NodeFS.rmSync(paths.stopRequest, { force: true });
   NodeFS.rmSync(paths.backupRequest, { force: true });
 
-  const keys = yield* SecretKeys.loadOrCreate(paths.keys);
+  // Before the keys, the database or a held webhook is written.
+  const access = yield* DataAccess.secureDataFolders(settings.dataDir, settings.access);
+  if (!access.runsAsGrantedAccount) {
+    yield* Effect.logWarning(
+      "The relay is not running as the account named in RELAY_WINDOWS_ACCOUNT.",
+    );
+  }
+  const keys = yield* SecretKeys.loadOrCreate(paths.keys, settings.access);
   const config: RelayConfiguration.RelayConfiguration["Service"] = { ...settings.relay, ...keys };
   const db = yield* PgliteRelayDb.make({
     dataDir: paths.database,
@@ -164,6 +173,7 @@ export const serve = Effect.fn("relay.node.serve")(function* (
     hookInbox,
     layerHttpClient,
     layerIdentity: AllowedUsers.layer(settings.allowedUsers).pipe(
+      Layer.provide(TokenShape.layer),
       Layer.provide(IdentityProvider.layerClerk),
       Layer.provide(Layer.succeed(RelayConfiguration.RelayConfiguration, config)),
     ),
@@ -216,6 +226,8 @@ export const serve = Effect.fn("relay.node.serve")(function* (
       publicOrigin: settings.publicOrigin,
       trustedProxyHops: settings.trustedProxyHops,
       maxBodyBytes: MAX_BODY_BYTES,
+      hideApiDocs: !settings.publicDocs,
+      authFailuresPerMinute: settings.authFailuresPerMinute,
     },
     options.onAccess,
   );

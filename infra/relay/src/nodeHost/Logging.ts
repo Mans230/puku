@@ -27,6 +27,8 @@ const SCRUBBERS: ReadonlyArray<readonly [RegExp, string]> = [
     '$1"[redacted]"',
   ],
   [/(\/hooks\/[A-Za-z0-9_-]+)\/[^\s"?]+/gu, "$1/[redacted]"],
+  // Query strings carry webhook tokens and sign-in codes, and say nothing the path does not.
+  [/((?:https?:\/\/|\/)[^\s"'?#\\]*)\?[^\s"'\\]+/gu, "$1?[redacted]"],
 ];
 
 export const scrubLogLine = (line: string): string =>
@@ -42,8 +44,13 @@ const rotate = (settings: LogFileSettings, path: string) => {
   if (settings.keepFiles < 1) NodeFS.rmSync(path, { force: true });
 };
 
-/** Appends scrubbed JSON lines to `relay.log`, rotating by size. Returns the writer for tests. */
-export const makeLogFile = (settings: LogFileSettings) => {
+type LogWriter = (line: string) => void;
+
+/**
+ * Appends scrubbed JSON lines to `relay.log`, rotating by size. It counts the bytes it wrote, so
+ * a process makes one writer and shares it: two would rotate the same file against each other.
+ */
+export const makeLogFile = (settings: LogFileSettings): LogWriter => {
   NodeFS.mkdirSync(settings.directory, { recursive: true });
   const path = NodePath.join(settings.directory, LOG_FILE);
   let size = NodeFS.existsSync(path) ? NodeFS.statSync(path).size : 0;
@@ -62,17 +69,15 @@ export const makeLogFile = (settings: LogFileSettings) => {
   };
 };
 
-/** Replaces the default loggers: scrubbed JSON lines to the log file and to standard output. */
-export const layer = (settings: LogFileSettings) => {
-  const write = makeLogFile(settings);
-  return Logger.layer([
+/** Replaces the default loggers: scrubbed JSON lines to the given log file and to standard output. */
+export const layer = (write: LogWriter) =>
+  Logger.layer([
     Logger.make((options) => {
       const line = Logger.formatJson.log(options);
       write(line);
       process.stdout.write(`${scrubLogLine(line)}\n`);
     }),
   ]);
-};
 
 export const layerConsoleOnly = Layer.suspend(() =>
   Logger.layer([

@@ -1,12 +1,19 @@
+// oxlint-disable effecttsgo/node-builtin-import -- The log test reads the file the relay wrote.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 
 import * as IdentityProvider from "../auth/IdentityProvider.ts";
 import * as AllowedUsers from "./AllowedUsers.ts";
 import * as Logging from "./Logging.ts";
 import * as NodeRelayConfig from "./NodeRelayConfig.ts";
+import * as TokenShape from "./TokenShape.ts";
 
 const USERS: Record<string, ReadonlyArray<string>> = {
   user_listed: [],
@@ -150,4 +157,94 @@ describe("Node relay log scrubbing", () => {
     }
     expect(scrubbed).toContain("/v1/hooks/endpointkey1/");
   });
+});
+
+const jwtWith = (header: Record<string, string>) =>
+  `${Buffer.from(JSON.stringify(header)).toString("base64url")}.eyJzdWIiOiJ1c2VyXzEifQ.c2lnbmF0dXJl`;
+
+describe("Node relay bearer token shape", () => {
+  it.effect("asks the identity provider only about tokens it could have issued", () =>
+    Effect.gen(function* () {
+      const asked: Array<string> = [];
+      const counting = Layer.succeed(
+        IdentityProvider.IdentityProvider,
+        IdentityProvider.IdentityProvider.of({
+          verifySessionToken: (token) =>
+            Effect.sync(() => void asked.push(`session ${token}`)).pipe(
+              Effect.as({ sub: "user_1", aud: "t3-code-relay" }),
+            ),
+          verifyOAuthToken: (token) =>
+            Effect.sync(() => void asked.push(`oauth ${token}`)).pipe(Effect.as({ sub: "user_1" })),
+          getUserEmails: () => Effect.succeed({ primaryEmail: null, verifiedEmails: [] }),
+        }),
+      );
+      const identity = yield* IdentityProvider.IdentityProvider.pipe(
+        Effect.provide(TokenShape.layer.pipe(Layer.provide(counting))),
+      );
+      const session = jwtWith({ alg: "RS256", kid: "ins_1", typ: "JWT" });
+      const oauthJwt = jwtWith({ alg: "RS256", kid: "ins_1", typ: "at+jwt" });
+      const opaque = "oat_0123456789ABCDEFGHJKMNPQRS";
+
+      for (const junk of [
+        "",
+        "junk",
+        "a.b.c",
+        "Bearer oat_0123456789ABCDEFGHJKMNPQRS",
+        "oat_",
+        "oat_short",
+        `oat_${"x".repeat(2_000)}`,
+        "sk_test_0123456789abcdef",
+        jwtWith({ alg: "RS256" }),
+        `${session}.extra`,
+        `${"a".repeat(9_000)}.b.c`,
+      ]) {
+        expect((yield* Effect.exit(identity.verifySessionToken(junk)))._tag).toBe("Failure");
+        expect((yield* Effect.exit(identity.verifyOAuthToken(junk)))._tag).toBe("Failure");
+      }
+      expect(asked).toEqual([]);
+
+      // The relay tries every bearer token both ways: each form reaches only its own check.
+      for (const token of [session, oauthJwt, opaque]) {
+        yield* Effect.exit(identity.verifySessionToken(token));
+        yield* Effect.exit(identity.verifyOAuthToken(token));
+      }
+      expect(asked).toEqual([
+        `session ${session}`,
+        `session ${oauthJwt}`,
+        `oauth ${oauthJwt}`,
+        `oauth ${opaque}`,
+      ]);
+    }),
+  );
+});
+
+describe("Node relay log file", () => {
+  it.effect("one writer takes the relay's log lines and drops secrets in query strings", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped();
+      const write = Logging.makeLogFile({ directory, maxFileBytes: 1_048_576, keepFiles: 1 });
+      const lines: Array<string> = [];
+      const record = (line: string) => {
+        lines.push(line);
+        write(line);
+      };
+      // The line the relay writes when a webhook request runs past its deadline.
+      yield* Effect.logError("relay request exceeded deadline", {
+        "http.method": "POST",
+        "http.url": "/v1/hooks/endpoint1/hook-1/path-token-value?token=query-token-value&x=1",
+      }).pipe(Effect.provide(Logging.layer(record)));
+      record('{"message":"request","path":"https://relay.example.test/v1/x?code=sign-in-code"}');
+
+      const file = NodeFS.readFileSync(NodePath.join(directory, "relay.log"), "utf8");
+      // Everything the logger wrote went through the one writer it was given.
+      expect(lines).toHaveLength(2);
+      expect(file.trim().split("\n")).toHaveLength(2);
+      for (const secret of ["path-token-value", "query-token-value", "sign-in-code"]) {
+        expect(file).not.toContain(secret);
+      }
+      expect(file).toContain("/v1/hooks/endpoint1/[redacted]?[redacted]");
+      expect(file).toContain("https://relay.example.test/v1/x?[redacted]");
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 });

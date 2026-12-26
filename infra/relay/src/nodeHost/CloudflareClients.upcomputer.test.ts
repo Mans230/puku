@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 
 import * as FakeCloudflareApi from "../../testkit/nodeHost/FakeCloudflareApi.ts";
+import { loadMigratedDump } from "../../testkit/nodeHost/MigratedDatabase.ts";
 import type { FakeCloudflareState } from "../../testkit/story/Boundaries.ts";
 import * as CloudflareApiPause from "../environments/CloudflareApiPause.ts";
 import * as ManagedEndpointProvider from "../environments/ManagedEndpointProvider.ts";
@@ -22,7 +23,10 @@ const HOSTNAME = "prod-abc.example.test";
 const setup = Effect.fn("setup")(function* (apiToken: string = TOKEN) {
   const state: FakeCloudflareState = { tunnels: new Map(), dnsRecords: new Map(), calls: [] };
   const api = FakeCloudflareApi.make(state, { accountId: ACCOUNT, zoneId: ZONE, apiToken: TOKEN });
-  const db = yield* PgliteRelayDb.make({ migrations: Host.migrationSets() });
+  const db = yield* PgliteRelayDb.make({
+    migrations: Host.migrationSets(),
+    restoreFrom: yield* loadMigratedDump,
+  });
   const context = yield* Layer.build(
     CloudflareClients.layer({
       apiToken: Redacted.make(apiToken),

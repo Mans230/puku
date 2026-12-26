@@ -20,24 +20,11 @@ import * as PgliteRelayDb from "../../src/nodeHost/PgliteRelayDb.ts";
 import * as Boundaries from "../story/Boundaries.ts";
 import * as Crypto from "../story/Crypto.ts";
 import * as FakeCloudflareApi from "./FakeCloudflareApi.ts";
+import { loadMigratedDump } from "./MigratedDatabase.ts";
 
 const ACCOUNT_ID = "story-account";
 const ZONE_ID = "story-zone";
 const API_TOKEN = "story-cloudflare-token";
-
-// Migrating a fresh database for every story costs seconds; each story restores this dump instead.
-let migratedDump: Promise<Uint8Array> | undefined;
-const loadMigratedDump = Effect.promise(() => {
-  migratedDump ??= Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const db = yield* PgliteRelayDb.make({ migrations: Host.migrationSets() });
-        return yield* db.backup;
-      }),
-    ).pipe(Effect.provide(NodeServices.layer)),
-  );
-  return migratedDump;
-});
 
 /**
  * The story context on the Node host: the relay stories run against `nodeHost/assembly.ts` with
@@ -53,6 +40,7 @@ export const makeNodeHostStoryContext = Effect.fn("RelayStory.makeNodeHostContex
 
   const db = yield* PgliteRelayDb.make({
     migrations: Host.migrationSets(),
+    // Migrating a fresh database for every story costs seconds; each story restores a dump.
     restoreFrom: yield* loadMigratedDump,
   }).pipe(Effect.provide(NodeServices.layer), Effect.orDie);
 

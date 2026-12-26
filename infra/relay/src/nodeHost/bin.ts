@@ -10,6 +10,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import * as DataAccess from "./DataAccess.ts";
 import * as HostFiles from "./HostFiles.ts";
 import * as Logging from "./Logging.ts";
 import * as NodeRelayConfig from "./NodeRelayConfig.ts";
@@ -28,6 +29,7 @@ const USAGE = `Usage: node infra/relay/src/nodeHost/bin.ts <command>
   stop             Ask the running relay to finish its requests and exit.
   backup           Write a database backup now. Works while the relay runs.
   restore <file>   Replace the database with a backup. The relay must be stopped.
+  secure           Create the data folders and restrict them to the relay's account.
 
 Configuration comes from environment variables. Use node --env-file=<file> to load them.`;
 
@@ -49,12 +51,12 @@ const serve = Effect.gen(function* () {
   const settings = yield* NodeRelayConfig.load;
   const Host = yield* loadHost;
   const paths = HostFiles.dataPaths(settings.dataDir);
-  const logFile = { directory: paths.logs, ...settings.log };
-  const writeAccess = Logging.makeLogFile(logFile);
+  // The one writer of relay.log: the request lines and the relay's own log lines share it.
+  const writeLog = Logging.makeLogFile({ directory: paths.logs, ...settings.log });
   yield* Host.serve(settings, {
     // No address, query string or user agent: enough to see load and failures, nothing personal.
     onAccess: (access) =>
-      writeAccess(
+      writeLog(
         JSON.stringify({
           timestamp: DateTime.formatIso(DateTime.nowUnsafe()),
           level: "INFO",
@@ -65,7 +67,7 @@ const serve = Effect.gen(function* () {
           durationMs: access.durationMs,
         }),
       ),
-  }).pipe(Effect.scoped, Effect.provide(Logging.layer(logFile)));
+  }).pipe(Effect.scoped, Effect.provide(Logging.layer(writeLog)));
 });
 
 const check = Effect.gen(function* () {
@@ -78,6 +80,13 @@ const check = Effect.gen(function* () {
       `Listens on:           ${settings.listenHost}:${settings.listenPort}`,
       `Data folder:          ${settings.dataDir}`,
       `Trusted proxy hops:   ${settings.trustedProxyHops}`,
+      `Windows account:      ${settings.access.windowsAccount ?? "the account that runs each command"}`,
+      `Failed sign-in limit: ${
+        settings.authFailuresPerMinute > 0
+          ? `${settings.authFailuresPerMinute} a minute for each address`
+          : "off"
+      }`,
+      `API description:      ${settings.publicDocs ? "public" : "hidden"}`,
       `Clerk audience:       ${relay.clerkJwtAudience}`,
       `Tunnel zone:          ${relay.managedEndpointBaseDomain ?? "not configured (linking is off)"}`,
       `Tunnel name prefix:   ${relay.managedEndpointNamespace}`,
@@ -145,6 +154,7 @@ const backup = Effect.gen(function* () {
   const path = yield* Effect.scoped(
     Effect.gen(function* () {
       yield* HostFiles.acquireInstanceLock(settings.dataDir);
+      yield* DataAccess.secureDataFolders(settings.dataDir, settings.access);
       const db = yield* PgliteRelayDb.make({
         dataDir: paths.database,
         migrations: Host.migrationSets(),
@@ -181,6 +191,9 @@ const restore = Effect.fn("relay.node.cli.restore")(function* (file: string | un
           if (hadDatabase) NodeFS.renameSync(aside, paths.database);
         }),
       );
+      // The new database folder is restricted while it is still empty. Whoever runs the restore,
+      // the relay's account can open the result.
+      yield* DataAccess.secureDataFolders(settings.dataDir, settings.access);
       const db = yield* PgliteRelayDb.make({
         dataDir: paths.database,
         migrations: Host.migrationSets(),
@@ -197,6 +210,22 @@ const restore = Effect.fn("relay.node.cli.restore")(function* (file: string | un
   );
 });
 
+const secure = Effect.gen(function* () {
+  const settings = yield* NodeRelayConfig.load;
+  const result = yield* DataAccess.secureDataFolders(settings.dataDir, settings.access);
+  yield* Console.log(
+    [
+      "Restricted to the relay's account, SYSTEM and Administrators:",
+      ...DataAccess.privateFolders(settings.dataDir).map((folder) => `  ${folder}`),
+      ...(result.runsAsGrantedAccount
+        ? []
+        : [
+            `The relay's account is ${settings.access.windowsAccount}, which is not the account running this command.`,
+          ]),
+    ].join("\n"),
+  );
+});
+
 const program = Effect.gen(function* () {
   switch (process.argv[2] ?? "serve") {
     case "serve":
@@ -209,6 +238,8 @@ const program = Effect.gen(function* () {
       return yield* backup;
     case "restore":
       return yield* restore(process.argv[3]);
+    case "secure":
+      return yield* secure;
     default:
       return yield* fail(USAGE);
   }
@@ -219,6 +250,7 @@ program.pipe(
   Effect.catchTags({
     ConfigError: (error) => fail(`Configuration problem: ${error.message}`),
     RelayHostError: (error) => fail(error.message),
+    DataAccessError: (error) => fail(error.message),
   }),
   Effect.provide(Layer.merge(NodeServices.layer, Logging.layerConsoleOnly)),
   NodeRuntime.runMain,

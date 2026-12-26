@@ -1,8 +1,6 @@
-// oxlint-disable effecttsgo/node-builtin-import -- Key generation, file modes and Windows ACLs are Node boundaries.
-import * as NodeChildProcess from "node:child_process";
+// oxlint-disable effecttsgo/node-builtin-import -- Key generation and the key file are Node boundaries.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -10,10 +8,12 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+import * as DataAccess from "./DataAccess.ts";
+
 export class RelayKeyFileError extends Schema.TaggedError<RelayKeyFileError>()(
   "RelayKeyFileError",
   {
-    reason: Schema.Literals(["unreadable", "invalid", "not-private", "not-secured", "not-written"]),
+    reason: Schema.Literals(["unreadable", "invalid", "not-private", "not-written"]),
     path: Schema.String,
     cause: Schema.optional(Schema.Defect()),
   },
@@ -23,7 +23,6 @@ export class RelayKeyFileError extends Schema.TaggedError<RelayKeyFileError>()(
       unreadable: "could not be read",
       invalid: "does not hold the relay keys",
       "not-private": "can be read by other accounts; restrict it to its owner",
-      "not-secured": "could not be restricted to its owner",
       "not-written": "could not be written",
     }[this.reason];
     return `Relay key file '${this.path}' ${why}.`;
@@ -46,26 +45,6 @@ export interface RelayKeys {
   readonly apnsDeliveryJobSigningSecret: Redacted.Redacted<string>;
 }
 
-const currentWindowsAccount = () => {
-  const { username } = NodeOS.userInfo();
-  const domain = process.env.USERDOMAIN?.trim();
-  return domain ? `${domain}\\${username}` : username;
-};
-
-// Windows ignores POSIX modes: drop inherited entries and leave one for the account that runs
-// the relay. Applied on every start, so a key file copied back from a backup is tightened again.
-const restrictToOwner = (path: string, platform: NodeJS.Platform) => {
-  if (platform !== "win32") {
-    NodeFS.chmodSync(path, 0o600);
-    return;
-  }
-  NodeChildProcess.execFileSync(
-    "icacls",
-    [path, "/inheritance:r", "/grant:r", `${currentWindowsAccount()}:F`],
-    { stdio: "ignore", windowsHide: true },
-  );
-};
-
 const generate = () => {
   const pair = NodeCrypto.generateKeyPairSync("ed25519");
   return encodeKeyFile({
@@ -83,11 +62,18 @@ const generate = () => {
  */
 export const loadOrCreate = Effect.fn("relay.node.keys.load_or_create")(function* (
   path: string,
-): Effect.fn.Return<RelayKeys, RelayKeyFileError> {
+  access: DataAccess.DataAccessSettings = { windowsAccount: null },
+): Effect.fn.Return<RelayKeys, RelayKeyFileError | DataAccess.DataAccessError> {
   const platform = yield* HostProcess.Platform;
+  const folder = NodePath.dirname(path);
+  yield* Effect.try({
+    try: () => NodeFS.mkdirSync(folder, { recursive: true, mode: 0o700 }),
+    catch: (cause) => new RelayKeyFileError({ reason: "not-written", path, cause }),
+  });
+  // The folder first: the key file is then never readable by anyone else, even as it is created.
+  yield* DataAccess.restrict([{ path: folder, kind: "folder" }], access);
   const created = yield* Effect.try({
     try: () => {
-      NodeFS.mkdirSync(NodePath.dirname(path), { recursive: true, mode: 0o700 });
       if (NodeFS.existsSync(path)) return false;
       // Exclusive create: a second relay started on the same folder cannot replace the keys.
       const file = NodeFS.openSync(path, "wx", 0o600);
@@ -101,10 +87,8 @@ export const loadOrCreate = Effect.fn("relay.node.keys.load_or_create")(function
     },
     catch: (cause) => new RelayKeyFileError({ reason: "not-written", path, cause }),
   });
-  yield* Effect.try({
-    try: () => restrictToOwner(path, platform),
-    catch: (cause) => new RelayKeyFileError({ reason: "not-secured", path, cause }),
-  });
+  // Again on every start: a key file moved back from a backup keeps the access it had there.
+  yield* DataAccess.restrict([{ path, kind: "file" }], access);
   if (platform !== "win32") {
     const mode = yield* Effect.try({
       try: () => NodeFS.statSync(path).mode,
