@@ -8,6 +8,7 @@ import * as Identity from "@t3tools/shared/upcomputerIdentity";
 
 import {
   createBuildConfig,
+  resolveDesktopPackageName,
   resolveDesktopProductName,
   resolveMacMenuBarInfoPlistStrings,
 } from "./build-desktop-artifact.ts";
@@ -43,6 +44,16 @@ const releaseEnvironment = Layer.mergeAll(
   NodeServices.layer,
   ConfigProvider.layer(ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: V1.updateRepository } })),
 );
+
+it("keeps Windows test installers separate from Alpha", () => {
+  assert.equal(resolveDesktopPackageName("win", "0.0.45"), V1.executableName);
+  assert.equal(
+    resolveDesktopPackageName("win", "0.0.45-localtest.1"),
+    "computer-up-upcomputer-localtest",
+  );
+  assert.notEqual(resolveDesktopPackageName("win", "0.0.45-demo.1"), V1.executableName);
+  assert.equal(resolveDesktopPackageName("mac", "0.0.45-localtest.1"), V1.executableName);
+});
 
 it("keeps the V1 identity constants", () => {
   assert.equal(Identity.UPCOMPUTER_APP_ID, V1.appId);

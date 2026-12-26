@@ -3022,6 +3022,13 @@ export function resolveDesktopAppId(version: string): string {
   return resolveUpcomputerLocalBuildIdentity(version)?.appId ?? DESKTOP_APP_ID;
 }
 
+// NSIS uses the package name for the default install directory, even when the
+// app id and the product name are different. Keep local builds out of Alpha.
+export function resolveDesktopPackageName(platform: typeof BuildPlatform.Type, version: string) {
+  const local = platform === "win" && resolveUpcomputerLocalBuildIdentity(version);
+  return local ? local.appId.replaceAll(".", "-") : UPCOMPUTER_EXECUTABLE_NAME;
+}
+
 const DESKTOP_PROTOCOLS = [
   {
     name: UPCOMPUTER_PRODUCT_NAME,
@@ -4359,7 +4366,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       : undefined;
   const stagePackageJson: StagePackageJson = {
     // Also names the NSIS package and the electron-updater cache directory.
-    name: UPCOMPUTER_EXECUTABLE_NAME,
+    name: resolveDesktopPackageName(options.platform, appVersion),
     version: appVersion,
     buildVersion: appVersion,
     t3codeCommitHash: commitHash,
