@@ -1,0 +1,94 @@
+name: Paired Android Bot Teams check
+on:
+  push:
+    branches: [build/paired-android-test]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: |
+            args:
+              - --filter=t3...
+              - --filter=@t3tools/scripts...
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51949427595
+          name: bot-teams-android
+          path: /tmp/teams
+      - name: Start isolated host
+        run: |
+          mkdir -p /tmp/bot-test/userdata /tmp/t3-launch-check-workspace
+          cp scripts/fixtures/desktop-launch/statev2.sqlite /tmp/bot-test/userdata/
+          python - <<'PY'
+          import sqlite3
+          con = sqlite3.connect('/tmp/bot-test/userdata/statev2.sqlite')
+          tables = [r[0] for r in con.execute("select name from sqlite_master where type='table' and name like 'orchestration_v2_projection_%'")]
+          for t in tables:
+            cols = [c[1] for c in con.execute(f"pragma table_info({t})")]
+            if 'thread_id' in cols and not t.endswith('_threads'):
+              n = con.execute(f"delete from {t} where thread_id='launch-check-other'").rowcount
+              if n: print(t, n)
+          print(con.execute("select * from orchestration_v2_projection_threads where thread_id='launch-check-other'").fetchall())
+          con.commit()
+          PY
+          node apps/server/src/bin.ts serve --host 127.0.0.1 --port 3981 --base-dir /tmp/bot-test --no-browser --log-level error >/tmp/server.log 2>&1 &
+          for i in {1..70}; do
+            if nc -z 127.0.0.1 3981; then break; fi
+            sleep 1
+          done
+          nc -z 127.0.0.1 3981 || { tail -c 1900 /tmp/server.log; exit 1; }
+          python - <<'PY'
+          import sqlite3, json, time
+          con = sqlite3.connect('/tmp/bot-test/userdata/statev2.sqlite')
+          for _ in range(35):
+            if con.execute("select 1 from sqlite_master where name='bot_groups'").fetchone(): break
+            time.sleep(1)
+          else:
+            print(con.execute("select name from sqlite_master where name like '%bot%'").fetchall())
+            raise RuntimeError("Host did not apply bot migrations")
+          pid = 'launch-check-project'
+          now = '2026-10-28T00:00:00.000Z'
+          config = json.dumps(dict(role='developer',instructions='Testing',modelSelection=dict(instanceId='codex',model='gpt-5.4')))
+          con.execute("insert into bot_groups values(?,?,?,?,?,?)",('team',pid,'Device review','',now,now))
+          for i,(name,thread) in enumerate([('Coordinator','launch-check-thread'),('Reviewer','launch-check-other')]):
+            aid = 'bot-' + str(i)
+            con.execute("insert into task_agents(id,project_id,name,enabled,start_statuses_json,start_tags_json,config_json,created_at,updated_at) values(?,?,?,1,?,?,?,?,?)",(aid,None,name,'["To Do"]',json.dumps(['bot:'+aid]),config,now,now))
+            con.execute("insert into bots(agent_id,thread_id,project_id,allowed_projects_json,adopted) values(?,?,?,?,1)",(aid,thread,pid,json.dumps([pid])))
+            con.execute("insert into bot_group_members values(?,?,?,?)",('team',aid,i,int(i==0)))
+          intro = dict(headline='Finds the risks in a change', capabilities=['Review a change','Write a test plan'], starters=[dict(title='Check my release', prompt='Check my release for the biggest risks')])
+          con.execute("update bots set intro_json=? where agent_id='bot-1'",(json.dumps(intro),))
+          con.commit()
+          PY
+          sudo chmod 666 /dev/kvm
+      - name: Pair over loopback and open the President brief
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          profile: pixel_2
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -feature -Vulkan
+          script: |
+            adb install /tmp/teams/app-release.apk
+            adb reverse tcp:3981 tcp:3981
+            adb shell am start -W -n computer.up.upcomputer.mobile.preview/.MainActivity
+            python .github/paired-smoke.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: paired-test
+          path: /tmp/paired-output
+          retention-days: 2
+
