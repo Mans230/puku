@@ -9116,8 +9116,8 @@
   "1b97c33e42a717f1": "Utkastets miljö är inte tillgänglig för att städa transkriptionen.",
   "1db011556ef33d67": "Den ursprungliga transkriptionen lades till.",
   "6efe47ed9a984825": "Det gick inte att städa transkriptionen",
-  "0ad560f67d23be66": "Kommandot up är inte tillgängligt.",
-  "1f83e151146b598a": "Det gick inte att läsa in statusen för kommandot up.",
+  "0ad560f67d23be66": "Kommandot puku är inte tillgängligt.",
+  "1f83e151146b598a": "Det gick inte att läsa in statusen för kommandot puku.",
   "9b0bc9933df21dd0": "Skrivbordsappens nätverksåtkomst är inte tillgänglig.",
   "cd762e21e23327b2": "Det gick inte att läsa in skrivbordsserverns exponeringsstatus.",
   "fdc822182cb2f080": "Det gick inte att läsa in skrivbordsappens annonserade slutpunkter.",
@@ -11671,7 +11671,7 @@
     " från den här enheten?"
   ],
   "e4881cc289fa945c": "Det här glömmer dess parkoppling, autentiseringsuppgifter och cachade trådar här.",
-  "430422d97f6cf405": [
+  "cb0d91951a377bd2": [
     "Den finns kvar på ditt Puku Connect-konto och behåller sin värdplats. Avregistrera den i ",
     {
       "i": 1,
@@ -16148,7 +16148,7 @@
   "e1fcc4b74faaae02": "Ta bort kortkommando…",
   "efa55bbb1d3aa45e": "Granska ändringar",
   "3e02b74615e20d82": "Manuell konfiguration",
-  "5c811694808f5e4b": [
+  "a2d99b29321778f4": [
     "Stäng av inspelningen i Puku för att stoppa den. Ta bort kortkommandot från",
     " ",
     {
@@ -21192,7 +21192,7 @@
   "d503b7b5c884e329": "genererade trådtitlar prompt anpassad stil namngivning byt namn generera om",
   "4a586e2689f2d497": "om sök efter uppdateringar ladda ner installera uppgradera version",
   "44d8a71d6a8af6ff": "versionskanal stabil latest nightly förhandsversion",
-  "02d5bd466b1723e9": "up-kommandot",
+  "02d5bd466b1723e9": "puku-kommandot",
   "a45bcdab1c08c3e0": "puku t3 cli terminal skal sökväg installera kommandorad",
   "91b2507cf21becbe": "Mobilapp",
   "9fd00997254ee3c0": "telefon surfplatta iPhone iPad iOS Android App Store Google Play QR",
@@ -22888,7 +22888,7 @@
   "8b883c038d6b98a6": "Det gick inte att avvisa datorn",
   "d87189f4efe88d9a": "Försök igen om en stund.",
   "cd54512f1e4f9f95": "Datorer som väntar på att ansluta",
-  "ea8f1a3aaa56b832": [
+  "06f1c978448dea8c": [
     "Rapporterat: ",
     {
       "i": 1,

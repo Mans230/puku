@@ -172,7 +172,7 @@ describe("SidebarThreadProjectIcons", () => {
   it("shows a thread's own project", async () => {
     await render(rowProps("upcomputer"));
     expect(leadingIcons()).toMatchObject({
-      initials: ["UP"],
+      initials: ["PU"],
       tooltip: "Puku",
       chatIcon: false,
     });

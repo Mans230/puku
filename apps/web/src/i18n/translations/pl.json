@@ -10143,8 +10143,8 @@
   "1b97c33e42a717f1": "Środowisko szkicu jest niedostępne do czyszczenia transkrypcji.",
   "1db011556ef33d67": "Oryginalna transkrypcja została dodana.",
   "6efe47ed9a984825": "Czyszczenie transkrypcji nie powiodło się",
-  "0ad560f67d23be66": "Polecenie up jest niedostępne.",
-  "1f83e151146b598a": "Nie udało się wczytać stanu polecenia up.",
+  "0ad560f67d23be66": "Polecenie puku jest niedostępne.",
+  "1f83e151146b598a": "Nie udało się wczytać stanu polecenia puku.",
   "9b0bc9933df21dd0": "Dostęp sieciowy desktopa jest niedostępny.",
   "cd762e21e23327b2": "Nie udało się wczytać stanu eksponowania serwera desktopa.",
   "fdc822182cb2f080": "Nie udało się wczytać rozgłaszanych punktów końcowych desktopa.",
@@ -12802,7 +12802,7 @@
     " z tego urządzenia?"
   ],
   "e4881cc289fa945c": "To usuwa tutaj jego parowanie, poświadczenia i zbuforowane wątki.",
-  "430422d97f6cf405": [
+  "cb0d91951a377bd2": [
     "Pozostaje na twoim koncie Puku Connect i zajmuje miejsce hosta. Wyrejestruj ją w ",
     {
       "i": 1,
@@ -17638,7 +17638,7 @@
   "e1fcc4b74faaae02": "Usuń skrót…",
   "efa55bbb1d3aa45e": "Przejrzyj zmiany",
   "3e02b74615e20d82": "Konfiguracja ręczna",
-  "5c811694808f5e4b": [
+  "a2d99b29321778f4": [
     "Wyłącz przechwytywanie w Puku, aby je zatrzymać. Usuń skrót z",
     " ",
     {
@@ -22844,7 +22844,7 @@
   "d503b7b5c884e329": "generowane tytuły wątków prompt własny styl nazewnictwo zmień nazwę wygeneruj ponownie",
   "4a586e2689f2d497": "o programie sprawdź aktualizacje pobierz zainstaluj uaktualnij wydanie",
   "44d8a71d6a8af6ff": "kanał wydań stable najnowszy nightly przedpremierowy",
-  "02d5bd466b1723e9": "Polecenie up",
+  "02d5bd466b1723e9": "Polecenie puku",
   "a45bcdab1c08c3e0": "puku t3 cli terminal powłoka shell ścieżka path instalacja polecenie wiersz poleceń",
   "91b2507cf21becbe": "Aplikacja mobilna",
   "9fd00997254ee3c0": "telefon tablet iPhone iPad iOS Android App Store Google Play QR",
@@ -24723,7 +24723,7 @@
   "8b883c038d6b98a6": "Nie udało się odrzucić komputera",
   "d87189f4efe88d9a": "Spróbuj ponownie za chwilę.",
   "cd54512f1e4f9f95": "Komputery czekające na dołączenie",
-  "ea8f1a3aaa56b832": [
+  "06f1c978448dea8c": [
     "Zgłoszono: ",
     {
       "i": 1,

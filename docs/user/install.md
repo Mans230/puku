@@ -26,13 +26,8 @@ If `puku` reports a server is already running, connect with `puku pair` or pass 
 
 ## Desktop app
 
-Download Puku for macOS, Windows or Linux from
-[GitHub Releases](https://github.com/Mans230/puku/releases). On Debian and
-Ubuntu, install the `.deb` with `sudo apt install ./Puku-*.deb`.
-
-The desktop app updates itself. The `.deb` asks for your password to install
-each update. If your desktop has no password prompt, the update fails. Download
-the new `.deb` and install it the same way.
+Download Puku for Windows from
+[GitHub Releases](https://github.com/Mans230/puku/releases). The desktop app updates itself.
 
 ### The `puku` command
 

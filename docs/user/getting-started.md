@@ -6,7 +6,7 @@ background. It takes a few minutes.
 ## Install
 
 Download the desktop app from [github.com/Mans230/puku/releases](https://github.com/Mans230/puku/releases/). There are
-builds for macOS, Windows and Linux. See [Install Puku](./install.md) for the command line
+builds for Windows and Android. See [Install Puku](./install.md) for the command line
 and other options.
 
 ## Your first agent

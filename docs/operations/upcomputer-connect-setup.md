@@ -3,7 +3,9 @@
 Puku Connect lets a phone or another device reach the backend of Puku Desktop. It is
 upstream's T3 Connect, run as upstream ships it: the relay (a Cloudflare Worker in `infra/relay`)
 and Clerk accounts. Only the user-visible name, the domains, and the account settings are ours.
-Nothing is deployed yet. This is the checklist for the first deploy under our own accounts.
+Our relay runs on a Windows server at `relay.zekohost.com` instead, see
+[Own Connect clients](./own-connect-clients.md). This page is kept for a deploy to Cloudflare and still
+names the original project's domains; use your own.
 
 Read upstream's guides first; this page lists only what differs for Puku:
 
@@ -39,7 +41,7 @@ What is ours:
 | macOS bundle ID (passkeys)      | `com.zekohost.puku`                                                                                    |
 | Clerk JWT template and audience | `t3-relay` template, `t3-code-relay` audience (same as upstream; already set up in our Clerk instance) |
 | API and tunnel zones            | `up.computer` (relay at `relay.up.computer`), `upconnect.dev`                                          |
-| Hosted app URL                  | `https://github.com/Mans230/puku` (`DEFAULT_HOSTED_APP_URL`)                                           |
+| Hosted app URL                  | `https://app.zekohost.com` (`DEFAULT_HOSTED_APP_URL`)                                                  |
 
 ## 0. Decide names first
 

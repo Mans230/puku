@@ -9,7 +9,7 @@ Welcome to Puku. This guide explains how Puku works, what you need before starti
 
 ## How Puku works
 
-Puku is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (`app.zekohost.com` or local), and **phone** (iPhone and Android, in beta).
+Puku is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (served by your own computer), and **phone** (Android, in beta).
 
 ![Desktop, web, and phone clients connect to the Puku server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
 

@@ -51,18 +51,18 @@ Without `quiet`, the workflow asks for a missing result as soon as the turn ends
 ## CLI commands
 
 ```sh
-up workflow start <name> --input '<json>' --key <key>
-up workflow list [--status paused] [--tag <tag>] [--subject <url or id>]
-up workflow show <run>
-up workflow resume <run>
-up workflow cancel <run> [--reason '<why>']
-up workflow questions [--kind <kind>]
-up workflow signal '{"choice":"yes"}' --run <run> --wait <name>
-up workflow signal '<json>' --workflow <name> --channel <channel>
-up workflow withdraw --run <run> --wait <name> [--reason '<why>']
-up workflow hooks
-up workflow store list
-up workflow store set <key> '<json>'
+puku workflow start <name> --input '<json>' --key <key>
+puku workflow list [--status paused] [--tag <tag>] [--subject <url or id>]
+puku workflow show <run>
+puku workflow resume <run>
+puku workflow cancel <run> [--reason '<why>']
+puku workflow questions [--kind <kind>]
+puku workflow signal '{"choice":"yes"}' --run <run> --wait <name>
+puku workflow signal '<json>' --workflow <name> --channel <channel>
+puku workflow withdraw --run <run> --wait <name> [--reason '<why>']
+puku workflow hooks
+puku workflow store list
+puku workflow store set <key> '<json>'
 ```
 
 - `--key` deduplicates starts across retries and version bumps.
@@ -72,9 +72,9 @@ up workflow store set <key> '<json>'
 
 ## Questions, tags, and subjects
 
-- **Question kinds & tags**: Declare `asks: { kindKey: "Label" }` in workflow options and pass `kind` to `ask(...)` to filter open questions under **Needs you** (and `up workflow questions --kind <kind>`). Use `tags([...])` to label runs for filtering.
+- **Question kinds & tags**: Declare `asks: { kindKey: "Label" }` in workflow options and pass `kind` to `ask(...)` to filter open questions under **Needs you** (and `puku workflow questions --kind <kind>`). Use `tags([...])` to label runs for filtering.
 - **Rich choices & links**: Pass `links: [{ label, url }]` and choice objects `{ value, description, requireReason }` to require an explanation before answering. Answers record `answeredAt` and `answeredBy`.
-- **Subjects**: Call `subject(issueOrPrOrThreadOrUrl)` (or pass `{ subject }` to `start(...)`) to display and link the target item in run lists, issue/PR views, and `up workflow list --subject <url>`. An issue or pull request view, and `--subject`, also show the runs that opened or touched that item, not only the run it is the subject of.
+- **Subjects**: Call `subject(issueOrPrOrThreadOrUrl)` (or pass `{ subject }` to `start(...)`) to display and link the target item in run lists, issue/PR views, and `puku workflow list --subject <url>`. An issue or pull request view, and `--subject`, also show the runs that opened or touched that item, not only the run it is the subject of.
 
 ## Concurrency limits
 
@@ -85,7 +85,7 @@ up workflow store set <key> '<json>'
 ## Triggers
 
 - **Schedules**: `every` runs on an interval; `daily` runs at a local time of day (skipped if missed by >10 minutes while offline).
-- **Webhooks**: Run `up workflow hooks` to get each hook's secret path (prepend your server URL). Deduplicates retries by delivery header (e.g. `X-GitHub-Delivery`), rejects bodies >1 MiB, and rate-limits to 60 runs/min (`429`). Blocked if managed policy disables webhooks.
+- **Webhooks**: Run `puku workflow hooks` to get each hook's secret path (prepend your server URL). Deduplicates retries by delivery header (e.g. `X-GitHub-Delivery`), rejects bodies >1 MiB, and rate-limits to 60 runs/min (`429`). Blocked if managed policy disables webhooks.
 - **Issues & PRs**: Triggers automatically on new issues or PRs via **Settings → Source control & issues** (polled ~every minute; only items opened after the workflow first loads).
 
 ## Follow runs, agent threads, and failures

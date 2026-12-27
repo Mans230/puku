@@ -9203,8 +9203,8 @@
   "1b97c33e42a717f1": "O ambiente do rascunho não está disponível para limpar a transcrição.",
   "1db011556ef33d67": "A transcrição original foi adicionada.",
   "6efe47ed9a984825": "Falha ao limpar a transcrição",
-  "0ad560f67d23be66": "O comando up não está disponível.",
-  "1f83e151146b598a": "Falha ao carregar o estado do comando up.",
+  "0ad560f67d23be66": "O comando puku não está disponível.",
+  "1f83e151146b598a": "Falha ao carregar o estado do comando puku.",
   "9b0bc9933df21dd0": "O acesso à rede do desktop não está disponível.",
   "cd762e21e23327b2": "Falha ao carregar o estado de exposição do servidor do desktop.",
   "fdc822182cb2f080": "Falha ao carregar os endpoints anunciados do desktop.",
@@ -11758,7 +11758,7 @@
     " deste dispositivo?"
   ],
   "e4881cc289fa945c": "Isso esquece o pareamento, as credenciais e as threads em cache dele aqui.",
-  "430422d97f6cf405": [
+  "cb0d91951a377bd2": [
     "Ela continua na sua conta do Puku Connect e mantém a vaga de host. Cancele o registro dela em ",
     {
       "i": 1,
@@ -16270,7 +16270,7 @@
   "e1fcc4b74faaae02": "Remover atalho…",
   "efa55bbb1d3aa45e": "Revisar alterações",
   "3e02b74615e20d82": "Configuração manual",
-  "5c811694808f5e4b": [
+  "a2d99b29321778f4": [
     "Desative a captura no Puku para pará-la. Remova o atalho de",
     " ",
     {
@@ -21331,7 +21331,7 @@
   "d503b7b5c884e329": "títulos gerados de threads prompt estilo personalizado nomenclatura renomear gerar novamente",
   "4a586e2689f2d497": "sobre verificar atualizações baixar instalar atualizar versão",
   "44d8a71d6a8af6ff": "canal de versões estável latest nightly pré-lançamento",
-  "02d5bd466b1723e9": "comando up",
+  "02d5bd466b1723e9": "comando puku",
   "a45bcdab1c08c3e0": "puku t3 cli terminal shell caminho instalar linha de comando",
   "91b2507cf21becbe": "App móvel",
   "9fd00997254ee3c0": "celular tablet iPhone iPad iOS Android App Store Google Play QR",
@@ -23065,7 +23065,7 @@
   "8b883c038d6b98a6": "Não foi possível rejeitar a máquina",
   "d87189f4efe88d9a": "Tente novamente em instantes.",
   "cd54512f1e4f9f95": "Máquinas aguardando entrada",
-  "ea8f1a3aaa56b832": [
+  "06f1c978448dea8c": [
     "Informado: ",
     {
       "i": 1,

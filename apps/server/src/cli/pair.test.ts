@@ -474,7 +474,7 @@ describe("puku pair", () => {
           if (Exit.isFailure(exit)) {
             assert.include(
               String(Cause.squash(exit.cause)),
-              `\`puku pair --base-dir ${baseDir}\` with the up CLI from Puku 0.0.45`,
+              `\`puku pair --base-dir ${baseDir}\` with the puku CLI from Puku 0.0.45`,
             );
           }
         }),

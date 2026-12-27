@@ -225,21 +225,21 @@ describe("scoreThreadSearch", () => {
   it("ranks a title holding the words above the app's own branch prefix and project name", () => {
     const busy = { activityAt: NOW, opens: { openedAt: NOW, score: 6, picks: [] } };
     expect(
-      rankTitles("upcomputer connect", [
+      rankTitles("puku connect", [
         thread("Diagnose Connect provisioning failures", {
           ...busy,
-          branch: "upcomputer/diagnose-connect",
-          projectTitle: "upcomputer",
+          branch: "puku/diagnose-connect",
+          projectTitle: "puku",
         }),
-        thread("Puku Connect Tunnel Lifecycle Review", { projectTitle: "upcomputer" }),
+        thread("Puku Connect Tunnel Lifecycle Review", { projectTitle: "puku" }),
       ])[0],
     ).toBe("Puku Connect Tunnel Lifecycle Review");
     expect(
-      rankTitles("upcomputer", [
+      rankTitles("puku", [
         thread("Fix sidebar lag", {
           ...busy,
-          projectTitle: "upcomputer",
-          branch: "upcomputer/sidebar",
+          projectTitle: "puku",
+          branch: "puku/sidebar",
         }),
         thread("Puku vs Gemini Token Volume", { projectTitle: "slophouse" }),
       ])[0],

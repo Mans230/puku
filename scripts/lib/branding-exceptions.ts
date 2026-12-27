@@ -151,16 +151,6 @@ export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
     reason: "The model manifest comes from upstream on purpose (audit M7): it sends no user data.",
   },
   {
-    path: "apps/server/src/cloud/bootService.ts",
-    line: /BOOT_SERVICE_LAUNCHD_LABEL = "com\.t3tools\.t3code\.service"/,
-    reason: "The launchd label of installed background services; renaming it strands them.",
-  },
-  {
-    path: "docs/user/background-service.md",
-    line: /com\.t3tools\.t3code\.service\.plist/,
-    reason: "Names the real launchd plist (BOOT_SERVICE_LAUNCHD_LABEL).",
-  },
-  {
     path: "apps/server/src/policy/policyTemplates.ts",
     line: /com\.t3tools\.t3code/,
     reason: MANAGED_POLICY,

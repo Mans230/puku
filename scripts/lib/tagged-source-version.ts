@@ -10,7 +10,7 @@ export const releasePackageFiles = [
 
 /**
  * A release is tagged on the commit it was built from, and the manifest bump lands on main
- * afterwards, so source at `vX.Y.Z` still carries the previous version. Server, web and desktop
+ * afterwards, so source at `core-vX.Y.Z` still carries the previous version. Server, web and desktop
  * builds must all resolve through here, or the client reports a different version than its server.
  */
 export function resolveTaggedSourceVersion(repoRoot: string, manifestVersion: string): string {
@@ -20,10 +20,10 @@ export function resolveTaggedSourceVersion(repoRoot: string, manifestVersion: st
   try {
     // Release jobs and the desktop packager write the version they build into the manifests.
     git("diff", "--quiet", "HEAD", "--", ...releasePackageFiles);
-    const stableTags = git("tag", "--points-at", "HEAD")
+    const stableVersions = git("tag", "--points-at", "HEAD")
       .split("\n")
-      .filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag));
-    if (stableTags.length === 1) return stableTags[0]!.slice(1);
+      .flatMap((tag) => /^(?:core-)?v(\d+\.\d+\.\d+)$/.exec(tag)?.[1] ?? []);
+    if (stableVersions.length === 1) return stableVersions[0]!;
   } catch {
     // No Git, a source archive, or edited manifests: the manifest is the version.
   }

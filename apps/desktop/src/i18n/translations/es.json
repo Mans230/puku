@@ -201,13 +201,13 @@
     ["reason"],
     "), así que por ahora se ejecuta en Windows. Soluciona el problema de WSL y vuelve a activarlo en Ajustes > Compartir y acceso."
   ],
-  "b2e6433415d66f74": "Otro servidor de Puku, como el servicio en segundo plano, está usando este directorio de datos, o hay configurado un servicio en segundo plano antiguo para él. Detén ese servidor o prueba `puku update`. Si el lanzador antiguo no puede actualizarse, ejecuta `puku service uninstall` y, si quieres, reinstálalo con `puku service install` desde una CLI actual. Pasa `--base-dir` con el directorio de Puku del servicio a cada comando. Después vuelve a abrir Puku. También puedes definir otro PUKU_HOME y emparejarte con el servidor en ejecución.",
-  "e2c2554350b40284": [
+  "347002c5646f6cad": "Otro servidor de Puku, como el servicio en segundo plano, está usando este directorio de datos, o hay configurado un servicio en segundo plano antiguo para él. Detén ese servidor o prueba `puku update`. Si el lanzador antiguo no puede actualizarse, ejecuta `puku service uninstall` y, si quieres, reinstálalo con `puku service install` desde una CLI actual. Pasa `--base-dir` con el directorio de Puku del servicio a cada comando. Después vuelve a abrir Puku. También puedes definir otro PUKU_HOME y emparejarte con el servidor en ejecución.",
+  "1699cc3a5b519681": [
     "Otro servidor de Puku, como el servicio en segundo plano, está usando este directorio de datos, o hay configurado un servicio en segundo plano antiguo para él. Detén ese servidor o prueba `puku update`. Si el lanzador antiguo no puede actualizarse, ejecuta `puku service uninstall` y, si quieres, reinstálalo con `puku service install` desde una CLI actual. Pasa `",
     ["flag"],
     "` a cada comando. Después vuelve a abrir Puku. También puedes definir otro PUKU_HOME y emparejarte con el servidor en ejecución."
   ],
-  "692c47475043a95a": [
+  "52d9d33302db101d": [
     "El servicio en segundo plano de Puku está usando este directorio de Puku (PID ",
     ["pid"],
     ", puerto ",
@@ -218,7 +218,7 @@
     ["command"],
     "` y vuelve a abrir Puku. También puedes definir otro PUKU_HOME y emparejarte con el servidor en ejecución."
   ],
-  "7adf4333a97a1aac": [
+  "7a36a1bd1f60f39c": [
     "El servicio en segundo plano de Puku está usando este directorio de Puku (PID ",
     ["pid"],
     ", puerto ",
@@ -227,7 +227,7 @@
     ["command"],
     "` y vuelve a abrir Puku. También puedes definir otro PUKU_HOME y emparejarte con el servidor en ejecución."
   ],
-  "e814326d84a7cc3a": [
+  "88f18c437bb0f72b": [
     "Otro servidor de Puku (por ejemplo, `puku serve` o uno iniciado por SSH) está usando este directorio de Puku (PID ",
     ["pid"],
     ", puerto ",
@@ -236,7 +236,7 @@
     ["version"],
     "). Si lo inició por SSH una app de Puku en otra máquina, esa app lo reinicia: quita o desconecta allí ese entorno SSH, o cierra esa app. Después detén el servidor y vuelve a abrir Puku. También puedes definir otro PUKU_HOME y emparejarte con el servidor en ejecución."
   ],
-  "7492b5d6b2298059": [
+  "13be0d56b4a84ee4": [
     "Otro servidor de Puku (por ejemplo, `puku serve` o uno iniciado por SSH) está usando este directorio de Puku (PID ",
     ["pid"],
     ", puerto ",

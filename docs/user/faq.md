@@ -95,10 +95,10 @@ totals. They never include prompts, replies or file contents. To turn them off, 
 `DO_NOT_TRACK=1` before starting the server. See
 [Product usage data](./telemetry.md) for the full list.
 
-## Does it work on Windows, Mac and Linux?
+## Which devices does it work on?
 
-Yes. There are desktop builds for macOS (Apple Silicon and Intel), Windows and Linux. On Windows you
-can also run agents inside WSL: choose a distro in **Settings → Sharing & access**. See
+Puku has a desktop build for Windows and an app for Android phones. On Windows you can
+also run agents inside WSL: choose a distro in **Settings → Sharing & access**. See
 [Install](./install.md).
 
 ## Windows says "Windows protected your PC". Is that safe?

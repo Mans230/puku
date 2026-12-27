@@ -196,7 +196,7 @@ describe("the chat's projects in the header", () => {
       linkedProjectIds: [],
     };
     await render();
-    expect(visibleText(trigger())).toBe("UPUpComputer");
+    expect(visibleText(trigger())).toBe("PUPuku");
   });
 
   it("names the one linked project of a chat without its own", async () => {
@@ -219,7 +219,7 @@ describe("the chat's projects in the header", () => {
     };
     await render();
     expect(trigger().getAttribute("aria-label")).toBe("Projects: Puku, Kv store");
-    expect(visibleText(trigger())).toBe("UPKV");
+    expect(visibleText(trigger())).toBe("PUKV");
     expect(container.querySelector("[data-icon='no-project']")).toBeNull();
 
     await click(trigger());
@@ -269,7 +269,7 @@ describe("the chat's projects in the header", () => {
     };
     await render();
     expect(container.querySelector("[data-icon='no-project']")).toBeNull();
-    expect(visibleText(trigger())).toBe("UPKVRE+1");
+    expect(visibleText(trigger())).toBe("PUKVRE+1");
   });
 
   it("moves an unsent chat without a project into the chosen one", async () => {

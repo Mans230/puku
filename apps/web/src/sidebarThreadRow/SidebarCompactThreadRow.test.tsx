@@ -427,7 +427,7 @@ describe("SidebarCompactThreadRow layout", () => {
       }),
     ]);
     const [row] = compactRows();
-    expect(rowLines(row)).toEqual(["Thread plain", "UpComputer3h"]);
+    expect(rowLines(row)).toEqual(["Thread plain", "Puku3h"]);
     expect(row?.children[1]?.querySelector("[data-testid='project-favicon']")).not.toBeNull();
     expect(row?.className).toContain("flex-col");
     const item = row?.closest("li");

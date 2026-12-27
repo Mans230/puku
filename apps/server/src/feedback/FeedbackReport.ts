@@ -253,6 +253,6 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
   // Puku: the CLI is `puku`; the list keeps upstream's `t3` paths.
-  if (T3_CLI_COMMANDS.includes(subject.replace(/^up(?= |$)/, "t3"))) return subject;
+  if (T3_CLI_COMMANDS.includes(subject.replace(/^puku(?= |$)/, "t3"))) return subject;
   return resolveT3ToolName(subject, toolNames) ?? "general";
 };

@@ -9213,8 +9213,8 @@
   "1b97c33e42a717f1": "L’environnement du brouillon n’est pas disponible pour nettoyer la transcription.",
   "1db011556ef33d67": "La transcription d’origine a été ajoutée.",
   "6efe47ed9a984825": "Échec du nettoyage de la transcription",
-  "0ad560f67d23be66": "La commande up n’est pas disponible.",
-  "1f83e151146b598a": "Échec du chargement de l’état de la commande up.",
+  "0ad560f67d23be66": "La commande puku n’est pas disponible.",
+  "1f83e151146b598a": "Échec du chargement de l’état de la commande puku.",
   "9b0bc9933df21dd0": "L’accès réseau de l’app desktop n’est pas disponible.",
   "cd762e21e23327b2": "Échec du chargement de l’état d’exposition du serveur desktop.",
   "fdc822182cb2f080": "Échec du chargement des points de terminaison desktop annoncés.",
@@ -11790,7 +11790,7 @@
     " de cet appareil ?"
   ],
   "e4881cc289fa945c": "Cela oublie ici son appairage, ses identifiants et ses fils en cache.",
-  "430422d97f6cf405": [
+  "cb0d91951a377bd2": [
     "Elle reste sur votre compte Puku Connect et conserve son emplacement d’hôte. Désenregistrez-la dans ",
     {
       "i": 1,
@@ -16303,7 +16303,7 @@
   "e1fcc4b74faaae02": "Supprimer le raccourci…",
   "efa55bbb1d3aa45e": "Vérifier les modifications",
   "3e02b74615e20d82": "Configuration manuelle",
-  "5c811694808f5e4b": [
+  "a2d99b29321778f4": [
     "Désactivez la capture dans Puku pour l’arrêter. Supprimez le raccourci de",
     " ",
     {
@@ -21412,7 +21412,7 @@
   "d503b7b5c884e329": "titres de fils générés prompt style personnalisé nommage renommer régénérer",
   "4a586e2689f2d497": "à propos rechercher des mises à jour télécharger installer mettre à niveau version",
   "44d8a71d6a8af6ff": "canal de publication stable latest nightly préversion",
-  "02d5bd466b1723e9": "commande up",
+  "02d5bd466b1723e9": "commande puku",
   "a45bcdab1c08c3e0": "puku t3 cli terminal shell chemin installer ligne de commande",
   "91b2507cf21becbe": "App mobile",
   "9fd00997254ee3c0": "téléphone tablette iPhone iPad iOS Android App Store Google Play QR",
@@ -23149,7 +23149,7 @@
   "8b883c038d6b98a6": "Impossible de refuser la machine",
   "d87189f4efe88d9a": "Réessayez dans un instant.",
   "cd54512f1e4f9f95": "Machines en attente d'ajout",
-  "ea8f1a3aaa56b832": [
+  "06f1c978448dea8c": [
     "Signalé : ",
     {
       "i": 1,

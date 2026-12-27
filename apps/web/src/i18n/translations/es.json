@@ -9167,8 +9167,8 @@
   "1b97c33e42a717f1": "El entorno del borrador no está disponible para limpiar la transcripción.",
   "1db011556ef33d67": "Se añadió la transcripción original.",
   "6efe47ed9a984825": "Falló la limpieza de la transcripción",
-  "0ad560f67d23be66": "El comando up no está disponible.",
-  "1f83e151146b598a": "No se pudo cargar el estado del comando up.",
+  "0ad560f67d23be66": "El comando puku no está disponible.",
+  "1f83e151146b598a": "No se pudo cargar el estado del comando puku.",
   "9b0bc9933df21dd0": "El acceso a la red del escritorio no está disponible.",
   "cd762e21e23327b2": "No se pudo cargar el estado de exposición del servidor de escritorio.",
   "fdc822182cb2f080": "No se pudieron cargar los endpoints anunciados del escritorio.",
@@ -11718,7 +11718,7 @@
     " de este dispositivo?"
   ],
   "e4881cc289fa945c": "Esto olvida aquí su emparejamiento, sus credenciales y sus hilos en caché.",
-  "430422d97f6cf405": [
+  "cb0d91951a377bd2": [
     "Sigue en tu cuenta de Puku Connect y conserva su espacio de host. Dala de baja en ",
     {
       "i": 1,
@@ -16226,7 +16226,7 @@
   "e1fcc4b74faaae02": "Quitar atajo…",
   "efa55bbb1d3aa45e": "Revisar cambios",
   "3e02b74615e20d82": "Configuración manual",
-  "5c811694808f5e4b": [
+  "a2d99b29321778f4": [
     "Desactiva la captura en Puku para detenerla. Quita el atajo de",
     " ",
     {
@@ -21293,7 +21293,7 @@
   "d503b7b5c884e329": "títulos de hilos generados prompt estilo personalizado nombres renombrar regenerar",
   "4a586e2689f2d497": "acerca de buscar actualizaciones descargar instalar actualizar versión",
   "44d8a71d6a8af6ff": "canal de versiones estable latest nightly preliminar",
-  "02d5bd466b1723e9": "comando up",
+  "02d5bd466b1723e9": "comando puku",
   "a45bcdab1c08c3e0": "puku t3 cli terminal shell ruta instalar línea de comandos",
   "91b2507cf21becbe": "App móvil",
   "9fd00997254ee3c0": "teléfono tableta iPhone iPad iOS Android App Store Google Play QR",
@@ -23045,7 +23045,7 @@
   "8b883c038d6b98a6": "No se pudo rechazar el equipo",
   "d87189f4efe88d9a": "Inténtalo de nuevo en un momento.",
   "cd54512f1e4f9f95": "Equipos que esperan unirse",
-  "ea8f1a3aaa56b832": [
+  "06f1c978448dea8c": [
     "Notificado: ",
     {
       "i": 1,

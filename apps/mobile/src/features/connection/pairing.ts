@@ -4,6 +4,8 @@ import { msg } from "gt-react-native";
 
 import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/errors";
 
+import { UPCOMPUTER_APP_SCHEMES } from "../../lib/upcomputerAppSchemes";
+
 const MOBILE_PAIRING_URL_PARAM = "pairingUrl";
 
 function isIpLiteral(host: string): boolean {
@@ -79,6 +81,11 @@ export function parsePairingUrl(url: string): { host: string; code: string } {
   }
 }
 
+const PAIRING_LINK_PROTOCOLS: ReadonlySet<string> = new Set([
+  "t3code:",
+  ...Object.values(UPCOMPUTER_APP_SCHEMES).map((scheme) => `${scheme}:`),
+]);
+
 export function extractPairingUrlFromQrPayload(payload: string): string {
   const trimmed = payload.trim();
   if (!trimmed) {
@@ -87,7 +94,7 @@ export function extractPairingUrlFromQrPayload(payload: string): string {
 
   try {
     const url = new URL(trimmed);
-    if (url.protocol === "t3code:") {
+    if (PAIRING_LINK_PROTOCOLS.has(url.protocol)) {
       const pairingUrl = url.searchParams.get(MOBILE_PAIRING_URL_PARAM)?.trim() ?? "";
       if (pairingUrl.length > 0) {
         return pairingUrl;

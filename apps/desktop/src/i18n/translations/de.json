@@ -201,13 +201,13 @@
     ["reason"],
     ") und läuft deshalb vorerst unter Windows. Behebe das Problem mit WSL und schalte es dann unter Einstellungen > Freigabe & Zugriff wieder ein."
   ],
-  "b2e6433415d66f74": "Ein anderer Puku-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `puku update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `puku service uninstall` aus und installiere ihn optional mit `puku service install` aus einer aktuellen CLI neu. Übergib jedem Befehl `--base-dir` mit dem Puku-Home des Dienstes. Öffne Puku dann erneut. Du kannst auch ein separates PUKU_HOME setzen und mit dem laufenden Server koppeln.",
-  "e2c2554350b40284": [
+  "347002c5646f6cad": "Ein anderer Puku-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `puku update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `puku service uninstall` aus und installiere ihn optional mit `puku service install` aus einer aktuellen CLI neu. Übergib jedem Befehl `--base-dir` mit dem Puku-Home des Dienstes. Öffne Puku dann erneut. Du kannst auch ein separates PUKU_HOME setzen und mit dem laufenden Server koppeln.",
+  "1699cc3a5b519681": [
     "Ein anderer Puku-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `puku update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `puku service uninstall` aus und installiere ihn optional mit `puku service install` aus einer aktuellen CLI neu. Übergib jedem Befehl `",
     ["flag"],
     "`. Öffne Puku dann erneut. Du kannst auch ein separates PUKU_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "692c47475043a95a": [
+  "52d9d33302db101d": [
     "Der Puku-Hintergrunddienst verwendet dieses Puku-Home (PID ",
     ["pid"],
     ", Port ",
@@ -218,7 +218,7 @@
     ["command"],
     "` und öffne Puku dann erneut. Du kannst auch ein separates PUKU_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "7adf4333a97a1aac": [
+  "7a36a1bd1f60f39c": [
     "Der Puku-Hintergrunddienst verwendet dieses Puku-Home (PID ",
     ["pid"],
     ", Port ",
@@ -227,7 +227,7 @@
     ["command"],
     "` und öffne Puku dann erneut. Du kannst auch ein separates PUKU_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "e814326d84a7cc3a": [
+  "88f18c437bb0f72b": [
     "Ein anderer Puku-Server (zum Beispiel `puku serve` oder einer, der über SSH gestartet wurde) verwendet dieses Puku-Home (PID ",
     ["pid"],
     ", Port ",
@@ -236,7 +236,7 @@
     ["version"],
     "). Wenn eine Puku-App auf einem anderen Rechner ihn über SSH gestartet hat, startet diese App ihn neu: Entferne oder trenne dort diese SSH-Umgebung oder beende diese App. Stoppe dann den Server und öffne Puku erneut. Du kannst auch ein separates PUKU_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "7492b5d6b2298059": [
+  "13be0d56b4a84ee4": [
     "Ein anderer Puku-Server (zum Beispiel `puku serve` oder einer, der über SSH gestartet wurde) verwendet dieses Puku-Home (PID ",
     ["pid"],
     ", Port ",

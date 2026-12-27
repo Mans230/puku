@@ -228,11 +228,11 @@ export const unknownHomeOwnerMessage = (baseDir: string | null): string =>
   baseDir === null
     ? m(
         msg(
-          "Another Puku server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `puku update`. If the older launcher cannot update, run `puku service uninstall` and optionally reinstall with `puku service install` from a current CLI. Pass `--base-dir` with the service's Puku home to each command. Then reopen Puku. You can also set a separate UPCOMPUTER_HOME and pair with the running server.",
+          "Another Puku server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `puku update`. If the older launcher cannot update, run `puku service uninstall` and optionally reinstall with `puku service install` from a current CLI. Pass `--base-dir` with the service's Puku home to each command. Then reopen Puku. You can also set a separate PUKU_HOME and pair with the running server.",
         ),
       )
     : m(
-        msg`Another Puku server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`puku update\`. If the older launcher cannot update, run \`puku service uninstall\` and optionally reinstall with \`puku service install\` from a current CLI. Pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command. Then reopen Puku. You can also set a separate UPCOMPUTER_HOME and pair with the running server.`,
+        msg`Another Puku server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`puku update\`. If the older launcher cannot update, run \`puku service uninstall\` and optionally reinstall with \`puku service install\` from a current CLI. Pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command. Then reopen Puku. You can also set a separate PUKU_HOME and pair with the running server.`,
       );
 
 /** `baseDir` is the T3 home itself, not its `userdata` state directory. */
@@ -249,18 +249,18 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: strin
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
-              msg`The Puku background service is using this Puku home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen Puku. You can also set a separate UPCOMPUTER_HOME and pair with the running server.`,
+              msg`The Puku background service is using this Puku home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen Puku. You can also set a separate PUKU_HOME and pair with the running server.`,
             )
           : m(
-              msg`The Puku background service is using this Puku home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen Puku. You can also set a separate UPCOMPUTER_HOME and pair with the running server.`,
+              msg`The Puku background service is using this Puku home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen Puku. You can also set a separate PUKU_HOME and pair with the running server.`,
             );
       }
       return owner.serverVersion
         ? m(
-            msg`Another Puku server (for example \`puku serve\`, or one started over SSH) is using this Puku home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a Puku app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Puku. You can also set a separate UPCOMPUTER_HOME and pair with the running server.`,
+            msg`Another Puku server (for example \`puku serve\`, or one started over SSH) is using this Puku home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a Puku app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Puku. You can also set a separate PUKU_HOME and pair with the running server.`,
           )
         : m(
-            msg`Another Puku server (for example \`puku serve\`, or one started over SSH) is using this Puku home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a Puku app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Puku. You can also set a separate UPCOMPUTER_HOME and pair with the running server.`,
+            msg`Another Puku server (for example \`puku serve\`, or one started over SSH) is using this Puku home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a Puku app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Puku. You can also set a separate PUKU_HOME and pair with the running server.`,
           );
     },
   });

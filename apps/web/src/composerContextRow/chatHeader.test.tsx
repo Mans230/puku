@@ -160,7 +160,7 @@ describe("the chat header", () => {
     );
     expect(
       container.querySelector('[aria-label="Linked projects: Puku, Kv store"]')?.textContent,
-    ).toBe("UPKV");
+    ).toBe("PUKV");
     expect(container.querySelector('[data-testid="run-badge"]')).not.toBeNull();
   });
 });

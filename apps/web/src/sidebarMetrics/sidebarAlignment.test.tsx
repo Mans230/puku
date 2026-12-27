@@ -192,7 +192,7 @@ function project(id: string, title: string, workspaceRoot = `/work/${id}`) {
 
 // All projects first (a fresh install), Puku, the scratch project as "No project", the rest under "More".
 const PROJECTS = [
-  project("upcomputer", "Puku"),
+  project("upcomputer", "Puku repo"),
   project("scratch", "scratch", "/home/scratch"),
   project("site", "Site"),
   project("docs", "Docs"),
@@ -225,7 +225,7 @@ function threadRow(title: string, index: number): SidebarCompactThreadRowProps {
     isActive: index === 0,
     jumpLabel: null,
     project: { id: "upcomputer" } as unknown as SidebarCompactThreadRowProps["project"],
-    projectDisplayName: "Puku",
+    projectDisplayName: "Puku repo",
     isRenaming: false,
     renamingTitle: "",
     onThreadClick: noop,
@@ -456,13 +456,13 @@ function measureHeader(): MeasuredHeader {
     topbarHeight,
     hasBrand:
       header.querySelector('a[aria-label="Go to threads"]') !== null ||
-      header.textContent!.includes("Puku") ||
+      header.textContent!.includes("Puku repo") ||
       header.querySelector("[data-environment-identification]") !== null,
   };
 }
 
 const NAV = ["Planner", "Tasks", "Workers"];
-const PROJECT_ROWS = ["All projects", "Puku", "No project", "More"];
+const PROJECT_ROWS = ["All projects", "Puku repo", "No project", "More"];
 const ROWS = ["Search", ...NAV, "Projects", ...PROJECT_ROWS, "Threads", ...THREAD_TITLES];
 
 /** The space between each row and the next, rounded to 0.1px. */
@@ -587,14 +587,14 @@ describe.skipIf(browser === null)("sidebar alignment (real layout in Chromium)",
         button: 'button[aria-label="Add project"]',
       },
       {
-        reveal: '[data-sidebar="menu-button"]:has-text("Puku")',
+        reveal: '[data-sidebar="menu-button"]:has-text("Puku repo")',
         button:
-          '[data-sidebar="menu-button"]:has-text("Puku") [data-testid="sidebar-project-row-actions"] button >> nth=0',
+          '[data-sidebar="menu-button"]:has-text("Puku repo") [data-testid="sidebar-project-row-actions"] button >> nth=0',
       },
       {
-        reveal: '[data-sidebar="menu-button"]:has-text("Puku")',
+        reveal: '[data-sidebar="menu-button"]:has-text("Puku repo")',
         button:
-          '[data-sidebar="menu-button"]:has-text("Puku") [data-testid="sidebar-project-row-actions"] button >> nth=1',
+          '[data-sidebar="menu-button"]:has-text("Puku repo") [data-testid="sidebar-project-row-actions"] button >> nth=1',
       },
       {
         reveal: '[data-testid="sidebar-row-compact"]:has-text("Port the sidebar")',
@@ -778,7 +778,7 @@ function measureText(input: { readonly names: ReadonlyArray<string>; readonly in
 }
 
 // Inactive rows of each kind; "Tasks", "All projects" and the first thread are active.
-const RESTING_ROWS = ["Planner", "Workers", "Puku", "No project", "More"];
+const RESTING_ROWS = ["Planner", "Workers", "Puku repo", "No project", "More"];
 const RESTING_THREADS = THREAD_TITLES.slice(1);
 
 describe.skipIf(browser === null)("sidebar text under the Puku theme (Chromium)", () => {

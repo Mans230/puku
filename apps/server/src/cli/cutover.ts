@@ -18,7 +18,7 @@ import { runV1Cutover } from "../upcomputerCutover/V1Cutover.ts";
 export const cutoverV1Command = Command.make("cutover-v1", {
   baseDir: Flag.String("base-dir").pipe(
     Flag.withDescription(
-      "The Puku home to move onto v2, for example ~/.upcomputer. Required, so a checkout never picks its own dev home.",
+      "The Puku home to move onto v2, for example ~/.puku. Required, so a checkout never picks its own dev home.",
     ),
   ),
   v1Home: Flag.String("v1-home").pipe(

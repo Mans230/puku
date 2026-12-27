@@ -196,13 +196,13 @@
     ["reason"],
     "), so it's running on Windows for now. Fix WSL, then turn it back on in Settings > Sharing & access."
   ],
-  "b2e6433415d66f74": "Another Puku server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `puku update`. If the older launcher cannot update, run `puku service uninstall` and optionally reinstall with `puku service install` from a current CLI. Pass `--base-dir` with the service's Puku home to each command. Then reopen Puku. You can also set a separate UPCOMPUTER_HOME and pair with the running server.",
-  "e2c2554350b40284": [
+  "347002c5646f6cad": "Another Puku server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `puku update`. If the older launcher cannot update, run `puku service uninstall` and optionally reinstall with `puku service install` from a current CLI. Pass `--base-dir` with the service's Puku home to each command. Then reopen Puku. You can also set a separate PUKU_HOME and pair with the running server.",
+  "1699cc3a5b519681": [
     "Another Puku server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `puku update`. If the older launcher cannot update, run `puku service uninstall` and optionally reinstall with `puku service install` from a current CLI. Pass `",
     ["flag"],
-    "` to each command. Then reopen Puku. You can also set a separate UPCOMPUTER_HOME and pair with the running server."
+    "` to each command. Then reopen Puku. You can also set a separate PUKU_HOME and pair with the running server."
   ],
-  "692c47475043a95a": [
+  "52d9d33302db101d": [
     "The Puku background service is using this Puku home (PID ",
     ["pid"],
     ", port ",
@@ -211,32 +211,32 @@
     ["version"],
     "). Stop it with `",
     ["command"],
-    "` and reopen Puku. You can also set a separate UPCOMPUTER_HOME and pair with the running server."
+    "` and reopen Puku. You can also set a separate PUKU_HOME and pair with the running server."
   ],
-  "7adf4333a97a1aac": [
+  "7a36a1bd1f60f39c": [
     "The Puku background service is using this Puku home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     "). Stop it with `",
     ["command"],
-    "` and reopen Puku. You can also set a separate UPCOMPUTER_HOME and pair with the running server."
+    "` and reopen Puku. You can also set a separate PUKU_HOME and pair with the running server."
   ],
-  "e814326d84a7cc3a": [
+  "88f18c437bb0f72b": [
     "Another Puku server (for example `puku serve`, or one started over SSH) is using this Puku home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). If a Puku app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Puku. You can also set a separate UPCOMPUTER_HOME and pair with the running server."
+    "). If a Puku app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Puku. You can also set a separate PUKU_HOME and pair with the running server."
   ],
-  "7492b5d6b2298059": [
+  "13be0d56b4a84ee4": [
     "Another Puku server (for example `puku serve`, or one started over SSH) is using this Puku home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). If a Puku app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Puku. You can also set a separate UPCOMPUTER_HOME and pair with the running server."
+    "). If a Puku app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Puku. You can also set a separate PUKU_HOME and pair with the running server."
   ],
   "22ebda96e6e5d30b": "Update track",
   "46b970c9496d3d4c": "Nightly needs a manual install.",

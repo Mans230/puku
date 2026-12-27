@@ -204,13 +204,13 @@
     ["reason"],
     ") : il s’exécute donc sous Windows pour l’instant. Corrigez WSL, puis réactivez-le dans Paramètres > Partage et accès."
   ],
-  "b2e6433415d66f74": "Un autre serveur Puku, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `puku update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `puku service uninstall` puis, si besoin, réinstallez avec `puku service install` depuis une CLI à jour. Passez `--base-dir` avec le home Puku du service à chaque commande. Rouvrez ensuite Puku. Vous pouvez aussi définir un PUKU_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
-  "e2c2554350b40284": [
+  "347002c5646f6cad": "Un autre serveur Puku, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `puku update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `puku service uninstall` puis, si besoin, réinstallez avec `puku service install` depuis une CLI à jour. Passez `--base-dir` avec le home Puku du service à chaque commande. Rouvrez ensuite Puku. Vous pouvez aussi définir un PUKU_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
+  "1699cc3a5b519681": [
     "Un autre serveur Puku, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `puku update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `puku service uninstall` puis, si besoin, réinstallez avec `puku service install` depuis une CLI à jour. Passez `",
     ["flag"],
     "` à chaque commande. Rouvrez ensuite Puku. Vous pouvez aussi définir un PUKU_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "692c47475043a95a": [
+  "52d9d33302db101d": [
     "Le service en arrière-plan de Puku utilise ce home Puku (PID ",
     ["pid"],
     ", port ",
@@ -221,7 +221,7 @@
     ["command"],
     "`, puis rouvrez Puku. Vous pouvez aussi définir un PUKU_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "7adf4333a97a1aac": [
+  "7a36a1bd1f60f39c": [
     "Le service en arrière-plan de Puku utilise ce home Puku (PID ",
     ["pid"],
     ", port ",
@@ -230,7 +230,7 @@
     ["command"],
     "`, puis rouvrez Puku. Vous pouvez aussi définir un PUKU_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "e814326d84a7cc3a": [
+  "88f18c437bb0f72b": [
     "Un autre serveur Puku (par exemple `puku serve`, ou un serveur démarré via SSH) utilise ce home Puku (PID ",
     ["pid"],
     ", port ",
@@ -239,7 +239,7 @@
     ["version"],
     "). Si une app Puku sur une autre machine l’a démarré via SSH, cette app le redémarre : supprimez ou déconnectez-y cet environnement SSH, ou quittez cette app. Arrêtez ensuite le serveur et rouvrez Puku. Vous pouvez aussi définir un PUKU_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "7492b5d6b2298059": [
+  "13be0d56b4a84ee4": [
     "Un autre serveur Puku (par exemple `puku serve`, ou un serveur démarré via SSH) utilise ce home Puku (PID ",
     ["pid"],
     ", port ",

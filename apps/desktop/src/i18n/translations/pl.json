@@ -197,13 +197,13 @@
     ["reason"],
     "), więc na razie działa w systemie Windows. Napraw WSL, a potem włącz go ponownie w Ustawienia > Udostępnianie i dostęp."
   ],
-  "b2e6433415d66f74": "Inny serwer Puku, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `puku update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `puku service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `puku service install` z aktualnego interfejsu CLI. Do każdego polecenia przekaż `--base-dir` z katalogiem domowym Puku usługi. Następnie otwórz Puku ponownie. Możesz też ustawić oddzielne PUKU_HOME i sparować się z uruchomionym serwerem.",
-  "e2c2554350b40284": [
+  "347002c5646f6cad": "Inny serwer Puku, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `puku update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `puku service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `puku service install` z aktualnego interfejsu CLI. Do każdego polecenia przekaż `--base-dir` z katalogiem domowym Puku usługi. Następnie otwórz Puku ponownie. Możesz też ustawić oddzielne PUKU_HOME i sparować się z uruchomionym serwerem.",
+  "1699cc3a5b519681": [
     "Inny serwer Puku, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `puku update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `puku service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `puku service install` z aktualnego interfejsu CLI. Do każdego polecenia przekaż `",
     ["flag"],
     "`. Następnie otwórz Puku ponownie. Możesz też ustawić oddzielne PUKU_HOME i sparować się z uruchomionym serwerem."
   ],
-  "692c47475043a95a": [
+  "52d9d33302db101d": [
     "Usługa w tle Puku korzysta z tego katalogu domowego Puku (PID ",
     ["pid"],
     ", port ",
@@ -214,7 +214,7 @@
     ["command"],
     "`, a następnie otwórz Puku ponownie. Możesz też ustawić oddzielne PUKU_HOME i sparować się z uruchomionym serwerem."
   ],
-  "7adf4333a97a1aac": [
+  "7a36a1bd1f60f39c": [
     "Usługa w tle Puku korzysta z tego katalogu domowego Puku (PID ",
     ["pid"],
     ", port ",
@@ -223,7 +223,7 @@
     ["command"],
     "`, a następnie otwórz Puku ponownie. Możesz też ustawić oddzielne PUKU_HOME i sparować się z uruchomionym serwerem."
   ],
-  "e814326d84a7cc3a": [
+  "88f18c437bb0f72b": [
     "Inny serwer Puku (na przykład `puku serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego Puku (PID ",
     ["pid"],
     ", port ",
@@ -232,7 +232,7 @@
     ["version"],
     "). Jeśli aplikacja Puku na innym komputerze uruchomiła go przez SSH, ta aplikacja zrestartuje go ponownie: usuń lub rozłącz tam to środowisko SSH albo zamknij tę aplikację. Następnie zatrzymaj serwer i otwórz Puku ponownie. Możesz też ustawić oddzielne PUKU_HOME i sparować się z uruchomionym serwerem."
   ],
-  "7492b5d6b2298059": [
+  "13be0d56b4a84ee4": [
     "Inny serwer Puku (na przykład `puku serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego Puku (PID ",
     ["pid"],
     ", port ",

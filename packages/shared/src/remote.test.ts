@@ -71,8 +71,8 @@ describe("remote", () => {
     const appLink = buildPairingAppLink(pairingUrl);
     expect(appLink.startsWith("puku://pair?")).toBe(true);
     expect(readPairingAppLink(appLink)).toBe(pairingUrl);
-    expect(readPairingAppLink(appLink.replace("upcomputer:", "upcomputer-dev:"))).toBe(pairingUrl);
-    expect(readPairingAppLink(appLink.replace("upcomputer:", "t3code:"))).toBe(pairingUrl);
+    expect(readPairingAppLink(appLink.replace("puku:", "puku-dev:"))).toBe(pairingUrl);
+    expect(readPairingAppLink(appLink.replace("puku:", "t3code:"))).toBe(pairingUrl);
     expect(readPairingAppLink("t3code://pair")).toBeNull();
     expect(readPairingAppLink(appLink.replace("//pair?", "//pair/other?"))).toBeNull();
     expect(

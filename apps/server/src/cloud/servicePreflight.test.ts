@@ -27,7 +27,7 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   expect(reason).toContain("update the Puku desktop app to 9.8.7 or newer");
   expect(reason).toContain("`puku service install`");
   expect(reason).toContain("puku --version");
-  expect(reason).toContain("which -a up");
+  expect(reason).toContain("which -a puku");
 });
 
 // regression: #34502 every installed launcher was protocol 3, so protocol 4 blocked every remote update

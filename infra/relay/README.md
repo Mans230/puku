@@ -1,6 +1,10 @@
 # T3 Connect Relay
 
 > [!NOTE]
+> Puku runs this relay with the Node host in [`windows/`](./windows) at `relay.zekohost.com`, not on
+> Cloudflare Workers. The Cloudflare deployment and CI sections below describe the original project's setup.
+
+> [!NOTE]
 > Sign in to T3 Connect from the app under Settings > Sharing & access.
 
 The relay is the hosted control plane for T3 Connect. It helps clients discover and connect to

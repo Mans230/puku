@@ -46,7 +46,7 @@ function project(
   };
 }
 
-const upcomputer = repository("krl-gr", "upcomputer");
+const upcomputer = repository("Mans230", "puku");
 const cssynthesizer = repository("krl-gr", "CSSynthesizer");
 const PROJECTS = [
   project("upcomputer", "upcomputer", "/p/upcomputer", { repositoryIdentity: upcomputer }),

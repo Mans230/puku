@@ -201,13 +201,13 @@
     ["reason"],
     "), så den körs i Windows tills vidare. Åtgärda WSL och slå sedan på det igen i Inställningar > Delning och åtkomst."
   ],
-  "b2e6433415d66f74": "En annan Puku-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `puku update`. Om den äldre startaren inte kan uppdatera kör du `puku service uninstall` och installerar eventuellt om med `puku service install` från ett aktuellt CLI. Skicka med `--base-dir` med tjänstens Puku-hemkatalog till varje kommando. Öppna sedan Puku igen. Du kan också ange en separat PUKU_HOME och parkoppla med servern som körs.",
-  "e2c2554350b40284": [
+  "347002c5646f6cad": "En annan Puku-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `puku update`. Om den äldre startaren inte kan uppdatera kör du `puku service uninstall` och installerar eventuellt om med `puku service install` från ett aktuellt CLI. Skicka med `--base-dir` med tjänstens Puku-hemkatalog till varje kommando. Öppna sedan Puku igen. Du kan också ange en separat PUKU_HOME och parkoppla med servern som körs.",
+  "1699cc3a5b519681": [
     "En annan Puku-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `puku update`. Om den äldre startaren inte kan uppdatera kör du `puku service uninstall` och installerar eventuellt om med `puku service install` från ett aktuellt CLI. Skicka med `",
     ["flag"],
     "` till varje kommando. Öppna sedan Puku igen. Du kan också ange en separat PUKU_HOME och parkoppla med servern som körs."
   ],
-  "692c47475043a95a": [
+  "52d9d33302db101d": [
     "Bakgrundstjänsten för Puku använder den här Puku-hemkatalogen (PID ",
     ["pid"],
     ", port ",
@@ -218,7 +218,7 @@
     ["command"],
     "` och öppna Puku igen. Du kan också ange en separat PUKU_HOME och parkoppla med servern som körs."
   ],
-  "7adf4333a97a1aac": [
+  "7a36a1bd1f60f39c": [
     "Bakgrundstjänsten för Puku använder den här Puku-hemkatalogen (PID ",
     ["pid"],
     ", port ",
@@ -227,7 +227,7 @@
     ["command"],
     "` och öppna Puku igen. Du kan också ange en separat PUKU_HOME och parkoppla med servern som körs."
   ],
-  "e814326d84a7cc3a": [
+  "88f18c437bb0f72b": [
     "En annan Puku-server (till exempel `puku serve` eller en som startats över SSH) använder den här Puku-hemkatalogen (PID ",
     ["pid"],
     ", port ",
@@ -236,7 +236,7 @@
     ["version"],
     "). Om en Puku-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna Puku igen. Du kan också ange en separat PUKU_HOME och parkoppla med servern som körs."
   ],
-  "7492b5d6b2298059": [
+  "13be0d56b4a84ee4": [
     "En annan Puku-server (till exempel `puku serve` eller en som startats över SSH) använder den här Puku-hemkatalogen (PID ",
     ["pid"],
     ", port ",

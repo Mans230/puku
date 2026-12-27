@@ -93,7 +93,7 @@ export class IncompatibleServerProtocolError extends Schema.TaggedError<Incompat
   override get message(): string {
     return [
       `The running Puku server (${this.serverVersion}) speaks orchestration protocol ${String(this.serverProtocolVersion)}, but this CLI speaks protocol ${String(ORCHESTRATION_PROTOCOL_VERSION)}.`,
-      `Update the Puku app so both versions match, or run \`${this.pairCommand}\` with the up CLI from Puku ${this.serverVersion}.`,
+      `Update the Puku app so both versions match, or run \`${this.pairCommand}\` with the puku CLI from Puku ${this.serverVersion}.`,
     ].join("\n");
   }
 }

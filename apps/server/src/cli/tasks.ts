@@ -89,7 +89,7 @@ const readSnapshot = Effect.fn("readWandeSnapshot")(function* (snapshotPath: str
 const importWandeCommand = Command.make("import-wande", {
   baseDir: Flag.String("base-dir").pipe(
     Flag.withDescription(
-      "The Puku home to import into, for example ~/.upcomputer. Required, so a checkout never picks its own dev home.",
+      "The Puku home to import into, for example ~/.puku. Required, so a checkout never picks its own dev home.",
     ),
   ),
   snapshot: Flag.String("snapshot").pipe(

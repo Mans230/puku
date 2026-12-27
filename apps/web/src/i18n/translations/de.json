@@ -9234,8 +9234,8 @@
   "1b97c33e42a717f1": "Die Umgebung des Entwurfs ist für die Transkriptbereinigung nicht verfügbar.",
   "1db011556ef33d67": "Das ursprüngliche Transkript wurde eingefügt.",
   "6efe47ed9a984825": "Transkriptbereinigung fehlgeschlagen",
-  "0ad560f67d23be66": "Der up-Befehl ist nicht verfügbar.",
-  "1f83e151146b598a": "Der Status des up-Befehls konnte nicht geladen werden.",
+  "0ad560f67d23be66": "Der puku-Befehl ist nicht verfügbar.",
+  "1f83e151146b598a": "Der Status des puku-Befehls konnte nicht geladen werden.",
   "9b0bc9933df21dd0": "Netzwerkzugriff des Desktops ist nicht verfügbar.",
   "cd762e21e23327b2": "Der Freigabestatus des Desktop-Servers konnte nicht geladen werden.",
   "fdc822182cb2f080": "Die angebotenen Desktop-Endpunkte konnten nicht geladen werden.",
@@ -11832,7 +11832,7 @@
     " von diesem Gerät entfernen?"
   ],
   "e4881cc289fa945c": "Dadurch werden Kopplung, Anmeldedaten und zwischengespeicherte Threads hier vergessen.",
-  "430422d97f6cf405": [
+  "cb0d91951a377bd2": [
     "Er bleibt in deinem Puku Connect-Konto und behält seinen Host-Platz. Melde ihn unter ",
     {
       "i": 1,
@@ -16288,7 +16288,7 @@
   "e1fcc4b74faaae02": "Tastenkürzel entfernen…",
   "efa55bbb1d3aa45e": "Änderungen prüfen",
   "3e02b74615e20d82": "Manuelle Einrichtung",
-  "5c811694808f5e4b": [
+  "a2d99b29321778f4": [
     "Schalte die Aufnahme in Puku aus, um sie zu stoppen. Entferne das Tastenkürzel aus",
     " ",
     {
@@ -21365,7 +21365,7 @@
   "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
   "4a586e2689f2d497": "info nach updates suchen herunterladen installieren upgrade version",
   "44d8a71d6a8af6ff": "release-kanal stabil latest nightly vorabversion",
-  "02d5bd466b1723e9": "up-befehl",
+  "02d5bd466b1723e9": "puku-befehl",
   "a45bcdab1c08c3e0": "puku t3 cli terminal shell pfad installieren befehlszeile",
   "91b2507cf21becbe": "Mobile App",
   "9fd00997254ee3c0": "telefon tablet iPhone iPad iOS Android App Store Google Play QR",
@@ -23103,7 +23103,7 @@
   "8b883c038d6b98a6": "Rechner konnte nicht abgelehnt werden",
   "d87189f4efe88d9a": "Versuche es gleich noch einmal.",
   "cd54512f1e4f9f95": "Rechner, die beitreten möchten",
-  "ea8f1a3aaa56b832": [
+  "06f1c978448dea8c": [
     "Gemeldet: ",
     {
       "i": 1,

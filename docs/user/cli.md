@@ -1,20 +1,20 @@
 # CLI reference (`puku`)
 
-The `puku` command runs and manages Puku servers, background services, remote access, threads, workflows, and diagnostics. Run `puku --help` or `up <command> --help` for full flags.
+The `puku` command runs and manages Puku servers, background services, remote access, threads, workflows, and diagnostics. Run `puku --help` or `puku <command> --help` for full flags.
 
 See [Install Puku](./install.md#command-line) for installation.
 
 ## Running and connecting
 
-| Command                    | Description                                                                                                                        |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `up [path]` / `puku start` | Start a foreground server and open the web app (optionally in a project directory).                                                |
-| `puku serve`               | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`).                       |
-| `puku app [path]`          | Open a directory as a project/thread in the running desktop app.                                                                   |
-| `puku remote`              | Interactive setup for remote access (Puku Connect and/or LAN) plus background service (`--connect`, `--lan`, `--no-lan`, `--yes`). |
-| `puku connect`             | Manage Puku Connect (`puku connect`, `--for <email>`, `request`, `status`, `login`, `logout`, `link`, `unlink`).                   |
-| `puku status`              | Show how other devices can reach this host (`--json`).                                                                             |
-| `puku pair`                | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                                      |
+| Command                      | Description                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `puku [path]` / `puku start` | Start a foreground server and open the web app (optionally in a project directory).                                                |
+| `puku serve`                 | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`).                       |
+| `puku app [path]`            | Open a directory as a project/thread in the running desktop app.                                                                   |
+| `puku remote`                | Interactive setup for remote access (Puku Connect and/or LAN) plus background service (`--connect`, `--lan`, `--no-lan`, `--yes`). |
+| `puku connect`               | Manage Puku Connect (`puku connect`, `--for <email>`, `request`, `status`, `login`, `logout`, `link`, `unlink`).                   |
+| `puku status`                | Show how other devices can reach this host (`--json`).                                                                             |
+| `puku pair`                  | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                                      |
 
 ## Background service and updates
 
@@ -22,16 +22,16 @@ See [Install Puku](./install.md#command-line) for installation.
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `puku service`          | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
 | `puku update [version]` | Update `puku` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                  |
-| `up install`            | Install this version as the `puku` command. To install the background service, run `puku service install`.                                          |
+| `puku install`          | Install this version as the `puku` command. To install the background service, run `puku service install`.                                          |
 | `puku uninstall`        | Remove the launcher, background service, and downloaded versions (keeps `~/.puku/userdata` and `service.env`).                                      |
 
 ## Threads, projects, and workflows
 
-| Command        | Description                                                                                                                                                                                                                |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `puku thread`  | Script threads on the host (`start`, `send`, `show`, `configure`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-up-thread). |
-| `puku project` | Manage projects on the host (e.g. `puku project add <path> --track <folder>`).                                                                                                                                             |
-| `up workflow`  | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                     |
+| Command         | Description                                                                                                                                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `puku thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-puku-thread). |
+| `puku project`  | Manage projects on the host (e.g. `puku project add <path> --track <folder>`).                                                                                                                                               |
+| `puku workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                       |
 
 ## Environments, auth, themes, and policy
 

@@ -53,7 +53,7 @@ Verify DNS and certificates in Clerk. The hosted app and relay are separate HTTP
 
 ## Build from the repository root
 
-Install dependencies with the pinned Node and Vite+ versions. Set all five public values in PowerShell, replacing the example origins and identifiers. The equivalent `UPCOMPUTER_` names take precedence within a source. Build inputs resolve from the process, root `.env.local`, then root `.env`. Leave all five unset in all sources to build without Connect.
+Install dependencies with the pinned Node and Vite+ versions. Set all five public values in PowerShell, replacing the example origins and identifiers. The equivalent `PUKU_` names take precedence within a source. Build inputs resolve from the process, root `.env.local`, then root `.env`. Leave all five unset in all sources to build without Connect.
 
 ```powershell
 $env:T3CODE_RELAY_URL = 'https://relay.example.com'
@@ -63,7 +63,7 @@ $env:T3CODE_CLERK_CLI_OAUTH_CLIENT_ID = '<public OAuth client ID>'
 $env:T3CODE_HOSTED_APP_URL = 'https://app.example.com'
 ```
 
-Use absolute origins without a path. Keep `VITE_HTTP_URL`, `VITE_WS_URL` and `VITE_HOSTED_APP_CHANNEL` unset. Omit the hosted override for the existing defaults of `https://github.com/Mans230/puku` for CLI login and `https://app.zekohost.com` for approvals and thread links. The CLI can also override the embedded hosted URL at runtime.
+Use absolute origins without a path. Keep `VITE_HTTP_URL`, `VITE_WS_URL` and `VITE_HOSTED_APP_CHANNEL` unset. Omit the hosted override to use the default, `https://app.zekohost.com`. The CLI can also override the embedded hosted URL at runtime.
 
 ### Hosted browser
 
@@ -87,20 +87,20 @@ The normal web build recognizes the configured origin. Preserve query strings an
 ### Windows and CLI
 
 ```powershell
-$env:T3CODE_DESKTOP_VERSION = '0.0.46-localtest.1'
+$env:T3CODE_DESKTOP_VERSION = '0.1.0-localtest.1'
 vp run dist:desktop:win:x64
 ```
 
 This builds the renderer, Electron and bundled server together. Rebuild when changing any value. Do not reuse stale bundles with `--skip-build`. For the standalone server and CLI run `vp run --filter t3 build` in the same environment.
 
-### Android preview
+### Android
 
-Set the same five names as GitHub **repository variables** under Settings, Secrets and variables, Actions, Variables. Either prefix works. The Bot Teams Android preview workflow checks that all five are set before prebuild. It stops when any value is missing, so an APK never ships without Connect by accident. The phone needs the relay, JWT template and publishable key for sign-in and the hosted origin for links. The CLI client ID stays out of the phone bundle.
+Set the same five names as GitHub **repository variables** under Settings, Secrets and variables, Actions, Variables. Either prefix works. The Puku Android workflow checks that all five are set before prebuild. It stops when any value is missing, so an APK never ships without Connect by accident. The phone needs the relay, JWT template and publishable key for sign-in and the hosted origin for links. The CLI client ID stays out of the phone bundle.
 
 ## Verification after deployment
 
 1. Confirm the hosted paths return the app shell. Check the Clerk Frontend API's `/.well-known/oauth-authorization-server` for `/oauth/authorize`, `/oauth/token` and `/oauth/device_authorization`. Test `puku connect login` locally and in a headless session. Keep codes, URLs with credentials and tokens private.
 2. Sign in on Windows and enable Puku Connect in Settings, Connections. The client requests a Clerk template token and uses `/v1/client/environment-link-challenges` and `/v1/client/environment-links`. Verify the tunnel comes online.
-3. On the final signed Android preview, sign in with the same account over mobile data. Check `GET /v1/environments`, DPoP exchange at `POST /v1/client/dpop-token`, then `/v1/environments/:environmentId/status` and `/connect` under that environment. Redeem the one-time bootstrap directly on the advertised HTTPS endpoint and open its WSS session. Approve the device on Windows if required.
+3. On the final signed Android app, sign in with the same account over mobile data. Check `GET /v1/environments`, DPoP exchange at `POST /v1/client/dpop-token`, then `/v1/environments/:environmentId/status` and `/connect` under that environment. Redeem the one-time bootstrap directly on the advertised HTTPS endpoint and open its WSS session. Approve the device on Windows if required.
 4. The relay must accept both Clerk template JWTs and CLI OAuth access tokens, allow the owner, and handle browser CORS preflights including Authorization and DPoP. Preserve the environment's `/.well-known/t3/environment`, HTTP API and WebSocket upgrade. Keep the normal tunnel provisioning and recovery endpoints available. See [Connect architecture](../internals/06_t3-connect.md).
 5. Leave an unsent composer draft, end the Clerk session and sign back into the same account. Expect a session-ended message and a sign-in action. Direct pairings remain. Connect-only routes disappear from the signed-out client and are rediscovered from the relay. The host link persists. Drafts are stored locally by account, so test on the same device, profile and app origin. Confirm that another account cannot see the previous account's draft.
