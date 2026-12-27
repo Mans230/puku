@@ -268,7 +268,6 @@ export type ProviderSessionManagerV2Error = typeof ProviderSessionManagerV2Error
 export interface ProviderSessionManagerV2Shape {
   readonly shutdown: Effect.Effect<void>;
   readonly open: (input: {
-    readonly readOnlyTurn?: boolean;
     readonly threadId: ThreadId;
     readonly providerSessionId: ProviderSessionId;
     readonly modelSelection: ModelSelection;
@@ -3733,7 +3732,7 @@ export const layerWithOptions = (
                 existing &&
                 existing.runtime.driver !== "claudeAgent" &&
                 !existing.supportsMultipleProviderThreads &&
-                existing.readOnlyTurn !== (input.readOnlyTurn === true)
+                existing.readOnlyTurn !== (input.runtimePolicy.readOnlyTurn === true)
               ) {
                 yield* releaseEntry({
                   providerSessionId: input.providerSessionId,
@@ -3782,7 +3781,7 @@ export const layerWithOptions = (
                 input.threadId,
                 input.modelSelection.instanceId,
                 // Codex and Claude filter per native thread or query, including on reuse.
-                input.readOnlyTurn &&
+                input.runtimePolicy.readOnlyTurn &&
                   adapter.driver !== "codex" &&
                   adapter.driver !== "claudeAgent",
               );
@@ -3913,7 +3912,7 @@ export const layerWithOptions = (
                     ? new Map()
                     : new Map([[input.threadId, mcpCredentialId]]),
                 supportsMultipleProviderThreads: shared,
-                readOnlyTurn: input.readOnlyTurn === true,
+                readOnlyTurn: input.runtimePolicy.readOnlyTurn === true,
                 viewedIdlePolicy: shared ? viewedIdlePolicy : undefined,
                 runtime,
                 exposedRuntime,

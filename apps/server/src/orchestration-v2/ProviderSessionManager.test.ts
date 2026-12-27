@@ -1638,9 +1638,10 @@ it.effect("reopens a single-thread provider when entering or leaving a read-only
       });
       const input = { threadId, providerSessionId, modelSelection, runtimePolicy };
       const first = yield* manager.open(input);
-      const peer = yield* manager.open({ ...input, readOnlyTurn: true });
+      const peerInput = { ...input, runtimePolicy: { ...runtimePolicy, readOnlyTurn: true } };
+      const peer = yield* manager.open(peerInput);
       assert.notStrictEqual(peer, first);
-      assert.strictEqual(yield* manager.open({ ...input, readOnlyTurn: true }), peer);
+      assert.strictEqual(yield* manager.open(peerInput), peer);
       assert.notStrictEqual(yield* manager.open(input), peer);
       assert.equal((yield* Ref.get(state)).closeCount, 2);
     }).pipe(

@@ -4196,6 +4196,7 @@ function permissionModeForClaudeRuntimePolicy(
 
 export interface ClaudeRuntimeQueryPolicy {
   readonly permissionMode: PermissionMode;
+  readonly readOnlyTurn?: true;
   readonly tools?: ClaudeAgentSdkQueryTools;
   readonly allowedTools?: ReadonlyArray<string>;
   readonly allowDangerouslySkipPermissions?: true;
@@ -4239,6 +4240,7 @@ export function claudeRuntimeQueryPolicyForRuntimePolicy(
   if (permissionMode === "plan") {
     return {
       permissionMode,
+      ...(runtimePolicy.readOnlyTurn ? { readOnlyTurn: true } : {}),
       ...(readOnlyTools === undefined ? {} : { tools: readOnlyTools }),
       ...(allowedTools === undefined ? {} : { allowedTools }),
       // Claude routes Plan-mode writes to the callback even in Auto or Full access.
@@ -4248,6 +4250,7 @@ export function claudeRuntimeQueryPolicyForRuntimePolicy(
 
   return {
     permissionMode,
+    ...(runtimePolicy.readOnlyTurn ? { readOnlyTurn: true } : {}),
     ...(readOnlyTools === undefined ? {} : { tools: readOnlyTools }),
     ...(allowedTools === undefined ? {} : { allowedTools }),
     ...(permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
@@ -4356,6 +4359,7 @@ function requiresClaudeApproval(context: ActiveClaudeTurnContext): boolean {
 function claudeRuntimeQueryPolicyKey(policy: ClaudeRuntimeQueryPolicy): string {
   return JSON.stringify({
     permissionMode: policy.permissionMode,
+    readOnlyTurn: policy.readOnlyTurn,
     tools: policy.tools,
     allowedTools: policy.allowedTools,
     allowDangerouslySkipPermissions: policy.allowDangerouslySkipPermissions,
@@ -14769,8 +14773,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             } satisfies PermissionResult;
           }
 
+          // A user's read-only sandbox can still ask for a one-time approval. Peer turns cannot.
+          const policy = context.input.runtimePolicy;
+          const denyEscalation =
+            policy.readOnlyTurn === true ||
+            (context.queryPolicy.tools === CLAUDE_READ_ONLY_ALLOWED_TOOLS &&
+              (policy.approvalPolicy === undefined || policy.approvalPolicy === "never"));
           if (
-            context.queryPolicy.tools === CLAUDE_READ_ONLY_ALLOWED_TOOLS &&
+            denyEscalation &&
             !context.queryPolicy.allowedTools?.includes(toolName) &&
             !readOnlyT3Tools().includes(toolName)
           ) {
@@ -15586,6 +15596,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             existing.nativeThreadId === nativeThreadId &&
             !existing.stopping &&
             existing.queryPolicy.tools === queryPolicy.tools &&
+            existing.queryPolicy.readOnlyTurn === queryPolicy.readOnlyTurn &&
             isClaudeProviderContinuationTurn(turnInput)
           ) {
             const continuationSelection = compileClaudeModelSelection(

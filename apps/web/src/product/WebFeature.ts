@@ -211,6 +211,8 @@ export interface ExperimentalWebRightPanelTabFamilyContribution {
 export interface ExperimentalWebFeatureContribution {
   readonly id: string;
   readonly version: number;
+  /** Clear this feature's local data when the user forgets a computer. */
+  readonly clearEnvironmentData?: (environmentId: EnvironmentId) => void;
   readonly routes?: ReadonlyArray<ExperimentalWebRouteContribution>;
   readonly navigation?: ReadonlyArray<ExperimentalWebNavigationContribution>;
   readonly settings?: ReadonlyArray<ExperimentalWebSettingsPageContribution>;

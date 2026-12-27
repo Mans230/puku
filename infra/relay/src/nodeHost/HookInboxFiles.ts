@@ -1,3 +1,4 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import type * as Context from "effect/Context";
@@ -54,7 +55,7 @@ export const make = Effect.fn("relay.node.hook_inbox.make")(function* (options: 
   const gate = Semaphore.makeUnsafe(1);
 
   if (options.directory !== undefined) {
-    yield* fs.makeDirectory(options.directory, { recursive: true });
+    yield* fs.makeDirectory(options.directory, { recursive: true, mode: 0o700 });
   }
 
   const fileOf = (endpointKey: string) =>
@@ -74,6 +75,10 @@ export const make = Effect.fn("relay.node.hook_inbox.make")(function* (options: 
   ) {
     const storeScope = yield* Scope.fork(scope);
     const context = yield* Layer.buildWithScope(NodeSqliteClient.layer({ filename }), storeScope);
+    // Only the relay's account should be able to read a held request. Windows inherits the folder ACL.
+    if (filename !== ":memory:" && (yield* HostProcess.Platform) !== "win32") {
+      yield* fs.chmod(filename, 0o600);
+    }
     yield* HookInboxStore.migrate.pipe(Effect.provide(context));
     const store: OpenInbox = { context, scope: storeScope };
     stores.set(endpointKey, store);

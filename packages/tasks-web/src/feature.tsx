@@ -22,10 +22,8 @@ import {
   type ExperimentalWebThreadRowAccessoryProps,
 } from "../../../apps/web/src/product/WebFeature.ts";
 import { TasksWebRpcGroup } from "@t3tools/tasks-client/rpc";
-import { HoldThreadsWhileLoadingBots } from "./bots/rememberedBotChats.ts";
+import { forgetEnvironmentBots, HoldThreadsWhileLoadingBots } from "./bots/rememberedBotChats.ts";
 import { TASK_TAB_FAMILY, taskTabTitles } from "./ui/taskTabTitles.ts";
-
-export { forgetEnvironmentBots } from "./bots/rememberedBotChats.ts";
 
 const LazyNavigationRunCounts = lazy(() =>
   import("./ui/TaskNavigationRunCounts.tsx").then((module) => ({
@@ -169,6 +167,7 @@ function ChatHeaderRunCounts(props: ExperimentalWebThreadAccessoryProps) {
 export const TASKS_WEB_FEATURE = defineExperimentalWebFeature({
   id: "upcomputer.tasks.web",
   version: 1,
+  clearEnvironmentData: forgetEnvironmentBots,
   rpcGroups: [TasksWebRpcGroup],
   threadRowAccessory: ThreadRowRunCounts,
   chatHeaderAccessory: ChatHeaderRunCounts,

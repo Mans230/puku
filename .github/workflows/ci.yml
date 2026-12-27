@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - build/bot-teams-release
 
 permissions:
   contents: read
@@ -21,7 +22,7 @@ env:
 jobs:
   # A pull request that changes only the website skips the product's build and
   # tests; Lint still type checks and builds the site. `site_only` in
-  # .github/scripts/ci-changes.cjs lists the paths. Pushes to main always run
+  # .github/scripts/ci-changes.cjs lists the paths. Main and release pushes run
   # every job. If the diff cannot be resolved, every job runs.
   changes:
     name: Changes

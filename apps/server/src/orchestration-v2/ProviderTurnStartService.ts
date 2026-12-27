@@ -1701,7 +1701,6 @@ export const layer: Layer.Layer<
         !(yield* providerSessions.isLive(providerSessionId));
       const sessionResult = yield* Effect.result(
         providerSessions.open({
-          readOnlyTurn: turnContext.readOnly === true,
           threadId: projection.thread.id,
           providerSessionId,
           modelSelection: run.modelSelection,

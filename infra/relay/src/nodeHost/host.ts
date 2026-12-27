@@ -51,7 +51,7 @@ const backupFileName = (epochMillis: number) =>
 
 /** Writes one database backup and drops the oldest beyond `keep`. Returns the new file's path. */
 export const writeBackup = Effect.fn("relay.node.backup.write")(function* (
-  db: PgliteRelayDb.PgliteRelayDb,
+  db: Pick<PgliteRelayDb.PgliteRelayDb, "backup">,
   directory: string,
   keep: number,
 ) {
@@ -59,10 +59,11 @@ export const writeBackup = Effect.fn("relay.node.backup.write")(function* (
   const now = yield* Clock.currentTimeMillis;
   return yield* Effect.try({
     try: () => {
-      NodeFS.mkdirSync(directory, { recursive: true });
+      NodeFS.mkdirSync(directory, { recursive: true, mode: 0o700 });
       const path = NodePath.join(directory, backupFileName(now));
       // Written beside the final name and renamed, so a crash leaves no half backup that looks whole.
-      NodeFS.writeFileSync(`${path}.partial`, dump);
+      // Never reuse a previous partial file with unknown permissions.
+      NodeFS.writeFileSync(`${path}.partial`, dump, { flag: "wx", mode: 0o600 });
       NodeFS.renameSync(`${path}.partial`, path);
       const backups = NodeFS.readdirSync(directory)
         .filter((name) => /^relay-db-.*\.tar\.gz$/u.test(name))

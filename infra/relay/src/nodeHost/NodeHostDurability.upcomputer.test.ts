@@ -246,8 +246,11 @@ describe("Node relay durability", () => {
       // Written after the folders were restricted, as the relay writes them.
       const keyFile = NodePath.join(dataDir, "keys", "relay-keys.json");
       yield* SecretKeys.loadOrCreate(keyFile);
-      const backup = NodePath.join(dataDir, "backups", "relay-db-test.tar.gz");
-      NodeFS.writeFileSync(backup, "backup");
+      const backup = yield* Host.writeBackup(
+        { backup: Effect.succeed(new TextEncoder().encode("backup")) },
+        NodePath.join(dataDir, "backups"),
+        2,
+      );
       const everything = [...folders, keyFile, backup];
 
       if ((yield* HostProcess.Platform) !== "win32") {
@@ -312,6 +315,11 @@ describe("Node relay durability", () => {
       expect(yield* hold("cleared")).toBe(true);
       expect(yield* hold("delivered")).toBe(true);
       expect(stored()).toEqual(["cleared.sqlite", "delivered.sqlite"]);
+      if ((yield* HostProcess.Platform) !== "win32") {
+        for (const name of stored()) {
+          expect(NodeFS.statSync(NodePath.join(directory, name)).mode & 0o077).toBe(0);
+        }
+      }
 
       // Clearing closes the database, which Windows requires before the file can go.
       yield* inbox.clear({ endpointKey: "cleared" });

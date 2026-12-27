@@ -93,8 +93,8 @@ const MAX_RESULTS = 10;
 const MAX_PROXY_SCHEMA_BYTES = 8_000;
 // A long session keeps the newest loaded tools only, so its listing stays under 128-tool API limits.
 const MAX_LOADED = 60;
-// A `core` listing adds only this many of the newest loaded search-only tools, for the same limit.
-const MAX_LOADED_SEARCH_ONLY = 19;
+// OpenCode adds its own tools to each request. Leave room for 24 of them.
+const CORE_TOOL_BUDGET = 128 - 24;
 // Threads that ended are never reported here, so keep only the newest.
 const MAX_THREADS = 256;
 
@@ -196,9 +196,14 @@ export const make = (
   announceListChanged: () => Effect.Effect<void>,
 ) => {
   const loaded = new Map<string, { all: Set<string>; searchOnly: Set<string> }>();
-  const load = (threadId: string, names: ReadonlyArray<string>) => {
+  const load = (
+    threadId: string,
+    names: ReadonlyArray<string>,
+    catalog: ReadonlyArray<SearchableTool>,
+  ) => {
     const listed = loaded.get(threadId)?.all ?? new Set<string>();
-    for (const name of names) {
+    // Keep the best matches longest when a later search needs room.
+    for (const name of names.toReversed()) {
       if (DIRECT_TOOLS.has(name)) continue;
       listed.delete(name);
       listed.add(name);
@@ -207,18 +212,28 @@ export const make = (
       if (listed.size <= MAX_LOADED) break;
       listed.delete(oldest);
     }
-    const searchOnly = [...listed].filter(isSearchOnly).slice(-MAX_LOADED_SEARCH_ONLY);
+    // Count each registered core tool once, even if a product feature replaces it.
+    const core = new Set<string>();
+    for (const { name } of catalog) {
+      if (name !== TOOL_CALL && !isSearchOnly(name)) core.add(name);
+    }
+    const room = Math.max(0, CORE_TOOL_BUDGET - core.size);
+    const searchOnly = new Set([...listed].reverse().filter(isSearchOnly).slice(0, room));
     loaded.delete(threadId);
-    loaded.set(threadId, { all: listed, searchOnly: new Set(searchOnly) });
+    loaded.set(threadId, { all: listed, searchOnly });
     for (const oldest of loaded.keys()) {
       if (loaded.size <= MAX_THREADS) break;
       loaded.delete(oldest);
     }
+    return searchOnly;
   };
   return McpToolExposure.of({
     search: Effect.fn("McpToolExposure.search")(function* (threadId, query, options) {
       const terms = query
         .toLowerCase()
+        // "Computer use" names the tool group. Incidental uses of "use" in descriptions
+        // would otherwise push the group's primary controls out of a small listing.
+        .replace(/\bcomputer\s+use\b/gu, "computer")
         .split(/[^a-z0-9_]+/u)
         .filter(Boolean);
       if (
@@ -227,7 +242,8 @@ export const make = (
       ) {
         terms.push("schedule_task");
       }
-      const ranked = tools()
+      const catalog = tools();
+      const ranked = catalog
         .filter((tool) => tool.name !== TOOL_SEARCH && tool.name !== TOOL_CALL)
         .map((tool) => ({ tool, score: score(tool, terms) }))
         .filter((match) => match.score > 0)
@@ -264,14 +280,18 @@ export const make = (
         }
         return results;
       }
-      if (found.length > 0) {
-        load(
-          threadId,
-          found.map((tool) => tool.name),
-        );
-        yield* announceListChanged();
-      }
-      return found.map(({ name, description }) => ({ name, description }));
+      if (found.length === 0) return [];
+      const searchOnly = load(
+        threadId,
+        found.map((tool) => tool.name),
+        catalog,
+      );
+      yield* announceListChanged();
+      return found
+        .filter(
+          ({ name }) => options?.mode !== "core" || !isSearchOnly(name) || searchOnly.has(name),
+        )
+        .map(({ name, description }) => ({ name, description }));
     }),
     isListed: (threadId, tool, mode = "deferred") => {
       if (mode === "deferred-proxy") return PROXY_DIRECT_TOOLS.has(tool);

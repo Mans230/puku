@@ -2003,8 +2003,6 @@ function codexMcpServerNames(config: {
   };
 }
 
-const isReadOnlySandbox = Schema.is(Schema.Struct({ type: Schema.Literal("readOnly") }));
-
 function codexThreadRuntimeParams(input: {
   readonly threadId: ThreadId | null;
   readonly mcpSession: McpProviderSession.McpProviderSessionConfig | undefined;
@@ -2020,7 +2018,7 @@ function codexThreadRuntimeParams(input: {
   readonly config: Readonly<Record<string, Schema.Json>>;
 } {
   const { mcpSession } = input;
-  const readOnly = isReadOnlySandbox(input.runtimePolicy?.sandboxPolicy);
+  const readOnly = input.runtimePolicy?.readOnlyTurn === true;
   const t3Server =
     mcpSession === undefined
       ? undefined
@@ -9266,7 +9264,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             const configuredReasoningSummary = config?.model_reasoning_summary ?? undefined;
             const mcpServerNames = config === undefined ? undefined : codexMcpServerNames(config);
             const pinned = loadedConfig.get(threadId);
-            const readOnly = isReadOnlySandbox(turnInput.runtimePolicy.sandboxPolicy);
+            const readOnly = turnInput.runtimePolicy.readOnlyTurn === true;
             if (readOnly && (!mcpServerNames || mcpServerNames.unsupportedName))
               return yield* toProtocolError(
                 "Could not isolate Codex MCP servers for a read-only turn.",
@@ -9956,7 +9954,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   mcpSessions.read(threadInput.threadId),
                   readMcpServerNames(
                     threadInput.runtimePolicy.cwd,
-                    isReadOnlySandbox(threadInput.runtimePolicy.sandboxPolicy),
+                    threadInput.runtimePolicy.readOnlyTurn === true,
                   ),
                   adapterOptions.models ?? Effect.succeed([]),
                   backgroundCompactionEnabled,
@@ -9965,7 +9963,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               Effect.flatMap(([mcpSession, mcpServerNames, models, backgroundCompaction]) =>
                 client
                   .request("thread/start", {
-                    ...(isReadOnlySandbox(threadInput.runtimePolicy.sandboxPolicy)
+                    ...(threadInput.runtimePolicy.readOnlyTurn
                       ? {
                           sandbox: "read-only" as const,
                           approvalPolicy: "never" as const,
@@ -9994,7 +9992,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                           mcpServerNames,
                           backgroundCompaction,
                           mcpSession !== undefined,
-                          isReadOnlySandbox(threadInput.runtimePolicy.sandboxPolicy),
+                          threadInput.runtimePolicy.readOnlyTurn === true,
                         );
                       }),
                     ),
@@ -10032,7 +10030,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               const nativeThreadId = yield* getNativeThreadId(threadInput.providerThread);
               const appThreadId = threadInput.threadId ?? threadInput.providerThread.appThreadId;
               if (appThreadId != null) appThreadByNativeThread.set(nativeThreadId, appThreadId);
-              const readOnly = isReadOnlySandbox(threadInput.runtimePolicy?.sandboxPolicy);
+              const readOnly = threadInput.runtimePolicy?.readOnlyTurn === true;
               const mcpServerNames = yield* readMcpServerNames(
                 threadInput.runtimePolicy?.cwd,
                 readOnly,
@@ -11434,7 +11432,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             function* (threadInput) {
               const threadId = yield* getNativeThreadId(threadInput.sourceProviderThread);
               const boundary = yield* resolveCodexForkBoundary(threadInput);
-              const readOnly = isReadOnlySandbox(threadInput.runtimePolicy?.sandboxPolicy);
+              const readOnly = threadInput.runtimePolicy?.readOnlyTurn === true;
               const mcpServerNames = yield* readMcpServerNames(
                 threadInput.runtimePolicy?.cwd,
                 readOnly,

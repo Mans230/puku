@@ -121,6 +121,7 @@ export function readOnlyTurnPolicy(
 ): ProviderAdapter.ProviderAdapterRuntimePolicy {
   const supervised = {
     ...policy,
+    readOnlyTurn: true,
     runtimeMode: "approval-required" as const,
     maxRuntimeMode: "approval-required" as const,
   };

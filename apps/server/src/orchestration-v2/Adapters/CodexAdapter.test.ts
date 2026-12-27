@@ -759,7 +759,12 @@ describe("CodexAdapter session lifecycle & initialize", () => {
         },
       });
       const restricted = readOnlyTurnPolicy(CODEX_TEST_RUNTIME_POLICY, "codex");
-      for (const runtimePolicy of [restricted, CODEX_TEST_RUNTIME_POLICY]) {
+      const supervised = {
+        ...CODEX_TEST_RUNTIME_POLICY,
+        sandboxPolicy: { type: "readOnly" },
+        approvalPolicy: "on-request",
+      };
+      for (const runtimePolicy of [restricted, supervised, restricted, CODEX_TEST_RUNTIME_POLICY]) {
         yield* thread.resume({ runtimePolicy });
         const turn = yield* thread.startTurn("Read the notes", { runtimePolicy });
         yield* turn.awaitTerminal();
@@ -775,7 +780,12 @@ describe("CodexAdapter session lifecycle & initialize", () => {
           assert.nestedPropertyVal(last("turn/start"), "sandboxPolicy.type", "readOnly");
           assert.nestedPropertyVal(last("turn/start"), "approvalPolicy", "never");
         } else {
-          assert.nestedPropertyVal(last("turn/start"), "sandboxPolicy.type", "dangerFullAccess");
+          if (runtimePolicy === supervised) {
+            assert.nestedPropertyVal(last("turn/start"), "sandboxPolicy.type", "readOnly");
+            assert.nestedPropertyVal(last("turn/start"), "approvalPolicy", "on-request");
+          } else {
+            assert.nestedPropertyVal(last("turn/start"), "sandboxPolicy.type", "dangerFullAccess");
+          }
           assert.notProperty(
             (last("thread/resume") as { config: object }).config,
             "mcp_servers.external.enabled",

@@ -173,11 +173,10 @@ describe("OpenCode session tools", () => {
       expect(computerUse.map((tool) => tool.name).sort()).toEqual(
         COMPUTER_USE_TOOLS.map((tool) => tool.name).sort(),
       );
-      // "use" also matches send_to_user, so the loosest query still finds the screenshot tool.
-      expect((yield* exposure.search(SESSION, "computer use")).map((tool) => tool.name)).toContain(
-        "computer_screenshot",
+      expect(yield* exposure.search(SESSION, "computer use", { mode: "core" })).toEqual(
+        computerUse,
       );
-      const browser = yield* exposure.search(SESSION, "browser preview");
+      const browser = yield* exposure.search(SESSION, "browser preview", { mode: "core" });
       expect(browser.map((tool) => tool.name)).toContain("preview_open");
       // The search words OPENCODE_T3_TOOL_SEARCH_INSTRUCTIONS names, one tool each finds.
       for (const [query, tool] of [
@@ -211,6 +210,31 @@ describe("OpenCode session tools", () => {
         expect(sent).toContain(`t3-code_${tool}`);
       }
       withinLimit(sent);
+    }),
+  );
+
+  it.effect("keeps the best match when the installed tools leave one slot, or none", () =>
+    Effect.gen(function* () {
+      const visible = API_TOOL_LIMIT - OPENCODE_OWN_TOOLS_ALLOWANCE;
+      const catalog = Array.from({ length: visible - 1 }, (_, index) => ({
+        name: `core_${index}`,
+        description: "",
+      }));
+      catalog.push(
+        { name: "computer_click", description: "" },
+        { name: "computer_click_other", description: "" },
+      );
+      const exposure = McpToolExposure.make(
+        () => catalog,
+        () => Effect.void,
+      );
+      const search = () => exposure.search(SESSION, "computer_click", { mode: "core" });
+      expect((yield* search()).map((tool) => tool.name)).toEqual(["computer_click"]);
+      expect(exposure.isListed(SESSION, "computer_click", "core")).toBe(true);
+      expect(exposure.isListed(SESSION, "computer_click_other", "core")).toBe(false);
+      catalog.push({ name: "one_more_core_tool", description: "" });
+      expect(yield* search()).toEqual([]);
+      expect(exposure.isListed(SESSION, "computer_click", "core")).toBe(false);
     }),
   );
 

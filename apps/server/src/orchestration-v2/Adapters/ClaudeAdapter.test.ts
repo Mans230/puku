@@ -1619,6 +1619,16 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
     ]);
   });
 
+  it("isolates peer queries even with the same sandbox and approval settings", () => {
+    const peer = readOnlyTurnPolicy(CLAUDE_TEST_RUNTIME_POLICY, "claudeAgent");
+    const key = (readOnlyTurn: boolean) =>
+      ClaudeAdapter.claudeEffectiveQueryPolicyKey(
+        ClaudeAdapter.claudeRuntimeQueryPolicyForRuntimePolicy({ ...peer, readOnlyTurn }),
+        {},
+      );
+    assert.notEqual(key(true), key(false));
+  });
+
   it.effect("a read-only turn ignores launch overrides and restores the ordinary query", () =>
     Effect.gen(function* () {
       const h = yield* makeClaudeHarness({

@@ -25,7 +25,6 @@ import { fetchRemoteEnvironmentDescriptor } from "@t3tools/client-runtime/enviro
 import { managedRelayAccountChanges, managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
 import { clearIssueCommentDraftsEnvironment } from "@t3tools/client-runtime/state/issues";
-import { forgetEnvironmentBots } from "@t3tools/tasks-web/feature";
 import {
   AuthStandardClientScopes,
   type DesktopBridge,
@@ -56,6 +55,7 @@ import { clearComposerDraftsEnvironment } from "../composerDraftStore";
 import { isHostedStaticApp } from "../hostedPairing";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { randomUUID } from "../lib/utils";
+import { activeWebProduct } from "../product/activeWebProduct";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
   desktopLocalConnectionId,
@@ -901,7 +901,10 @@ const layerEnvironmentOwnedDataCleanup = Layer.succeed(
       return Effect.sync(() => {
         clearComposerDraftsEnvironment(environmentId);
         clearIssueCommentDraftsEnvironment(appAtomRegistry, environmentId);
-        forgetEnvironmentBots(environmentId);
+        // EPUB preview also bundles this module. Only the main app installs feature code.
+        for (const feature of activeWebProduct().features) {
+          feature.clearEnvironmentData?.(environmentId);
+        }
       }).pipe(
         Effect.andThen(
           Effect.ignore(browserThreadTriageOutboxStore.clearEnvironment(environmentId)),

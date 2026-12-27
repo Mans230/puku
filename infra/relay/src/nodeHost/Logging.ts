@@ -51,7 +51,7 @@ type LogWriter = (line: string) => void;
  * a process makes one writer and shares it: two would rotate the same file against each other.
  */
 export const makeLogFile = (settings: LogFileSettings): LogWriter => {
-  NodeFS.mkdirSync(settings.directory, { recursive: true });
+  NodeFS.mkdirSync(settings.directory, { recursive: true, mode: 0o700 });
   const path = NodePath.join(settings.directory, LOG_FILE);
   let size = NodeFS.existsSync(path) ? NodeFS.statSync(path).size : 0;
   return (line: string) => {
@@ -61,7 +61,7 @@ export const makeLogFile = (settings: LogFileSettings): LogWriter => {
         rotate(settings, path);
         size = 0;
       }
-      NodeFS.appendFileSync(path, scrubbed);
+      NodeFS.appendFileSync(path, scrubbed, { mode: 0o600 });
       size += Buffer.byteLength(scrubbed);
     } catch {
       // A full disk or a locked file must not take the relay down with it.

@@ -4,6 +4,7 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -362,7 +363,11 @@ describe("Node relay log file", () => {
       }).pipe(Effect.provide(Logging.layer(record)));
       record('{"message":"request","path":"https://relay.example.test/v1/x?code=sign-in-code"}');
 
-      const file = NodeFS.readFileSync(NodePath.join(directory, "relay.log"), "utf8");
+      const path = NodePath.join(directory, "relay.log");
+      if ((yield* HostProcess.Platform) !== "win32") {
+        expect(NodeFS.statSync(path).mode & 0o077).toBe(0);
+      }
+      const file = NodeFS.readFileSync(path, "utf8");
       // Everything the logger wrote went through the one writer it was given.
       expect(lines).toHaveLength(2);
       expect(file.trim().split("\n")).toHaveLength(2);

@@ -244,6 +244,7 @@ it("restricts the turn without changing the thread or widening an existing read 
     sandboxPolicy: { type: "dangerFullAccess" },
   };
   const fallback = RuntimePolicy.readOnlyTurnPolicy(policy, "unknown");
+  assert.isTrue(fallback.readOnlyTurn);
   assert.equal(fallback.runtimeMode, "approval-required");
   assert.equal(fallback.maxRuntimeMode, "approval-required");
   assert.isUndefined(fallback.approvalPolicy);
@@ -251,11 +252,15 @@ it("restricts the turn without changing the thread or widening an existing read 
   assert.equal(fallback.interactionMode, "plan");
   const access = { type: "restricted", readableRoots: ["/work"] };
   const narrow = { ...policy, sandboxPolicy: { type: "readOnly", access } };
-  assert.deepEqual(RuntimePolicy.readOnlyTurnPolicy(narrow, "codex").sandboxPolicy, {
+  const peer = RuntimePolicy.readOnlyTurnPolicy(narrow, "codex");
+  assert.isTrue(peer.readOnlyTurn);
+  assert.equal(peer.approvalPolicy, "never");
+  assert.deepEqual(peer.sandboxPolicy, {
     type: "readOnly",
     access,
     networkAccess: false,
   });
+  assert.notProperty(narrow, "readOnlyTurn");
   assert.equal(policy.runtimeMode, "full-access");
 });
 

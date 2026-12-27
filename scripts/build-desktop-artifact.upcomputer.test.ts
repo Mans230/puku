@@ -83,7 +83,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact (Puku)", (it) => {
       assert.strictEqual(target, "/usr/share/metainfo/com.zekohost.puku.metainfo.xml");
       const xml = yield* fs.readFileString(source!);
       assert.include(xml, "<id>com.zekohost.puku</id>");
-      assert.include(xml, '<launchable type="desktop-id">upcomputer.desktop</launchable>');
+      assert.include(xml, '<launchable type="desktop-id">puku.desktop</launchable>');
       assert.notMatch(xml, /T3|t3code|t3\.codes|pingdotgg/);
     }).pipe(
       Effect.provideService(HostProcess.Platform, "linux"),

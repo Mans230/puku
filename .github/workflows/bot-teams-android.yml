@@ -69,18 +69,21 @@ jobs:
       - name: Check group behavior and task ownership
         run: |
           vp test run --maxWorkers=2 \
+            apps/server/src/mcp/OpenCodeToolBudget.test.ts \
             apps/server/src/provider/AgentContextBudget.test.ts \
             packages/tasks-server/src/agents/TaskAgentService.v2.integration.test.ts \
             packages/tasks-server/src/bots/BotMentions.test.ts \
             packages/tasks-server/src/bots/BotService.test.ts \
             packages/tasks-web/src/bots/botRecipients.test.ts
-      - name: Check Android group screens and compiler coverage
+      - name: Check Android navigation, groups, media and compiler coverage
         env:
           T3_MOBILE_TEST_PLATFORM: android
         run: |
           vp test run --maxWorkers=2 \
             apps/mobile/src/features/bots/botGroups.upcomputer.test.ts \
             apps/mobile/src/features/bots/botSubscriptions.upcomputer.test.ts \
+            apps/mobile/src/lib/android-workspace-navigation.test.ts \
+            apps/mobile/src/lib/filePreview.test.ts \
             apps/mobile/src/reactCompilerCoverage.test.ts
       - name: Check desktop chats, groups and connection settings
         run: |
