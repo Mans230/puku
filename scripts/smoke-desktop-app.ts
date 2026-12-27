@@ -16,6 +16,15 @@ const FIXTURE_DB = NodePath.join(import.meta.dirname, "fixtures/desktop-launch/s
 const THREAD_TITLE = "Release launch check";
 const THREAD_MESSAGE = "The release opens and shows this thread.";
 const STEP_TIMEOUT_MS = 60_000;
+
+// Keep machine and thread IDs, URL parameters and page contents out of the CI log.
+function launchRoute(url: string) {
+  const hash = url.split("#")[1]?.split("?")[0];
+  if (!hash || hash === "/") return "home";
+  if (hash.startsWith("/draft/")) return "draft";
+  return hash.split("/").filter(Boolean).length === 2 ? "thread" : "other";
+}
+
 // oxlint-disable-next-line t3code/no-global-process-runtime -- This standalone Node smoke test starts before the app's Effect runtime.
 const platform = process.platform;
 
@@ -115,10 +124,18 @@ try {
   if (!context) throw new Error("The app exposed no browser context over DevTools.");
   const page =
     context.pages()[0] ?? (await context.waitForEvent("page", { timeout: STEP_TIMEOUT_MS }));
+  const navigation: string[] = [launchRoute(page.url())];
+  let rendererErrors = 0;
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) navigation.push(launchRoute(frame.url()));
+  });
+  page.on("pageerror", () => {
+    rendererErrors++;
+  });
+  const thread = page.locator("li[data-thread-item]", { hasText: THREAD_TITLE });
   try {
     step = `finding "${THREAD_TITLE}" in the sidebar`;
     await page.setViewportSize({ width: 1280, height: 800 });
-    const thread = page.locator("li[data-thread-item]", { hasText: THREAD_TITLE });
     await thread.waitFor({ state: "attached", timeout: STEP_TIMEOUT_MS });
     if (!(await thread.isVisible())) {
       await page
@@ -128,9 +145,25 @@ try {
     }
     await thread.waitFor({ timeout: STEP_TIMEOUT_MS });
     step = "opening the thread";
+    navigation.push("click");
     await thread.getByText(THREAD_TITLE, { exact: true }).click({ timeout: STEP_TIMEOUT_MS });
+    navigation.push("clicked");
+    step = "waiting for the saved message";
     await page.getByText(THREAD_MESSAGE).waitFor({ timeout: STEP_TIMEOUT_MS });
   } catch (error) {
+    console.error("Window state at failure", {
+      navigation,
+      route: launchRoute(page.url()),
+      selected: await thread
+        .locator("[aria-current]")
+        .isVisible()
+        .catch(() => false),
+      composer: await page
+        .getByTestId("composer-editor")
+        .isVisible()
+        .catch(() => false),
+      rendererErrors,
+    });
     try {
       NodeFS.mkdirSync(artifactsDir, { recursive: true });
       await page.screenshot({ path: NodePath.join(artifactsDir, "window.png"), timeout: 10_000 });

@@ -139,16 +139,8 @@ jobs:
           }
           7z t $installer
           if ($LASTEXITCODE -ne 0) { throw "Invalid NSIS archive" }
-      - uses: actions/upload-artifact@v7
-        with:
-          name: puku-windows-x64
-          path: |
-            release/Puku-*-x64.exe
-            release/Puku-*-x64.exe.blockmap
-            release/latest.yml
-          if-no-files-found: error
-          retention-days: 7
       - name: Launch the packaged app with an isolated profile
+        id: launch
         shell: pwsh
         run: |
           $installer = "release/Puku-$env:T3CODE_MOBILE_VERSION-x64.exe"
@@ -162,7 +154,32 @@ jobs:
           foreach ($part in @("provider: github", "owner: $owner", "repo: $repo")) {
             if ($part -cnotin ($feed -split '\r?\n')) { throw "The packaged update feed is missing $part" }
           }
-          node scripts/smoke-desktop-app.ts --executable "$temp/app/Puku.exe"
+          # Each cold start gets a new profile and an older database to migrate.
+          # A missed first click fails the build even if the other launches work.
+          $failed = 0
+          foreach ($n in 1..3) {
+            Write-Host "Cold start $n of 3"
+            node scripts/smoke-desktop-app.ts --executable "$temp/app/Puku.exe" --artifacts-dir "$temp/checks/$n"
+            if ($LASTEXITCODE -ne 0) { $failed++ }
+          }
+          if ($failed) { throw "$failed of 3 Windows launches failed" }
+      - name: Save only the test window on failure
+        if: failure() && steps.launch.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: puku-windows-launch-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/puku-launch/checks/*/window.png
+          if-no-files-found: ignore
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: puku-windows-x64
+          path: |
+            release/Puku-*-x64.exe
+            release/Puku-*-x64.exe.blockmap
+            release/latest.yml
+          if-no-files-found: error
+          retention-days: 7
 
   apk:
     needs: configuration
