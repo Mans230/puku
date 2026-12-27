@@ -1558,9 +1558,10 @@ describe("A new bot", () => {
     server.memoryOnNextWrite = [latest];
     const overwrite = page.getByRole("button", { name: "Overwrite" });
     await userEvent.click(overwrite);
-    await expect.element(page.getByText(latest.text)).toBeVisible();
-    await expect.element(page.getByText("Saved", { exact: true })).toBeVisible();
-    await expect.element(page.getByText("Draft", { exact: true })).toBeVisible();
+    const conflict = page.getByRole("alert");
+    await expect.element(conflict.getByText(latest.text)).toBeVisible();
+    await expect.element(conflict.getByText("Saved", { exact: true })).toBeVisible();
+    await expect.element(conflict.getByText("Draft", { exact: true })).toBeVisible();
     await expect.element(field).toHaveValue("Use light mode");
     expect(server.remembered[0]?.expectedUpdatedAt).toBe(phone.updatedAt);
     await userEvent.click(overwrite);
