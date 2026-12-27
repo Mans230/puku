@@ -43,6 +43,30 @@ function manualClock() {
 }
 
 describe("sidebar shift guard", () => {
+  it("accepts the first press when chats load below an existing heading", async () => {
+    await using screen = await render(null);
+    using list = mountList(screen.container, ["Threads"]);
+    using _clock = manualClock();
+
+    list.add("A");
+    list.add("B");
+    list.guard.update();
+    await userEvent.click(list.button("B"));
+    expect(list.pressed).toEqual(["B"]);
+  });
+
+  it("still blocks a new chat that took another chat's place", async () => {
+    await using screen = await render(null);
+    using list = mountList(screen.container, ["Threads", "A"]);
+    using _clock = manualClock();
+
+    list.remove("A");
+    list.add("B");
+    list.guard.update();
+    await userEvent.click(list.button("B"));
+    expect(list.pressed).toEqual([]);
+  });
+
   it("drops a press on a row that slid up on its own, then accepts it after the delay", async () => {
     await using screen = await render(null);
     using list = mountList(screen.container, ["A", "B", "C"]);

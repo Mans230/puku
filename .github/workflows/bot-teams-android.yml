@@ -87,6 +87,7 @@ jobs:
           node apps/web/node_modules/playwright/cli.js install --only-shell chromium
           vp test run --maxWorkers=1 \
             apps/web/src/components/ChatView.browser.test.tsx \
+            apps/web/src/components/Sidebar.shiftGuard.browser.test.ts \
             apps/web/src/components/settings/EnvironmentRoutesList.browser.test.tsx \
             apps/web/src/components/settings/SettingsSidebarNav.composition.browser.test.tsx \
             apps/web/src/product/botGroups.upcomputer.browser.test.tsx

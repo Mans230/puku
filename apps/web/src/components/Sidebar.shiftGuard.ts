@@ -20,14 +20,18 @@ function editsText(event: KeyboardEvent) {
   return editable && event.key !== "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey;
 }
 
-function readTops(list: HTMLElement) {
+function readLayout(list: HTMLElement) {
   const tops = new Map<HTMLElement, number>();
   // Include list.offsetTop so hiding the empty state above the list keeps bottom-aligned rows invariant.
   const listTop = list.offsetTop;
+  let last: HTMLElement | undefined;
   for (const child of list.children) {
-    if (child instanceof HTMLElement) tops.set(child, listTop + child.offsetTop);
+    if (!(child instanceof HTMLElement)) continue;
+    tops.set(child, listTop + child.offsetTop);
+    last = child;
   }
-  return tops;
+  // The list can stretch to fill the sidebar. Only its last row tells us where content ended.
+  return { tops, bottom: last ? tops.get(last)! + last.offsetHeight : Number.NEGATIVE_INFINITY };
 }
 
 /**
@@ -38,7 +42,7 @@ function readTops(list: HTMLElement) {
  */
 export function createSidebarShiftGuard(list: HTMLElement) {
   const view = list.ownerDocument.defaultView;
-  let tops = readTops(list);
+  let layout = readLayout(list);
   const movedAt = new WeakMap<Element, number>();
   let lastInputAt = Number.NEGATIVE_INFINITY;
   // Pointers still down on a dropped press. Only their own release or cancel ends the drop, so
@@ -110,21 +114,21 @@ export function createSidebarShiftGuard(list: HTMLElement) {
 
   return {
     update() {
-      const next = readTops(list);
+      const next = readLayout(list);
       const now = performance.now();
-      // A list filling from empty slid nothing under the pointer.
-      const ownMove = tops.size === 0 || now - lastInputAt < OWN_INPUT_WINDOW_MS;
-      for (const [row, top] of next) {
-        const previous = tops.get(row);
+      const ownMove = now - lastInputAt < OWN_INPUT_WINDOW_MS;
+      for (const [row, top] of next.tops) {
+        const previous = layout.tops.get(row);
         if (previous === top) continue;
         // A nudge of under half a row, such as a header settling, still leaves the row the pointer
         // aimed at under it.
         if (previous !== undefined && Math.abs(top - previous) * 2 < row.offsetHeight) continue;
-        // The latest move decides: one the user caused clears an earlier mark.
-        if (ownMove) movedAt.delete(row);
+        // Threads can load after their heading. A new row in empty space cannot steal
+        // another row's press. A replacement at the same position still needs the guard.
+        if (ownMove || (previous === undefined && top >= layout.bottom)) movedAt.delete(row);
         else movedAt.set(row, now);
       }
-      tops = next;
+      layout = next;
     },
     dispose() {
       view?.removeEventListener("pointerdown", onPointerDown, { capture: true });
