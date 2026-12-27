@@ -8,6 +8,7 @@ import { AppRoot } from "~/AppRoot";
 // The thread route loads ChatView lazily; its first transform would eat the test's timeout.
 import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { allSidebarThreadsClaimKey, claimSidebarThreads } from "~/product/sidebarThreadClaims";
 import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
@@ -15,7 +16,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
-import { render } from "../../test/render";
+import { act, render } from "../../test/render";
 
 // The socket is the only fake layer.
 vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
@@ -63,7 +64,21 @@ it("keeps custom thread shortcuts working after the composer takes focus", async
   });
   const composer = page.getByTestId("composer-editor");
   await userEvent.click(composer);
-  await userEvent.keyboard("{Control>}e{/Control}");
+  // The composer can take focus before the lazy Bots section finishes classifying rows.
+  const whileLoadingRows = async (input: () => Promise<void>) => {
+    const release = await act(() =>
+      claimSidebarThreads("shortcut-test", [allSidebarThreadsClaimKey(ENVIRONMENT_ID)]),
+    );
+    try {
+      await input();
+    } finally {
+      await act(release);
+    }
+  };
+  await whileLoadingRows(async () => {
+    await userEvent.keyboard("{Control>}e{/Control}");
+    expect(router.history.location.pathname).toBe(path(first.id));
+  });
   await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(second.id)));
   await userEvent.click(composer);
   await userEvent.keyboard("{Control>}e{/Control}");
@@ -71,6 +86,14 @@ it("keeps custom thread shortcuts working after the composer takes focus", async
   await userEvent.click(composer);
   await userEvent.keyboard("{Control>}q{/Control}");
   await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(second.id)));
+
+  // A new interaction cancels a jump that could not yet resolve its destination.
+  await userEvent.click(composer);
+  await whileLoadingRows(async () => {
+    await userEvent.keyboard("{Meta>}1{/Meta}");
+    await userEvent.click(composer);
+  });
+  expect(router.history.location.pathname).toBe(path(second.id));
 
   const input = document.createElement("input");
   document.body.append(input);

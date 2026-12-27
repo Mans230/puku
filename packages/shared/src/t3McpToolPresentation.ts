@@ -543,9 +543,11 @@ function parseT3McpToolName(value: string): string | null {
     return namespaceMatch.groups.tool ?? null;
   }
 
-  // Agents that prefix the server's display name: "T3 Code" upstream, "Puku" here.
+  // Accept the display names used by current and saved conversations.
   const prefixed =
-    /^(?:(?:mcp[-_]{1,2})?t3[-_ ]?code|up[-_. ]?computer)(?:__|[-_.:/ ])(?<tool>.+)$/i.exec(label);
+    /^(?:(?:mcp[-_]{1,2})?t3[-_ ]?code|puku|up[-_. ]?computer)(?:__|[-_.:/ ])(?<tool>.+)$/i.exec(
+      label,
+    );
   const candidate = prefixed?.groups?.tool ?? label;
   if (Object.hasOwn(T3_MCP_TOOLS, candidate)) return candidate;
   // OpenCode 2 thread prefixes can contain underscores; choose the longest known tool-name suffix.
