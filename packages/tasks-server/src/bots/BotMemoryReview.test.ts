@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { ProviderInstanceId, TextGenerationError } from "@t3tools/contracts";
+import { ProviderInstanceId, TextGenerationError, ThreadId } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { TaskAgentId } from "@t3tools/tasks-contracts/v1";
 import * as DateTime from "effect/DateTime";
@@ -282,6 +282,61 @@ it.effect("interrupting a review leaves the window available and releases the sw
     yield* sweep;
     assert.equal(calls.length, 2);
     assert.deepEqual(calls[0], calls[1]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("never sends a previous bot's chat to its replacement or delays the new chat", () =>
+  Effect.gen(function* () {
+    const { bots, sql, turns, calls, sweep, restart, respondWith } = yield* setup;
+    yield* turns(20);
+    // The sweep already selected the old thread when the agent id was reused.
+    const replaced = yield* restart.pipe(
+      Effect.provideService(Bots.BotService, {
+        ...bots,
+        get: (id) =>
+          bots
+            .get(id)
+            .pipe(Effect.map((bot) => ({ ...bot, threadId: ThreadId.make("replacement") }))),
+      }),
+    );
+    yield* replaced.sweep;
+    assert.lengthOf(calls, 0);
+    // A provider can also finish after the replacement. Its retry belongs to the old chat.
+    respondWith(
+      sql`UPDATE bots SET thread_id = 'replacement' WHERE agent_id = ${agentId}`.pipe(
+        Effect.orDie,
+        Effect.as(null),
+      ),
+    );
+    yield* sweep;
+    assert.lengthOf(calls, 1);
+    assert.deepEqual(yield* sql`SELECT review_retry_at AS retry FROM bots`, [{ retry: 0 }]);
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("discards a review if its bot is replaced while waiting for the memory lock", () =>
+  Effect.gen(function* () {
+    const { bots, sql, turns, calls, restart, respondWith } = yield* setup;
+    yield* turns(20);
+    respondWith(
+      Effect.succeed({
+        operations: [{ type: "save", id: "food", text: "Likes mangoes", inclusion: null }],
+      }),
+    );
+    const delayed = yield* restart.pipe(
+      Effect.provideService(Bots.BotService, {
+        ...bots,
+        remember: (...args) =>
+          sql`UPDATE bots SET thread_id = 'replacement' WHERE agent_id = ${agentId}`.pipe(
+            Effect.orDie,
+            Effect.andThen(bots.remember(...args)),
+          ),
+      }),
+    );
+    yield* delayed.sweep;
+    assert.lengthOf(calls, 1);
+    assert.deepEqual(yield* bots.memory(agentId), []);
+    assert.deepEqual(yield* sql`SELECT review_retry_at AS retry FROM bots`, [{ retry: 0 }]);
   }).pipe(Effect.provide(services)),
 );
 

@@ -156,7 +156,7 @@ import { ChatThreadHeader } from "../side-panel/ChatThreadHeader";
 import { BotChatPanelSource } from "../bots/chat/BotChatPanelLayer";
 import { isBotWelcomePrompt } from "@t3tools/client-runtime/user-message";
 import { botOpening } from "../bots/botState";
-import { useThreadBot } from "../bots/botsData";
+import { useThreadGroup } from "../bots/useBotGroups";
 import { BotChatPanelContext } from "../bots/chat/botChatPanelContext";
 import {
   useAndroidWorkspaceBack,
@@ -1598,16 +1598,17 @@ function ThreadRouteContent(
     props.inspectorPresentation ? null : selectedThreadDetailRef,
   );
   const activityItems: AppBarMenuItem[] = [];
-  const sender = useThreadBot(selectedThread?.environmentId ?? null, selectedThread?.id ?? null);
-  if (sender?.agent.enabled && sender.agent.archivedAt === null && environmentId) {
+  const group = useThreadGroup(selectedThread?.environmentId ?? null, selectedThread?.id ?? null);
+  if (group && environmentId) {
     activityItems.push({
-      id: "message-another-bot",
-      title: gt`Message another bot`,
-      icon: "bubble.left.and.bubble.right",
+      id: "group-info",
+      title: gt`Info`,
+      icon: "person.2",
       onPress: () =>
         navigation.navigate("BotGroups", {
           environmentId,
-          messageFrom: { senderId: sender.agent.id, projectId: sender.projectId },
+          group,
+          fromChat: true,
         }),
     });
   }

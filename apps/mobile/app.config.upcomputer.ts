@@ -1,5 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
+import { clerkFrontendApiHostnameFromPublishableKey } from "../../packages/shared/src/relayAuth.ts";
+import { normalizeSecureRelayUrl } from "../../packages/shared/src/relayUrl.ts";
 import { rebrandLine } from "../../scripts/lib/branding.ts";
 import {
   UPCOMPUTER_APP_SCHEMES,
@@ -205,6 +207,29 @@ export function applyUpcomputerAppConfig(
     throw new Error("T3CODE_MOBILE_BUILD_NUMBER must be a positive integer.");
   }
   const options = pluginOptions(variant);
+  const hostedAppUrl = env.T3CODE_HOSTED_APP_URL?.trim();
+  if (variant === "production") {
+    const managedHosts = new Set<string>();
+    const relayUrl: unknown = config.extra?.relay?.url;
+    const relayHost = typeof relayUrl === "string" ? new URL(relayUrl).hostname : null;
+    if (relayHost) managedHosts.add(relayHost);
+    if (hostedAppUrl) {
+      const origin = normalizeSecureRelayUrl(hostedAppUrl);
+      if (!origin)
+        throw new Error("T3CODE_HOSTED_APP_URL must be an HTTPS origin without credentials.");
+      managedHosts.add(new URL(origin).hostname);
+    }
+    const key: unknown = config.extra?.clerk?.publishableKey;
+    if (typeof key === "string" && key.trim()) {
+      managedHosts.add(clerkFrontendApiHostnameFromPublishableKey(key.trim()));
+    }
+    // Puku allocates a different hostname for every computer. Only apply the zone we
+    // operate. A custom relay's tunnel domain cannot be inferred from its hostname.
+    options["./plugins/withAndroidNetworkSecurityConfig.cjs"] = {
+      managedHosts: [...managedHosts],
+      ...(relayHost === "relay.zekohost.com" ? { managedTunnelZone: "zekohost.com" } : {}),
+    };
+  }
 
   return {
     ...branded,
@@ -232,7 +257,7 @@ export function applyUpcomputerAppConfig(
       ...branded.extra,
       clerk: config.extra?.clerk,
       relay: config.extra?.relay,
-      ...(env.T3CODE_HOSTED_APP_URL ? { hostedAppUrl: env.T3CODE_HOSTED_APP_URL } : {}),
+      ...(hostedAppUrl ? { hostedAppUrl } : {}),
       eas,
     },
   };

@@ -1,3 +1,4 @@
+import type { ShownBot } from "../../bots/botState";
 import { threadListRowsAreEqual, type ThreadListRowItem } from "../../threads/threadList";
 
 /** The header of the desktop sidebar's Pinned or Threads group, as a row of the chats list. */
@@ -10,7 +11,16 @@ export interface SidebarGroupHeaderItem {
   readonly emptyHint: string | null;
 }
 
-export type SidebarListItem = ThreadListRowItem | SidebarGroupHeaderItem;
+/** A separate list item lets LegendList unmount offscreen characters, gestures and subscriptions. */
+export interface SidebarBotItem extends ShownBot {
+  readonly type: "sidebar-bot";
+  readonly key: string;
+  readonly selected: boolean;
+  readonly canArchive: boolean;
+  readonly computer: string | null;
+}
+
+export type SidebarListItem = ThreadListRowItem | SidebarGroupHeaderItem | SidebarBotItem;
 
 const isShelf = (item: ThreadListRowItem) =>
   item.type === "list-working-shelf" ||
@@ -25,6 +35,7 @@ export function sidebarListItems(
   rows: ReadonlyArray<ThreadListRowItem>,
   open: { readonly pinned: boolean; readonly threads: boolean },
   emptyHint: string,
+  bots: ReadonlyArray<SidebarBotItem> = [],
 ): ReadonlyArray<SidebarListItem> {
   const items = unsentDividerAfterDrafts(rows);
   const shelvesAt = items.findIndex(isShelf);
@@ -33,6 +44,7 @@ export function sidebarListItems(
   const pinned = active.filter((item) => item.type === "list-thread" && item.item.pinned);
   const threads = active.filter((item) => !(item.type === "list-thread" && item.item.pinned));
   return [
+    ...bots,
     ...(pinned.length > 0
       ? [
           {
@@ -83,6 +95,17 @@ function unsentDividerAfterDrafts(
 }
 
 export function sidebarListItemsAreEqual(previous: SidebarListItem, item: SidebarListItem) {
+  if (item.type === "sidebar-bot" || previous.type === "sidebar-bot") {
+    return (
+      item.type === "sidebar-bot" &&
+      previous.type === "sidebar-bot" &&
+      previous.key === item.key &&
+      previous.bot === item.bot &&
+      previous.canArchive === item.canArchive &&
+      previous.computer === item.computer &&
+      previous.selected === item.selected
+    );
+  }
   if (item.type === "sidebar-group")
     return (
       previous.type === "sidebar-group" &&

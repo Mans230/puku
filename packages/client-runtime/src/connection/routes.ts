@@ -300,6 +300,36 @@ export function hasRelayRoute(
   );
 }
 
+/** Connect exchanges and uses one credential for both transports on the same origin. */
+export function isSecureConnectEndpoint(endpoint: {
+  readonly httpBaseUrl: string;
+  readonly wsBaseUrl: string;
+}): boolean {
+  try {
+    const http = new URL(endpoint.httpBaseUrl);
+    const ws = new URL(endpoint.wsBaseUrl);
+    return (
+      http.protocol === "https:" &&
+      ws.protocol === "wss:" &&
+      http.host === ws.host &&
+      !isLocalLoopbackHost(http.hostname) &&
+      [http, ws].every((url) => !url.username && !url.password && !url.search && !url.hash)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function directPairingWarning(route: ConnectionRoute, resolve: M): string | null {
+  return isRelayLearnedRoute(route) && routeHttpBaseUrl(route)?.startsWith("http:")
+    ? resolve(
+        msg(
+          "Puku Connect skips this unencrypted HTTP route. Pair directly only on a trusted network.",
+        ),
+      )
+    : null;
+}
+
 export function mergeLearnedRoutes(input: {
   readonly entry: ConnectionCatalogEntry;
   readonly activeRoute: ConnectionRoute;
@@ -357,7 +387,12 @@ export function mergeLearnedRoutes(input: {
       ];
     }
     if (url === null || !reported.has(normalized(url)) || known.has(normalized(url))) return [];
-    if (sendsTokenInClear(saved, route, tailscaleOrigins.has(normalized(url)))) return [];
+    // Keep HTTP addresses visible for explicit pairing, never as automatic Connect routes.
+    if (
+      !isRelayLearnedRoute(route) &&
+      sendsTokenInClear(saved, route, tailscaleOrigins.has(normalized(url)))
+    )
+      return [];
     known.add(normalized(url));
     return [withNetwork(route, tailscaleOrigins.has(normalized(url)))];
   });
@@ -435,9 +470,8 @@ export function sendsTokenInClear(
   tailscale?: boolean,
 ): boolean {
   const profile = Option.getOrNull(route.profile);
-  if (profile?._tag !== "BearerConnectionProfile" || profile.authorization === "t3-connect") {
-    return false;
-  }
+  if (profile?._tag !== "BearerConnectionProfile") return false;
+  if (profile.authorization === "t3-connect") return !isSecureConnectEndpoint(profile);
   if ((tailscale ?? profile.network === "tailscale") || !profile.httpBaseUrl.startsWith("http:")) {
     return false;
   }

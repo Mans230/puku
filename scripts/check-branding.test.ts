@@ -23,6 +23,18 @@ describe("check-branding", () => {
     expect(findBrandingProblems(repoRoot)).toEqual([]);
   });
 
+  it("catches upstream names hidden by a second set of web manifest keys", () => {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "upc-branding-"));
+    temporaryDirectories.push(root);
+    const path = "apps/web/public/manifest.webmanifest";
+    NodeFS.mkdirSync(NodePath.dirname(NodePath.join(root, path)), { recursive: true });
+    NodeFS.writeFileSync(
+      NodePath.join(root, path),
+      '{"name": "T3 Code", "short_name": "T3 Code", "name": "Puku", "short_name": "Puku"}',
+    );
+    expect(findBrandingProblems(root, [path])).toContain(`${path}: contains upstream "T3 Code"`);
+  });
+
   it("reports an identity that regressed to the upstream value", () => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "upc-branding-"));
     temporaryDirectories.push(root);
@@ -242,17 +254,23 @@ describe("check-branding strict scan", () => {
     ]);
   });
 
-  it("reports `a Puku` and `a Puku`, also in the user docs' drawings", () => {
+  it("flags upstream copy in user docs and drawings and accepts the Puku wording", () => {
     expect(
       scan({
-        "docs/user/images/map.svg": "<desc>Clients connect to a Puku server.</desc>\n",
-        "docs/user/connect.md": "A Puku Connect link has four stages.\n",
-        "docs/internals/map.svg": "<desc>Clients connect to a Puku server.</desc>\n",
+        "docs/user/images/map.svg": "<desc>Clients connect to a T3 Code server.</desc>\n",
+        "docs/user/connect.md": "A T3 Connect link has four stages.\n",
+        "docs/internals/map.svg": "<desc>Clients connect to a T3 Code server.</desc>\n",
       }),
     ).toEqual([
       "docs/user/images/map.svg:1: T3 copy; run node scripts/apply-branding.ts",
       "docs/user/connect.md:1: T3 copy; run node scripts/apply-branding.ts",
     ]);
+    expect(
+      scan({
+        "docs/user/images/map.svg": "<desc>Clients connect to a Puku server.</desc>\n",
+        "docs/user/connect.md": "A Puku Connect link has four stages.\n",
+      }),
+    ).toEqual([]);
   });
 
   it("reports T3 as a word in the clients' English catalogs, not in names or variables", () => {
@@ -366,7 +384,7 @@ describe("apply-branding rules", () => {
         "apps/server/src/cli/update.ts",
       ),
     ).toBe(
-      'const text = `up is already on ${version}.`; const manifest = { t3: "./bin/t3.mjs" }; if (name === "t3") {}',
+      'const text = `puku is already on ${version}.`; const manifest = { t3: "./bin/t3.mjs" }; if (name === "t3") {}',
     );
     // The name can also start a string, end a sentence or stand in backticks, as in the root help
     // and the desktop app's errors.
@@ -378,7 +396,7 @@ describe("apply-branding rules", () => {
       "apps/desktop/src/app/DesktopCliCommand.ts",
     ]) {
       expect(rebrandText(names, path)).toBe(
-        'const a = "up cli"; const b = "up is uninstalled."; const c = `Left it: no longer this up.`; const d = "Same as `puku`."; const e = "t3"; const f = `t3@${version}`; const g = { t3: Schema.String }; const h = "t3.cmd";',
+        'const a = "puku cli"; const b = "puku is uninstalled."; const c = `Left it: no longer this puku.`; const d = "Same as `puku`."; const e = "t3"; const f = `t3@${version}`; const g = { t3: Schema.String }; const h = "t3.cmd";',
       );
     }
     expect(rebrandText('it("t3 is not on PATH")', "apps/server/src/cli/update.test.ts")).toBe(
@@ -413,9 +431,9 @@ describe("apply-branding rules", () => {
     ].join("\n");
     expect(rebrandText(source, "apps/web/src/components/settings/CliCommandSettingsRow.tsx")).toBe(
       [
-        'const titles = [msg("Could not install up"), msg("Could not remove up"), msg("Could not add up to PATH")];',
+        'const titles = [msg("Could not install puku"), msg("Could not remove puku"), msg("Could not add puku to PATH")];',
         'const errors = [msg("The puku command is unavailable."), msg("Failed to load the puku command state.")];',
-        "const hint = msg`Add its folder to your PATH to run \\`up\\`.`;",
+        "const hint = msg`Add its folder to your PATH to run \\`puku\\`.`;",
         'const label = msg({ context: "verb, installs the puku command" })`Install`;',
         'const kept = "Use npx t3@latest, codex mcp add t3, or update an installed t3 command.";',
       ].join("\n"),

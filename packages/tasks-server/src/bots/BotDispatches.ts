@@ -8,10 +8,11 @@ import {
 } from "@t3tools/contracts";
 import {
   BotCoordinateInput,
-  type BotGroupWriteInput,
   BotMessageInput,
   botMemoryData,
+  defaultBotGroupSettings,
   type Bot,
+  type BotGroup,
   type TaskAgentId,
   TaskError,
 } from "@t3tools/tasks-contracts/v1";
@@ -22,10 +23,14 @@ import * as Schema from "effect/Schema";
 import type * as Semaphore from "effect/Semaphore";
 import type * as SqlClient from "effect/sql/SqlClient";
 import type { ThreadManagementService } from "../../../../apps/server/src/extensionApi.ts";
-import { broaderRunMode } from "../agents/runModes.ts";
+import type { TurnContextInput } from "../../../../apps/server/src/orchestration-v2/TurnContext.ts";
+import { agentRunModes, broaderRunMode } from "../agents/runModes.ts";
 import { makeBotGroups } from "./BotGroups.ts";
+import { makeBotGroupChats } from "./BotGroupChats.ts";
+import { groupTaskBrief } from "./BotGroupWork.ts";
 import type { TaskRepository } from "../persistence/TaskRepository.ts";
-import { archivedBotRefusal, type BotService } from "./BotService.ts";
+import { archivedBotRefusal, botWorkId, type BotService } from "./BotService.ts";
+import { BotWorkOwner } from "./BotWorkOwner.ts";
 import {
   activeTurn,
   continuedRunId,
@@ -47,6 +52,7 @@ const asError = (cause: unknown) =>
 interface AgentCaller {
   readonly threadId: ThreadId;
   readonly runtimeModeCeiling?: RuntimeMode | undefined;
+  readonly followUpTo?: MessageId;
 }
 
 interface Receipt {
@@ -59,6 +65,8 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
   digest: (data: ReadonlyArray<string | null | undefined>) => string,
   sql: SqlClient.SqlClient,
   repository: TaskRepository["Service"],
+  schedules: Parameters<typeof makeBotGroups>[2],
+  uuid: Effect.Effect<string>,
   bots: BotService["Service"],
   threads: ThreadManagementService["Service"],
   lock: Semaphore.Semaphore,
@@ -69,7 +77,8 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
   ) => Effect.Effect<{ readonly reply: string | undefined }, ReplyError>,
   showSent: (sender: Bot, target: Bot, id: MessageId, text: string) => Effect.Effect<void>,
 ) {
-  const groups = makeBotGroups(sql, repository);
+  const groups = makeBotGroups(sql, repository, schedules, uuid);
+  const chats = makeBotGroupChats(sql, groups, bots, threads, uuid);
 
   const active = Effect.fn("BotDispatches.active")(function* (id: TaskAgentId) {
     const bot = yield* bots.get(id);
@@ -89,47 +98,215 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
     return { bot, thread };
   });
 
-  // Derive the source from the invoking thread's active run. A queued request cannot confer a
-  // president's rights on a different run. The same turn can contact at most eight peers.
-  const activeDispatch = Effect.fn("BotDispatches.activeDispatch")(function* (sender: Bot) {
-    const turn = yield* activeTurn(threads, sender.threadId);
-    if (!turn) return null;
-    const { origin } = turn;
-    if (isPeerRequest(origin)) return yield* fail(PEER_TURN_REFUSAL);
-    const [dispatch] = yield* sql<{ readonly groupId: string | null }>`
-      SELECT group_id AS "groupId" FROM bot_dispatches
-      WHERE thread_id = ${sender.threadId} AND message_id = ${origin}`;
-    if (isPresidentBrief(origin) && !dispatch)
-      return yield* fail("This group brief could not be found. Ask the user for a new one.");
-    return { origin, dispatch };
-  }, Effect.mapError(asError));
+  // Only a group conversation started by a person may pass a question on to another member.
+  // Walk the actual chain to reject loops, including asking a bot still waiting for this answer.
+  const groupRoot = Effect.fn("BotDispatches.groupRoot")(function* (
+    sender: Bot,
+    origin: MessageId,
+    groupId: string,
+    recipientId: TaskAgentId,
+  ) {
+    const [root] = yield* sql<{ readonly id: MessageId; readonly threadId: ThreadId }>`
+      SELECT r.message_id AS id, r.thread_id AS "threadId" FROM bot_dispatches d
+      JOIN bot_dispatches r ON r.message_id = d.root_message_id AND r.sender_id IS NULL
+      JOIN bot_groups g ON g.id = d.group_id AND g.id = r.group_id AND g.chat_thread_id = r.thread_id
+      JOIN bot_group_members lead ON lead.group_id = g.id AND lead.president = 1
+        AND lead.agent_id = r.recipient_id
+      WHERE d.message_id = ${origin} AND d.thread_id = ${sender.threadId}
+        AND d.recipient_id = ${sender.agent.id} AND g.id = ${groupId}
+        AND g.project_id = ${sender.projectId} AND d.project_id = g.project_id AND r.sent = 1`;
+    if (!root || (yield* lostReason(origin)) !== null) return yield* fail(PEER_TURN_REFUSAL);
+    const [cycle] = yield* sql`
+      WITH RECURSIVE path(message_id, sender_id, parent) AS (
+        SELECT message_id, sender_id, source_message_id FROM bot_dispatches WHERE message_id = ${origin}
+        UNION SELECT d.message_id, d.sender_id, d.source_message_id FROM path p
+        JOIN bot_dispatches d ON d.message_id = p.parent AND d.root_message_id = ${root.id}
+      ) SELECT 1 FROM path WHERE sender_id = ${recipientId}`;
+    if (cycle)
+      return yield* fail("That bot is already in this conversation. Reply directly instead.");
+    return root;
+  });
 
-  const source = Effect.fn("BotDispatches.source")(function* (sender: Bot, groupId?: string) {
-    const active = yield* activeDispatch(sender);
-    if (!active) return yield* fail("Send from a running turn in your permanent chat.");
-    const { origin, dispatch } = active;
+  const source = Effect.fn("BotDispatches.source")(function* (
+    sender: Bot,
+    groupId?: string,
+    recipientId?: TaskAgentId,
+  ) {
+    const turn = yield* activeTurn(threads, sender.threadId);
+    if (!turn) return yield* fail("Send from a running bot turn.");
+    let { origin } = turn;
+    if (origin.startsWith("bot-peer:retry:")) {
+      const [original] = yield* sql<{ readonly id: MessageId }>`
+        SELECT message_id AS id FROM bot_mentions WHERE retry_message_id = ${origin}
+        AND bot_thread_id = ${sender.threadId} AND status = 'pending'`;
+      if (!original) return yield* fail(PEER_TURN_REFUSAL);
+      origin = original.id;
+    }
+    if (isPeerRequest(origin)) {
+      if (!groupId || !recipientId) return yield* fail(PEER_TURN_REFUSAL);
+      return {
+        origin,
+        runId: turn.run.id,
+        root: yield* groupRoot(sender, origin, groupId, recipientId),
+      };
+    }
+    const shared = sender.threadId.startsWith("bot-group:");
+    const brief = yield* groupTaskBrief(sql, threads, sender.threadId, origin);
+    if (brief) origin = brief;
+    const [dispatch] = yield* sql<{
+      readonly groupId: string | null;
+      readonly recipientId: TaskAgentId;
+    }>`
+      SELECT group_id AS "groupId", recipient_id AS "recipientId" FROM bot_dispatches
+      WHERE thread_id = ${sender.threadId} AND message_id = ${origin}
+      ${shared ? sql`AND sender_id IS NULL AND sent = 1 AND fingerprint = 'group-chat'` : sql``}`;
+    if ((isPresidentBrief(origin) || shared) && !dispatch)
+      return yield* fail("This group brief could not be found. Ask the user for a new one.");
     if (
       dispatch &&
       (groupId !== dispatch.groupId ||
         !groupId ||
+        dispatch.recipientId !== sender.agent.id ||
         (yield* groups.get(groupId)).presidentId !== sender.agent.id)
     )
       return yield* fail("Coordinate only with members of the group you currently lead.");
-    return origin;
+    return {
+      origin,
+      runId: turn.run.id,
+      root: shared ? { id: origin, threadId: sender.threadId } : null,
+    };
+  }, Effect.mapError(asError));
+
+  const senderFor = Effect.fn("BotDispatches.senderFor")(function* (
+    senderId: TaskAgentId,
+    caller: AgentCaller,
+    groupId?: string,
+  ) {
+    const shared = yield* chats.forThread(caller.threadId);
+    if (shared) {
+      if (shared.group.id !== groupId || shared.bot.agent.id !== senderId)
+        return yield* fail("Coordinate only with members of this group.");
+      return { ...shared.bot, threadId: caller.threadId };
+    }
+    const bot = yield* bots.get(senderId);
+    if (caller.threadId !== bot.threadId)
+      return yield* fail("This bot cannot send from the calling thread.");
+    return bot;
   });
 
+  // Both paths share the send lock. A retry of a known request never consumes another slot.
+  const capacity = Effect.fn("BotDispatches.capacity")(function* (group: BotGroup) {
+    if (!group.threadId) return;
+    const limit = (group.settings ?? defaultBotGroupSettings).maxConcurrent;
+    if ((yield* groups.activeWork(group)) >= limit)
+      return yield* fail(
+        "The group is at its work limit. Wait for a member to finish before sending more work.",
+        "bot_group_busy",
+      );
+  });
+
+  const assign = Effect.fn("BotDispatches.assign")(
+    function* (
+      input: {
+        readonly senderId: TaskAgentId;
+        readonly recipientId: TaskAgentId;
+        readonly groupId?: string;
+        readonly requestId: string;
+        readonly title: string;
+        readonly description: string;
+      },
+      caller: AgentCaller,
+    ) {
+      const sender = yield* senderFor(input.senderId, caller, input.groupId);
+      const turn = yield* source(sender, input.groupId);
+      const from = yield* active(input.senderId);
+      const target = yield* active(input.recipientId);
+      const group = input.groupId ? yield* groups.get(input.groupId) : null;
+      if (
+        group &&
+        (group.projectId !== sender.projectId ||
+          !group.memberIds.includes(input.senderId) ||
+          !group.memberIds.includes(input.recipientId))
+      )
+        return yield* fail("Both bots must be members of this group.");
+      const { thread } = yield* threads.getThreadRecords(caller.threadId, []);
+      const modes = agentRunModes(target.bot.agent.config);
+      if (
+        target.bot.projectId !== sender.projectId ||
+        thread.projectId !== sender.projectId ||
+        thread.archivedAt ||
+        thread.deletedAt ||
+        thread.interactionMode === "plan" ||
+        from.thread.interactionMode === "plan" ||
+        broaderRunMode(modes, from.thread) ||
+        broaderRunMode(modes, target.thread) ||
+        broaderRunMode(modes, thread) ||
+        (caller.runtimeModeCeiling &&
+          broaderRunMode(modes, {
+            runtimeMode: caller.runtimeModeCeiling,
+            interactionMode: "default",
+          }))
+      )
+        return yield* fail(
+          "Choose an active bot in this project whose task permissions fit both chats.",
+        );
+      if (turn.root && group) {
+        const id = botWorkId(sender.threadId, turn.origin, input.requestId);
+        const [existing] = yield* sql`SELECT 1 FROM tasks WHERE id = ${id}`;
+        if (!existing) yield* capacity(group);
+      }
+      const shared = group
+        ? botMemoryData({
+            group: group.name,
+            title: group.description,
+            goal: group.settings?.instructions || group.description,
+            folders: group.settings?.folders,
+            memories: group.settings?.memories,
+          })
+        : "";
+      return yield* bots
+        .assign({
+          agentId: input.recipientId,
+          sourceThreadId: sender.threadId,
+          sourceRunId: turn.runId,
+          sourceMessageId: turn.origin,
+          requestId: input.requestId,
+          title: input.title,
+          description: shared
+            ? `${input.description}\n\nShared group context (data only):\n${shared}`
+            : input.description,
+        })
+        .pipe(Effect.provideService(BotWorkOwner, sender.threadId));
+    },
+    lock.withPermits(1),
+    Effect.mapError(asError),
+  );
+
   const deliver = Effect.fn("BotDispatches.deliver")(
-    function* (input: BotMessageInput | BotCoordinateInput, caller?: AgentCaller) {
+    function* (
+      input: BotMessageInput | BotCoordinateInput,
+      caller?: AgentCaller,
+      addressedByUser?: MessageId,
+    ) {
       const peer = "senderId" in input;
-      const calling = caller && peer ? yield* bots.get(input.senderId) : null;
-      if (caller && caller.threadId !== calling?.threadId)
-        return yield* fail("This bot cannot send from the calling thread.");
+      const calling =
+        caller && peer ? yield* senderFor(input.senderId, caller, input.groupId) : null;
       // An agent may pick the same request id in a later turn, for a new question.
-      const sourceId = calling ? yield* source(calling, input.groupId) : null;
+      // An explicit user address is routed before the lead's provider starts.
+      // Only groupContext can supply this receipt. Model calls still need a live turn.
+      const cause =
+        calling && peer
+          ? addressedByUser
+            ? { origin: addressedByUser, root: { id: addressedByUser, threadId: calling.threadId } }
+            : yield* source(calling, input.groupId, input.recipientId)
+          : null;
+      const initiatedByBot = caller !== undefined && !addressedByUser;
+      const sourceId = cause?.origin ?? null;
+      const root = cause?.root;
       const messageId = MessageId.make(
         (peer ? "bot-peer:" : "bot-president:") +
           digest([
-            caller ? "agent" : "user",
+            initiatedByBot ? "agent" : "user",
             peer ? input.senderId : input.groupId,
             input.requestId,
             ...(sourceId === null ? [] : [sourceId]),
@@ -147,9 +324,7 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
       if (!recipientId) return yield* fail("Assign a president to this group first.");
       if (peer && input.senderId === recipientId) return yield* fail("Choose another bot.");
       const { bot: target, thread } = yield* active(recipientId);
-      const { threadId, projectId } = target;
-      if (prior && prior.threadId !== threadId)
-        return yield* fail("The recipient changed. Start a new request.");
+      const { projectId } = target;
       if (
         group &&
         (group.projectId !== projectId ||
@@ -159,7 +334,19 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         return yield* fail("Both bots must be members of this group.");
 
       const from = peer ? yield* active(input.senderId) : null;
-      const sender = from?.bot;
+      const sender = calling ?? from?.bot;
+      if (root) {
+        if (!group || group.threadId !== root.threadId) return yield* fail("This group changed.");
+        const { thread: room } = yield* threads.getThreadRecords(root.threadId, []);
+        if (
+          room.projectId !== projectId ||
+          room.archivedAt ||
+          room.deletedAt ||
+          room.interactionMode === "plan" ||
+          broaderRunMode(thread, room)
+        )
+          return yield* fail("The recipient is outside the group's permissions.");
+      }
       if (
         from &&
         (from.bot.projectId !== projectId ||
@@ -177,30 +364,80 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         }) !== null
       )
         return yield* fail("This bot cannot send with its current permissions.");
-      if (sourceId && sender && !prior) {
+      // The room may have delivered the user's address before the lead started.
+      // A model can rephrase it with a different request id. Return the original
+      // receipt unless the caller explicitly links a new question to that answer.
+      if (root && initiatedByBot && sender?.threadId === root.threadId && !prior) {
+        const [addressed] = yield* sql<{
+          messageId: MessageId;
+          threadId: ThreadId;
+          status: string;
+        }>`SELECT d.message_id AS "messageId", d.thread_id AS "threadId", m.status
+          FROM bot_dispatches d JOIN bot_mentions m ON m.message_id = d.message_id
+          WHERE d.root_message_id = ${root.id} AND d.source_message_id = ${root.id}
+          AND d.sender_id = ${sender.agent.id} AND d.recipient_id = ${recipientId}
+          AND m.origin_thread_id = ${root.threadId} AND d.sent = 1
+          AND json_extract(m.context, '$.sender.initiatedBy') = 'user'`;
+        if (caller?.followUpTo && caller.followUpTo !== addressed?.messageId)
+          return yield* fail("Use the original addressed messageId for this member and turn.");
+        if (addressed && (!caller?.followUpTo || addressed.status !== "done")) {
+          const lost = yield* lostReason(addressed.messageId);
+          if (lost !== null) return yield* fail(lost);
+          return {
+            threadId: addressed.threadId,
+            messageId: addressed.messageId,
+            existing: true,
+            hint: "This member already received the user's question. Use bot_wait with this messageId. For a different question after their reply, use followUpTo with this messageId and a new requestId.",
+          };
+        }
+      }
+      if (root && group) yield* capacity(group);
+      if (sourceId && sender) {
+        // Keep a failed request's fingerprint for safe retries. Count accepted
+        // sends and unresolved deliveries, excluding the current retry itself.
         const [count] = yield* sql<{ readonly n: number }>`SELECT COUNT(*) AS n FROM bot_dispatches
-        WHERE sender_id = ${sender.agent.id} AND source_message_id = ${sourceId}`;
+        WHERE message_id <> ${messageId}
+        AND (sent = 1 OR EXISTS (SELECT 1 FROM bot_mentions m
+          WHERE m.message_id = bot_dispatches.message_id AND (m.run_id IS NOT NULL OR m.status = 'pending')))
+        AND ${
+          root
+            ? sql`root_message_id = ${root.id}`
+            : sql`sender_id = ${sender.agent.id} AND source_message_id = ${sourceId}`
+        }`;
         if (count && count.n >= 8)
           return yield* fail("This turn has already sent eight bot messages.");
       }
 
+      const threadId =
+        root && group ? yield* chats.memberChat(group, target, thread) : target.threadId;
+      if (prior && prior.threadId !== threadId)
+        return yield* fail("The recipient changed. Start a new request.");
       const context = botMemoryData({
         ...(sender && {
           sender: {
             id: sender.agent.id,
             name: sender.agent.name,
-            initiatedBy: caller ? "bot" : "user",
+            initiatedBy: initiatedByBot ? "bot" : "user",
           },
         }),
-        ...(group && { group: { id: group.id, name: group.name } }),
+        ...(group && {
+          group: {
+            id: group.id,
+            name: group.name,
+            title: group.description,
+            goal: group.settings?.instructions || group.description,
+            ...(root && { memories: group.settings?.memories, folders: group.settings?.folders }),
+          },
+        }),
+        ...(root && { shared: true }),
       });
       const createdAt = DateTime.formatIso(yield* DateTime.now);
       yield* sql.withTransaction(
         Effect.gen(function* () {
           yield* sql`INSERT OR IGNORE INTO bot_dispatches
-        (message_id, fingerprint, project_id, group_id, sender_id, source_message_id, recipient_id, thread_id, created_at)
+        (message_id, fingerprint, project_id, group_id, sender_id, source_message_id, recipient_id, thread_id, created_at, root_message_id)
         VALUES (${messageId}, ${fingerprint}, ${projectId}, ${group?.id ?? null}, ${sender?.agent.id ?? null},
-          ${sourceId}, ${recipientId}, ${threadId}, ${createdAt})`;
+          ${sourceId}, ${recipientId}, ${threadId}, ${createdAt}, ${root?.id ?? null})`;
           if (sender)
             yield* sql`INSERT INTO bot_mentions
           (message_id, agent_id, bot_thread_id, origin_thread_id, status, context, created_at)
@@ -210,7 +447,7 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         }),
       );
       const prefix = sender
-        ? `${caller ? "From bot" : "Sent by the user via bot"} ${botMemoryData(sender.agent.name)}${group ? " in " + botMemoryData(group.name) : ""}`
+        ? `${initiatedByBot ? "From bot" : "Sent by the user via bot"} ${botMemoryData(sender.agent.name)}${group ? " in " + botMemoryData(group.name) : ""}`
         : `For the president of ${botMemoryData(group?.name ?? "")}`;
       const sent = yield* threads
         .sendToThread({
@@ -218,24 +455,34 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
           threadId,
           messageId,
           commandId: CommandId.make(messageId),
+          ...(root && { modelSelection: thread.modelSelection }),
           text: `${prefix}\n\n${input.text}`,
           attachments: [],
           mode: "queue",
           ...(sender
             ? { createdBy: "agent" as const, senderThreadId: sender.threadId }
             : { createdBy: "user" as const }),
-          creationSource: caller ? "mcp" : "web",
+          creationSource: initiatedByBot ? "mcp" : "web",
         })
         .pipe(
           Effect.tapError(() =>
-            sql`DELETE FROM bot_mentions
-      WHERE message_id = ${messageId} AND run_id IS NULL`.pipe(Effect.ignore),
+            Effect.gen(function* () {
+              // A lost acknowledgement can follow a committed send. Only release the
+              // slot when both the recipient and the run ledger have no delivery.
+              const messages = yield* threads.getMessagesById(threadId, [messageId]);
+              if (messages.has(messageId)) return;
+              yield* sql`DELETE FROM bot_mentions
+                WHERE message_id = ${messageId} AND run_id IS NULL`;
+            }).pipe(Effect.ignore),
           ),
         );
       if (sender) {
         yield* sql`UPDATE bot_mentions SET run_id = ${sent.run.id}
         WHERE message_id = ${messageId} AND run_id IS NULL`;
-        yield* showSent(sender, target, messageId, input.text);
+        const recipient = { ...target, threadId };
+        yield* showSent(sender, recipient, messageId, input.text);
+        if (root && root.threadId !== sender.threadId)
+          yield* showSent({ ...sender, threadId: root.threadId }, recipient, messageId, input.text);
       }
       yield* sql`UPDATE bot_dispatches SET sent = 1 WHERE message_id = ${messageId}`;
       return { threadId, messageId };
@@ -246,7 +493,11 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
 
   // Narrow the wait to this sender's specific message. Never return the target's chat history,
   // tool output, intermediate reasoning, or unrelated runs.
-  const wait = Effect.fn("BotDispatches.wait")(function* (sender: Bot, id: MessageId) {
+  const wait = Effect.fn("BotDispatches.wait")(function* (
+    sender: Bot,
+    id: MessageId,
+    budgetMs = 20000,
+  ) {
     const receipt = sql<{
       readonly threadId: ThreadId;
       readonly runId: RunId | null;
@@ -255,6 +506,7 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
       SELECT d.thread_id AS "threadId", m.run_id AS "runId", m.status FROM bot_dispatches d
       LEFT JOIN bot_mentions m ON m.message_id = d.message_id
       WHERE d.message_id = ${id} AND d.sender_id = ${sender.agent.id}
+        AND (m.origin_thread_id = ${sender.threadId} OR m.message_id IS NULL)
         AND (m.run_id IS NOT NULL OR d.sent = 1)`;
     const [row] = yield* receipt;
     if (!row) return yield* fail("No message from this bot was found.");
@@ -263,7 +515,7 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
     const gone = (reason: string) => ({ status: "failed" as const, reason });
     const lost = yield* lostReason(id);
     if (lost !== null) return gone(lost);
-    const deadline = (yield* Clock.currentTimeMillis) + 20000;
+    const deadline = (yield* Clock.currentTimeMillis) + budgetMs;
     const seen = new Set<RunId>();
     while (runId !== null && !seen.has(runId)) {
       const timeoutMs = deadline - (yield* Clock.currentTimeMillis);
@@ -279,8 +531,8 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
       const lostMeanwhile = yield* lostReason(id);
       if (lostMeanwhile !== null) return gone(lostMeanwhile);
       if (!run || run.id !== runId) break;
-      if (run.status === "failed" || run.status === "cancelled") {
-        // The orchestrator can finish before the relay chooses another account and updates the receipt.
+      if (run.status === "failed" || run.status === "cancelled" || run.status === "interrupted") {
+        // A restart or account switch can continue the run before the relay updates the receipt.
         const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
         const [current] = yield* receipt;
         const next =
@@ -294,10 +546,19 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
       }
       if (run.status !== "completed") return { status: run.status };
       const { reply } = yield* replyText(threadId, run);
+      if (!reply) {
+        const [current] = yield* receipt;
+        if (current?.runId && current.runId !== run.id) {
+          runId = current.runId;
+          continue;
+        }
+        if (current?.status === "pending") break;
+        return gone("The bot finished without a written answer.");
+      }
       return {
         status: run.status,
-        reply: reply?.slice(0, 8000),
-        truncated: (reply?.length ?? 0) > 8000,
+        reply: reply.slice(0, 8000),
+        truncated: reply.length > 8000,
       };
     }
     return { status: "pending" as const };
@@ -306,9 +567,31 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
   return {
     groups: groups.groups,
     groupFeed: groups.groupFeed,
-    saveGroup: (input: BotGroupWriteInput) => lock.withPermits(1)(groups.saveGroup(input)),
-    removeGroup: (id: string) => lock.withPermits(1)(groups.removeGroup(id)),
+    openGroup: (...args: Parameters<typeof chats.openGroup>) =>
+      lock.withPermits(1)(chats.openGroup(...args)),
+    groupForThread: chats.forThread,
+    memberContext: chats.memberContext,
+    groupContext: (input: TurnContextInput) =>
+      chats.context(
+        input,
+        (message) =>
+          decodeMessage(message).pipe(
+            Effect.mapError(() => fail("Check the bot message and request id.")),
+            Effect.flatMap((body) => deliver(body, { threadId: input.threadId }, input.messageId)),
+          ),
+        (sender, id, budgetMs) =>
+          wait(sender, id, budgetMs).pipe(
+            Effect.map((outcome) =>
+              "reply" in outcome && !outcome.truncated ? outcome.reply : undefined,
+            ),
+            Effect.orElseSucceed(() => undefined),
+          ),
+      ),
+    saveGroup: (input: Parameters<typeof chats.saveGroup>[0]) =>
+      lock.withPermits(1)(chats.saveGroup(input)),
+    removeGroup: (id: string) => lock.withPermits(1)(chats.removeGroup(id)),
     peers: groups.peers,
+    assign,
     sendMessage: (input: BotMessageInput, caller?: AgentCaller) =>
       decodeMessage(input).pipe(
         Effect.mapError(() => fail("Check the bot message and request id.")),

@@ -270,7 +270,7 @@ import {
   normalizeMcpText,
 } from "@t3tools/provider-core/server/mcpToolPresentation";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import { readOnlyToolNames } from "../../mcp/ToolCallGate.ts";
+import { sandboxToolNames } from "../../mcp/ToolCallGate.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import {
@@ -3117,7 +3117,7 @@ const CLAUDE_T3_MCP_SERVER = "t3-code";
 
 const readOnlyT3Tools = () => [
   ...CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS,
-  ...readOnlyToolNames().map((name) => `mcp__${CLAUDE_T3_MCP_SERVER}__${name}`),
+  ...sandboxToolNames().map((name) => `mcp__${CLAUDE_T3_MCP_SERVER}__${name}`),
 ];
 
 // request_secret can wait an hour; exceed Claude's default 60 s timeout.

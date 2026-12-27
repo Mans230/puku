@@ -99,7 +99,12 @@ function DesktopConnectSignIn() {
     toastManager.add({
       type: "success",
       title: gt`Puku Connect is on`,
-      description: gt`Your other devices can reach this computer. Turn it off in Settings, Sharing & access.`,
+      description: gt`Your other devices can access this computer and see agent activity.`,
+      actionProps: {
+        children: gt`Open Sharing & access`,
+        onClick: () => void navigate({ to: "/settings/access" }),
+      },
+      data: { actionLayout: "stacked-end" },
     });
   });
   const reportOtherAccount = useEffectEvent(() => {

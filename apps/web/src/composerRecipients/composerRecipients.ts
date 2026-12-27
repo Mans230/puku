@@ -22,6 +22,9 @@ import {
 } from "@t3tools/tasks-client/composerRecipients";
 
 const EMPTY_RECIPIENTS: ReadonlyArray<ExperimentalWebComposerRecipient> = [];
+type DirectRecipient = Exclude<ExperimentalWebComposerRecipient, { readonly inline: true }>;
+const isDirect = (recipient: ExperimentalWebComposerRecipient): recipient is DirectRecipient =>
+  !recipient.inline;
 
 /**
  * Who the composer of `threadId` can address with `@`, from every product feature, with ids
@@ -34,9 +37,16 @@ function productComposerRecipients(
   return WEB_PRODUCT.features.flatMap((feature) => {
     if (!feature.composerRecipients) return [];
     try {
-      return feature
-        .composerRecipients({ environmentId, threadId })
-        .map((recipient) => ({ ...recipient, id: `feature:${feature.id}:${recipient.id}` }));
+      return (
+        feature
+          .composerRecipients({ environmentId, threadId })
+          // Inline ids go in the draft itself and are resolved by the open thread.
+          .map((recipient) =>
+            recipient.inline
+              ? recipient
+              : { ...recipient, id: `feature:${feature.id}:${recipient.id}` },
+          )
+      );
     } catch {
       return [];
     }
@@ -150,7 +160,9 @@ export function useComposerRecipientBanner(
 ): ReadonlyArray<ComposerBannerStackItem> {
   const gt = useGT();
   const recipients = useProductComposerRecipients(environmentId, threadId);
-  const message = enabled ? parseComposerRecipientMessage(prompt, recipients) : null;
+  const message = enabled
+    ? parseComposerRecipientMessage(prompt, recipients.filter(isDirect))
+    : null;
   if (message === null) return NO_BANNER_ITEMS;
   if ("recipients" in message) {
     const names = message.recipients.map((recipient) => `@${recipient.name}`).join(", ");
@@ -202,7 +214,7 @@ const sendingThreads = new Set<string>();
  */
 async function sendComposerRecipientMessage(input: {
   readonly sendKey: string;
-  readonly message: ComposerRecipientMessage<ExperimentalWebComposerRecipient>;
+  readonly message: ComposerRecipientMessage<DirectRecipient>;
   readonly sendContext: ReturnType<ChatComposerHandle["getSendContext"]>;
   readonly draftTarget: ComposerThreadTarget;
   readonly navigate: (options: NavigateOptions) => Promise<void>;
@@ -304,7 +316,7 @@ export async function trySendComposerRecipient(input: {
   if (!input.sendContext || input.blocked) return false;
   const message = parseComposerRecipientMessage(
     input.prompt,
-    productComposerRecipients(input.environmentId, input.threadId),
+    productComposerRecipients(input.environmentId, input.threadId).filter(isDirect),
   );
   if (message === null) return false;
   const sent = await sendComposerRecipientMessage({

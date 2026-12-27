@@ -1,10 +1,20 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { englishLanguageName } from "@t3tools/client-runtime/locales";
 import { isBotWelcomeRun, personHasWrittenInThread } from "@t3tools/client-runtime/user-message";
-import type { EnvironmentId, ScopedProjectRef, ThreadId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  ScopedProjectRef,
+  ScopedThreadRef,
+  ThreadId,
+} from "@t3tools/contracts";
 import type { BotList } from "@t3tools/tasks-client/bots/botList";
 import { placeholderBotName } from "@t3tools/tasks-client/bots/botForm";
-import { activeBots, addressableBots, isBotArchived } from "@t3tools/tasks-client/bots/bots";
+import {
+  activeBots,
+  addressableBots,
+  isBotArchived,
+  sameBotFact,
+} from "@t3tools/tasks-client/bots/bots";
 import { isUnknownMethodError, type TasksWebRpcClient } from "@t3tools/tasks-client/rpc";
 import {
   botTaskRunRequest,
@@ -25,6 +35,7 @@ import {
   type BotMemory,
   type TaskAgentId,
 } from "@t3tools/tasks-contracts/v1";
+import { Atom } from "effect/reactivity";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { resolveThreadListRowStatus, threadHasUnseenCompletion } from "../threads/threadList";
@@ -100,8 +111,8 @@ export function botSectionOf(
 }
 
 /**
- * Where New bot goes: the first computer shown that is connected, since one that is away cannot
- * take the new bot; the first shown when none is.
+ * Offer the first connected computer the device can write to. When every computer is
+ * offline the first form explains how to reconnect.
  */
 export function newBotEnvironmentId(
   sections: ReadonlyArray<BotSection>,
@@ -109,15 +120,16 @@ export function newBotEnvironmentId(
     readonly environmentId: EnvironmentId;
     readonly connectionState: string;
   }>,
+  writable: ReadonlySet<EnvironmentId>,
 ): EnvironmentId | null {
-  const connected = sections.find((section) =>
-    environments.some(
-      (environment) =>
-        environment.environmentId === section.environmentId &&
-        environment.connectionState === "connected",
-    ),
+  const online = new Set(
+    environments
+      .filter((environment) => environment.connectionState === "connected")
+      .map((environment) => environment.environmentId),
   );
-  return (connected ?? sections[0])?.environmentId ?? null;
+  const connected = sections.filter((section) => online.has(section.environmentId));
+  if (connected.length === 0) return sections[0]?.environmentId ?? null;
+  return connected.find((section) => writable.has(section.environmentId))?.environmentId ?? null;
 }
 
 export interface ShownBot {
@@ -150,7 +162,7 @@ export function archivedBots(
 }
 
 export function botRoutines<T extends { readonly threadId: ThreadId | null }>(
-  bot: Bot,
+  bot: Pick<Bot, "threadId">,
   tasks: readonly T[],
 ) {
   return tasks.filter((task) => task.threadId === bot.threadId);
@@ -211,12 +223,14 @@ export function botChatStatus(chat: BotChatShell | null): BotStatusCandidate | n
   return threadHasUnseenCompletion(chat) ? { kind: "done", detail: null } : null;
 }
 
+type BotStatusThreads = Pick<Bot, "threadId" | "activeTaskRunThreadIds" | "latestTaskRun">;
+
 /**
  * The bot's one status, as the desktop's Bots section decides it: its chat, its latest
  * background task, and any task from its chat that waits for the user.
  */
 export function botStatusOf(
-  bot: Bot,
+  bot: BotStatusThreads,
   shell: (threadId: ThreadId) => EnvironmentThreadShell | null,
 ): BotStatusCandidate | null {
   const chat = shell(bot.threadId);
@@ -228,6 +242,45 @@ export function botStatusOf(
       lastVisitedAt: chat?.lastVisitedAt,
     }),
     botTaskRunRequestStatus(botTaskRunRequest((bot.activeTaskRunThreadIds ?? []).map(shell))),
+  );
+}
+
+type ShellAtom = (ref: ScopedThreadRef) => Atom.Atom<EnvironmentThreadShell | null>;
+
+// Visits clear the unread badge, so a bot needs live shells, but only its own and its tasks'.
+export function botRowStatusAtom(
+  environmentId: EnvironmentId,
+  bot: BotStatusThreads,
+  shell: ShellAtom,
+) {
+  return Atom.make((get) =>
+    botStatusOf(bot, (threadId) => get(shell({ environmentId, threadId }))),
+  ).pipe(
+    Atom.withEquality<BotStatusCandidate | null>(
+      (a, b) => a?.kind === b?.kind && a?.detail === b?.detail,
+    ),
+  );
+}
+
+/** Re-read the group on changes to members' turns and requests, not on each streaming tick. */
+export function groupTurnsAtom(
+  environmentId: EnvironmentId,
+  members: ReadonlyArray<Pick<Bot, "threadId">>,
+  shell: ShellAtom,
+) {
+  return Atom.make((get) =>
+    JSON.stringify(
+      members.map(({ threadId }) => {
+        const chat = get(shell({ environmentId, threadId }));
+        return [
+          threadId,
+          chat?.latestRun?.runId,
+          chat?.latestRun?.status,
+          chat?.hasPendingUserInput,
+          chat?.hasPendingApprovals,
+        ];
+      }),
+    ),
   );
 }
 
@@ -323,16 +376,11 @@ export async function loadBotMemory(
 
 export type BotMemoryPage = Awaited<ReturnType<typeof loadBotMemory>>;
 
-export function sameBotFact(entry: BotMemory, original: BotMemory) {
-  return (
-    entry.createdAt === original.createdAt &&
-    entry.projectId === original.projectId &&
-    entry.source === original.source &&
-    entry.updatedAt === original.updatedAt &&
-    entry.text === original.text &&
-    entry.inclusion === original.inclusion &&
-    entry.owner === original.owner
-  );
+export { sameBotFact };
+
+/** The version shown to the person, including the comparison shown before Overwrite. */
+export function reviewedBotFact({ agentId, id, updatedAt }: BotMemory) {
+  return { agentId, id, expectedUpdatedAt: updatedAt };
 }
 
 export async function changeBotFact(
@@ -341,20 +389,19 @@ export async function changeBotFact(
   text: string | null,
 ) {
   const { agentId, id } = original;
-  // Neither write takes a revision. Check the version the person actually saw before sending.
+  // Keep the preflight for older hosts. The revision also protects against a race after the read.
   const current = await client.memory({ agentId });
   const entry = current.find((fact) => fact.id === id);
   if (!entry || !sameBotFact(entry, original)) {
     return { conflict: true, entries: botMemoryContext(current).entries };
   }
   const next = current.filter((fact) => fact.id !== id);
-  if (text === null) await client.forget({ agentId, id });
+  if (text === null) await client.forget(reviewedBotFact(original));
   else {
     const { projectId, source, inclusion } = entry;
     next.push(
       await client.remember({
-        agentId,
-        id,
+        ...reviewedBotFact(original),
         projectId,
         source,
         ...(inclusion ? { inclusion } : {}),

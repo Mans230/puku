@@ -3,7 +3,11 @@ import type {
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
 import type { SidebarRowLayout } from "@t3tools/client-runtime/thread-row-layout";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type ProjectId,
+} from "@t3tools/contracts";
 import { canBecomeBotChat } from "@t3tools/tasks-client/bots/bots";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
@@ -19,9 +23,12 @@ import { relativeTime } from "../../../lib/time";
 import type { PendingNewTask } from "../../../state/pending-new-tasks-model";
 import { useServerConfigs } from "../../../state/entities";
 import { threadListEnvironmentsAtom } from "../../../state/presentation";
+import { useEnvironmentsWithScope } from "../../../state/session";
 import type { ThreadPrPresentation } from "../../../state/thread-pr-presentation";
 import type { WorkspaceEnvironment } from "../../../state/workspaceModel";
-import { chatsBotEnvironmentIds, useBotSections } from "../../bots/botsData";
+import { BotRow } from "../../bots/BotsSection";
+import { shownBots, type BotSection } from "../../bots/botState";
+import { readTasksAccess } from "../../tasks/tasksRpc";
 import type { ThreadRowProviderInstance } from "../../threads/thread-provider-instance";
 import type { ThreadListRowItem } from "../../threads/threadList";
 import type { HomeListFilterMenuEnvironment } from "../home-list-filter-menu";
@@ -32,7 +39,7 @@ import { SidebarGroupHeader } from "./SidebarGroupHeader";
 import { SidebarPendingRow } from "./SidebarPendingRow";
 import { SidebarThreadRow, type SidebarThreadRowActions } from "./SidebarThreadRow";
 import { toggleSidebarGroup, useSidebarGroupsOpen } from "./sidebarGroupsOpen";
-import { sidebarListItems, type SidebarListItem } from "./sidebarListItems";
+import { sidebarListItems, type SidebarBotItem, type SidebarListItem } from "./sidebarListItems";
 import { useNewThreadWithoutProject } from "./useNewThreadWithoutProject";
 
 type RowProps = ComponentProps<typeof SidebarThreadRow>;
@@ -64,6 +71,7 @@ export interface ChatsSidebarHomeProps {
 }
 
 export interface ChatsSidebarListInput {
+  readonly botSections: ReadonlyArray<BotSection>;
   /** The upstream thread list, regrouped into the desktop sidebar's groups. */
   readonly items: ReadonlyArray<ThreadListRowItem>;
   /** HomeScreen's empty-list title, for the open Threads group when nothing is listed. */
@@ -91,6 +99,55 @@ export interface ChatsSidebarListInput {
   >;
 }
 
+// Keep bot row identities independent of updates to ordinary chats.
+function useSidebarBotRows(
+  home: ChatsSidebarHomeProps,
+  input: ChatsSidebarListInput,
+  open: boolean,
+) {
+  const { botSections } = input;
+  const writable = useEnvironmentsWithScope(home.environments, AuthOrchestrationOperateScope);
+  const botsByEnvironment = new Map<EnvironmentId, ReadonlyArray<Bot>>(
+    botSections.flatMap((section) =>
+      section.state === "ready" ? [[section.environmentId, section.bots] as const] : [],
+    ),
+  );
+  const botProjectRefs = input.scopedProjectGroup?.projectRefs ?? null;
+  const matchingBots = shownBots(botSections, {
+    projectRefs: botProjectRefs,
+    query: home.searchQuery,
+  });
+  const connected = new Set(
+    home.environments
+      .filter((entry) => entry.connectionState === "connected")
+      .map((entry) => entry.environmentId),
+  );
+  const canChangeBots = new Set(
+    botSections.flatMap((section) =>
+      section.state === "ready" &&
+      !section.saved &&
+      connected.has(section.environmentId) &&
+      writable.has(section.environmentId) &&
+      readTasksAccess(section.environmentId).canMutateAgents
+        ? [section.environmentId]
+        : [],
+    ),
+  );
+  const botItems: ReadonlyArray<SidebarBotItem> = open
+    ? matchingBots.map(({ environmentId, bot }) => ({
+        type: "sidebar-bot",
+        key: `sidebar-bot:${scopedThreadKey(environmentId, bot.threadId)}`,
+        environmentId,
+        bot,
+        selected: input.selectedThreadKey === scopedThreadKey(environmentId, bot.threadId),
+        canArchive: canChangeBots.has(environmentId),
+        computer:
+          botSections.length > 1 ? (input.environmentLabelsById.get(environmentId) ?? null) : null,
+      }))
+    : [];
+  return { botsByEnvironment, botProjectRefs, matchingBots, canChangeBots, botItems };
+}
+
 /**
  * The Chats list as the desktop sidebar: the rows it renders, the group headers and thread rows
  * it draws itself, and the groups above the rows.
@@ -105,17 +162,14 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
   );
   const environmentsState = useAtomValue(threadListEnvironmentsAtom);
   const serverConfigs = useServerConfigs();
-  const botEnvironmentIds = chatsBotEnvironmentIds(home.environments, home.selectedEnvironmentId);
-  const botSections = useBotSections(botEnvironmentIds);
-  const botsByEnvironment = new Map<EnvironmentId, ReadonlyArray<Bot>>(
-    botSections.flatMap((section) =>
-      section.state === "ready" ? [[section.environmentId, section.bots] as const] : [],
-    ),
-  );
+  const { botSections } = input;
+  const { botsByEnvironment, botProjectRefs, matchingBots, canChangeBots, botItems } =
+    useSidebarBotRows(home, input, groupsOpen.bots);
   const listData: ReadonlyArray<SidebarListItem> = sidebarListItems(
     input.items,
     groupsOpen,
     input.emptyThreadsHint,
+    botItems,
   );
   const pickableProjects = pickableProjectGroups(
     sortHomeProjectScopes({
@@ -152,6 +206,19 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
   };
 
   const renderItem = (item: SidebarListItem) => {
+    if (item.type === "sidebar-bot") {
+      // Recycled cells must never carry an open swipe action over to a different bot.
+      return (
+        <BotRow
+          key={item.key}
+          environmentId={item.environmentId}
+          bot={item.bot}
+          canArchive={item.canArchive}
+          selected={item.selected}
+          computer={item.computer}
+        />
+      );
+    }
     if (item.type === "sidebar-group") {
       const header = (
         <SidebarGroupHeader
@@ -274,7 +341,11 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
         titleRegenerationSupported={environmentsState.titleRegenerationEnvironmentIds.has(
           thread.environmentId,
         )}
-        turnIntoBotOffered={bots !== undefined && canBecomeBotChat(thread, bots)}
+        turnIntoBotOffered={
+          canChangeBots.has(thread.environmentId) &&
+          bots !== undefined &&
+          canBecomeBotChat(thread, bots)
+        }
         projectFiltered={input.scopedProjectGroup !== null}
         selected={scopedThreadKey(thread.environmentId, thread.id) === input.selectedThreadKey}
         actions={actions}
@@ -306,11 +377,20 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
       selectedProjectKey={home.selectedProjectKey}
       onProjectChange={home.onProjectChange}
       onNewChat={home.onNewThreadInProject}
-      botEnvironmentIds={botEnvironmentIds}
-      botProjectRefs={input.scopedProjectGroup?.projectRefs ?? null}
+      botSections={botSections}
+      selectedThreadKey={input.selectedThreadKey}
+      shownBotCount={matchingBots.length}
+      botProjectRefs={botProjectRefs}
       query={home.searchQuery}
     />
   );
 
-  return { listData, renderItem, header } as const;
+  return {
+    listData,
+    renderItem,
+    header,
+    // A cached bot may be the only available chat before the first shell snapshot arrives.
+    hasBots: botSections.some((section) => section.state === "ready" && section.bots.length > 0),
+    hasBotRows: botItems.length > 0,
+  } as const;
 }

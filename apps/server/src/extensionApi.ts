@@ -17,7 +17,10 @@ export type { BuiltInDriversEnv } from "./provider/builtInDrivers.ts";
 export { McpInvocationContext, hiddenFromOutsideClients } from "./mcp/McpInvocationContext.ts";
 export * as McpToolAccess from "./mcp/McpToolAccess.ts";
 export { registerToolSearchFilter } from "./mcp/McpToolExposure.ts";
-export { makePauseThreadSchedules } from "./scheduledTasks/ScheduledTaskService.ts";
+export {
+  makePauseThreadSchedules,
+  makeThreadScheduleActions,
+} from "./scheduledTasks/ScheduledTaskService.ts";
 export { registerThreadSendGate, registerToolCallGate } from "./mcp/ToolCallGate.ts";
 export { resultToolkitRegistration } from "./mcp/McpHttpServer.ts";
 export { PreviewAutomationBroker } from "./mcp/PreviewAutomationBroker.ts";

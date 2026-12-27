@@ -16,11 +16,9 @@ import {
   resultToolkitRegistration,
   ThreadManagementService,
 } from "../../../../apps/server/src/extensionApi.ts";
-import { agentRunModes, broaderRunMode } from "../agents/runModes.ts";
 import { BotService } from "./BotService.ts";
-import { BotWorkOwner } from "./BotWorkOwner.ts";
 import { BotMentions } from "./BotMentions.ts";
-import { peerTurnRefusal } from "./BotTurnOrigin.ts";
+import { botTurnRefusal, isGroupThread } from "./BotTurnOrigin.ts";
 import { BotToolkit } from "./BotToolDefinitions.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
 
@@ -67,6 +65,36 @@ const handlers = McpToolAccess.toLayer(
         });
       return { bot, runtimeModeCeiling: invocation.runtimeModeCeiling };
     });
+    const participant = Effect.fn("BotMcpTools.participant")(function* (
+      write: boolean,
+      requested?: string | null,
+    ) {
+      const invocation = yield* McpInvocationContext;
+      const threadId = invocation.thread?.threadId;
+      if (!threadId || !isGroupThread(threadId))
+        return { ...(yield* permanent(write)), groupId: requested ?? undefined };
+      const shared = yield* mentions.groupForThread(threadId);
+      if (
+        !shared ||
+        invocation.client ||
+        invocation.thread?.subagent ||
+        (requested != null && requested !== shared.group.id)
+      )
+        return yield* new TaskError({ message: "Use the group you are speaking in." });
+      const { thread } = yield* threads.getThreadRecords(threadId, []);
+      if (
+        thread.projectId !== shared.group.projectId ||
+        thread.archivedAt ||
+        thread.deletedAt ||
+        (write && thread.interactionMode === "plan")
+      )
+        return yield* new TaskError({ message: "This group can't send work in its current mode." });
+      return {
+        bot: { ...shared.bot, threadId },
+        groupId: shared.group.id,
+        runtimeModeCeiling: invocation.runtimeModeCeiling,
+      };
+    });
     const result = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       effect.pipe(
         Effect.match({
@@ -101,24 +129,28 @@ const handlers = McpToolAccess.toLayer(
       bot_peers: McpToolAccess.readsAsCaller(({ groupId }) =>
         result(
           Effect.gen(function* () {
-            const { bot } = yield* permanent(false);
-            return yield* mentions.peers(bot.agent.id, bot.projectId, groupId ?? null);
+            const member = yield* participant(false, groupId);
+            return yield* mentions.peers(
+              member.bot.agent.id,
+              member.bot.projectId,
+              member.groupId ?? null,
+            );
           }),
         ),
       ),
-      bot_message: McpToolAccess.writes(({ groupId, recipientId, requestId, text }) =>
+      bot_message: McpToolAccess.writes(({ groupId, recipientId, requestId, text, followUpTo }) =>
         result(
           Effect.gen(function* () {
-            const { bot, runtimeModeCeiling } = yield* permanent(true);
+            const { bot, runtimeModeCeiling, groupId: group } = yield* participant(true, groupId);
             return yield* mentions.sendMessage(
               {
                 senderId: bot.agent.id,
                 recipientId,
                 requestId,
                 text,
-                ...(groupId == null ? {} : { groupId }),
+                ...(group == null ? {} : { groupId: group }),
               },
-              { threadId: bot.threadId, runtimeModeCeiling },
+              { threadId: bot.threadId, runtimeModeCeiling, ...(followUpTo && { followUpTo }) },
             );
           }),
         ),
@@ -126,7 +158,7 @@ const handlers = McpToolAccess.toLayer(
       bot_wait: McpToolAccess.readsAsCaller(({ messageId }) =>
         result(
           Effect.gen(function* () {
-            const { bot } = yield* permanent(false);
+            const { bot } = yield* participant(false);
             return yield* mentions.wait(bot, messageId);
           }),
         ),
@@ -169,6 +201,8 @@ const handlers = McpToolAccess.toLayer(
                 source: `chat:${thread.id}`,
               },
               "bot",
+              undefined,
+              bot.threadId,
             );
           }),
         ),
@@ -184,7 +218,7 @@ const handlers = McpToolAccess.toLayer(
                 message:
                   "Background task runs cannot remove memories. Ask the user in the bot's chat.",
               });
-            yield* bots.forget(bot.agent.id, input.id, "bot");
+            yield* bots.forget(bot.agent.id, input.id, "bot", undefined, bot.threadId);
             return { forgotten: input.id };
           }),
         ),
@@ -216,18 +250,19 @@ const handlers = McpToolAccess.toLayer(
       bot_assign: McpToolAccess.writes((input) =>
         result(
           Effect.gen(function* () {
-            const { bot, thread } = yield* caller(true);
-            if (thread.id !== bot.threadId)
-              return yield* new TaskError({
-                message: "Assign work from the bot's permanent chat.",
-              });
-            if (broaderRunMode(agentRunModes(bot.agent.config), thread) !== null)
-              return yield* new TaskError({
-                message: "The task would run in broader modes than this chat.",
-              });
-            return yield* bots
-              .assign({ agentId: bot.agent.id, ...input })
-              .pipe(Effect.provideService(BotWorkOwner, bot.threadId));
+            // An omitted recipient still creates agent work under this turn's permissions.
+            const { bot, groupId, runtimeModeCeiling } = yield* participant(true, input.groupId);
+            return yield* mentions.assign(
+              {
+                senderId: bot.agent.id,
+                recipientId: input.recipientId ?? bot.agent.id,
+                ...(groupId && { groupId }),
+                requestId: input.requestId,
+                title: input.title,
+                description: input.description,
+              },
+              { threadId: bot.threadId, runtimeModeCeiling },
+            );
           }),
         ),
       ),
@@ -244,10 +279,13 @@ const memoryTools = new Set(["bot_memory", "bot_memory_search", "bot_remember", 
 const memoryToolShown = (bots: BotService["Service"]) =>
   // Untraced: it runs once per tool on every list request.
   Effect.fnUntraced(function* (target: string) {
-    if (!memoryTools.has(target)) return true;
+    const memory = memoryTools.has(target);
+    if (!memory && target !== "bot_history_search" && target !== "bot_introduce") return true;
     const scope = yield* Effect.serviceOption(McpInvocationContext);
     const thread = Option.getOrUndefined(scope)?.thread;
     if (thread === undefined) return true;
+    if (isGroupThread(thread.threadId)) return false;
+    if (!memory) return true;
     return yield* bots.forThread(thread.threadId).pipe(
       Effect.map((bot) => bot?.memoryMode !== "agent"),
       Effect.orElseSucceed(() => true),
@@ -281,8 +319,8 @@ const MemoryToolVisibility = Layer.mergeAll(
 );
 
 /**
- * A request from another bot is untrusted text, so the turn that answers it only reads. The tools
- * stay listed: the session goes on to serve the user's turns, and many clients list tools once.
+ * Peer requests are untrusted. Enforce access on each call, including group questions.
+ * The session also serves the user's turns and many clients list tools only once.
  */
 const PeerTurnGate = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -296,7 +334,12 @@ const PeerTurnGate = Layer.effectDiscard(
       recordScheduledSpawn: bots.recordScheduledSpawn,
     });
     // Removing a bot does not change the origin of a queued or running turn.
-    yield* registerToolCallGate(({ threadId }) => peerTurnRefusal(threads, threadId));
+    // bot_message remains a write. Its handler checks the active peer turn's user-rooted
+    // group, member ids, permissions, ancestors and shared budget before any send.
+    yield* registerToolCallGate(
+      ({ threadId }, name) => botTurnRefusal(threads, threadId, name),
+      ["bot_message"],
+    );
   }),
 );
 

@@ -1,11 +1,10 @@
-import { useCanGoBack, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCanGoBack, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
 import { useGT } from "gt-react";
 import {
   ArrowLeftIcon,
   CrownIcon,
   FolderIcon,
-  MessageSquareIcon,
   MonitorIcon,
   PencilIcon,
   PlusIcon,
@@ -31,63 +30,29 @@ import {
 } from "../../../../apps/web/src/state/environments.ts";
 import { computerName } from "../../../../apps/web/src/sidebarComputers/useSidebarComputers.ts";
 import { useSidebarProjectScope } from "../../../../apps/web/src/sidebarProjects/sidebarProjectScope.ts";
-import { readTasksWebClient, useTasksWebAccess } from "../environmentApi.ts";
+import { useTasksWebAccess } from "../environmentApi.ts";
 import { WorkspaceViewLayout } from "../ui/WorkspaceViewLayout.tsx";
 import { taskProjectsOf } from "../ui/taskProjects.ts";
 import { useSidebarProjectSnapshots } from "../ui/useWorkspaceData.ts";
 import { BotAvatar, botPage, botsChanged, errorText, useBots } from "./botData.tsx";
-import { BotGroupEditor, BotMessageDialog } from "./BotGroupDialogs.tsx";
+import { BotGroupEditor } from "./BotGroupDialogs.tsx";
 
-export function useBotGroups(environmentId: EnvironmentId, enabled: boolean) {
-  const [groups, setGroups] = useState<readonly BotGroup[] | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const request = useRef(0);
-
-  const refresh = useCallback(() => {
-    const current = ++request.current;
-    void readTasksWebClient(environmentId)
-      .bots.groups({})
-      .then(
-        (result) => {
-          if (current !== request.current) return;
-          setGroups(result);
-          setError(null);
-        },
-        (cause: unknown) => {
-          if (current === request.current) setError(cause);
-        },
-      );
-  }, [environmentId]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follow group edits and reconnects on the shared Tasks stream
-  useEffect(() => {
-    if (!enabled) return;
-    const stop = readTasksWebClient(environmentId).tasks.subscribe((change) => {
-      if (change.kind === "sync" || change.agentsChanged) refresh();
-    }, refresh);
-    return () => {
-      request.current++;
-      stop();
-    };
-  }, [enabled, environmentId, refresh]);
-  return { groups, error, refresh };
-}
+import { useBotGroups, useOpenGroup } from "./groupData.ts";
 
 export function BotGroupsPage({
   environmentId,
-  sender,
   canManage,
 }: {
   readonly canManage: boolean;
   readonly environmentId: EnvironmentId;
-  readonly sender: string | null;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
+  const router = useRouter();
   const canGoBack = useCanGoBack();
   const back = () => {
-    if (canGoBack) window.history.back();
-    else void navigate({ to: "/" });
+    if (canGoBack) router.history.back();
+    else void navigate({ to: "/", replace: true });
   };
   const { environments } = useEnvironments();
   const connected = useConnectedEnvironmentIds();
@@ -111,11 +76,15 @@ export function BotGroupsPage({
     ]),
   ];
   const projectName = (id: ProjectId) => projects.find((project) => project.id === id)?.name ?? id;
-  const [chosen, setChosen] = useState<ProjectId | null>(null);
-  const initialSender = bots.find((bot) => bot.agent.id === sender);
+  // Keep the project on this history entry so Back from a conversation returns to the same group.
+  const chosen = useLocation({
+    select: (location) => {
+      const project = (location.search as Record<string, unknown>).project;
+      return typeof project === "string" ? project : null;
+    },
+  });
   const projectId =
-    (chosen && projectIds.includes(chosen) ? chosen : null) ??
-    initialSender?.projectId ??
+    projectIds.find((id) => id === chosen) ??
     projectIds.find((id) =>
       scope?.some((ref) => ref.environmentId === environmentId && ref.projectId === id),
     ) ??
@@ -123,7 +92,7 @@ export function BotGroupsPage({
   const unavailable = access.availability === "unavailable" || list.unsupported;
   return (
     <WorkspaceViewLayout
-      title={gt`Bot groups`}
+      title={gt`Groups`}
       onNavigateBack={back}
       navigateOnEscape={false}
       inset={false}
@@ -178,7 +147,17 @@ export function BotGroupsPage({
             </div>
           ) : projectId ? (
             <div className="min-w-0 flex-1 basis-48 sm:max-w-xs">
-              <Select value={projectId} onValueChange={setChosen}>
+              <Select
+                value={projectId}
+                onValueChange={(project) => {
+                  if (project)
+                    void navigate({
+                      to: "/bots",
+                      search: { environment: environmentId, groups: true, project },
+                      replace: true,
+                    } as never);
+                }}
+              >
                 <SelectTrigger aria-label={gt`Project`}>
                   <FolderIcon />
                   <SelectValue>{projectName(projectId)}</SelectValue>
@@ -230,7 +209,6 @@ export function BotGroupsPage({
             bots={bots.filter((bot) => bot.projectId === projectId)}
             allBots={list.bots}
             groups={groups.filter((group) => group.projectId === projectId)}
-            initialSender={initialSender?.projectId === projectId ? initialSender : undefined}
             refresh={refresh}
           />
         ) : (
@@ -249,9 +227,7 @@ export function BotGroupsPage({
   );
 }
 
-type GroupAction =
-  | { kind: "edit"; group?: BotGroup }
-  | { kind: "message"; group?: BotGroup; sender?: Bot };
+type GroupAction = { kind: "edit"; group?: BotGroup };
 
 function ProjectGroups({
   environmentId,
@@ -259,7 +235,6 @@ function ProjectGroups({
   bots,
   allBots,
   groups,
-  initialSender,
   refresh,
   canManage,
 }: {
@@ -270,38 +245,27 @@ function ProjectGroups({
   /** With archived and turned off ones, which can still be group members. */
   readonly allBots: readonly Bot[];
   readonly groups: readonly BotGroup[];
-  readonly initialSender: Bot | undefined;
   readonly refresh: () => void;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const [action, setAction] = useState<GroupAction | null>(
-    initialSender && bots.length > 1 ? { kind: "message", sender: initialSender } : null,
-  );
-  const close = () => {
-    setAction(null);
-    if (action?.kind === "message" && action.sender)
-      void navigate({
-        to: "/bots",
-        search: { environment: environmentId, groups: true },
-        replace: true,
-      } as never);
-  };
+  const [action, setAction] = useState<GroupAction | null>(null);
+  const close = () => setAction(null);
+  const chat = useOpenGroup(environmentId, canManage);
   return (
     <>
+      {chat.error !== null && (
+        <p role="alert" className="text-sm text-destructive">
+          {errorText(chat.error, gt)}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="flex-1 basis-64 text-sm text-muted-foreground">
           {bots.length < 2
             ? gt`Create bots in the same project to send messages and work together.`
-            : gt`Send a message between bots or give a group a shared task.`}
+            : gt`Choose a group to give its members a shared goal.`}
         </p>
         <div className="flex flex-wrap gap-2">
-          {canManage && bots.length > 1 && (
-            <Button variant="outline" onClick={() => setAction({ kind: "message" })}>
-              <MessageSquareIcon />
-              {gt`Bot-to-bot message`}
-            </Button>
-          )}
           {canManage && bots.length > 0 && (
             <Button onClick={() => setAction({ kind: "edit" })}>
               <PlusIcon />
@@ -315,7 +279,7 @@ function ProjectGroups({
           <UsersRoundIcon className="size-5 shrink-0 text-muted-foreground" />
           <div className="space-y-1">
             <h2 className="font-medium">{gt`No groups in this project`}</h2>
-            <p className="text-muted-foreground">{gt`Choose members and a President Bot to coordinate their work.`}</p>
+            <p className="text-muted-foreground">{gt`Choose members and a lead bot to coordinate their work.`}</p>
           </div>
         </div>
       )}
@@ -366,7 +330,7 @@ function ProjectGroups({
                     {bot === president && (
                       <span className="flex items-center gap-1 text-xs text-muted-foreground">
                         <CrownIcon className="size-3.5" />
-                        {gt`President Bot`}
+                        {gt`Lead bot`}
                       </span>
                     )}
                   </span>
@@ -378,30 +342,22 @@ function ProjectGroups({
             )}
             <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4 empty:hidden">
               {!president && (
-                <p className="mr-auto text-sm text-muted-foreground">{gt`No President Bot assigned`}</p>
-              )}
-              {canManage && members.length > 1 && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setAction({ kind: "message", group })}
-                >
-                  <MessageSquareIcon />
-                  {gt`Message`}
-                </Button>
+                <p className="mr-auto text-sm text-muted-foreground">{gt`No lead bot assigned`}</p>
               )}
               {!president && canManage && bots.length > 0 && (
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => setAction({ kind: "edit", group })}
-                >{gt`Assign President Bot`}</Button>
+                >{gt`Assign lead bot`}</Button>
               )}
               <Button
                 size="sm"
-                onClick={() =>
-                  void navigate(botPage(environmentId, { groups: true, group: group.id }))
-                }
+                onClick={() => {
+                  if (!president && canManage && !group.threadId)
+                    setAction({ kind: "edit", group });
+                  else void chat.open(group);
+                }}
               >{gt`Open conversation`}</Button>
             </div>
           </section>
@@ -418,16 +374,6 @@ function ProjectGroups({
             close();
             refresh();
           }}
-        />
-      ) : action ? (
-        <BotMessageDialog
-          environmentId={environmentId}
-          group={action.group}
-          bots={bots.filter(
-            (bot) => !action.group || action.group.memberIds.includes(bot.agent.id),
-          )}
-          sender={action.sender}
-          close={close}
         />
       ) : null}
     </>

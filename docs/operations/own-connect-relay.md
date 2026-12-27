@@ -30,7 +30,9 @@ You choose two names:
 - **Relay host**, for example `relay.example.com`. An `A` record to this machine. If the zone is on Cloudflare, set the record to **DNS only**: the relay is built for exactly one proxy in front of it, which is Caddy.
 - **Tunnel zone**, for example `example.com`. Each linked machine gets a generated hostname one level under it, `<name>.example.com`, as a proxied `CNAME` to its tunnel. The first-level form matters: Cloudflare's free certificate covers `*.example.com` and nothing deeper.
 
-Both can be the same domain, and it can be the domain of your Clerk instance (`clerk.example.com`) and of your other sites. That is the simplest setup and the default in these examples. Understand the cost before choosing it: every linked machine then serves its web app on a sibling of those sites. A page on one subdomain can set cookies for the whole domain and is "same site" for the others, so a flaw in any site on that domain is closer to a signed-in browser session on a linked machine or at Clerk, and the reverse. The desktop and Android apps talk to the relay and to a linked machine with tokens, not cookies, so they are not affected. It starts to matter when someone opens a tunnel hostname in a browser, or when you host the web app on that domain. A second domain used only for tunnels removes it. Set `RELAY_TUNNEL_ZONE_NAME` and `RELAY_TUNNEL_ZONE_ID` to it. Plan to unlink and link each machine again if you change the zone later.
+**For public registration, reserve a separate registrable domain for computer tunnels.** For example, put the relay and Clerk under `example.com` and computers under `example.net`. The shared-domain examples here are convenient for a private installation. A nested zone such as `computers.example.com` still shares the browser's [site](https://developer.mozilla.org/en-US/docs/Glossary/Site) with `clerk.example.com`. Each linked computer can serve a web app. A sibling site can set [parent-domain cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies). Host-only cookies and the same-origin policy still apply. Desktop and Android use tokens for computer requests, but sign-in and the hosted web app involve browsers.
+
+Before linking machines, set `RELAY_TUNNEL_ZONE_NAME` and `RELAY_TUNNEL_ZONE_ID` to the dedicated zone and scope the DNS permission below to that zone. For an existing installation, plan a maintenance window. Keep access to the old zone through cleanup, unlink the existing computers, then switch the zone and link the computers again. Test approval, reconnect and revocation on a single computer first. Existing links will need new hostnames. The relay and Clerk origins can stay where they are.
 
 The relay creates one record per linked machine and removes only records it stored itself and tunnels whose names carry its own prefix. Before it changes or deletes a record it reads it from Cloudflare and goes on only if it is a `CNAME` to a `cfargotunnel.com` target. Any other record at a generated name is left as it is and the operation fails. Its token can still edit every record in that zone, so treat the token as a key to the zone.
 
@@ -116,7 +118,7 @@ When a check finds a problem it prints one line per problem with the command tha
 | `RELAY_DATA_DIR`                                   | Yes      | The data folder.                                                                                                                                 |
 | `RELAY_WINDOWS_ACCOUNT`                            | Yes      | The Windows account the relay runs as, by name or SID. With it set, the relay also checks that this account cannot change the code or Node.      |
 | `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`        | Yes      | From the same Clerk instance as the apps. The relay accepts only tokens issued by the instance the publishable key names.                        |
-| `RELAY_ALLOWED_USER_IDS`, `RELAY_ALLOWED_EMAILS`   | One      | Who may use the relay. With neither, nobody can sign in. Prefer user IDs. See below.                                                             |
+| `RELAY_ALLOWED_USER_IDS`, `RELAY_ALLOWED_EMAILS`   | No       | With RELAY_ALLOW_ALL_USERS off, set at least one list to admit users. Prefer user IDs.                                                           |
 | `RELAY_ALLOW_ALL_USERS`                            | No       | `true` admits every account of the Clerk instance. Default `false`.                                                                              |
 | `RELAY_OAUTH_CLIENT_IDS`                           | No       | Client IDs of the Clerk OAuth applications whose tokens are accepted: the CLI's. Empty accepts any OAuth application of the instance.            |
 | `RELAY_HOST_REQUESTS`                              | No       | `true` opens the routes behind `connect --for <email>`. Default `false`: they answer 404. See below.                                             |
@@ -135,7 +137,11 @@ When a check finds a problem it prints one line per problem with the command tha
 
 ### Who may use the relay
 
-Allowed users and Clerk's own access mode are two separate locks. Keep Clerk on Invite-only and list yourself here as well: someone who gets an account in the Clerk instance still cannot use the relay.
+Clerk controls who can sign up. The relay separately controls which accounts can use Connect.
+
+- For a private installation, use Invite-only and list the permitted users on the relay.
+- For public sign-up, use [Clerk Open mode](https://clerk.com/docs/guides/secure/restricting-access) and set `RELAY_ALLOW_ALL_USERS=true`. With this switch on, removing an account from the relay's lists cannot revoke its access. Restrict `RELAY_OAUTH_CLIENT_IDS` to the intended CLI client. Verify account isolation with two test accounts before launch. A newly registered account should start with no linked computers.
+- For [Google sign-in](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/google), use the production instance's callback and verify Google's audience permits the intended users. Complete a real sign-in from each platform.
 
 List accounts by **user ID** (`RELAY_ALLOWED_USER_IDS`, the `user_...` value on the user's page in the Clerk dashboard). An ID never changes hands, and checking it needs no call to Clerk. An email address (`RELAY_ALLOWED_EMAILS`) is easier to type and counts only if Clerk has verified it, but the relay has to ask Clerk for the account's addresses and remembers the answer for 10 minutes.
 
@@ -282,7 +288,7 @@ To go back, stop the relay, check out the earlier version, make the copy again, 
 
 ## Go-live order
 
-1. Clerk: every setting in [own-connect-clients.md](./own-connect-clients.md), with Invite-only access.
+1. Configure [the clients](./own-connect-clients.md) and match Clerk's access mode to [the intended relay audience](#who-may-use-the-relay).
 2. Cloudflare: zone, Zero Trust, token.
 3. The account, the closed folders, the settings file, the copy and `bin.ts check`, in the order of [Where things go](#where-things-go). Then the Cloudflare live check.
 4. DNS `A` record for the relay host, DNS only.

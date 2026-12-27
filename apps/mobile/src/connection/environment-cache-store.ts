@@ -21,6 +21,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as MobileDatabase from "../persistence/mobile-database";
+import { savedBotLists } from "../features/bots/savedBotLists";
 import { waitUntilScrollIdle } from "../lib/list-scroll-activity";
 import {
   attachProjectFaviconDatabase,
@@ -316,7 +317,12 @@ export const make = Effect.fn("MobileEnvironmentCacheStore.make")(function* () {
     ),
     clear: Effect.fn("MobileEnvironmentCache.clear")((environmentId) => {
       threadWriteOrder.clearEnvironment(environmentId);
-      return Effect.promise(() => projectFaviconDatabaseCache.clearEnvironment(environmentId)).pipe(
+      return Effect.promise(() =>
+        Promise.all([
+          projectFaviconDatabaseCache.clearEnvironment(environmentId),
+          savedBotLists.forget(environmentId),
+        ]),
+      ).pipe(
         Effect.andThen(database.clearEnvironmentCache(environmentId)),
         Effect.mapError(mapDatabaseError("clear-environment")),
       );

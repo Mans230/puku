@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAdaptiveWorkspaceLayout } from "../features/layout/AdaptiveWorkspaceLayout";
 import { useSidebarWorkspaceTabs } from "../features/layout/workspace/useSystemWorkspaceTabBar";
 import { useAndroidFloatingTabs } from "../features/settings/appearance/AppearancePreferencesProvider";
-import { compactEditorInsets } from "../features/threads/compactEditorInsets";
+import { compactEditorInsets, compactEditorMetrics } from "../features/threads/compactEditorInsets";
 import {
   useDeviceType,
   useDuoBottomBarInset,
@@ -45,7 +45,7 @@ const EXPANDED_EDITOR_INSET = 14;
 // Room under the expanded editor for the toolbar row.
 const EXPANDED_EDITOR_BOTTOM = 52;
 
-/** `hasContent`: a draft, or a placeholder that wraps (`placeholderHint`), so it may need the row. */
+/** Only the draft can expand the editor. Its last native measurement can outlive a send. */
 export function useCompactComposerEditor(
   text: ScaledTextRole,
   hasContent: boolean,
@@ -53,23 +53,18 @@ export function useCompactComposerEditor(
 ) {
   const [contentSize, setContentSize] = useState({ width: 0, height: 0 });
   const [compactWidth, setCompactWidth] = useState(0);
-  const contentHeight = contentSize.height;
   const rowWidth = useSharedValue(0);
   const editorX = useSharedValue(0);
   const editorWidth = useSharedValue(0);
   const inset =
     Platform.OS === "android" ? COLLAPSED_EDITOR_DEFAULT_INSET : collapsedEditorInset(text);
-  const minimum = Math.max(INLINE_EDITOR_HEIGHT, Math.ceil(text.lineHeight) + 2 * inset);
-  const height = Math.max(
-    minimum,
-    Math.min(text.lineHeight * 4 + 2 * inset, contentHeight + 2 * inset),
-  );
-  // A line that fits the expanded editor may still overflow its compact slot.
-  // Compare its measured width too so widening cannot trigger a collapse loop.
-  const isExpanded =
-    hasContent &&
-    (contentHeight > text.lineHeight * 1.5 ||
-      (compactWidth > 0 && contentSize.width > compactWidth));
+  const { minimum, height, isExpanded, contentHeight } = compactEditorMetrics({
+    lineHeight: text.lineHeight,
+    inset,
+    hasContent,
+    compactWidth,
+    contentSize,
+  });
   const compactRowHeight = Math.max(44, minimum);
   const compactBottom = (compactRowHeight - minimum) / 2;
   const isRTL = I18nManager.isRTL;
@@ -185,7 +180,6 @@ const composerHeightTransition: LayoutAnimationFunction = (values) => {
 const COMPOSER_LAYOUT_TRANSITION = Platform.OS === "android" ? undefined : composerHeightTransition;
 // Share of the one-row composer the draft keeps; a long model name truncates first.
 export const INLINE_EDITOR_MIN_WIDTH = "40%";
-const INLINE_EDITOR_HEIGHT = 36;
 
 const AnimatedGlassSurface = Animated.createAnimatedComponent(GlassSurface);
 

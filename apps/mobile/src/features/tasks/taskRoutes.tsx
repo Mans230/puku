@@ -55,11 +55,11 @@ export const TASK_SCREENS = {
   }),
   BotGroups: createNativeStackScreen({
     screen: BotGroupsScreen,
-    options: sheetRoute({ detent: "full", androidFit: true }),
+    options: sheetRoute({ detent: 0.81, androidMaxDetent: 0.94 }),
   }),
   BotGroupChat: createNativeStackScreen({
     screen: BotGroupChatScreen,
-    // The conversation needs pull to refresh, which Android's bottom sheet intercepts.
+    // Earlier conversations need pull to refresh, which Android's bottom sheet intercepts.
     options: sheetRoute({ detent: "full", android: "fullScreen" }),
   }),
   BotMemory: createNativeStackScreen({

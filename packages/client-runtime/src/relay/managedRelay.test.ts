@@ -65,6 +65,7 @@ describe("ManagedRelayClient", () => {
     const releaseExchange = Promise.withResolvers<void>();
     let tokenExchangeCount = 0;
     const statusTokens: Array<string | null> = [];
+    const redirectModes: Array<RequestRedirect | undefined> = [];
     let persistedTokens: ReadonlyArray<ManagedRelay.ManagedRelayAccessTokenCacheEntry> = [
       {
         accountId: "user-1",
@@ -87,6 +88,7 @@ describe("ManagedRelayClient", () => {
       }),
     };
     const fetchFn = ((input, init) => {
+      redirectModes.push(init?.redirect);
       if (String(input).endsWith("/v1/client/dpop-token")) {
         tokenExchangeCount += 1;
         exchangeStarted.resolve();
@@ -150,6 +152,7 @@ describe("ManagedRelayClient", () => {
       expect(persistedTokens).toEqual([]);
       yield* relayClient.getEnvironmentStatus(expandedScopeInput);
       expect(tokenExchangeCount).toBe(2);
+      expect(new Set(redirectModes)).toEqual(new Set(["error"]));
     }).pipe(
       Effect.ensuring(Effect.sync(() => releaseExchange.resolve())),
       Effect.provide(layerManagedRelayTest(fetchFn, undefined, accessTokenStore)),

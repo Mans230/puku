@@ -758,12 +758,17 @@ const makeTaskRepository = Effect.gen(function* () {
       SELECT id, task_id AS "taskId" FROM task_agent_runs WHERE id = ${task.sourceRunId}`
         : [];
     const parentRun = ambiguous ? undefined : (byThread[0] ?? explicit[0]);
-    if (!parentRun)
+    if (!parentRun) {
+      // bot_assign records the orchestration run in the calling chat. It is not
+      // a task-agent parent. Only the server-validated owner can establish that root.
+      const botChat =
+        threadId && task.id.startsWith("bot-work:") && (yield* BotWorkOwner) === threadId;
       return {
-        rootThreadId: ambiguous || task.sourceRunId ? null : threadId,
+        rootThreadId: ambiguous || (task.sourceRunId && !botChat) ? null : threadId,
         parentTaskId: null,
         parentRunId: null,
       };
+    }
     if (parentRun.taskId === task.id)
       return yield* toTaskPersistenceSqlError("TaskRepository.origin:self")(
         "A task cannot be its own parent",
@@ -1226,9 +1231,9 @@ const makeTaskRepository = Effect.gen(function* () {
   });
 
   const listAllAgentRows = SqlSchema.findAll({
-    Request: Schema.Void,
+    Request: Schema.Boolean,
     Result: TaskAgentDbRow,
-    execute: () =>
+    execute: (botsOnly) =>
       sql`
         SELECT
           id,
@@ -1243,6 +1248,7 @@ const makeTaskRepository = Effect.gen(function* () {
           updated_at AS "updatedAt",
           archived_at AS "archivedAt"
         FROM task_agents
+        ${botsOnly ? sql`WHERE id IN (SELECT agent_id FROM bots)` : sql``}
         ORDER BY updated_at DESC, created_at DESC, id ASC
       `,
   });
@@ -3344,8 +3350,8 @@ const makeTaskRepository = Effect.gen(function* () {
     );
   };
 
-  const listAllAgents: TaskRepositoryShape["listAllAgents"] = () =>
-    listAllAgentRows().pipe(
+  const listAllAgents: TaskRepositoryShape["listAllAgents"] = (filter) =>
+    listAllAgentRows(filter?.botsOnly ?? false).pipe(
       Effect.map((rows) => rows.map(mapAgentRow)),
       Effect.mapError(
         toSqlOrDecodeError(

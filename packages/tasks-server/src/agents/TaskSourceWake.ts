@@ -35,6 +35,9 @@ const SOURCE_WAKE_RETRY_BASE_MS = 10_000;
  * and the run it triggers starting, such as a review after the work.
  */
 export const SOURCE_SETTLE_MS = 15_000;
+// A named group assignment has a single owner. Once it is ready to verify,
+// leave one sweep for adjacent completions. Active siblings still hold the batch.
+const GROUP_SETTLE_MS = 2_000;
 /**
  * The longest a completed run waits for runs that were already in progress when
  * it ended (a long run beside it, or a queue other chats keep feeding). A
@@ -327,17 +330,25 @@ export const makeTaskSourceWake = Effect.gen(function* () {
   const dueRows = SqlSchema.findAll({
     Request: Schema.Struct({
       settledBefore: Schema.String,
+      groupSettledBefore: Schema.String,
       waitedBefore: Schema.String,
       chainedBefore: Schema.String,
     }),
     Result: PendingWakeRow,
-    execute: ({ settledBefore, waitedBefore, chainedBefore }) => sql`
+    execute: ({ settledBefore, groupSettledBefore, waitedBefore, chainedBefore }) => sql`
       WITH busy_source AS (
         SELECT DISTINCT busy_task.source_thread_id AS id
         FROM task_agent_runs AS busy_run
         JOIN tasks AS busy_task ON busy_task.id = busy_run.task_id
         WHERE busy_task.source_thread_id IS NOT NULL
-          AND (busy_run.completed_at IS NULL OR busy_run.completed_at > ${settledBefore})
+          AND (busy_run.completed_at IS NULL OR (
+            busy_run.completed_at > ${settledBefore} AND NOT (
+              busy_run.completed_at <= ${groupSettledBefore}
+              AND busy_task.source_thread_id LIKE 'bot-group:%'
+              AND busy_task.id LIKE 'bot-work:%'
+              AND busy_task.status IN ('To Verify', 'Done')
+            )
+          ))
       ),
       urgent_source AS (
         SELECT DISTINCT urgent_task.source_thread_id AS id
@@ -466,6 +477,7 @@ export const makeTaskSourceWake = Effect.gen(function* () {
         DateTime.formatIso(DateTime.subtract(current, { milliseconds }));
       const rows = yield* dueRows({
         settledBefore: before(SOURCE_SETTLE_MS),
+        groupSettledBefore: before(GROUP_SETTLE_MS),
         waitedBefore: before(SOURCE_MAX_WAIT_MS),
         chainedBefore: before(SOURCE_CHAIN_MAX_WAIT_MS),
       });

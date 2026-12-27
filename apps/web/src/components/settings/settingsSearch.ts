@@ -1784,7 +1784,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Puku Connect"),
     to: "/settings/access",
     targetId: "connections-environment",
-    searchTerms: [msg("managed tunnel cloud other devices remote tunnels limit t3 chat")],
+    searchTerms: [
+      msg("Sign in"),
+      msg("managed tunnel cloud other devices remote tunnels limit t3 chat"),
+    ],
     desktopOnly: true,
     cloudOnly: true,
   },

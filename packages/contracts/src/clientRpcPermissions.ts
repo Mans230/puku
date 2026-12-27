@@ -133,6 +133,11 @@ const CLIENT_GUARDED_FEATURE_RPC_SCOPES = {
   "upcomputer.bots.v1.assign": AuthOrchestrationOperateScope,
   "upcomputer.bots.v1.extract": AuthOrchestrationOperateScope,
   "upcomputer.bots.v1.mention": AuthOrchestrationOperateScope,
+  "upcomputer.bots.v1.openGroup": AuthOrchestrationOperateScope,
+  "upcomputer.bots.v1.saveGroup": AuthOrchestrationOperateScope,
+  "upcomputer.bots.v1.removeGroup": AuthOrchestrationOperateScope,
+  "upcomputer.bots.v1.coordinate": AuthOrchestrationOperateScope,
+  "upcomputer.bots.v1.sendMessage": AuthOrchestrationOperateScope,
   "upcomputer.user-surveys.v1.report": AuthOrchestrationOperateScope,
   "upcomputer.user-surveys.v1.feedback": AuthOrchestrationOperateScope,
 } as const;

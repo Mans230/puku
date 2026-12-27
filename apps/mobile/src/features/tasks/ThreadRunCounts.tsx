@@ -8,7 +8,7 @@ import { AppState, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import { taskRunCounts } from "./taskPresentation";
-import { readTasksClient, useTasksAccess } from "./tasksRpc";
+import { readTasksClient, useTasksAvailability } from "./tasksRpc";
 
 const NO_COUNTS: readonly TaskRunCount[] = [];
 
@@ -16,7 +16,7 @@ const NO_COUNTS: readonly TaskRunCount[] = [];
 const SEEN_DWELL_MS = 1000;
 
 function useThreadRunCountsStore(environmentId: EnvironmentId) {
-  const readable = useTasksAccess(environmentId)?.canReadTasks === true;
+  const readable = useTasksAvailability(environmentId) === "enabled";
   return readable ? threadRunCountsStore(readTasksClient(environmentId)) : null;
 }
 

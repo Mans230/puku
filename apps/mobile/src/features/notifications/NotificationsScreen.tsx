@@ -16,7 +16,7 @@ import { ListSection } from "../../components/ui/ListSection";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { openSettings } from "../settings/settings-navigation";
 import type { ProviderUpdate } from "./notificationsModel";
 import { useNotifications } from "./useNotifications";
@@ -29,7 +29,7 @@ export function NotificationsScreen() {
   const gt = useGT();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const bottomClearance = useWorkspaceTabs()?.bottomClearance ?? 0;
+  const bottomClearance = useWorkspaceTabControls()?.bottomClearance ?? 0;
   const { updates, outages } = useNotifications();
   const openConnections = () => openSettings(navigation, "SettingsEnvironments");
 

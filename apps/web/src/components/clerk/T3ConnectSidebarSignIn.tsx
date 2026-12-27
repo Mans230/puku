@@ -8,10 +8,10 @@ import { retryClerkLoad, useClerkLoadFailed } from "./clerkLoadFailure";
 import { T3_CONNECT_ACCOUNT_PAGES } from "./T3ConnectAccountPages";
 import { useT3ConnectAuthPrompt } from "./useT3ConnectAuthPrompt";
 
-export function T3ConnectSidebarSignIn() {
+export function T3ConnectSidebarSignIn({ compact }: { readonly compact: boolean }) {
   if (!hasCloudPublicConfig()) return null;
 
-  return <ConfiguredT3ConnectSidebarSignIn />;
+  return <ConfiguredT3ConnectSidebarSignIn compact={compact} />;
 }
 
 export function T3ConnectSidebarAvatar() {
@@ -50,36 +50,24 @@ function ConfiguredT3ConnectSidebarAvatar() {
   );
 }
 
-function ConfiguredT3ConnectSidebarSignIn() {
+function ConfiguredT3ConnectSidebarSignIn({ compact }: { readonly compact: boolean }) {
   const { isLoaded, isSignedIn } = useAuth();
   const loadFailed = useClerkLoadFailed();
   const { openAuthPrompt } = useT3ConnectAuthPrompt();
 
-  if (loadFailed) {
-    return (
-      <SidebarMenu>
-        <SidebarMenuItem>
-          <SidebarMenuButton onClick={retryClerkLoad}>
-            <RotateCwIcon />
-            <span className="max-md:sr-only">
-              <T>Retry Puku Connect</T>
-            </span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
-    );
-  }
-  if (!isLoaded || isSignedIn) return null;
+  if (!loadFailed && (!isLoaded || isSignedIn)) return null;
+  const label = loadFailed ? <T>Retry Puku Connect</T> : <T>Sign in to Puku Connect</T>;
 
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        {/* Puku: the product name does not fit one line of the narrow sidebar, so it wraps. */}
-        <SidebarMenuButton className="h-auto min-h-8" onClick={openAuthPrompt}>
-          <LogInIcon />
-          <div className="min-w-0 leading-snug max-md:sr-only">
-            <T>Sign in to Puku Connect</T>
-          </div>
+        <SidebarMenuButton
+          className="h-auto min-h-8"
+          onClick={loadFailed ? retryClerkLoad : openAuthPrompt}
+          {...(compact && { tooltip: { children: label, hidden: false } })}
+        >
+          {loadFailed ? <RotateCwIcon /> : <LogInIcon />}
+          <div className={compact ? "sr-only" : "min-w-0 leading-snug"}>{label}</div>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>

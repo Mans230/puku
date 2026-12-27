@@ -1,14 +1,64 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ThreadListRowItem } from "../../threads/threadList";
-import { previewProjects, sidebarListItems } from "./sidebarListItems";
+import { isSimpleActiveInsertion } from "../../threads/thread-list-scroll-anchor";
+import {
+  previewProjects,
+  sidebarListItems,
+  sidebarListItemsAreEqual,
+  type SidebarBotItem,
+} from "./sidebarListItems";
 
 const thread = (key: string, pinned = false) =>
-  ({ type: "list-thread", key, item: { pinned } }) as unknown as ThreadListRowItem;
+  ({
+    type: "list-thread",
+    key,
+    item: { pinned, variant: "card", snoozed: false },
+  }) as unknown as ThreadListRowItem;
 const shelf = { type: "list-snoozed-shelf", key: "list-snoozed-shelf" } as ThreadListRowItem;
 const keys = (items: ReadonlyArray<{ readonly key: string }>) => items.map((item) => item.key);
 
 describe("chats sidebar list", () => {
+  it("virtualizes each bot above Pinned, with stable cells and live selection and access", () => {
+    const bots = Array.from(
+      { length: 128 },
+      (_, index) =>
+        ({
+          type: "sidebar-bot",
+          key: `sidebar-bot:computer:${index}`,
+          bot: { threadId: String(index) },
+          environmentId: "computer",
+          selected: false,
+          canArchive: true,
+          computer: null,
+        }) as unknown as SidebarBotItem,
+    );
+    const open = { pinned: true, threads: true };
+    const rows = [thread("p", true), thread("a"), shelf];
+    const list = sidebarListItems(rows, open, "", bots);
+    expect(keys(list).slice(126)).toEqual([
+      "sidebar-bot:computer:126",
+      "sidebar-bot:computer:127",
+      "group:pinned",
+      "p",
+      "group:threads",
+      "a",
+      "list-snoozed-shelf",
+    ]);
+    const first = bots[0]!;
+    expect(sidebarListItemsAreEqual(first, { ...first })).toBe(true);
+    expect(sidebarListItemsAreEqual(first, { ...first, selected: true })).toBe(false);
+    expect(sidebarListItemsAreEqual(first, { ...first, canArchive: false })).toBe(false);
+    expect(sidebarListItemsAreEqual(first, { ...first, computer: "Work" })).toBe(false);
+    expect(sidebarListItemsAreEqual(first, { ...first, bot: { ...first.bot } })).toBe(false);
+    expect(sidebarListItemsAreEqual(first, rows[0]!)).toBe(false);
+    expect(sidebarListItemsAreEqual(rows[0]!, first)).toBe(false);
+    const inserted = sidebarListItems([thread("new"), ...rows], open, "", bots);
+    expect(isSimpleActiveInsertion(list, inserted)).toBe(true);
+    expect(isSimpleActiveInsertion(sidebarListItems(rows, open, ""), list)).toBe(false);
+    expect(keys(sidebarListItems([], open, "Empty", bots))).toHaveLength(129);
+  });
+
   it("heads pinned threads with Pinned and the rest with Threads, before the shelves", () => {
     const items = [thread("a", true), thread("b"), shelf, thread("snoozed")];
     expect(

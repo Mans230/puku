@@ -778,12 +778,12 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
   );
 
   it.effect(
-    "reconnects relay on credentials-changed, upgrades to learned LAN, switches back on dead LAN, and manages learned routes from discovery",
+    "keeps Connect on TLS, upgrades to a secure LAN route, and returns to relay when LAN stops responding",
     () => {
       const relayLanBox = Story.Host.define("env-relay-lan-deep", {
         label: "Relay LAN Deep",
         httpBaseUrl: "https://relay-lan-deep.example.test",
-        aliasOrigins: ["http://192.168.1.61:3773"],
+        aliasOrigins: ["http://192.168.1.61:3773", "https://192.168.1.61:3773"],
         dpopEnabled: true,
       });
 
@@ -804,13 +804,25 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
         Connection.pushDiscovery(relayLanBox, {
           directEndpoints: [{ httpBaseUrl: "http://192.168.1.61:3773", kind: "lan" }],
         }),
+        Story.settle(2),
+        Story.advance("2 seconds"),
+        Connection.expectEntry(relayLanBox, { hasLearnedBearerRoute: true }),
+        Connection.expectState(relayLanBox, {
+          phase: "connected",
+          prepared: { httpBaseUrl: "https://relay-lan-deep.example.test" },
+        }),
+        Connection.pushDiscovery(relayLanBox, {
+          directEndpoints: [{ httpBaseUrl: "https://192.168.1.61:3773", kind: "lan" }],
+        }),
         Connection.stepUntil(relayLanBox, {
           step: "100 millis",
           maxSteps: 10,
-          preparedUrlIncludes: "http://192.168.1.61:3773",
+          preparedUrlIncludes: "https://192.168.1.61:3773",
+          connected: true,
         }),
         Connection.expectState(relayLanBox, {
-          prepared: { httpBaseUrlContains: "http://192.168.1.61:3773" },
+          phase: "connected",
+          prepared: { httpBaseUrlContains: "https://192.168.1.61:3773" },
         }),
 
         // Omitted directEndpoints preserves learned route.
@@ -820,7 +832,7 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
 
         // Silent LAN switches back to Relay.
         Connection.setEndpoint(relayLanBox, {
-          origin: "http://192.168.1.61:3773",
+          origin: "https://192.168.1.61:3773",
           httpSilent: true,
           socketSilent: true,
         }),

@@ -28,7 +28,7 @@ export function useBotArchive(environmentId: EnvironmentId, bot: Bot | undefined
             : String(cause),
       );
     }
-    botLists.refreshShown();
+    botLists.refreshEnvironment(environmentId);
     pending.current = false;
     setBusy(false);
   };

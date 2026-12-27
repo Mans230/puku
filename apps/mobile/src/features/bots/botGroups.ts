@@ -1,43 +1,17 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { activeBots } from "@t3tools/tasks-client/bots/bots";
-import type { TasksWebRpcClient } from "@t3tools/tasks-client/rpc";
 import {
   type Bot,
-  type BotCoordinateInput,
   type BotGroup,
   type BotGroupMessage,
   BotGroupWriteInput,
-  type BotMessageInput,
   type TaskAgentId,
 } from "@t3tools/tasks-contracts/v1";
 import * as Schema from "effect/Schema";
 
-export const MAX_GROUP_MEMBERS = 32;
+export { mergeGroupSettings } from "@t3tools/tasks-client/bots/groupList";
 
-/** Reload on focus even during stream backoff. An already connected stream also syncs on join. */
-export function watchGroupChanges(
-  tasks: Pick<TasksWebRpcClient["tasks"], "subscribe">,
-  refresh: () => void,
-) {
-  let queued = false;
-  let stopped = false;
-  const schedule = () => {
-    if (queued || stopped) return;
-    queued = true;
-    queueMicrotask(() => {
-      queued = false;
-      if (!stopped) refresh();
-    });
-  };
-  const unsubscribe = tasks.subscribe((change) => {
-    if (change.kind === "sync" || change.agentsChanged) schedule();
-  });
-  schedule();
-  return () => {
-    stopped = true;
-    unsubscribe();
-  };
-}
+export const MAX_GROUP_MEMBERS = 32;
 
 function groupEntryStatus(entry: Pick<BotGroupMessage, "kind" | "status">) {
   return entry.kind === "reply" ? "done" : entry.status;
@@ -70,19 +44,6 @@ export function projectBots(bots: readonly Bot[], projectId?: ProjectId, group?:
       (!projectId || bot.projectId === projectId) &&
       (!group || (group.projectId === bot.projectId && group.memberIds.includes(bot.agent.id))),
   );
-}
-
-export type GroupChatForm = { readonly kind: "edit" | "message"; readonly group: BotGroup };
-
-export function groupChatDetails(group: BotGroup, bots: readonly Bot[], canManage: boolean) {
-  const members = projectBots(bots, group.projectId, group);
-  const president = members.find((bot) => bot.agent.id === group.presidentId);
-  const forms: GroupChatForm[] = [];
-  if (canManage) {
-    if (members.length > 1) forms.push({ kind: "message", group });
-    forms.push({ kind: "edit", group });
-  }
-  return { members, president, forms };
 }
 
 type Membership = Pick<BotGroup, "memberIds" | "presidentId">;
@@ -156,40 +117,5 @@ export function mergeGroupEdits(
     description: draft.description === base.description ? latest.description : draft.description,
     memberIds,
     presidentId: presidentId && memberIds.includes(presidentId) ? presidentId : null,
-  };
-}
-
-export function messageParticipants(
-  bots: readonly Bot[],
-  senderId?: TaskAgentId,
-  recipientId?: TaskAgentId,
-) {
-  const sender = senderId ? bots.find((bot) => bot.agent.id === senderId) : bots[0];
-  const recipients = bots.filter((bot) => bot.agent.id !== sender?.agent.id);
-  const recipient = recipientId
-    ? recipients.find((bot) => bot.agent.id === recipientId)
-    : recipients[0];
-  return { sender, recipients, recipient };
-}
-
-type BotDispatch = Omit<BotMessageInput, "requestId"> | Omit<BotCoordinateInput, "requestId">;
-
-// A timeout can follow an accepted send. Retry the same request until its contents change.
-export function createBotDispatch(uuid: () => string) {
-  let last: { key: string; requestId: string } | undefined;
-  return async (
-    client: Pick<TasksWebRpcClient["bots"], "sendMessage" | "coordinate">,
-    draft: BotDispatch,
-  ) => {
-    const key = JSON.stringify(draft);
-    if (last?.key !== key) last = { key, requestId: uuid() };
-    const request = last;
-    const { requestId } = request;
-    const result = await ("senderId" in draft
-      ? client.sendMessage({ ...draft, requestId })
-      : client.coordinate({ ...draft, requestId }));
-    // After confirmation the person may intentionally send the same brief again.
-    if (last === request) last = undefined;
-    return result;
   };
 }

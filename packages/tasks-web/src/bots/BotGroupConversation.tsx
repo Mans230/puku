@@ -1,31 +1,21 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  CrownIcon,
-  MessageSquareIcon,
-  PencilIcon,
-  SendIcon,
-  UserIcon,
-} from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowLeftIcon, ArrowRightIcon, CrownIcon, PencilIcon, UserIcon } from "lucide-react";
+import { useState } from "react";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { activeBots } from "@t3tools/tasks-client/bots/bots";
 import type { Bot, BotGroup, BotGroupMessage, TaskAgentId } from "@t3tools/tasks-contracts/v1";
 import { Button } from "../../../../apps/web/src/components/ui/button.tsx";
-import { Textarea } from "../../../../apps/web/src/components/ui/textarea.tsx";
-import { randomUUID } from "../../../../apps/web/src/lib/utils.ts";
 import { formatRelativeTimeLabel } from "../../../../apps/web/src/timestampFormat.ts";
-import { readTasksWebClient, useTasksWebAccess } from "../environmentApi.ts";
+import { useTasksWebAccess } from "../environmentApi.ts";
 import { TaskOutput } from "../ui/TaskOutput.tsx";
 import { taskProjectsOf } from "../ui/taskProjects.ts";
 import type { TasksWebProject } from "../ui/shared.ts";
 import { useSidebarProjectSnapshots } from "../ui/useWorkspaceData.ts";
 import { WorkspaceViewLayout } from "../ui/WorkspaceViewLayout.tsx";
-import { BotAvatar, botPage, errorText, useBots } from "./botData.tsx";
-import { BotGroupEditor, BotMessageDialog, useBotAction } from "./BotGroupDialogs.tsx";
-import { useBotGroups } from "./BotGroupsPage.tsx";
+import { BotAvatar, botsChanged, errorText, useBots } from "./botData.tsx";
+import { BotGroupEditor } from "./BotGroupDialogs.tsx";
+import { useBotGroups } from "./groupData.ts";
 import { useBotGroupFeed } from "./useBotGroupFeed.ts";
 
 /** `/bots?groups=true&group=<id>`: what the person and a group's bots said to each other. */
@@ -39,18 +29,27 @@ export function BotGroupConversation({
   readonly canManage: boolean;
 }) {
   const gt = useGT();
-  const navigate = useNavigate();
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
   const access = useTasksWebAccess(environmentId);
   const { bots, loaded, failed, unsupported } = useBots(environmentId);
   const { groups, error, refresh } = useBotGroups(environmentId, access.canReadAgents);
   const group = groups?.find((entry) => entry.id === groupId);
   // Kept here, so the editor and what was typed stay when another client deletes the group.
   const [editing, setEditing] = useState<BotGroup | null>(null);
-  const back = () => void navigate(botPage(environmentId, { groups: true }));
+  const back = () => {
+    if (canGoBack) router.history.back();
+    else
+      void router.navigate({
+        to: "/bots",
+        search: { environment: environmentId, groups: true },
+        replace: true,
+      } as never);
+  };
   const unavailable = access.availability === "unavailable" || unsupported;
   return (
     <WorkspaceViewLayout
-      title={group?.name ?? gt`Bot groups`}
+      title={group ? gt`Earlier conversations in ${{ name: group.name }}` : gt`Groups`}
       onNavigateBack={back}
       navigateOnEscape={false}
       inset={false}
@@ -66,17 +65,28 @@ export function BotGroupConversation({
           onEdit={() => setEditing(group)}
         />
       ) : (
-        <p role="status" className="p-6 text-sm text-muted-foreground">
-          {unavailable
-            ? gt`Bots are unavailable on this computer.`
-            : failed
-              ? gt`Couldn't load bots.`
-              : error !== null
-                ? errorText(error, gt)
-                : groups && !group
-                  ? gt`This group no longer exists.`
-                  : gt`Loading…`}
-        </p>
+        <div className="flex items-center gap-3 p-6 text-sm text-muted-foreground">
+          <p role="status">
+            {unavailable
+              ? gt`Bots are unavailable on this computer.`
+              : failed
+                ? gt`Couldn't load bots.`
+                : error !== null
+                  ? errorText(error, gt)
+                  : groups && !group
+                    ? gt`This group no longer exists.`
+                    : gt`Loading…`}
+          </p>
+          {!unavailable && (failed || error !== null) && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (failed) botsChanged();
+                if (error !== null) refresh();
+              }}
+            >{gt`Retry`}</Button>
+          )}
+        </div>
       )}
       {editing && canManage ? (
         <BotGroupEditor
@@ -110,7 +120,6 @@ function Conversation({
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const [messaging, setMessaging] = useState(false);
   const snapshots = useSidebarProjectSnapshots(false);
   const project = taskProjectsOf(snapshots).find(
     (entry) => entry.environmentId === environmentId && entry.id === group.projectId,
@@ -130,30 +139,26 @@ function Conversation({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex max-h-24 min-w-0 flex-wrap items-center gap-1 overflow-y-auto">
           {members.map((bot) => (
             <Button
               key={bot.agent.id}
               size="sm"
               variant="ghost"
+              className="max-w-full"
+              title={bot.agent.name}
               onClick={() => openChat(bot.threadId)}
             >
               <BotAvatar id={bot.agent.id} appearance={bot.appearance} state="idle" size={18} />
-              {bot.agent.name}
+              <span className="truncate">{bot.agent.name}</span>
               {bot === president && (
-                <CrownIcon role="img" aria-label={gt`President Bot`} className="size-3.5" />
+                <CrownIcon role="img" aria-label={gt`Lead bot`} className="size-3.5" />
               )}
             </Button>
           ))}
         </div>
         {canManage && (
-          <div className="flex gap-1">
-            {members.length > 1 && (
-              <Button size="sm" variant="ghost" onClick={() => setMessaging(true)}>
-                <MessageSquareIcon />
-                {gt`Bot-to-bot message`}
-              </Button>
-            )}
+          <div className="flex flex-wrap gap-1">
             <Button size="sm" variant="ghost" onClick={onEdit}>
               <PencilIcon />
               {gt`Edit group`}
@@ -165,16 +170,14 @@ function Conversation({
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto scrollbar-gutter-both">
         <div className="mx-auto w-full max-w-3xl px-4 py-6">
           {feed.unsupported ? (
-            <p className="text-sm text-muted-foreground">{gt`This computer runs an older Puku that can't show the group's conversation. Update it, or read the replies in the President Bot's chat.`}</p>
+            <p className="text-sm text-muted-foreground">{gt`This computer runs an older Puku that can't show the group's conversation. Update it, or read the replies in the Lead bot's chat.`}</p>
           ) : (
             <>
               {feed.messages === null && feed.error === null ? (
                 <p role="status" className="text-sm text-muted-foreground">{gt`Loading…`}</p>
               ) : feed.messages?.length === 0 ? (
                 <p className="text-center text-sm text-muted-foreground">
-                  {president
-                    ? gt`Nothing here yet. Tell ${{ bot: president.agent.name }} what the group should do.`
-                    : gt`Nothing here yet.`}
+                  {gt`No earlier messages.`}
                 </p>
               ) : null}
               <ol role="log" aria-label={gt`Conversation`} className="space-y-6 empty:hidden">
@@ -199,35 +202,6 @@ function Conversation({
           )}
         </div>
       </div>
-      {canManage && (
-        <div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-4">
-          {president ? (
-            <GroupComposer
-              environmentId={environmentId}
-              group={group}
-              president={president}
-              onSent={(threadId) => (feed.unsupported ? openChat(threadId) : feed.refresh())}
-            />
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-4">
-              <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">{gt`A President Bot takes your message and shares the work with the others. This group has none.`}</p>
-              <Button size="sm" onClick={onEdit}>
-                <CrownIcon />
-                {gt`Choose a President Bot`}
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
-      {messaging ? (
-        <BotMessageDialog
-          environmentId={environmentId}
-          group={group}
-          bots={members}
-          sender={undefined}
-          close={() => setMessaging(false)}
-        />
-      ) : null}
     </div>
   );
 }
@@ -318,64 +292,5 @@ function GroupMessage({
         )}
       </div>
     </li>
-  );
-}
-
-function GroupComposer({
-  environmentId,
-  group,
-  president,
-  onSent,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly group: BotGroup;
-  readonly president: Bot;
-  readonly onSent: (threadId: ThreadId) => void;
-}) {
-  const gt = useGT();
-  const { busy, run, error } = useBotAction();
-  const [text, setText] = useState("");
-  const attempt = useRef<{ text: string; requestId: string } | null>(null);
-  const send = () =>
-    void run(async () => {
-      const body = text.trim();
-      if (!body) return;
-      // A lost response must not start another turn when the person sends the same text again.
-      if (attempt.current?.text !== body) attempt.current = { text: body, requestId: randomUUID() };
-      const result = await readTasksWebClient(environmentId).bots.coordinate({
-        groupId: group.id,
-        text: body,
-        requestId: attempt.current.requestId,
-      });
-      attempt.current = null;
-      setText("");
-      onSent(result.threadId);
-    });
-  return (
-    <div className="space-y-2">
-      {error}
-      <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
-          <Textarea
-            aria-label={gt`Message ${{ bot: president.agent.name }}`}
-            placeholder={gt`Tell ${{ bot: president.agent.name }} what the group should do`}
-            rows={2}
-            value={text}
-            readOnly={busy}
-            maxLength={8000}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                send();
-              }
-            }}
-          />
-        </div>
-        <Button size="icon" aria-label={gt`Send`} disabled={busy || !text.trim()} onClick={send}>
-          <SendIcon />
-        </Button>
-      </div>
-    </div>
   );
 }

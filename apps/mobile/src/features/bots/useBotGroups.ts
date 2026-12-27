@@ -1,45 +1,43 @@
-import { useIsFocused } from "@react-navigation/native";
-import type { EnvironmentId } from "@t3tools/contracts";
-import type { BotGroup } from "@t3tools/tasks-contracts/v1";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { createGroupLists } from "@t3tools/tasks-client/bots/groupList";
+import type { Bot } from "@t3tools/tasks-contracts/v1";
+import { useCallback, useSyncExternalStore } from "react";
 
 import { useAppActive } from "../../lib/appState";
-import { readTasksClient } from "../tasks/tasksRpc";
-import { watchGroupChanges } from "./botGroups";
-import { useBotSections } from "./botsData";
+import { readTasksClient, useTasksAccess } from "../tasks/tasksRpc";
+import { botLists, useBotSections } from "./botsData";
+
+const NO_BOTS: readonly Bot[] = [];
+const directory = createGroupLists(readTasksClient);
+export const rememberOpenedGroup = directory.opened;
+
+export function useGroupDirectory(environmentId: EnvironmentId | null, enabled = true) {
+  const active = useAppActive();
+  const access = useTasksAccess(environmentId);
+  const id = enabled && active && access?.canReadAgents ? environmentId : null;
+  const subscribe = useCallback(
+    (listener: () => void) => (id ? directory.subscribe(id, listener) : () => {}),
+    [id],
+  );
+  const read = () => directory.read(enabled && access?.canReadAgents ? environmentId : null);
+  const snapshot = useSyncExternalStore(subscribe, read, read);
+  return {
+    ...snapshot,
+    refresh: () => {
+      if (id) directory.refresh(id);
+    },
+  };
+}
+
+export function useThreadGroup(environmentId: EnvironmentId | null, threadId: ThreadId | null) {
+  const { groups } = useGroupDirectory(threadId?.startsWith("bot-group:") ? environmentId : null);
+  return groups?.find((group) => group.threadId === threadId) ?? null;
+}
 
 export function useBotGroups(environmentId: EnvironmentId, readable: boolean) {
-  const focused = useIsFocused();
-  const active = useAppActive();
   const section = useBotSections([environmentId])[0];
-  const request = useRef(0);
-  const [load, setLoad] = useState<{ groups?: readonly BotGroup[]; error?: string }>({});
-  const refresh = useCallback(() => {
-    if (!active || !focused || !readable) return;
-    const current = ++request.current;
-    void readTasksClient(environmentId)
-      .bots.groups({})
-      .then(
-        (groups) => {
-          if (current === request.current) setLoad({ groups });
-        },
-        (cause: unknown) => {
-          if (current === request.current)
-            setLoad((previous) => ({
-              ...previous,
-              error: cause instanceof Error ? cause.message : String(cause),
-            }));
-        },
-      );
-  }, [environmentId, readable, active, focused]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- read groups on focus, then follow edits and reconnects on the shared Tasks stream
-  useEffect(() => {
-    if (!active || !focused || !readable) return;
-    const stop = watchGroupChanges(readTasksClient(environmentId).tasks, refresh);
-    return () => {
-      request.current++;
-      stop();
-    };
-  }, [environmentId, readable, active, focused, refresh]);
-  return { ...load, section, refresh };
+  const bots = section?.state === "ready" ? section.bots : NO_BOTS;
+  const botsLoaded = section?.state === "ready" && !section.saved;
+  const botsFailed = readable && (!section || (!botsLoaded && botLists.read(environmentId).failed));
+  return { ...useGroupDirectory(environmentId, readable), bots, botsLoaded, botsFailed };
 }

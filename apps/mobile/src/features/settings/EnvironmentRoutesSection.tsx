@@ -12,6 +12,7 @@ import {
   connectionRouteKind,
   connectionRouteLabelText,
   connectionRoutes,
+  directPairingWarning,
   isLearned,
   isPairedOverConnect,
   isRelayLearnedRoute,
@@ -146,6 +147,15 @@ export function EnvironmentRoutesSection({
       errorDisplayMessage(squashAtomCommandFailure(result), messages) ?? undefined,
     );
   };
+  const pairRoute = (route: ConnectionRoute) => {
+    const warning = directPairingWarning(route, messages);
+    const pair = () => void pairRouteAndReport(connectionRouteId(route.target));
+    if (warning === null) return pair();
+    Dialog.alert(gt`Pair directly`, [warning, connectionRouteAddress(route)].join("\n\n"), [
+      { text: gt`Cancel`, style: "cancel" },
+      { text: gt`Pair directly`, onPress: pair },
+    ]);
+  };
   const confirmRemove = (route: ConnectionRoute) =>
     Dialog.alert(
       gt`Remove ${{ route: connectionRouteLabelText(route, messages) }}?`,
@@ -259,7 +269,7 @@ export function EnvironmentRoutesSection({
             pairingRouteId={pairingRouteId}
             onPairDirectly={
               canMintDirectPairing && isRelayLearnedRoute(route)
-                ? () => void pairRouteAndReport(id)
+                ? () => pairRoute(route)
                 : undefined
             }
           />
@@ -294,10 +304,10 @@ function RouteRow(props: {
   const pairing = props.pairingRouteId === connectionRouteId(route.target);
   const label = connectionRouteLabelText(route, messages);
   const address = connectionRouteAddress(route);
-  const refusedHint =
+  const routeHint =
     props.refused && address !== null
       ? gt`The host refused this device's sign-in. Pair this address again with Add route.`
-      : null;
+      : directPairingWarning(route, messages);
   const style = useAnimatedStyle(() => ({
     transform: [
       {
@@ -345,7 +355,7 @@ function RouteRow(props: {
           props.inUse ? gt`In use` : null,
           props.refused ? gt`Sign-in refused` : null,
           gt`Route ${{ position: props.position }} of ${{ count: props.count }}`,
-          refusedHint,
+          routeHint,
         ]
           .filter((part) => part !== null)
           .join(", ")}
@@ -391,8 +401,8 @@ function RouteRow(props: {
                   : address}
             </Text>
           ) : null}
-          {refusedHint !== null ? (
-            <Text className="text-sm text-foreground-muted">{refusedHint}</Text>
+          {routeHint !== null ? (
+            <Text className="text-sm text-foreground-muted">{routeHint}</Text>
           ) : null}
         </View>
       </View>

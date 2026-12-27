@@ -123,7 +123,10 @@ import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 import { AndroidHingeObserver } from "../../native/AndroidHingeObserver";
 import { WindowHingeContext } from "../../native/window-hinge-context";
 import { useAndroidWorkspaceRoot } from "./workspace/AndroidWorkspaceTabsProvider";
-import { androidWorkspacePageTab } from "./workspace/android-workspace-tabs";
+import {
+  androidWorkspacePageTab,
+  androidWorkspaceTabNeedsReset,
+} from "./workspace/android-workspace-tabs";
 import { dispatchRootStackReset, rootStackState } from "../../lib/root-stack-reset";
 import {
   currentWorkspaceSelections,
@@ -597,6 +600,7 @@ function AdaptiveWorkspaceLayoutContent(
       const opened = next.routes.at(-1 - overlays.length)?.key ?? null;
       setOverlaySidebar((current) => ({ ...current, visible: true, keepOpenFor: opened }));
     }
+    if (Platform.OS === "android" && !androidWorkspaceTabNeedsReset(state, tab)) return;
     dispatchRootStackReset(navigation, state, next);
   };
   const handleOpenSettings = () => openWorkspaceTab("settings");

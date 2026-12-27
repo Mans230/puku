@@ -1,5 +1,5 @@
 import { useServerConfigs } from "../../state/entities";
-import { useWorkspaceState } from "../../state/workspace";
+import { useWorkspaceEnvironments } from "../../state/workspace";
 import { canUpdateEnvironmentProvider } from "../settings/environment-maintenance";
 import {
   computerOutages,
@@ -9,7 +9,7 @@ import {
 
 /** What the desktop's bell shows that the phone knows of: provider updates and computer outages. */
 export function useNotifications() {
-  const { environments } = useWorkspaceState();
+  const environments = useWorkspaceEnvironments();
   const configs = useServerConfigs();
   const kept: ReadonlyArray<NotificationsEnvironment> = environments
     .filter((environment) => environment.isEnabled)

@@ -6,6 +6,7 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { EMPTY_BOT_LIST } from "@t3tools/tasks-client/bots/botList";
 import {
   TaskAgentId,
+  TaskError,
   type Bot,
   type BotIntroduceInput,
   type BotMemory,
@@ -27,6 +28,7 @@ import {
   matchMentionBots,
   newBotEnvironmentId,
   newBotIdentity,
+  reviewedBotFact,
   shownBots,
   type BotSection,
 } from "./botState";
@@ -131,6 +133,7 @@ describe("bot memory", () => {
           expect(input).toEqual({
             id: fact.id,
             agentId: fact.agentId,
+            expectedUpdatedAt: fact.updatedAt,
             projectId: fact.projectId,
             source: fact.source,
             text: saved.text,
@@ -146,6 +149,35 @@ describe("bot memory", () => {
       "  My edit ",
     );
     expect(result).toEqual({ conflict: false, entries: [saved] });
+  });
+  it("uses the reviewed revision for overwrite, inclusion and deletion", async () => {
+    const changed = { ...fact, text: "Prefers examples", updatedAt: "2026-12-02T09:00:00Z" };
+    const saved = { ...changed, text: "My edit", updatedAt: "2026-12-03T09:00:00Z" };
+    const remember = vi.fn(async () => saved);
+    const forget = vi.fn(async () => {});
+    const client = { memory: async () => [changed], remember, forget };
+    const first = await changeBotFact(client, fact, saved.text);
+    expect(first.conflict).toBe(true);
+    expect(remember).not.toHaveBeenCalled();
+    const reviewed = first.entries[0]!;
+    await changeBotFact(client, reviewed, saved.text);
+    expect(remember).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedUpdatedAt: changed.updatedAt, text: saved.text }),
+    );
+    const ref = { agentId: fact.agentId, id: fact.id, expectedUpdatedAt: saved.updatedAt };
+    expect(reviewedBotFact(saved)).toEqual(ref);
+    await changeBotFact({ ...client, memory: async () => [saved] }, saved, null);
+    expect(forget).toHaveBeenCalledWith(ref);
+  });
+  it("does not silently retry a conflict between the preflight and the host write", async () => {
+    const conflict = new TaskError({ code: "bot_memory_conflict", message: "Memory changed" });
+    const remember = vi.fn(async () => {
+      throw conflict;
+    });
+    await expect(
+      changeBotFact({ memory: async () => [fact], remember, forget: async () => {} }, fact, "Edit"),
+    ).rejects.toBe(conflict);
+    expect(remember).toHaveBeenCalledTimes(1);
   });
   it("moves a restored fact into the active list exactly once, preserving its owner when pinned", async () => {
     const page = await loadBotMemory(
@@ -254,16 +286,38 @@ describe("Bots section", () => {
       { environmentId: there, state: "ready", bots: [] },
     ];
     expect(
-      newBotEnvironmentId(sections, [
-        { environmentId: here, connectionState: "disconnected" },
-        { environmentId: there, connectionState: "connected" },
-      ]),
+      newBotEnvironmentId(
+        sections,
+        [
+          { environmentId: here, connectionState: "disconnected" },
+          { environmentId: there, connectionState: "connected" },
+        ],
+        new Set([here, there]),
+      ),
     ).toBe(there);
     // None connected: the first shown, whose form says to reconnect.
     expect(
-      newBotEnvironmentId(sections, [{ environmentId: there, connectionState: "connecting" }]),
+      newBotEnvironmentId(
+        sections,
+        [{ environmentId: there, connectionState: "connecting" }],
+        new Set(),
+      ),
     ).toBe(here);
-    expect(newBotEnvironmentId([], [])).toBeNull();
+    expect(newBotEnvironmentId([], [], new Set())).toBeNull();
+  });
+
+  it("skips a read-only computer and stops offering New bot when the last grant is lost", () => {
+    const sections: BotSection[] = [
+      { environmentId: here, state: "ready", bots: [nova] },
+      { environmentId: there, state: "ready", bots: [] },
+    ];
+    const connected = [here, there].map((environmentId) => ({
+      environmentId,
+      connectionState: "connected",
+    }));
+    expect(newBotEnvironmentId(sections, connected, new Set([here, there]))).toBe(here);
+    expect(newBotEnvironmentId(sections, connected, new Set([there]))).toBe(there);
+    expect(newBotEnvironmentId(sections, connected, new Set())).toBeNull();
   });
 
   it("follows the Chats project filter and search, and leaves out archived bots", () => {

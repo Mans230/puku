@@ -3,6 +3,7 @@ import type { Bot } from "@t3tools/tasks-contracts/v1";
 
 import type { TasksWebRpcClient } from "../rpc/index.ts";
 import { isUnknownMethodError } from "../rpc/unknownMethod.ts";
+import { reuseRows } from "../state/recent.ts";
 import { isDisconnectError } from "../state/taskPageLoader.ts";
 
 export interface BotList {
@@ -22,6 +23,9 @@ export const EMPTY_BOT_LIST: BotList = {
 };
 
 export interface BotListsOptions {
+  readonly cache?: ReturnType<typeof createBotListCache>;
+  /** Desktop forms use each new object to acknowledge writes, even a move back to the same project. */
+  readonly reuseUnchanged?: boolean;
   readonly client: (environmentId: EnvironmentId) => {
     readonly bots: Pick<TasksWebRpcClient["bots"], "list">;
     readonly tasks: Pick<TasksWebRpcClient["tasks"], "subscribe">;
@@ -41,6 +45,24 @@ interface BotListStore {
   fetching: boolean;
   again: boolean;
   stopChanges: (() => void) | undefined;
+  readonly release: () => void;
+}
+
+/** Owned by the platform so disconnect cleanup never needs to import a screen or its RPC runtime. */
+export function createBotListCache() {
+  const stores = new Map<EnvironmentId, BotListStore>();
+  const forget = (environmentId: EnvironmentId) => {
+    const store = stores.get(environmentId);
+    if (!store) return;
+    stores.delete(environmentId);
+    store.stopChanges?.();
+    store.stopChanges = undefined;
+    store.release();
+    store.list = EMPTY_BOT_LIST;
+    for (const listener of store.listeners) listener();
+    store.listeners.clear();
+  };
+  return { stores, forget };
 }
 
 /**
@@ -49,7 +71,7 @@ interface BotListStore {
  * that opens later knows at once whether a thread is a bot chat.
  */
 export function createBotLists(options: BotListsOptions) {
-  const stores = new Map<EnvironmentId, BotListStore>();
+  const { stores, forget } = options.cache ?? createBotListCache();
 
   const storeFor = (environmentId: EnvironmentId) => {
     let store = stores.get(environmentId);
@@ -61,6 +83,7 @@ export function createBotLists(options: BotListsOptions) {
         fetching: false,
         again: false,
         stopChanges: undefined,
+        release: () => options.onSettle?.(environmentId),
       };
       stores.set(environmentId, store);
     }
@@ -74,17 +97,33 @@ export function createBotLists(options: BotListsOptions) {
   };
 
   const refresh = async (environmentId: EnvironmentId, store: BotListStore): Promise<void> => {
+    if (stores.get(environmentId) !== store) return;
     if (store.fetching) {
       store.again = true;
       return;
     }
     store.fetching = true;
     try {
-      const bots = await options.client(environmentId).bots.list({});
+      const received = await options.client(environmentId).bots.list({});
+      // Removal may have closed this account's subscription while the response was in flight.
+      if (stores.get(environmentId) !== store) return;
+      const previous = store.list;
+      const bots = options.reuseUnchanged
+        ? reuseRows(previous.bots, received, (bot) => bot.agent.id)
+        : received;
+      if (
+        options.reuseUnchanged &&
+        bots === previous.bots &&
+        previous.loaded &&
+        !previous.failed &&
+        !previous.unsupported
+      )
+        return;
       options.onLoad?.(environmentId, bots);
       options.onSettle?.(environmentId);
       publish(store, { bots, loaded: true, failed: false, unsupported: false });
     } catch (cause) {
+      if (stores.get(environmentId) !== store) return;
       if (isUnknownMethodError(cause)) {
         options.onSettle?.(environmentId);
         publish(store, { ...EMPTY_BOT_LIST, loaded: true, unsupported: true });
@@ -97,10 +136,10 @@ export function createBotLists(options: BotListsOptions) {
       }
     } finally {
       store.fetching = false;
-    }
-    if (store.again) {
-      store.again = false;
-      await refresh(environmentId, store);
+      if (store.again) {
+        store.again = false;
+        await refresh(environmentId, store);
+      }
     }
   };
 
@@ -115,7 +154,13 @@ export function createBotLists(options: BotListsOptions) {
       const list = stores.get(environmentId)?.list;
       return list?.loaded ? list.bots : null;
     },
-    /** Refetches every shown list, after a write from this client. */
+    forget,
+    /** A write or reconnect on one computer never needs to refresh the other computers. */
+    refreshEnvironment: (environmentId: EnvironmentId) => {
+      const store = stores.get(environmentId);
+      if (store && store.listeners.size > 0) void refresh(environmentId, store);
+    },
+    /** Refetches every shown list, e.g. on a manual refresh of the whole sidebar. */
     refreshShown: () => {
       for (const [environmentId, store] of stores)
         if (store.listeners.size > 0) void refresh(environmentId, store);
@@ -142,7 +187,7 @@ export function createBotLists(options: BotListsOptions) {
         );
       }
       return () => {
-        store.listeners.delete(listener);
+        if (!store.listeners.delete(listener)) return;
         if (store.listeners.size === 0) {
           store.stopChanges?.();
           store.stopChanges = undefined;

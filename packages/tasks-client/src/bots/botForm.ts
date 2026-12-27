@@ -29,6 +29,27 @@ export interface BotForm {
   readonly welcome?: BotWriteInput["welcome"];
 }
 
+type BotEdits = Partial<Omit<BotForm, "id" | "threadId" | "welcome">>;
+
+/** A delayed autosave must not replace fields another device edited after our last refresh. */
+export function botSettingsEdit(
+  input: BotWriteInput,
+  threadId: ThreadId,
+  edits: BotEdits,
+): BotWriteInput {
+  const fields = Object.keys(edits) as Array<keyof BotEdits>;
+  return { ...input, settingsEdit: { threadId, fields } };
+}
+
+/** Once a refreshed bot acknowledges an edit, later changes on another device should be visible. */
+export function pendingBotEdits(edits: BotEdits, saved: BotEdits) {
+  const pending = { ...edits };
+  for (const key of Object.keys(edits) as Array<keyof BotEdits>) {
+    if (JSON.stringify(edits[key]) === JSON.stringify(saved[key])) delete pending[key];
+  }
+  return pending;
+}
+
 /** Shown until a bot the person did not name picks its own name: the description's first words. */
 export function placeholderBotName(description: string): string {
   const line = description.trim().split(/\s+/u).slice(0, 5).join(" ");

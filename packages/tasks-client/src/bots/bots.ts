@@ -1,6 +1,21 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ThreadId } from "@t3tools/contracts";
-import type { Bot, TaskAgent } from "@t3tools/tasks-contracts/v1";
+import type { Bot, BotMemory, TaskAgent } from "@t3tools/tasks-contracts/v1";
+
+/** Match the fact the person reviewed, including changes to its scope or inclusion. */
+export function sameBotFact(entry: BotMemory, original: BotMemory) {
+  return (
+    entry.agentId === original.agentId &&
+    entry.id === original.id &&
+    entry.createdAt === original.createdAt &&
+    entry.projectId === original.projectId &&
+    entry.source === original.source &&
+    entry.updatedAt === original.updatedAt &&
+    entry.text === original.text &&
+    entry.inclusion === original.inclusion &&
+    entry.owner === original.owner
+  );
+}
 
 /** A bot's own agent: its one trigger is the tag the bot was saved with. */
 export const isBotAgent = (agent: Pick<TaskAgent, "id" | "startTags">) =>
@@ -39,6 +54,7 @@ export function canBecomeBotChat(
   bots: ReadonlyArray<Pick<Bot, "threadId" | "latestTaskRun">>,
 ) {
   return (
+    !thread.id.startsWith("bot-group:") &&
     thread.sidebarHidden !== true &&
     thread.archivedAt === null &&
     thread.deletedAt === null &&

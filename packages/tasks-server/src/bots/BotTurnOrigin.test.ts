@@ -234,6 +234,8 @@ it.effect("a turn that answers another bot keeps reads and loses every changing 
     assert.deepStrictEqual(yield* toolsThatRun(user, calls), calls);
     const answering = chatOf([{ id: "peer", message: peer, status: "running" }]);
     assert.deepStrictEqual(yield* toolsThatRun(answering, calls), ["task_search", "agent_get"]);
+    const welcome = chatOf([{ id: "setup", message: "bot-welcome:b", status: "running" }]);
+    assert.deepStrictEqual(yield* toolsThatRun(welcome, calls), ["task_search", "agent_get"]);
   }),
 );
 

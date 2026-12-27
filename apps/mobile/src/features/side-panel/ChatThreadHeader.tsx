@@ -4,7 +4,9 @@ import type { ComponentProps } from "react";
 import { Platform } from "react-native";
 
 import type { AppBarMenu, AppBarTitlePill } from "../../components/ui/AppBar.types";
-import { useThreadBot } from "../bots/botsData";
+import { GroupAvatar } from "../bots/GroupAvatar";
+import { useThreadGroup } from "../bots/useBotGroups";
+import { useComposerBots, useThreadBot } from "../bots/botsData";
 import { BotChatHeader } from "../bots/chat/BotChatHeader";
 import { useBotChatChrome, useBotChatPanelOpen } from "../bots/chat/botChatChrome";
 import { BotCharacter } from "../bots/character/BotCharacter";
@@ -51,6 +53,27 @@ function useThreadBotPill(thread: SidePanelEntriesInput["thread"]): AppBarTitleP
   const gt = useGT();
   const navigation = useNavigation();
   const bot = useThreadBot(thread.environmentId, thread.id);
+  const group = useThreadGroup(thread.environmentId, thread.id);
+  const members = useComposerBots(group ? thread.environmentId : null);
+  if (group)
+    return {
+      icon: (
+        <GroupAvatar
+          bots={members}
+          memberIds={group.memberIds}
+          lead={group.presidentId}
+          size={Platform.OS === "android" ? 32 : 26}
+        />
+      ),
+      label: group.name,
+      accessibilityLabel: gt`Settings for ${{ name: group.name }}`,
+      onPress: () =>
+        navigation.navigate("BotGroups", {
+          environmentId: thread.environmentId,
+          group,
+          fromChat: true,
+        }),
+    };
   if (!bot) return undefined;
   return {
     icon: (

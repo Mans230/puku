@@ -96,7 +96,15 @@ export const layerRemoteHttpClient = (
   fetchFn: typeof globalThis.fetch,
 ): Layer.Layer<HttpClient.HttpClient> =>
   Layer.merge(
-    FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchFn))),
+    // RPCs target one computer or relay. A redirect could replay the POST body
+    // (including a pairing credential) before the client sees the final URL.
+    FetchHttpClient.layer.pipe(
+      Layer.provide(
+        Layer.succeed(FetchHttpClient.Fetch, (input, init) =>
+          fetchFn(input, { ...init, redirect: "error" }),
+        ),
+      ),
+    ),
     HttpObservability.layer,
   );
 

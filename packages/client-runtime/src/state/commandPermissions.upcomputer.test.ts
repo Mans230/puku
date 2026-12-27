@@ -19,6 +19,11 @@ const BOT_MUTATIONS = [
   "assign",
   "extract",
   "mention",
+  "openGroup",
+  "saveGroup",
+  "removeGroup",
+  "coordinate",
+  "sendMessage",
 ] as const;
 
 const TELEMETRY_SETTINGS = [

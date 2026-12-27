@@ -57,6 +57,9 @@ export function onboardingTurnNote<E, R>(input: {
     message.scheduledTaskId === undefined &&
     message.senderThreadId === undefined &&
     input.thread.lineage.parentThreadId === null &&
+    // A group already has a goal, a lead and a roster. Personal setup would interrupt
+    // the first exchange and suggest creating replacements for those members.
+    !input.thread.lineage.rootThreadId.startsWith("bot-group:") &&
     input.thread.historyOrigin !== "v1_import" &&
     !input.isCommand &&
     !input.runs.some((run) => run.ordinal < input.run.ordinal && earlierCounts(run));

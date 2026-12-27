@@ -24,6 +24,7 @@ import {
   connectionRouteId,
   connectionRouteLabelText,
   connectionRoutes,
+  directPairingWarning,
   isLearned,
   isPairedOverConnect,
   isRelayLearnedRoute,
@@ -90,7 +91,16 @@ export function EnvironmentRoutesList({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const pairRouteAndReport = async (routeId: string) => {
+  const pairRouteAndReport = async (route: ConnectionRoute) => {
+    const warning = directPairingWarning(route, messages);
+    if (
+      warning !== null &&
+      !(await requestConfirmDialog([warning, connectionRouteAddress(route)].join("\n\n"), {
+        initialFocus: "cancel",
+      }))
+    )
+      return;
+    const routeId = connectionRouteId(route.target);
     setPairingRouteId(routeId);
     const result = await pairDirectly({ environmentId: environment.environmentId, routeId });
     setPairingRouteId(null);
@@ -156,7 +166,7 @@ ${{ address }}`,
                 pairingRouteId={pairingRouteId}
                 onPairDirectly={
                   canMintDirectPairing && isRelayLearnedRoute(route)
-                    ? () => void pairRouteAndReport(connectionRouteId(route.target))
+                    ? () => void pairRouteAndReport(route)
                     : null
                 }
               />
@@ -198,6 +208,7 @@ function SortableRouteRow({
   const id = connectionRouteId(route.target);
   const label = connectionRouteLabelText(route, messages);
   const address = connectionRouteAddress(route);
+  const warning = directPairingWarning(route, messages);
   const {
     attributes,
     listeners,
@@ -248,6 +259,7 @@ function SortableRouteRow({
             ) : null}
           </p>
         ) : null}
+        {warning !== null ? <p className="text-2xs text-muted-foreground">{warning}</p> : null}
         {refused && address !== null ? (
           <p className="text-2xs text-muted-foreground">
             <T>The host refused this device's sign-in. Pair this address again with Add route.</T>

@@ -577,7 +577,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
       </SidebarContent>
       <SidebarFooter>
         <Suspense fallback={null}>
-          <T3ConnectSidebarSignIn />
+          <T3ConnectSidebarSignIn compact={isNarrow && !compactSearchOpen} />
         </Suspense>
         <Suspense fallback={null}>
           <T3ConnectSidebarAvatar />

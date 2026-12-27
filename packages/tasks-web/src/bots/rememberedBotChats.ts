@@ -1,11 +1,15 @@
 import { useEffect } from "react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { createBotListCache } from "@t3tools/tasks-client/bots/botList";
 import * as Schema from "effect/Schema";
 
 // Nothing here reaches web state, so the feature entry can hold these chats before the Bots
 // section's code loads.
-import { readLocalStorageValue } from "../../../../apps/web/src/hooks/useLocalStorage.ts";
+import {
+  readLocalStorageValue,
+  writeLocalStorageValue,
+} from "../../../../apps/web/src/hooks/useLocalStorage.ts";
 import { claimSidebarThreads } from "../../../../apps/web/src/product/sidebarThreadClaims.ts";
 
 /** Each computer's bot chat thread ids as its last loaded list had them. */
@@ -14,6 +18,22 @@ export const BotChats = Schema.Record(Schema.String, Schema.Array(Schema.String)
 
 export const readRememberedBotChats = () =>
   readLocalStorageValue(BOT_CHATS_STORAGE_KEY, {}, BotChats);
+
+export const webBotListCache = createBotListCache();
+
+export function forgetEnvironmentBots(environmentId: EnvironmentId) {
+  webBotListCache.forget(environmentId);
+  if (!Object.hasOwn(readRememberedBotChats(), environmentId)) return;
+  writeLocalStorageValue(
+    BOT_CHATS_STORAGE_KEY,
+    (current) => {
+      const { [environmentId]: _removed, ...rest } = current;
+      return rest;
+    },
+    {},
+    BotChats,
+  );
+}
 
 export const botChatKeys = (environmentId: EnvironmentId, threadIds: ReadonlyArray<string>) =>
   threadIds.map((threadId) =>

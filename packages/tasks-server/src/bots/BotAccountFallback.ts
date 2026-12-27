@@ -6,7 +6,9 @@ import {
   type OrchestrationV2Run,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { draftModelPickMatchesThread } from "@t3tools/shared/model";
 import { usageLimitBlockedRun } from "@t3tools/shared/orchestrationV2ThreadError";
+import type { Bot } from "@t3tools/tasks-contracts/v1";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type {
@@ -19,6 +21,12 @@ import { continuedRunId } from "./BotTurnOrigin.ts";
 /** What a bot moves to when no other account offers its own model. */
 const FALLBACK_MODEL = "claude-opus-5-6";
 const FALLBACK_DRIVER = "claudeAgent";
+
+const canContinue = (bot: Bot | null, run: OrchestrationV2Run): bot is Bot =>
+  bot !== null &&
+  bot.threadId === run.threadId &&
+  bot.agent.enabled &&
+  bot.agent.archivedAt === null;
 
 const usedPercent = (provider: ServerProvider, model: string, nowMs: number) =>
   Math.max(
@@ -101,8 +109,7 @@ export const makeBotAccountFallback = (
     function* (run: OrchestrationV2Run) {
       if (run.status !== "failed") return false;
       const bot = yield* bots.forThread(run.threadId);
-      if (bot === null || bot.threadId !== run.threadId || bot.agent.archivedAt !== null)
-        return false;
+      if (!canContinue(bot, run)) return false;
       const { thread, runs, turnItems } = yield* threads.getThreadRecords(
         run.threadId,
         ["runs", "turnItems"],
@@ -134,6 +141,15 @@ export const makeBotAccountFallback = (
         }),
       );
       if (next === undefined) return false;
+
+      // The owner may have disabled, archived, removed or moved this bot while we looked up accounts.
+      const current = yield* bots.forThread(run.threadId);
+      if (
+        !canContinue(current, run) ||
+        current.agent.id !== bot.agent.id ||
+        current.projectId !== bot.projectId
+      )
+        return false;
 
       const id = `bot-fallback:${run.id}`;
       yield* threads.dispatch({
@@ -171,20 +187,17 @@ export const makeBotAccountFallback = (
         "Could not show that a bot changed accounts",
       );
       // A model picked only in the chat's composer leaves the bot's own setting alone.
-      if (bot.agent.config.modelSelection.instanceId === run.providerInstanceId)
+      if (draftModelPickMatchesThread(bot.agent.config.modelSelection, run.modelSelection))
         yield* followUp(
-          bots.save({
-            id: bot.agent.id,
-            name: bot.agent.name,
-            projectId: bot.projectId,
-            allowedProjectIds: bot.allowedProjectIds,
-            config: { ...bot.agent.config, modelSelection: next.selection },
-          }),
+          bots.saveFallback(bot, next.selection),
           "Could not save a bot's new account",
         );
-      // Waiting messages keep the account they were written for, which would hold them back.
+      // Limits can apply to one model. Keep other queued models and each message's own effort.
       const waiting = runs.filter(
-        (other) => other.status === "queued" && other.providerInstanceId === run.providerInstanceId,
+        (other) =>
+          other.status === "queued" &&
+          other.providerInstanceId === run.providerInstanceId &&
+          other.modelSelection.model === run.modelSelection.model,
       );
       if (waiting.length === 0) return true;
       yield* followUp(
@@ -202,7 +215,10 @@ export const makeBotAccountFallback = (
               threadId: run.threadId,
               runId: other.id,
               text: message.text,
-              modelSelection: next.selection,
+              modelSelection:
+                other.modelSelection.model === next.selection.model
+                  ? { ...other.modelSelection, instanceId: next.selection.instanceId }
+                  : next.selection,
             });
           }
         }),

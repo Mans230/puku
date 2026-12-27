@@ -17,7 +17,7 @@ import { NativeScrollView } from "../../../native/NativeScrollViewMarker";
 import { useNativeColumnLayoutMetrics } from "../../../native/native-layout-metrics";
 import { useProjects } from "../../../state/entities";
 import { useSelectWorkspaceDetail } from "../../layout/workspace/useSelectWorkspaceDetail";
-import { useWorkspaceTabs } from "../../layout/workspace/WorkspaceTabsContext";
+import { useWorkspaceTabControls } from "../../layout/workspace/WorkspaceTabsContext";
 import { RowControl } from "../RowControl";
 import { TaskProjectBadge } from "../TaskProjectBadge";
 import { TasksToolbar } from "../TasksHeader";
@@ -163,7 +163,7 @@ function AutomationsShell(props: {
   readonly children: ReactNode;
 }) {
   // Absent in the chat's side panel, which shows these views outside the workspace tabs.
-  const workspace = useWorkspaceTabs();
+  const workspace = useWorkspaceTabControls();
   const insets = useSafeAreaInsets();
   const contentTopInset = useContentTopInset();
   const columnSafeBottom = useNativeColumnLayoutMetrics()?.safeArea.bottom;

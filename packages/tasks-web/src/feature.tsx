@@ -25,6 +25,8 @@ import { TasksWebRpcGroup } from "@t3tools/tasks-client/rpc";
 import { RememberedBotChatsHold } from "./bots/rememberedBotChats.ts";
 import { TASK_TAB_FAMILY, taskTabTitles } from "./ui/taskTabTitles.ts";
 
+export { forgetEnvironmentBots } from "./bots/rememberedBotChats.ts";
+
 const LazyNavigationRunCounts = lazy(() =>
   import("./ui/TaskNavigationRunCounts.tsx").then((module) => ({
     default: module.TaskNavigationRunCounts,

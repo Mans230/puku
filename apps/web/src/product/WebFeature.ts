@@ -97,8 +97,8 @@ export interface ExperimentalWebComposerRecipientContext {
   readonly threadId: ThreadId | null;
 }
 
-/** Who a composer message can go to instead of the open chat, such as a bot. */
-export interface ExperimentalWebComposerRecipient {
+/** A recipient can be an address in the current conversation or a separate destination. */
+export type ExperimentalWebComposerRecipient = {
   /** Unique within the feature. */
   readonly id: string;
   /**
@@ -111,14 +111,19 @@ export interface ExperimentalWebComposerRecipient {
   readonly icon?: ComponentType<{ readonly className?: string }>;
   /** The recipient's own chat, which `@` then offers only as the recipient, not as a thread. */
   readonly chatThreadId?: ThreadId;
-  /**
-   * Sends the text as the person's own message; rejects with the reason it was not sent.
-   * `repliesHere` says the answer comes back to the open chat.
-   */
-  readonly send: (text: string) => Promise<{ readonly repliesHere: boolean }>;
-  /** Opens where the message went. */
-  readonly open: (context: ExperimentalWebThreadActionContext) => void;
-}
+} & (
+  | { readonly inline: true }
+  | {
+      readonly inline?: false;
+      /**
+       * Sends the text as the person's own message; rejects with the reason it was not sent.
+       * `repliesHere` says the answer comes back to the open chat.
+       */
+      readonly send: (text: string) => Promise<{ readonly repliesHere: boolean }>;
+      /** Opens where the message went. */
+      readonly open: (context: ExperimentalWebThreadActionContext) => void;
+    }
+);
 
 /** A chat whose own agent writes first, such as a bot's. */
 export interface ExperimentalWebChatWelcome {

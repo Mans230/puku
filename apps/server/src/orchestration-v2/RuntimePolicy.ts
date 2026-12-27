@@ -15,7 +15,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
-import { readOnlyToolNames } from "../mcp/ToolCallGate.ts";
+import { sandboxToolNames } from "../mcp/ToolCallGate.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { resolveThreadLinkedDirectories } from "./linkedProjects.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -139,7 +139,7 @@ export function readOnlyTurnPolicy(
           // another bot cannot ask for this computer's private files. Codex has no such limit.
           { type: "readOnly" }),
       networkAccess: false,
-      ...(driver === "opencode" ? { t3ReadOnlyTools: readOnlyToolNames() } : {}),
+      ...(driver === "opencode" ? { t3ReadOnlyTools: sandboxToolNames() } : {}),
     },
   };
 }

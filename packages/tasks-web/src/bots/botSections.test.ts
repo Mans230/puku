@@ -49,9 +49,10 @@ import {
   removeLocalStorageItem,
   writeLocalStorageValue,
 } from "../../../../apps/web/src/hooks/useLocalStorage.ts";
-import { BOT_CHATS_STORAGE_KEY, BotChats } from "./rememberedBotChats.ts";
+import { BOT_CHATS_STORAGE_KEY, BotChats, forgetEnvironmentBots } from "./rememberedBotChats.ts";
 import {
   botsChanged,
+  readShownBots,
   rememberedBotChatKeys,
   useBotSectionLists,
   useRememberedBotChatKeys,
@@ -151,6 +152,10 @@ describe("Bots section lists", () => {
       [here]: ["atlas-chat"],
     });
     view.unmount();
+    expect(readShownBots(here)?.[0]?.threadId).toBe("atlas-chat");
+    forgetEnvironmentBots(here);
+    expect(readShownBots(here)).toBeNull();
+    expect(readLocalStorageValue(BOT_CHATS_STORAGE_KEY, {}, BotChats)).toEqual({});
   });
 
   it("keeps a computer's threads out of Threads until its first bot list loads", async () => {

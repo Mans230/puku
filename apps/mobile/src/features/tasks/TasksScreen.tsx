@@ -5,7 +5,7 @@ import { use } from "react";
 import { usePaneRole } from "../../components/ui/Pane";
 import { Toolbar } from "../../components/ui/Toolbar";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
-import { useWorkspaceState } from "../../state/workspace";
+import { useWorkspaceEnvironments } from "../../state/workspace";
 import { AutomationsView } from "./automations/AutomationsView";
 import { chooseTasksEnvironment, tasksEnvironments } from "./taskListState";
 import { updateTasksPreferences, useTasksPreferences } from "./tasksPreferences";
@@ -18,7 +18,7 @@ import { WorkerTasksView } from "./WorkerTasksView";
 export function TasksScreen(props: { readonly sidebar?: boolean } = {}) {
   const gt = useGT();
   const primaryColumn = use(NativePrimaryColumnContext);
-  const { environments } = useWorkspaceState();
+  const environments = useWorkspaceEnvironments();
   const preferences = useTasksPreferences();
   const choices = tasksEnvironments(environments);
   const environmentId = chooseTasksEnvironment(

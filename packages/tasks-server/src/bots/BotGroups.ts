@@ -1,9 +1,11 @@
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   type BotGroup,
+  BotGroupSettings,
   type BotGroupMessage,
   BotIntro,
   BotGroupWriteInput,
+  validGroupFolders,
   type TaskAgentId,
   TaskError,
 } from "@t3tools/tasks-contracts/v1";
@@ -12,15 +14,21 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
+import type { makeThreadScheduleActions } from "../../../../apps/server/src/extensionApi.ts";
 import type { TaskRepository } from "../persistence/TaskRepository.ts";
 
-type GroupRow = Omit<BotGroup, "memberIds" | "presidentId"> & {
+type GroupRow = Omit<BotGroup, "memberIds" | "presidentId" | "threadId"> & {
+  readonly threadId: ThreadId | null;
+  readonly earlier: number;
+  readonly settingsJson: string | null;
   readonly agentId: TaskAgentId | null;
   readonly president: number | null;
 };
 const fail = (message: string, code?: string) =>
   new TaskError({ message, ...(code === undefined ? {} : { code }) });
 const decodeGroup = Schema.decodeEffect(BotGroupWriteInput);
+const decodeSettings = Schema.decodeUnknownEffect(Schema.fromJsonString(BotGroupSettings));
+const encodeSettings = Schema.encodeEffect(Schema.fromJsonString(BotGroupSettings));
 const decodeIntro = Schema.decodeUnknownOption(Schema.fromJsonString(BotIntro));
 /** How many characters of its capabilities each member adds to a group's peer list. */
 const PEER_CAPABILITIES = 500;
@@ -28,19 +36,31 @@ const isTaskError = Schema.is(TaskError);
 const asError = (cause: unknown) =>
   isTaskError(cause) ? cause : new TaskError({ message: "Couldn't access bot groups.", cause });
 
-export function makeBotGroups(sql: SqlClient.SqlClient, repository: TaskRepository["Service"]) {
+export function makeBotGroups(
+  sql: SqlClient.SqlClient,
+  repository: TaskRepository["Service"],
+  schedules: Effect.Success<typeof makeThreadScheduleActions>,
+  uuid: Effect.Effect<string>,
+) {
   const list = Effect.fn("BotGroups.list")(function* (filter: {
     readonly id?: string;
     readonly memberId?: TaskAgentId;
     readonly projectId?: ProjectId;
+    readonly threadId?: ThreadId;
   }) {
     const rows = yield* sql<GroupRow>`
       SELECT g.id, g.project_id AS "projectId", g.name, g.description,
         g.created_at AS "createdAt", g.updated_at AS "updatedAt",
-        m.agent_id AS "agentId", m.president
+        g.chat_thread_id AS "threadId", g.settings_json AS "settingsJson", m.agent_id AS "agentId", m.president,
+        CASE WHEN g.chat_thread_id IS NOT NULL THEN EXISTS (
+          SELECT 1 FROM bot_dispatches d
+          WHERE d.group_id = g.id AND d.project_id = g.project_id AND d.sent = 1
+            AND d.root_message_id IS NULL AND d.thread_id <> g.chat_thread_id
+        ) ELSE 0 END AS earlier
       FROM bot_groups g LEFT JOIN bot_group_members m ON m.group_id = g.id
       WHERE 1 = 1
         ${filter?.id ? sql`AND g.id = ${filter.id}` : sql``}
+        ${filter.threadId ? sql`AND g.chat_thread_id = ${filter.threadId}` : sql``}
         ${filter?.projectId ? sql`AND g.project_id = ${filter.projectId}` : sql``}
         ${
           filter?.memberId
@@ -50,10 +70,17 @@ export function makeBotGroups(sql: SqlClient.SqlClient, repository: TaskReposito
         }
       ORDER BY g.name COLLATE NOCASE, g.id, m.position`;
     const groups = new Map<string, BotGroup>();
-    for (const { agentId, president, ...row } of rows) {
+    for (const { agentId, president, threadId, settingsJson, earlier, ...row } of rows) {
       const current = groups.get(row.id);
+      const settings =
+        current?.settings ?? (settingsJson ? yield* decodeSettings(settingsJson) : undefined);
       groups.set(row.id, {
         ...row,
+        ...(settings && { settings }),
+        ...(threadId && { threadId }),
+        ...(earlier || current?.hasEarlierConversations
+          ? { hasEarlierConversations: true as const }
+          : {}),
         memberIds: agentId === null ? [] : [...(current?.memberIds ?? []), agentId],
         presidentId: president === 1 ? agentId : (current?.presidentId ?? null),
       });
@@ -67,9 +94,78 @@ export function makeBotGroups(sql: SqlClient.SqlClient, repository: TaskReposito
     return group;
   });
 
+  const forThread = Effect.fn("BotGroups.forThread")(function* (threadId: ThreadId) {
+    if (!threadId.startsWith("bot-group:")) return null;
+    const [group] = yield* list({ threadId });
+    return group ?? null;
+  });
+
+  const forgetChat = Effect.fn("BotGroups.forgetChat")(function* (id: string, threadId?: ThreadId) {
+    yield* sql`UPDATE bot_dispatches SET group_id = ${"removed:" + (yield* uuid)}
+      WHERE group_id = ${id} ${
+        threadId
+          ? sql`AND (thread_id = ${threadId} OR root_message_id IN
+        (SELECT message_id FROM bot_dispatches WHERE thread_id = ${threadId}))`
+          : sql``
+      }`;
+  });
+
+  const attachChat = Effect.fn("BotGroups.attachChat")(
+    function* (group: BotGroup, threadId: ThreadId, deleteHistory = false) {
+      const saved = yield* sql`UPDATE bot_groups SET chat_thread_id = ${threadId}
+        WHERE id = ${group.id} AND updated_at = ${group.updatedAt}
+          AND chat_thread_id IS ${group.threadId ?? null} RETURNING id`;
+      if (!saved.length) return yield* fail("This group changed. Open it again.");
+      const publish = group.threadId
+        ? yield* schedules
+            .replace(
+              group.threadId,
+              threadId,
+              group.projectId,
+              DateTime.formatIso(yield* DateTime.now),
+            )
+            .pipe(
+              Effect.catchTags({
+                ScheduledTaskError: (error) => Effect.fail(fail(error.message)),
+              }),
+            )
+        : Effect.void;
+      // Publish the replacement and its history together. Other clients can refresh as
+      // soon as this transaction commits, before the orchestration thread is retired.
+      if (deleteHistory && group.threadId) yield* forgetChat(group.id, group.threadId);
+      yield* repository.announceAgentsChanged();
+      return publish;
+    },
+    (effect) => repository.withChangeTransaction(effect),
+    Effect.flatten,
+    Effect.mapError(asError),
+  );
+
+  const activeWork = Effect.fn("BotGroups.activeWork")(function* (
+    group: BotGroup,
+    includeUnreported = false,
+  ) {
+    if (!group.threadId) return 0;
+    const [active] = yield* sql<{ readonly n: number }>`
+      SELECT (
+        SELECT COUNT(*) FROM bot_dispatches d JOIN bot_mentions m ON m.message_id = d.message_id
+        JOIN bot_dispatches r ON r.message_id = d.root_message_id
+        WHERE d.group_id = ${group.id} AND r.thread_id = ${group.threadId} AND m.status = 'pending'
+      ) + (
+        SELECT COUNT(*) FROM tasks t WHERE t.source_thread_id = ${group.threadId}
+        AND t.audience = 'agent' AND t.archived_at IS NULL AND (
+          EXISTS (SELECT 1 FROM task_agent_runs ar WHERE ar.task_id = t.id
+            AND (ar.completed_at IS NULL ${includeUnreported ? sql`OR ar.source_wake_at IS NULL` : sql``}))
+          OR (t.status = 'To Do'
+            AND NOT EXISTS (SELECT 1 FROM task_agent_runs ar WHERE ar.task_id = t.id))
+        )
+      ) AS n`;
+    return active?.n ?? 0;
+  }, Effect.mapError(asError));
+
   // Only dispatches explicitly addressed to this group belong in its history. A late reply can
   // belong to a much older dispatch, so apply the limit after merging the two timelines.
-  const groupFeed = Effect.fn("BotGroups.groupFeed")(function* (id: string) {
+  const groupFeed = Effect.fn("BotGroups.groupFeed")(function* (id: string, earlier = false) {
     const group = yield* get(id);
     const entries = yield* sql<BotGroupMessage>`
       WITH turns AS MATERIALIZED (
@@ -111,6 +207,13 @@ export function makeBotGroups(sql: SqlClient.SqlClient, repository: TaskReposito
             )
             SELECT run_id FROM answering ORDER BY depth DESC LIMIT 1)
         WHERE d.group_id = ${id} AND d.project_id = ${group.projectId} AND d.sent = 1
+        ${
+          earlier && group.threadId
+            ? sql`AND d.thread_id <> ${group.threadId}
+          AND NOT EXISTS (SELECT 1 FROM bot_dispatches root
+            WHERE root.message_id = d.root_message_id AND root.thread_id = ${group.threadId})`
+            : sql``
+        }
         ORDER BY d.rowid DESC LIMIT 200
       ), latest AS (
         SELECT *, 0 AS reply, sent_at AS at FROM turns
@@ -137,7 +240,7 @@ export function makeBotGroups(sql: SqlClient.SqlClient, repository: TaskReposito
         ON body.message_id = CASE WHEN reply THEN answer ELSE t.message_id END
       ORDER BY at, position, reply`;
     return entries.map((entry) =>
-      entry.kind === "reply"
+      entry.kind === "reply" || entry.threadId.startsWith("bot-group:")
         ? entry
         : {
             ...entry,
@@ -153,6 +256,9 @@ export function makeBotGroups(sql: SqlClient.SqlClient, repository: TaskReposito
       );
       const { id, projectId, name, description, memberIds, presidentId, expectedUpdatedAt } =
         parsed;
+      if (parsed.settings && !validGroupFolders(parsed.settings.folders))
+        return yield* fail("Use folder paths inside this project.");
+      const settings = parsed.settings ? yield* encodeSettings(parsed.settings) : null;
       if (new Set(memberIds).size !== memberIds.length)
         return yield* fail("Each bot can join the group only once.");
       if (presidentId !== null && !memberIds.includes(presidentId))
@@ -188,9 +294,10 @@ export function makeBotGroups(sql: SqlClient.SqlClient, repository: TaskReposito
         ),
       );
       const saved = yield* sql`INSERT INTO bot_groups
-      (id, project_id, name, description, created_at, updated_at)
-      VALUES (${id}, ${projectId}, ${name}, ${description.trim()}, ${at}, ${at})
+      (id, project_id, name, description, settings_json, created_at, updated_at)
+      VALUES (${id}, ${projectId}, ${name}, ${description.trim()}, ${settings}, ${at}, ${at})
       ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
+        settings_json = COALESCE(excluded.settings_json, bot_groups.settings_json),
         updated_at = excluded.updated_at WHERE project_id = excluded.project_id RETURNING id`;
       if (saved.length === 0) return yield* fail("A group cannot change projects.");
       yield* sql`DELETE FROM bot_group_members WHERE group_id = ${id}`;
@@ -212,10 +319,19 @@ export function makeBotGroups(sql: SqlClient.SqlClient, repository: TaskReposito
 
   const removeGroup = Effect.fn("BotGroups.removeGroup")(
     function* (id: string) {
-      const removed = yield* sql`DELETE FROM bot_groups WHERE id = ${id} RETURNING id`;
-      if (removed.length > 0) yield* repository.announceAgentsChanged();
+      const [removed] = yield* sql<{
+        readonly threadId: ThreadId | null;
+      }>`DELETE FROM bot_groups WHERE id = ${id} RETURNING chat_thread_id AS "threadId"`;
+      if (!removed) return Effect.void;
+      const publish = removed.threadId
+        ? yield* schedules.pause(removed.threadId, DateTime.formatIso(yield* DateTime.now))
+        : Effect.void;
+      yield* forgetChat(id);
+      yield* repository.announceAgentsChanged();
+      return publish;
     },
     (effect) => repository.withChangeTransaction(effect),
+    Effect.flatten,
     Effect.mapError(asError),
   );
 
@@ -250,9 +366,22 @@ export function makeBotGroups(sql: SqlClient.SqlClient, repository: TaskReposito
           }),
         };
       }),
-      groups,
+      groups: groups.map(({ settings, ...group }) => ({
+        ...group,
+        ...(settings && { instructions: settings.instructions }),
+      })),
     };
   }, Effect.mapError(asError));
 
-  return { groups: list({}), get, groupFeed, saveGroup, removeGroup, peers };
+  return {
+    groups: list({}),
+    get,
+    forThread,
+    attachChat,
+    activeWork,
+    groupFeed,
+    saveGroup,
+    removeGroup,
+    peers,
+  };
 }

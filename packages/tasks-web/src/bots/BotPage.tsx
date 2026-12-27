@@ -6,7 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { useCanGoBack, useLocation, useNavigate } from "@tanstack/react-router";
+import { useCanGoBack, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   ArchiveIcon,
   ArrowLeftIcon,
@@ -26,8 +26,6 @@ import {
   EnvironmentId,
   ProjectId,
   ThreadId,
-  type ModelSelection,
-  type RuntimeMode,
   type ServerProvider,
 } from "@t3tools/contracts";
 import {
@@ -114,7 +112,7 @@ import { useExperimentalFeatureRpcPermission } from "../../../../apps/web/src/ex
 import { formatRelativeTimeLabel } from "../../../../apps/web/src/timestampFormat.ts";
 import { ensureLocalApi } from "../../../../apps/web/src/localApi.ts";
 import { cn, randomUUID } from "../../../../apps/web/src/lib/utils.ts";
-import { readTasksWebClient } from "../environmentApi.ts";
+import { readTasksWebClient, useTasksWebAccess } from "../environmentApi.ts";
 import type { TasksWebProject } from "../ui/shared.ts";
 import { pickerProjectFor, pickerProjects, taskProjectsOf } from "../ui/taskProjects.ts";
 import { useSidebarProjectSnapshots } from "../ui/useWorkspaceData.ts";
@@ -123,13 +121,16 @@ import {
   botProjectSaveEnded,
   botProjectSent,
   botProjectSynced,
+  type BotForm as BotFormInput,
   type BotProjectSync,
+  botSettingsEdit,
   botWriteInput,
   DEFAULT_BOT_INSTRUCTIONS,
+  pendingBotEdits,
   placeholderBotName,
   randomBotAppearance,
 } from "@t3tools/tasks-client/bots/botForm";
-import { isBotArchived } from "@t3tools/tasks-client/bots/bots";
+import { isBotArchived, sameBotFact } from "@t3tools/tasks-client/bots/bots";
 import { isUnknownMethodError } from "@t3tools/tasks-client/rpc";
 import { useBotArchive } from "./botArchive.tsx";
 import { useEnvironmentScope } from "../../../../apps/web/src/state/session.ts";
@@ -179,18 +180,13 @@ export default function BotRoute() {
     );
   }
   if (search.groups === true) {
-    const sender = readSearchString(search, "sender");
     return (
-      <BotGroupsPage
-        key={JSON.stringify([environmentId, sender])}
-        environmentId={environmentId}
-        canManage={canManage}
-        sender={sender}
-      />
+      <BotGroupsPage key={environmentId} environmentId={environmentId} canManage={canManage} />
     );
   }
   return (
     <BotRouteContent
+      key={environmentId}
       environmentId={environmentId}
       botId={readSearchString(search, "bot")}
       threadId={readSearchString(search, "thread")}
@@ -208,30 +204,45 @@ function BotRouteContent({
   readonly threadId: string | null;
 }) {
   const gt = useGT();
-  const { bots, loaded, failed } = useBots(environmentId);
-  const navigate = useNavigate();
+  const { bots, loaded, failed, unsupported } = useBots(environmentId);
+  const access = useTasksWebAccess(environmentId);
+  const unavailable = access.availability === "unavailable" || unsupported;
+  const router = useRouter();
   const canGoBack = useCanGoBack();
   const bot = bots.find((item) =>
     botId ? item.agent.id === botId : threadId !== null && item.threadId === threadId,
   );
   const back = () => {
-    if (canGoBack) window.history.back();
-    else void navigate({ to: "/" });
+    if (canGoBack) router.history.back();
+    else void router.navigate({ to: "/", replace: true });
   };
   if (bot) {
     return <BotForm key={bot.agent.id} environmentId={environmentId} bot={bot} onBack={back} />;
   }
-  if (botId) {
+  // A chat may already be a bot; wait for the list before offering to convert it.
+  if (botId || (threadId && !loaded) || unavailable) {
     return (
-      <WorkspaceViewLayout title={gt`Bot`} onNavigateBack={back} navigateOnEscape={false}>
-        <p className="py-6 text-sm text-muted-foreground">
-          {failed ? gt`Couldn't load bots.` : loaded ? gt`This bot no longer exists.` : ""}
-        </p>
+      <WorkspaceViewLayout
+        title={gt`Bot`}
+        onNavigateBack={back}
+        navigateOnEscape={false}
+        leadingAction={{ ariaLabel: gt`Back`, icon: <ArrowLeftIcon />, onClick: back }}
+      >
+        <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
+          <p role="status">
+            {unavailable
+              ? gt`Bots are unavailable on this computer.`
+              : failed
+                ? gt`Couldn't load bots.`
+                : loaded
+                  ? gt`This bot no longer exists.`
+                  : gt`Loading…`}
+          </p>
+          {failed && <Button variant="outline" onClick={botsChanged}>{gt`Retry`}</Button>}
+        </div>
       </WorkspaceViewLayout>
     );
   }
-  // A chat may already be a bot; wait for the list before offering to convert it.
-  if (threadId && !loaded) return null;
   return (
     <BotForm
       key={threadId ?? "new"}
@@ -241,6 +252,8 @@ function BotRouteContent({
     />
   );
 }
+
+type BotSettings = Omit<BotFormInput, "id" | "threadId" | "projectId" | "welcome">;
 
 function BotForm({
   environmentId,
@@ -271,20 +284,26 @@ function BotForm({
   const [id] = useState(
     () => bot?.agent.id ?? TaskAgentId.make(threadId ? `bot:${threadId}` : `bot:${randomUUID()}`),
   );
-  const [name, setName] = useState(bot?.agent.name ?? source?.title ?? (isNew ? "" : gt`New bot`));
-  // A rename made elsewhere, such as in the chat or by an agent, shows here unless the field
-  // holds typing not saved yet. Left stale, the next save of another field would undo it.
-  const [savedName, setSavedName] = useState(bot?.agent.name);
-  if (bot && bot.agent.name !== savedName) {
-    setSavedName(bot.agent.name);
-    if (name === savedName) setName(bot.agent.name);
-  }
-  const [appearance, setAppearance] = useState<BotAppearance>(
-    () => bot?.appearance ?? defaultBotAppearance(id),
-  );
-  const [instructions, setInstructions] = useState(
-    bot?.agent.config.instructions ?? (isNew ? "" : DEFAULT_BOT_INSTRUCTIONS),
-  );
+  // Keep the entire form current for hosts that predate field-level saves.
+  const saved: BotSettings = {
+    name: bot?.agent.name ?? source?.title ?? (isNew ? "" : gt`New bot`),
+    appearance: bot?.appearance ?? defaultBotAppearance(id),
+    instructions: bot?.agent.config.instructions ?? (isNew ? "" : DEFAULT_BOT_INSTRUCTIONS),
+    selection: bot?.agent.config.modelSelection ?? source?.modelSelection,
+    runtimeMode: bot?.agent.config.runtimeMode ?? source?.runtimeMode ?? DEFAULT_RUNTIME_MODE,
+    memoryMode: bot?.memoryMode ?? "upcomputer",
+    memoryReview: bot?.memoryReview,
+  };
+  const [edits, setEdits] = useState<Partial<BotSettings>>({});
+  const {
+    name,
+    appearance,
+    instructions,
+    selection: selectedOverride,
+    runtimeMode,
+    memoryMode,
+    memoryReview,
+  } = { ...saved, ...edits };
   const [pickedProjectId, setProjectId] = useState<ProjectId | null>(
     bot?.projectId ?? source?.projectId ?? null,
   );
@@ -295,10 +314,21 @@ function BotForm({
     sent: [],
     saving: false,
   });
+  const sentFrom = useRef<Bot | undefined>(undefined);
+  const edit = (patch: Partial<BotSettings>) => {
+    // Typing and undoing a change leaves nothing to save. Keep a reversal if the earlier
+    // edit has already been sent and its refreshed bot has not arrived yet.
+    const awaitingSave = projectSync.saving || sentFrom.current === bot;
+    setEdits((current) => {
+      const next = { ...current, ...patch };
+      return bot && !awaitingSave ? pendingBotEdits(next, saved) : next;
+    });
+  };
   // Each loaded bot list brings new bot objects.
   const [syncedBot, setSyncedBot] = useState(bot);
   if (bot && bot !== syncedBot) {
     setSyncedBot(bot);
+    if (!projectSync.saving) setEdits(pendingBotEdits(edits, saved));
     const next = botProjectSynced(projectSync, bot.projectId, projectId);
     setProjectSync(next.sync);
     if (next.picked !== projectId) setProjectId(next.picked);
@@ -307,26 +337,6 @@ function BotForm({
   const selectedProjectOption = selectedProject
     ? pickerProjectFor(projectOptions, selectedProject)
     : undefined;
-  const [selectedOverride, setSelection] = useState<ModelSelection | undefined>(
-    bot?.agent.config.modelSelection ?? source?.modelSelection,
-  );
-  const [memoryMode, setMemoryMode] = useState<BotMemoryMode>(bot?.memoryMode ?? "upcomputer");
-  // A switch made elsewhere, such as by an agent, shows here; left stale, the next save undoes it.
-  const [savedMemoryMode, setSavedMemoryMode] = useState(bot?.memoryMode);
-  if (bot && bot.memoryMode !== savedMemoryMode) {
-    setSavedMemoryMode(bot.memoryMode);
-    if (bot.memoryMode !== undefined) setMemoryMode(bot.memoryMode);
-  }
-  const [memoryReview, setMemoryReview] = useState(bot?.memoryReview);
-  const [savedMemoryReview, setSavedMemoryReview] = useState(bot?.memoryReview);
-  if (bot && bot.memoryReview !== savedMemoryReview) {
-    setSavedMemoryReview(bot.memoryReview);
-    setMemoryReview(bot.memoryReview);
-  }
-  // A chat turned into a bot keeps its permissions; a new bot gets a new thread's.
-  const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>(
-    bot?.agent.config.runtimeMode ?? source?.runtimeMode ?? DEFAULT_RUNTIME_MODE,
-  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   // Why the chat could not become a bot, shown in a dialog.
@@ -349,7 +359,7 @@ function BotForm({
     : null;
   const selection =
     selectedOverride ??
-    projectOptions[0]?.defaultModelSelection ??
+    selectedProject?.defaultModelSelection ??
     resolveDefaultProviderModelSelection(serverProviders, null) ??
     (fallbackInstance && fallbackModel
       ? { instanceId: fallbackInstance, model: fallbackModel }
@@ -396,13 +406,24 @@ function BotForm({
   const retrySave = useRef(() => {});
   // An existing bot saves as it changes; a new one waits for Create.
   const autosave = useAutosave(bot ? draft : null, async (input) => {
+    if (!bot) return;
+    const moving = input.projectId !== (projectSync.sent.at(-1) ?? bot.projectId);
+    if (Object.keys(edits).length === 0 && !moving) return;
     try {
+      sentFrom.current = bot;
       setProjectSync((sync) => botProjectSent(sync, input.projectId));
-      await client.save(input);
+      await client.save(
+        botSettingsEdit(
+          input,
+          bot.threadId,
+          moving ? { ...edits, projectId: input.projectId } : edits,
+        ),
+      );
       setProjectSync((sync) => botProjectSaveEnded(sync, input.projectId, true));
       setError(null);
       botsChanged();
     } catch (cause) {
+      sentFrom.current = undefined;
       setProjectSync((sync) => botProjectSaveEnded(sync, input.projectId, false));
       setError(cause);
       toastManager.add({
@@ -505,7 +526,7 @@ function BotForm({
                 className="absolute top-3 right-3"
                 aria-label={gt`Randomize appearance`}
                 disabled={!editable}
-                onClick={() => setAppearance(randomBotAppearance())}
+                onClick={() => edit({ appearance: randomBotAppearance() })}
               >
                 <DicesIcon />
               </Button>
@@ -523,7 +544,7 @@ function BotForm({
               value={name}
               disabled={!editable}
               aria-invalid={name.trim() === ""}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => edit({ name: event.target.value })}
               onBlur={saveNow}
             />
           </div>
@@ -532,7 +553,7 @@ function BotForm({
       <AppearancePicker
         appearance={appearance}
         disabled={!editable}
-        onAppearanceChange={setAppearance}
+        onAppearanceChange={(appearance) => edit({ appearance })}
       />
     </SettingsSection>
   );
@@ -547,7 +568,7 @@ function BotForm({
             value={instructions}
             disabled={!editable}
             aria-invalid={instructions.trim() === ""}
-            onChange={(event) => setInstructions(event.target.value)}
+            onChange={(event) => edit({ instructions: event.target.value })}
             onBlur={saveNow}
           />
         </div>
@@ -569,7 +590,9 @@ function BotForm({
                 instanceEntries={providers}
                 modelOptionsByInstance={models}
                 disabled={!editable}
-                onInstanceModelChange={(instanceId, model) => setSelection({ instanceId, model })}
+                onInstanceModelChange={(instanceId, model) =>
+                  edit({ selection: { instanceId, model } })
+                }
               />
               {selectedProvider ? (
                 <TraitsPicker
@@ -578,12 +601,14 @@ function BotForm({
                   models={selectedProvider.models}
                   model={selection.model}
                   modelOptions={selection.options}
-                  onPromptEdit={setInstructions}
+                  onPromptEdit={(update) => edit({ instructions: update(instructions) })}
                   onModelOptionsChange={(options) =>
-                    setSelection({
-                      instanceId: selection.instanceId,
-                      model: selection.model,
-                      ...(options ? { options } : {}),
+                    edit({
+                      selection: {
+                        instanceId: selection.instanceId,
+                        model: selection.model,
+                        ...(options ? { options } : {}),
+                      },
                     })
                   }
                   allowPromptInjectedEffort={false}
@@ -603,7 +628,7 @@ function BotForm({
             value={runtimeMode}
             disabled={!editable}
             onValueChange={(value) => {
-              if (value) setRuntimeMode(value);
+              if (value) edit({ runtimeMode: value });
             }}
           >
             <SelectTrigger size="sm" aria-label={gt`Permissions`}>
@@ -756,8 +781,8 @@ function BotForm({
               busy={busy}
               missing={selection === undefined ? "provider" : projectId === null ? "project" : null}
               canCreate={editable && draft !== null}
-              onNameChange={setName}
-              onDescriptionChange={setInstructions}
+              onNameChange={(name) => edit({ name })}
+              onDescriptionChange={(instructions) => edit({ instructions })}
               onCreate={create}
             />
             <Collapsible>
@@ -774,7 +799,7 @@ function BotForm({
                     <MemoryModeRow
                       memoryMode={memoryMode}
                       editable={editable}
-                      onMemoryModeChange={setMemoryMode}
+                      onMemoryModeChange={(memoryMode) => edit({ memoryMode })}
                     />
                   </SettingsSection>
                 </div>
@@ -807,8 +832,8 @@ function BotForm({
               memoryMode={memoryMode}
               memoryReview={memoryReview}
               editable={editable}
-              onMemoryReviewChange={setMemoryReview}
-              onMemoryModeChange={setMemoryMode}
+              onMemoryReviewChange={(memoryReview) => edit({ memoryReview })}
+              onMemoryModeChange={(memoryMode) => edit({ memoryMode })}
             />
             <SettingsSection
               title={gt({
@@ -1184,18 +1209,21 @@ function MemorySections({
   const entries = memory?.entries;
   const archived = memory?.archived ?? null;
   const [error, setError] = useState<unknown>(null);
+  const [editing, setEditing] = useState<BotMemory | null>(null);
+  const [changed, setChanged] = useState(false);
+  const request = useRef(0);
   useEffect(() => {
-    let disposed = false;
+    const current = ++request.current;
     readBotMemory(environmentId, bot.agent.id).then(
       (loaded) => {
-        if (!disposed) setMemory(loaded);
+        if (request.current === current) setMemory(loaded);
       },
       (cause: unknown) => {
-        if (!disposed) setError(cause);
+        if (request.current === current) setError(cause);
       },
     );
     return () => {
-      disposed = true;
+      request.current++;
     };
   }, [
     environmentId,
@@ -1204,17 +1232,38 @@ function MemorySections({
     thread?.latestRun?.runId,
     thread?.latestRun?.status,
   ]);
-  const mutate = async (run: () => Promise<unknown>) => {
+  const mutate = async (run: () => Promise<unknown>, original?: BotMemory) => {
     setError(null);
+    setChanged(false);
     try {
-      await run();
-      setMemory(await readBotMemory(environmentId, bot.agent.id));
+      // Older servers ignore expectedUpdatedAt. Check the fact the person saw there too.
+      const current = original
+        ? (await client.memory({ agentId: bot.agent.id })).find((fact) => fact.id === original.id)
+        : undefined;
+      let conflict = original !== undefined && (!current || !sameBotFact(current, original));
+      if (!conflict) {
+        try {
+          await run();
+        } catch (cause) {
+          if (errorCode(cause) !== "bot_memory_conflict") throw cause;
+          conflict = true;
+        }
+      }
+      const revision = ++request.current;
+      const latest = await readBotMemory(environmentId, bot.agent.id);
+      if (request.current === revision) setMemory(latest);
+      if (conflict && !editing) setChanged(true);
+      return !conflict;
     } catch (cause) {
       setError(cause);
+      return false;
     }
   };
   // The same selection the server makes for the bot's chat, so the marks match its context.
   const context = botMemoryContext(entries ?? []);
+  // Keep the editor mounted even when the fact was removed elsewhere. It cannot recreate it.
+  const removed =
+    editing && !context.entries.some((entry) => entry.id === editing.id) ? editing : null;
   const inContext = new Set(context.selected.map((entry) => entry.id));
   const essential = context.entries.filter((entry) => entry.inclusion !== "searchable").length;
   const outside = essential - context.selected.length;
@@ -1257,23 +1306,41 @@ function MemorySections({
           {gt`${{ outside }} of ${plural({ count: essential }, { one: part`${gtN} always included fact`, other: part`${gtN} always included facts` })} ${plural({ outside }, { one: "doesn't fit the chat's context. The bot can still look it up.", other: "don't fit the chat's context. The bot can still look them up." })}`}
         </p>
       ) : null}
-      {context.entries.map((entry) => (
+      {changed && (
+        <p role="alert" className="px-3 py-2 text-sm text-destructive sm:px-4">
+          {gt`This memory changed or was removed. Check the latest version.`}
+        </p>
+      )}
+      {(removed ? [...context.entries, removed] : context.entries).map((entry) => (
         <MemoryEntry
-          key={`${entry.id}:${entry.updatedAt}`}
+          key={entry.id}
           entry={entry}
+          original={editing?.id === entry.id ? editing : null}
+          removed={entry === removed}
+          onEdit={setEditing}
           inContext={!managed && inContext.has(entry.id)}
-          disabled={!canWrite}
+          disabled={!canWrite || (editing !== null && editing.id !== entry.id)}
           onInclusionChange={
             archived === null
               ? undefined
               : (inclusion) =>
-                  void mutate(() =>
-                    client.setMemoryInclusion({ agentId: bot.agent.id, id: entry.id, inclusion }),
+                  void mutate(
+                    () =>
+                      client.setMemoryInclusion({
+                        agentId: bot.agent.id,
+                        id: entry.id,
+                        inclusion,
+                        expectedUpdatedAt: entry.updatedAt,
+                      }),
+                    entry,
                   )
           }
-          onSave={(value) => {
-            void mutate(() => client.remember({ ...entry, text: value }));
-          }}
+          onSave={(value) =>
+            mutate(
+              () => client.remember({ ...entry, text: value, expectedUpdatedAt: entry.updatedAt }),
+              entry,
+            )
+          }
           onDelete={() => {
             const text = entry.text.length > 200 ? `${entry.text.slice(0, 199)}…` : entry.text;
             void ensureLocalApi()
@@ -1282,12 +1349,20 @@ function MemorySections({
               })
               .then((confirmed) => {
                 if (confirmed)
-                  void mutate(() => client.forget({ agentId: bot.agent.id, id: entry.id }));
+                  void mutate(
+                    () =>
+                      client.forget({
+                        agentId: bot.agent.id,
+                        id: entry.id,
+                        expectedUpdatedAt: entry.updatedAt,
+                      }),
+                    entry,
+                  );
               });
           }}
         />
       ))}
-      {entries?.length === 0 && !managed ? (
+      {entries?.length === 0 && !managed && !removed ? (
         <p className="px-3 py-3 text-sm text-muted-foreground sm:px-4">
           {gt`No memories yet. Say “Remember: …” in the chat.`}
         </p>
@@ -1347,6 +1422,9 @@ function handleMemoryKey(
 /** One fact: click the text to edit it in place; delete shows on hover. */
 function MemoryEntry({
   entry,
+  original,
+  removed,
+  onEdit,
   inContext,
   disabled,
   onInclusionChange,
@@ -1354,31 +1432,45 @@ function MemoryEntry({
   onDelete,
 }: {
   readonly entry: BotMemory;
+  readonly original: BotMemory | null;
+  readonly removed: boolean;
+  readonly onEdit: (entry: BotMemory | null) => void;
   /** Facts past the context budget reach the bot only when it looks them up. */
   readonly inContext: boolean;
   readonly disabled: boolean;
   /** Undefined on a server that cannot switch it. */
   readonly onInclusionChange: ((inclusion: BotMemoryInclusion) => void) | undefined;
-  readonly onSave: (text: string) => void;
+  readonly onSave: (text: string) => Promise<boolean>;
   readonly onDelete: () => void;
 }) {
   const gt = useGT();
-  const [text, setText] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
   // Saving or cancelling removes the field, which can blur it once more.
   const open = useRef(false);
-  const editing = text !== null;
+  const editing = original !== null;
+  const conflict = editing && (removed || !sameBotFact(entry, original));
   const inclusion = entry.inclusion ?? "essential";
   const inclusionLabels = { essential: gt`Always included`, searchable: gt`Found when needed` };
   const edit = () => {
     open.current = true;
+    onEdit(entry);
     setText(entry.text);
   };
-  const close = (save: boolean) => {
-    if (!open.current) return;
+  const close = (save: boolean, overwrite = false) => {
+    if (!open.current || (save && (disabled || removed || (conflict && !overwrite)))) return;
     open.current = false;
-    const value = text?.trim() ?? "";
-    setText(null);
-    if (save && value !== "" && value !== entry.text) onSave(value);
+    const value = text.trim();
+    if (!save || !value || value === entry.text) {
+      onEdit(null);
+      return;
+    }
+    setSaving(true);
+    void onSave(value).then((saved) => {
+      setSaving(false);
+      if (saved) onEdit(null);
+      else open.current = true;
+    });
   };
   return (
     <div
@@ -1389,12 +1481,34 @@ function MemoryEntry({
     >
       <div className="grid min-w-0 flex-1 gap-0.5">
         {editing ? (
-          <div className="text-sm text-foreground [&_textarea]:min-h-0 [&_textarea]:resize-none [&_textarea]:p-0">
+          <div
+            className={cn(
+              "text-sm text-foreground [&_textarea]:resize-none",
+              !conflict && "[&_textarea]:min-h-0 [&_textarea]:p-0",
+            )}
+          >
+            {conflict && (
+              <div role="alert" className="mb-2 space-y-1">
+                <p className="text-muted-foreground">
+                  {removed
+                    ? gt`This memory changed or was removed. Check the latest version.`
+                    : gt`This memory changed. Compare the saved text with your edit.`}
+                </p>
+                {!removed && (
+                  <>
+                    <p className="pt-1 text-xs font-medium text-muted-foreground">{gt`Saved`}</p>
+                    <p className="whitespace-pre-wrap wrap-anywhere select-text">{entry.text}</p>
+                  </>
+                )}
+                <p className="pt-1 text-xs font-medium text-muted-foreground">{gt`Draft`}</p>
+              </div>
+            )}
             <Textarea
-              unstyled
+              unstyled={!conflict}
               aria-label={gt`Memory text`}
               autoFocus
               maxLength={2000}
+              readOnly={saving || disabled || removed}
               value={text}
               onChange={(event) => setText(event.target.value)}
               onBlur={() => close(true)}
@@ -1406,6 +1520,20 @@ function MemoryEntry({
                 )
               }
             />
+            {conflict && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {!removed && (
+                  <Button
+                    size="xs"
+                    disabled={saving || disabled || !text.trim() || text.trim() === entry.text}
+                    onClick={() => close(true, true)}
+                  >{gt`Overwrite`}</Button>
+                )}
+                <Button size="xs" variant="outline" disabled={saving} onClick={() => close(false)}>
+                  {gt`Cancel`}
+                </Button>
+              </div>
+            )}
           </div>
         ) : (
           <button
@@ -1421,13 +1549,15 @@ function MemoryEntry({
           </button>
         )}
         <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-          <span className="truncate">
-            {editing
-              ? gt`Enter to save · Esc to cancel`
-              : entry.source === "memory-review" && entry.owner !== "user"
-                ? gt`Saved from a chat review · ${{ time: formatRelativeTimeLabel(entry.updatedAt) }}`
-                : formatRelativeTimeLabel(entry.updatedAt)}
-          </span>
+          {!conflict && (
+            <span className="truncate">
+              {editing
+                ? gt`Enter to save · Esc to cancel`
+                : entry.source === "memory-review" && entry.owner !== "user"
+                  ? gt`Saved from a chat review · ${{ time: formatRelativeTimeLabel(entry.updatedAt) }}`
+                  : formatRelativeTimeLabel(entry.updatedAt)}
+            </span>
+          )}
           {onInclusionChange && !editing ? (
             <Select
               value={inclusion}

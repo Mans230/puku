@@ -1,3 +1,4 @@
+import { ThreadId } from "@t3tools/contracts";
 import {
   BOTS_RPC_METHODS,
   TASKS_RPC_METHODS,
@@ -5,10 +6,12 @@ import {
   type Bot,
   type BotCoordinateInput,
   type BotGroup,
+  type BotGroupAction,
   type BotGroupMessage,
   type BotGroupWriteInput,
   type BotIntroduceInput,
   type BotMemory,
+  type BotMemoryWriteInput,
   type BotMessageInput,
   type BotWriteInput,
 } from "@t3tools/tasks-contracts/v1";
@@ -38,6 +41,9 @@ export function installBotServer(
     saved: [] as BotWriteInput[],
     introduced: [] as BotIntroduceInput[],
     memory: [] as BotMemory[],
+    remembered: [] as BotMemoryWriteInput[],
+    /** A phone can change a fact between the desktop's read and its write. */
+    memoryOnNextWrite: null as BotMemory[] | null,
     archived: [] as BotMemory[],
     /** Tells connected pages that a bot or a group changed. */
     publishAgentsChanged: () => {
@@ -67,6 +73,22 @@ export function installBotServer(
       ),
     [BOTS_RPC_METHODS.list]: () => Effect.succeed(data.bots),
     [BOTS_RPC_METHODS.memory]: () => Effect.sync(() => data.memory),
+    [BOTS_RPC_METHODS.remember]: (input: BotMemoryWriteInput) =>
+      Effect.suspend(() => {
+        data.remembered.push(input);
+        if (data.memoryOnNextWrite) {
+          data.memory = data.memoryOnNextWrite;
+          data.memoryOnNextWrite = null;
+        }
+        const previous = data.memory.find((entry) => entry.id === input.id);
+        if (!previous || previous.updatedAt !== input.expectedUpdatedAt)
+          return Effect.fail(
+            new TaskError({ code: "bot_memory_conflict", message: "Memory changed" }),
+          );
+        const saved = { ...previous, text: input.text, updatedAt: "2026-03-01T00:00:00.000Z" };
+        data.memory = data.memory.map((entry) => (entry === previous ? saved : entry));
+        return Effect.succeed(saved);
+      }),
     ...(options?.withoutMemoryReview
       ? {}
       : {
@@ -102,13 +124,31 @@ export function installBotServer(
       }),
     [BOTS_RPC_METHODS.groupFeed]: () => Effect.sync(() => data.feed),
     [BOTS_RPC_METHODS.groups]: () => Effect.succeed(data.groups),
+    [BOTS_RPC_METHODS.openGroup]: ({ id, action }: { id: string; action?: BotGroupAction }) =>
+      Effect.sync(() => {
+        const current = data.groups.find((item) => item.id === id);
+        if (!current) throw new Error("Missing group");
+        const threadId =
+          action && action.type !== "compact"
+            ? ThreadId.make(`bot-group:${id}:${++saves}`)
+            : (current.threadId ?? ThreadId.make("bot-group:" + id));
+        data.groups = data.groups.map((group) =>
+          group === current ? { ...group, threadId } : group,
+        );
+        return threadId;
+      }),
     [BOTS_RPC_METHODS.saveGroup]: ({ expectedUpdatedAt, ...input }: BotGroupWriteInput) =>
       Effect.suspend(() => {
         const current = data.groups.find((group) => group.id === input.id);
         if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== (current?.updatedAt ?? null))
           return Effect.fail(new TaskError({ message: "This group changed" }));
         const updatedAt = `2026-02-01T00:00:0${++saves}.000Z`;
-        const group = { ...input, createdAt: current?.createdAt ?? updatedAt, updatedAt };
+        const group = {
+          ...current,
+          ...input,
+          createdAt: current?.createdAt ?? updatedAt,
+          updatedAt,
+        };
         data.groups = [group];
         return Effect.succeed(group);
       }),

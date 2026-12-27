@@ -2,6 +2,7 @@ import * as NodeModule from "node:module";
 import { describe, expect, it } from "vite-plus/test";
 import {
   androidWorkspaceTabNavigationState,
+  androidWorkspaceTabNeedsReset,
   type AndroidWorkspaceNavigationTab,
 } from "../features/layout/workspace/android-workspace-tabs";
 import { linkedThreadStep, returnToAndroidWorkspaceList } from "./android-workspace-navigation";
@@ -23,6 +24,8 @@ const router = StackRouter({});
 const options = {
   routeNames: [
     "Home",
+    "BotGroups",
+    "BotGroupChat",
     "Thread",
     "ThreadFiles",
     "ThreadTerminal",
@@ -80,6 +83,40 @@ function names(state: ReturnType<typeof router.getInitialState>) {
 }
 
 describe("Android workspace navigation", () => {
+  it("keeps the root stack asleep between list panes, including Back through More", () => {
+    const home = router.getInitialState(options);
+    for (const tab of ["more", "issues", "more", "pullRequests", "threads", "tasks"] as const) {
+      expect(androidWorkspaceTabNeedsReset(home, tab)).toBe(false);
+    }
+    expect(androidWorkspaceTabNeedsReset(home, "settings")).toBe(true);
+    expect(androidWorkspaceTabNeedsReset(withThread(), "threads")).toBe(true);
+    expect(androidWorkspaceTabNeedsReset(apply(home, StackActions.push("Settings")), "more")).toBe(
+      true,
+    );
+  });
+
+  it("opens a group directly in Thread and returns through its Info and history", () => {
+    const home = router.getInitialState(options);
+    const groupParams = { ...thread.params, threadId: "bot-group:group-a" };
+    const chat = apply(home, StackActions.push("Thread", groupParams));
+    const info = apply(
+      chat,
+      StackActions.push("BotGroups", { group: { id: "group-a" }, fromChat: true }),
+    );
+    const history = apply(info, StackActions.push("BotGroupChat", { group: { id: "group-a" } }));
+    expect(linkedThreadStep(history, thread.params)).toBe("push");
+    const opened = apply(history, StackActions.push("Thread", thread.params));
+    expect(apply(opened, StackActions.pop()).routes).toEqual(history.routes);
+    expect(apply(history, StackActions.pop(2)).routes).toEqual(chat.routes);
+    expect(apply(chat, StackActions.pop()).routes).toEqual(home.routes);
+    const fresh = apply(
+      apply(info, StackActions.pop()),
+      StackActions.replace("Thread", { ...groupParams, threadId: "bot-group:next" }),
+    );
+    expect(names(fresh)).toEqual(names(chat));
+    expect(apply(fresh, StackActions.pop()).routes).toEqual(home.routes);
+  });
+
   it("returns to the previous page, otherwise to the workspace list", () => {
     const parent = withThread();
     let state = apply(

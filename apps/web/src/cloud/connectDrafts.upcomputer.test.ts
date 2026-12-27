@@ -14,6 +14,9 @@ it("restores unsent text only to its Connect owner without rolling back a direct
   };
   const remote = scopeThreadRef(EnvironmentId.make("remote"), ThreadId.make("thread"));
   const direct = scopeThreadRef(EnvironmentId.make("direct"), ThreadId.make("thread"));
+  const damaged = EnvironmentId.make("damaged");
+  const damagedKey = "upcomputer:connect-drafts:v1:owner:damaged";
+  records.set(damagedKey, "{");
   const prompt = () => useComposerDraftStore.getState().draftsByThreadKey;
   const store = useComposerDraftStore.getState();
   store.setPrompt(remote, "unsent");
@@ -24,7 +27,9 @@ it("restores unsent text only to its Connect owner without rolling back a direct
   restoreConnectDrafts(storage, "owner", [direct.environmentId]);
   expect(prompt()[scopedThreadKey(remote)]).toBeUndefined();
   store.setPrompt(direct, "changed");
-  restoreConnectDrafts(storage, "owner", [remote.environmentId]);
+  // One unreadable archive must not interrupt the sign-in subscription for all computers.
+  restoreConnectDrafts(storage, "owner", [damaged, remote.environmentId]);
+  expect(records.get(damagedKey)).toBe("{");
   expect(prompt()[scopedThreadKey(remote)]?.prompt).toBe("unsent");
   expect(prompt()[scopedThreadKey(direct)]?.prompt).toBe("changed");
   clearComposerDraftsEnvironment(remote.environmentId);

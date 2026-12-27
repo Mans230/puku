@@ -14,6 +14,9 @@ import { BotMemoryModeMigration } from "./045_BotMemoryMode.ts";
 import { BotMentionsMigration } from "./046_BotMentions.ts";
 import { ArtifactsMigration } from "./047_Artifacts.ts";
 import { BotGroupsMigration } from "./048_BotGroups.ts";
+import { BotGroupChatsMigration } from "./053_BotGroupChats.ts";
+import { GroupTaskIndexMigration } from "./054_GroupTaskIndex.ts";
+import { BotGroupSessionsMigration } from "./055_BotGroupSessions.ts";
 import { BotMemorySearchMigration } from "./049_BotMemorySearch.ts";
 import { BotIntroductionsMigration } from "./050_BotIntroductions.ts";
 import { BotMemoryReviewMigration } from "./051_BotMemoryReview.ts";
@@ -166,5 +169,8 @@ export const TASK_MIGRATION_CONTRIBUTION = {
     { version: 50, name: "BotIntroductions", run: BotIntroductionsMigration },
     { version: 51, name: "BotMemoryReview", run: BotMemoryReviewMigration },
     { version: 52, name: "BotSenders", run: BotSendersMigration },
+    { version: 53, name: "BotGroupChats", run: BotGroupChatsMigration },
+    { version: 54, name: "GroupTaskIndex", run: GroupTaskIndexMigration },
+    { version: 55, name: "BotGroupSessions", run: BotGroupSessionsMigration },
   ],
 } as const;

@@ -22,7 +22,7 @@ const KNOWN_BAILOUTS: Record<string, string> = {
   "src/native/T3ComposerEditor.native.tsx": "ref read during render",
 };
 
-// Use Metro's iOS release flags; experiments.reactCompiler enables supportsReactCompiler.
+// The full suite uses iOS release flags. Android checks override the platform below.
 const metroCaller = {
   name: "metro",
   bundler: "metro",
@@ -116,8 +116,12 @@ function walkAst(
 
 // For each call to `callee`, whether it runs only on the cache-miss branch of
 // an `if ($[n] !== dep)` block rather than on every render.
-function compilerCachedCalls(file: string, callee: string): boolean[] {
-  const result = compileLikeMetro(file, [], { ast: true });
+function compilerCachedCalls(
+  file: string,
+  callee: string,
+  platform = metroCaller.platform,
+): boolean[] {
+  const result = compileLikeMetro(file, [], { ast: true, caller: { ...metroCaller, platform } });
   const cached: boolean[] = [];
   if (typeof result !== "object" || result === null || !("ast" in result)) return cached;
   walkAst(result.ast, (node, ancestors) => {
@@ -188,6 +192,18 @@ describe("React Compiler coverage", () => {
     const file = "src/features/threads/new-task-flow-provider.tsx";
     expect(compilerCachedCalls(file, "buildModelOptions")).toEqual([true]);
     expect(compilerCachedCalls(file, "repositoryGroupingKeyOf")).toEqual([true, true]);
+  });
+
+  // A clean compile can still leave these running on unrelated renders. The list
+  // changes as chats stream, and the settings sheet updates on every keystroke.
+  it.each([
+    ["src/features/home/sidebar/useChatsSidebarList.tsx", "shownBots"],
+    ["src/features/home/sidebar/useChatsSidebarList.tsx", "sidebarListItems"],
+    ["src/features/bots/BotSettingsScreen.tsx", "buildModelOptions"],
+    ["src/features/bots/BotsSection.tsx", "botRowStatusAtom"],
+    ["src/features/bots/BotGroupChatScreen.tsx", "groupTurnsAtom"],
+  ] as const)("caches %s %s in Android releases", (file, callee) => {
+    expect(compilerCachedCalls(file, callee, "android")).toEqual([true]);
   });
 
   // An uncached registration would re-register the workspace inspector on every render.

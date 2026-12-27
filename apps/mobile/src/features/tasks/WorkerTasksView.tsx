@@ -26,7 +26,7 @@ import {
   useSelectsDetailOverPage,
   useSelectWorkspaceDetail,
 } from "../layout/workspace/useSelectWorkspaceDetail";
-import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { TaskListRow } from "./TaskListRow";
 import {
   appliedWorkerTaskFilterCount,
@@ -76,7 +76,7 @@ export function WorkerTasksView(props: {
   const messages = useMessages();
   const navigation = useNavigation();
   // Absent in the chat's side panel, which shows these views outside the workspace tabs.
-  const workspace = useWorkspaceTabs();
+  const workspace = useWorkspaceTabControls();
   const allProjects = useProjects();
   const { environmentId, environment, connected, sidebar } = props;
   const insets = useSafeAreaInsets();

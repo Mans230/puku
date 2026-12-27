@@ -20,12 +20,14 @@ type Threads = Pick<
 >;
 
 export const isPeerRequest = (id: MessageId) => id.startsWith("bot-peer:");
+export const isMemberThread = (id: ThreadId) => id.startsWith("bot-member:");
+export const isGroupThread = (id: ThreadId) => id.startsWith("bot-group:") || isMemberThread(id);
 export const isPresidentBrief = (id: MessageId) => id.startsWith("bot-president:");
 export const isWelcome = (id: MessageId) => id.startsWith("bot-welcome:");
 const isBotDispatch = (id: MessageId) => /^bot-(peer|president|welcome):/.test(id);
 
 export const PEER_TURN_REFUSAL =
-  "Reply in your final answer. A turn that answers another bot can only read: it cannot send messages, delegate, save memories or change tasks, agents, bots, schedules or settings.";
+  "Reply in your final answer. When answering another bot you can only read, except for a follow-up question explicitly allowed by the shared group. Do not assign tasks, save memories or change tasks, agents, bots, schedules or settings.";
 
 const unknownOrigin = () =>
   new TaskError({ message: "Puku couldn't tell what started this turn." });
@@ -130,9 +132,10 @@ export const activeTurn = Effect.fn("BotTurnOrigin.activeTurn")(function* (
  * chat's credentials and can outlive the turn that started them, so with no turn running the last
  * one decides, and one a peer request left behind keeps the chat restricted until it ends.
  */
-export const peerTurnRefusal = Effect.fn("BotTurnOrigin.peerTurnRefusal")(function* (
+export const botTurnRefusal = Effect.fn("BotTurnOrigin.botTurnRefusal")(function* (
   threads: Threads,
   threadId: ThreadId,
+  tool: string,
 ) {
   const { runs } = yield* threads.getThreadRecords(threadId, ["runs"], {
     runStatuses: ["preparing", "starting", "running", "waiting"],
@@ -140,8 +143,20 @@ export const peerTurnRefusal = Effect.fn("BotTurnOrigin.peerTurnRefusal")(functi
   });
   const current = runs.filter(isActiveRun);
   const latest = latestExecutedRun(runs);
-  for (const run of current.length > 0 || latest === null ? current : [latest])
-    if (isPeerRequest(yield* turnOrigin(threads, run))) return PEER_TURN_REFUSAL;
+  for (const run of current.length > 0 || latest === null ? current : [latest]) {
+    const origin = yield* turnOrigin(threads, run);
+    if (isWelcome(origin) && tool !== "bot_introduce")
+      return "During setup, introduce yourself with bot_introduce. Do not start tasks or delegate your introduction.";
+    if (
+      isPeerRequest(origin) &&
+      !(
+        tool === "bot_message" &&
+        current.length === 1 &&
+        (run.status === "running" || run.status === "waiting")
+      )
+    )
+      return PEER_TURN_REFUSAL;
+  }
   const shell = yield* threads.getThreadShell(threadId);
   const background = new Set(
     (shell?.pendingBackgroundTasks ?? []).flatMap((task) =>

@@ -359,6 +359,40 @@ const retryNow = Effect.gen(function* () {
 const WAKE_OFF = { wakeChatOnTaskCompletion: false };
 
 describe("TaskSourceWake settling", () => {
+  it.effect(
+    "finished group assignments report together promptly without speeding up ordinary chains",
+    () => {
+      const dispatch = fakeDispatch(() => null);
+      return withWake(
+        dispatch,
+        Effect.gen(function* () {
+          const wake = yield* TaskSourceWake;
+          const sql = yield* SqlClient.SqlClient;
+          for (const id of ["a", "b"]) {
+            yield* startNow(id, "bot-group:team", { task: `bot-work:${id}`, agent: id });
+          }
+          yield* startNow("c", "chat", { task: "bot-work:c" });
+          yield* sql`UPDATE tasks SET status = 'To Verify'`;
+          yield* finishNow("a");
+          yield* finishNow("c");
+          yield* TestClock.adjust(3000);
+          yield* wake.sweep;
+          assert.isEmpty(dispatch.delivered);
+          yield* finishNow("b");
+          yield* TestClock.adjust(3000);
+          yield* wake.sweep;
+          assert.deepStrictEqual(yield* wakeState, { told: ["a", "b"], batches: [] });
+          assert.lengthOf(dispatch.delivered, 1);
+          assert.strictEqual(dispatch.delivered[0]!.threadId, "bot-group:team");
+          yield* TestClock.adjust(SOURCE_SETTLE_MS);
+          yield* wake.sweep;
+          assert.lengthOf(dispatch.delivered, 2);
+          assert.strictEqual(dispatch.delivered[1]!.threadId, "chat");
+        }),
+      );
+    },
+  );
+
   it.effect("by default a chat's model wakes once for completed runs after they settle", () => {
     const dispatch = fakeDispatch(() => null);
     return withWake(

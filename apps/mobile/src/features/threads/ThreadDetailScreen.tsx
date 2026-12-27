@@ -3,7 +3,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { turnItemIsBotWelcomePrompt } from "@t3tools/client-runtime/user-message";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useSidebarWorkspaceTabs } from "../layout/workspace/useSystemWorkspaceTabBar";
-import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+import { useWorkspaceTabsSelector } from "../layout/workspace/WorkspaceTabsContext";
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -556,10 +556,11 @@ function ThreadDetailBody(
   const messages = useMessages();
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
   const deviceType = useDeviceType();
-  const workspace = useWorkspaceTabs();
   const sidebarSearchActive =
-    deviceType === "duo-unfolded" &&
-    workspace?.state.tabs[workspace.state.selectedTab].searchMode === "active";
+    useWorkspaceTabsSelector(
+      (state) =>
+        deviceType === "duo-unfolded" && state.tabs[state.selectedTab].searchMode === "active",
+    ) ?? false;
   // Keep the last input owner through keyboard dismissal, so closing sidebar
   // search cannot briefly lift the composer into the keyboard's closing frame.
   const [composerOwnsKeyboard, setComposerOwnsKeyboard] = useState(false);

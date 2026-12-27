@@ -399,7 +399,9 @@ export interface TaskRepositoryShape {
   readonly searchAgents: (
     input: TaskAgentSearchInput,
   ) => Effect.Effect<ReadonlyArray<TaskAgent>, TaskRepositoryError>;
-  readonly listAllAgents: () => Effect.Effect<ReadonlyArray<TaskAgent>, TaskRepositoryError>;
+  readonly listAllAgents: (filter?: {
+    readonly botsOnly: boolean;
+  }) => Effect.Effect<ReadonlyArray<TaskAgent>, TaskRepositoryError>;
   readonly deleteAgent: (input: TaskAgentDeleteInput) => Effect.Effect<void, TaskRepositoryError>;
   readonly createAgentRun: (
     input: PersistTaskAgentRunInput,

@@ -39,13 +39,14 @@ import {
   PROJECT_ID,
   answerRpc,
   dispatchedCommands,
+  fakeProject,
   installFakeEnvironment,
   rejectPendingCommand,
   threadWithHistory,
   type FakeDriver,
   type FakeThread,
 } from "../../test/fakeEnvironment";
-import { act, render, stubGlobal } from "../../test/render";
+import { act, fakeTimers, render, stubGlobal } from "../../test/render";
 
 const PNG = Uint8Array.from(
   atob(
@@ -1387,19 +1388,30 @@ describe("A new bot", () => {
 
   it("keeps a name the person chose and starts from an example role", async () => {
     const chat = welcomeChat("nova-named");
-    using _environment = installFakeEnvironment([chat]);
+    const project = {
+      ...fakeProject("Writing"),
+      defaultModelSelection: { ...nova(chat.id).agent.config.modelSelection, model: "gpt-5.5" },
+    };
+    using _environment = installFakeEnvironment([chat], { projects: [project] });
     using server = installBotServer([], { created: nova(chat.id) });
     const { app } = await openApp(`/bots?environment=${ENVIRONMENT_ID}`);
     await using _app = app;
 
     await userEvent.click(page.getByRole("button", { name: "Code reviewer" }));
     await userEvent.fill(page.getByRole("textbox", { name: "Name", exact: true }), "Nova");
+    await userEvent.click(page.getByRole("button", { name: "Customize" }));
+    await userEvent.click(page.getByRole("combobox", { name: "Project", exact: true }));
+    await userEvent.click(page.getByRole("option", { name: "Writing" }));
     await userEvent.click(page.getByRole("button", { name: "Create bot" }));
     await vi.waitFor(() => expect(server.saved).toHaveLength(1));
     expect(server.saved[0]).toMatchObject({
       name: "Nova",
       welcome: { language: "English" },
-      config: { instructions: expect.stringContaining("Review my changes") },
+      projectId: project.id,
+      config: {
+        instructions: expect.stringContaining("Review my changes"),
+        modelSelection: project.defaultModelSelection,
+      },
     });
     expect(server.saved[0]!.welcome).not.toHaveProperty("chooseName");
   });
@@ -1424,6 +1436,52 @@ describe("A new bot", () => {
     expect(server.introduced).toEqual([
       { agentId: "nova", requestId: expect.any(String), language: "English" },
     ]);
+  });
+
+  it("keeps a phone's permission, model and instructions when editing a bot on desktop", async () => {
+    const chat = welcomeChat("nova-synced");
+    const initial = nova(chat.id);
+    const updated: Bot = {
+      ...initial,
+      agent: {
+        ...initial.agent,
+        name: "Phone reviewer",
+        config: {
+          ...initial.agent.config,
+          instructions: "Review only. Ask before changing files.",
+          runtimeMode: "approval-required",
+          modelSelection: { ...initial.agent.config.modelSelection, model: "gpt-5.5" },
+        },
+      },
+    };
+    using _environment = installFakeEnvironment([chat]);
+    using server = installBotServer([initial], { created: updated });
+    const { app } = await openApp(`/bots?environment=${ENVIRONMENT_ID}&bot=nova`);
+    await using _app = app;
+    const instructions = page.getByRole("textbox", { name: "Instructions" });
+    await expect.element(instructions).toHaveValue(initial.agent.config.instructions);
+    const name = page.getByRole("textbox", { name: "Name", exact: true });
+    {
+      // The undo has to precede the autosave even on a slow browser runner.
+      using _timers = fakeTimers();
+      await userEvent.fill(name, "Temporary");
+      await userEvent.fill(name, initial.agent.name);
+      await vi.advanceTimersByTimeAsync(800);
+      expect(server.saved).toHaveLength(0);
+    }
+    server.bots = [updated];
+    server.publishAgentsChanged();
+    await expect.element(instructions).toHaveValue(updated.agent.config.instructions);
+    await expect.element(name).toHaveValue(updated.agent.name);
+    await userEvent.fill(name, "Reviewer");
+    await userEvent.click(page.getByRole("button", { name: "Introduce again" }));
+    await vi.waitFor(() => expect(server.introduced).toHaveLength(1));
+    expect(server.saved).toHaveLength(1);
+    expect(server.saved[0]).toMatchObject({
+      name: "Reviewer",
+      config: updated.agent.config,
+      settingsEdit: { threadId: updated.threadId, fields: ["name"] },
+    });
   });
 
   it("switches when a fact is included and restores an archived one", async () => {
@@ -1467,6 +1525,74 @@ describe("A new bot", () => {
     await expect
       .element(page.getByRole("button", { name: /Archived facts/ }))
       .not.toBeInTheDocument();
+  });
+
+  it("keeps a memory draft through a phone edit and never recreates a removed fact", async () => {
+    const chat = welcomeChat("memory-conflict");
+    const initial = {
+      id: "theme",
+      agentId: nova(chat.id).agent.id,
+      projectId: null,
+      text: "Use dark mode",
+      source: "chat",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+    using _environment = installFakeEnvironment([chat]);
+    using server = installBotServer([nova(chat.id)]);
+    server.memory = [initial];
+    const { app } = await openApp(`/bots?environment=${ENVIRONMENT_ID}&bot=nova`);
+    await using _app = app;
+    await userEvent.click(page.getByRole("button", { name: initial.text }));
+    const field = page.getByRole("textbox", { name: "Memory text" });
+    await userEvent.fill(field, "Use light mode");
+    const phone = { ...initial, text: "Use system theme", updatedAt: "2026-01-02T00:00:00.000Z" };
+    server.memory = [phone];
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByText(phone.text)).toBeVisible();
+    await expect.element(field).toHaveValue("Use light mode");
+    expect(server.remembered).toHaveLength(0);
+
+    // Another edit reaches the server after the check but before Overwrite commits.
+    const latest = { ...phone, text: "Use high contrast", updatedAt: "2026-01-03T00:00:00.000Z" };
+    server.memoryOnNextWrite = [latest];
+    const overwrite = page.getByRole("button", { name: "Overwrite" });
+    await userEvent.click(overwrite);
+    await expect.element(page.getByText(latest.text)).toBeVisible();
+    await expect.element(page.getByText("Saved", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("Draft", { exact: true })).toBeVisible();
+    await expect.element(field).toHaveValue("Use light mode");
+    expect(server.remembered[0]?.expectedUpdatedAt).toBe(phone.updatedAt);
+    await userEvent.click(overwrite);
+    const saved = page.getByRole("button", { name: "Use light mode" });
+    await expect.element(saved).toBeVisible();
+    expect(server.remembered[1]?.expectedUpdatedAt).toBe(latest.updatedAt);
+
+    // The confirmation belongs to the text shown when it opened.
+    await userEvent.click(page.getByRole("button", { name: "Delete memory" }));
+    const confirm = page.getByRole("alertdialog", { name: "Delete this memory?" });
+    await expect.element(confirm.getByText("Use light mode", { exact: true })).toBeVisible();
+    const correction = { ...latest, text: "Always ask", updatedAt: "2026-03-02T00:00:00.000Z" };
+    server.memory = [correction];
+    confirm.getByRole("button", { name: "Confirm" }).element().focus();
+    await userEvent.keyboard("{Enter}");
+    const corrected = page.getByRole("button", { name: correction.text });
+    await expect.element(corrected).toBeVisible();
+    expect(server.memory).toEqual([correction]);
+
+    await userEvent.click(corrected);
+    await userEvent.fill(field, "Keep this draft");
+    server.memory = [];
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .element(page.getByText("This memory changed or was removed. Check the latest version."))
+      .toBeVisible();
+    await expect.element(field).toHaveValue("Keep this draft");
+    await expect.element(overwrite).not.toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Cancel", exact: true }));
+    await expect.element(field).not.toBeInTheDocument();
+    expect(server.remembered).toHaveLength(2);
+    expect(server.memory).toEqual([]);
   });
 
   it("counts only always included facts as not fitting, on a server without archived facts", async () => {

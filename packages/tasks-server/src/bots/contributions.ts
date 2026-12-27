@@ -15,7 +15,7 @@ import {
 } from "../../../../apps/server/src/extensionApi.ts";
 import { retryOperational } from "../retryOperational.ts";
 import { BotMentions, withMentionNote } from "./BotMentions.ts";
-import { isPeerRequest } from "./BotTurnOrigin.ts";
+import { isMemberThread, isPeerRequest } from "./BotTurnOrigin.ts";
 import { BotService } from "./BotService.ts";
 import * as BotMemoryReview from "./BotMemoryReview.ts";
 
@@ -24,7 +24,14 @@ export const BotContextLive = Layer.effectDiscard(
     const bots = yield* BotService;
     const mentions = yield* BotMentions;
     yield* registerTurnContextResolver(
-      (input) => Effect.zipWith(bots.context(input), mentions.note(input), withMentionNote),
+      (input) =>
+        input.threadId.startsWith("bot-group:")
+          ? mentions.groupContext(input)
+          : Effect.zipWith(
+              isMemberThread(input.threadId) ? mentions.memberContext(input) : bots.context(input),
+              mentions.note(input),
+              withMentionNote,
+            ),
       isPeerRequest,
     );
     yield* registerThreadProjectMoveGate(bots.projectMoveRefusal);
@@ -69,6 +76,7 @@ export const BOTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
     [M.extract]: AuthOrchestrationOperateScope,
     [M.mention]: AuthOrchestrationOperateScope,
     [M.groups]: AuthOrchestrationReadScope,
+    [M.openGroup]: AuthOrchestrationOperateScope,
     [M.saveGroup]: AuthOrchestrationOperateScope,
     [M.removeGroup]: AuthOrchestrationOperateScope,
     [M.sendMessage]: AuthOrchestrationOperateScope,
@@ -89,8 +97,10 @@ export const BOTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
           Effect.flatMap(BotService, (bots) => bots.archivedMemory(agentId)),
         [M.restoreMemory]: ({ agentId, id }) =>
           Effect.flatMap(BotService, (bots) => bots.restoreMemory(agentId, id)),
-        [M.setMemoryInclusion]: ({ agentId, id, inclusion }) =>
-          Effect.flatMap(BotService, (bots) => bots.setMemoryInclusion(agentId, id, inclusion)),
+        [M.setMemoryInclusion]: ({ agentId, id, inclusion, expectedUpdatedAt }) =>
+          Effect.flatMap(BotService, (bots) =>
+            bots.setMemoryInclusion(agentId, id, inclusion, expectedUpdatedAt),
+          ),
         [M.remember]: (input) =>
           Effect.flatMap(BotService, (bots) =>
             bots.remember(input, "user").pipe(
@@ -101,7 +111,9 @@ export const BOTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
             ),
           ),
         [M.forget]: (input) =>
-          Effect.flatMap(BotService, (bots) => bots.forget(input.agentId, input.id, "user")),
+          Effect.flatMap(BotService, (bots) =>
+            bots.forget(input.agentId, input.id, "user", input.expectedUpdatedAt),
+          ),
         [M.proposals]: (input) =>
           Effect.flatMap(BotService, (bots) => bots.proposals(input.agentId)),
         [M.acceptProposal]: (input) =>
@@ -113,12 +125,15 @@ export const BOTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
           Effect.flatMap(BotService, (bots) => bots.extract(input.agentId, input.requestId)),
         [M.mention]: (input) => Effect.flatMap(BotMentions, (mentions) => mentions.mention(input)),
         [M.groups]: () => Effect.flatMap(BotMentions, (bots) => bots.groups),
+        [M.openGroup]: ({ id, action }) =>
+          Effect.flatMap(BotMentions, (bots) => bots.openGroup(id, action)),
         [M.saveGroup]: (input) => Effect.flatMap(BotMentions, (bots) => bots.saveGroup(input)),
         [M.removeGroup]: ({ id }) => Effect.flatMap(BotMentions, (bots) => bots.removeGroup(id)),
         [M.sendMessage]: (input) => Effect.flatMap(BotMentions, (bots) => bots.sendMessage(input)),
         [M.coordinate]: (input) => Effect.flatMap(BotMentions, (bots) => bots.coordinate(input)),
         [M.introduce]: (input) => Effect.flatMap(BotService, (bots) => bots.introduce(input)),
-        [M.groupFeed]: ({ id }) => Effect.flatMap(BotMentions, (bots) => bots.groupFeed(id)),
+        [M.groupFeed]: ({ id, earlier }) =>
+          Effect.flatMap(BotMentions, (bots) => bots.groupFeed(id, earlier)),
       }),
     ),
 });

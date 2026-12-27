@@ -20,6 +20,7 @@ import { useWorkspaceConnectionState } from "../../../state/workspace";
 import { androidWorkspaceNavigationColors } from "./android-workspace-navigation-colors";
 import {
   androidWorkspaceTabNavigationState,
+  androidWorkspaceTabNeedsReset,
   type AndroidWorkspaceNavigationTab,
 } from "./android-workspace-tabs";
 import { useAppearancePreferences } from "../../settings/appearance/AppearancePreferencesProvider";
@@ -27,7 +28,7 @@ import { useSoftKeyboardShowing } from "../../keyboard/useSoftKeyboardShowing";
 import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 import { useAndroidWorkspaceRoot } from "./AndroidWorkspaceTabsProvider";
 import { useNavigationTabOrder, useHiddenNavigationTabs } from "./navigation-tabs";
-import { useWorkspaceTabs } from "./WorkspaceTabsContext";
+import { useWorkspaceTabControls, useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
 import {
   FLOATING_TABS,
   capsuleTabsMetrics,
@@ -89,7 +90,8 @@ export function AndroidWorkspaceNavigation(props: {
   /** The rail needs the whole workspace while it widens over the list. */
   readonly onOverlayChange?: (overlay: boolean) => void;
 }) {
-  const workspace = useWorkspaceTabs()!;
+  const workspace = useWorkspaceTabControls()!;
+  const selected = useWorkspaceTabsSelector((state) => state.selectedTab)!;
   const gt = useGT();
   const order = useNavigationTabOrder();
   const hidden = useHiddenNavigationTabs();
@@ -110,12 +112,7 @@ export function AndroidWorkspaceNavigation(props: {
   const items = useBottomBarItems(tabs);
   const { containerColor, indicatorColor, selectedColor, unselectedColor, outlineColor } =
     androidWorkspaceNavigationColors(colors, rail, floating);
-  const selectedTab = selectedNavigationTab(
-    order,
-    workspace.state.selectedTab,
-    root?.settingsOpen ?? false,
-    hidden,
-  );
+  const selectedTab = selectedNavigationTab(order, selected, root?.settingsOpen ?? false, hidden);
   // FloatingWorkspaceTabs starts the bar at the left inset, so a cutout narrows the room.
   const barWidth = floatingTabsBarWidth(props.paneWidth ?? window.width, insets.left);
   const metrics = props.capsule
@@ -165,11 +162,7 @@ export function AndroidWorkspaceNavigation(props: {
           // The provider renders inside the root stack's layout, so the container's root state is
           // that stack's current state.
           const rootState = rootNavigationRef.getRootState();
-          // Between list tabs over Home alone the reset changes nothing, but its new state object
-          // still re-renders every screen that reads focus.
-          const alreadyHome =
-            rootState?.routes.length === 1 && rootState.routes[0]?.name === "Home";
-          if (root && rootState && !alreadyHome) {
+          if (root && rootState && androidWorkspaceTabNeedsReset(rootState, tab)) {
             navigation.dispatch({
               ...CommonActions.reset(
                 androidWorkspaceTabNavigationState(rootState, tab, layout.usesSplitView),

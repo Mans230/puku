@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import "~/index.css";
 import { act, render } from "../../../test/render";
 import { WEB_PRODUCT } from "../../product/productEntry";
 import { isSettingsPathShown } from "../../product/productFlags";
@@ -26,15 +27,27 @@ vi.mock("./useAvailableSettingsSearchItems", () => ({
   useHasMcpGatewayEnvironment: () => false,
 }));
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
+const openSignIn = vi.hoisted(() => vi.fn());
+vi.mock(import("../../cloud/publicConfig"), async (original) => ({
+  ...(await original()),
+  hasCloudPublicConfig: () => true,
+}));
+vi.mock(import("@clerk/react"), async (original) => ({
+  ...(await original()),
+  useAuth: (() => ({ isLoaded: true, isSignedIn: false })) as never,
+  useClerk: (() => ({ status: "ready", openSignIn })) as never,
+}));
 
 it("ignores composing keys in the search", async () => {
   setup();
+  await page.viewport(640, 800);
   await using screen = await render(
     <SidebarProvider defaultOpen>
       <SettingsSidebarNav pathname="/settings/general" />
     </SidebarProvider>,
     { router: "/settings/general" },
   );
+  await page.getByRole("button", { name: "Search settings" }).click();
   const search = page.getByRole("combobox", { name: "Search settings" });
   await search.fill("theme");
   await expect.element(page.getByRole("option", { name: /Theme/ })).toBeVisible();
@@ -54,11 +67,12 @@ it("ignores composing keys in the search", async () => {
     await expect.element(search).toHaveValue("theme");
   }
 
+  const searchInput = search.element();
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe("/settings/appearance"),
   );
-  await expect.element(search).toHaveValue("");
+  await expect.element(searchInput).toHaveValue("");
 });
 
 it("keeps the query after opening a result on a wide layout and clears it when narrowed", async () => {
@@ -115,8 +129,10 @@ it("keeps the query after opening a result on a wide layout and clears it when n
 
   await search.fill("theme");
   await page.getByRole("option", { name: /Theme accent/ }).click();
+  const searchInput = search.element();
   await page.viewport(640, 800);
-  await expect.element(search).toHaveValue("");
+  // The actual stylesheet hides the input from the accessibility tree when the rail collapses.
+  await expect.element(searchInput).toHaveValue("");
   await expect.element(page.getByRole("option", { name: /Theme accent/ })).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Appearance" })).toBeInTheDocument();
   await page.getByRole("button", { name: "Search settings" }).click();
@@ -183,6 +199,30 @@ function renderNav() {
     { router: "/settings/general" },
   );
 }
+
+it("labels Puku Connect on a narrow settings rail and shows the sign-in action when expanded", async () => {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  await page.viewport(600, 720);
+  await using screen = await renderNav();
+  const label = "Sign in to Puku Connect";
+  const signIn = screen.getByRole("button", { name: label });
+  await expect.element(signIn).toBeVisible();
+  await userEvent.hover(signIn);
+  const hint = page.getByText(label, { exact: true }).last();
+  await vi.waitFor(() =>
+    expect(hint.element().closest("[data-slot='tooltip-popup']")).not.toBeNull(),
+  );
+  await expect.element(hint).toBeVisible();
+  await screen.getByRole("button", { name: "Search settings" }).click();
+  await vi.waitFor(() =>
+    expect(signIn.getByText(label).element().getBoundingClientRect().width).toBeGreaterThan(1),
+  );
+  await signIn.click();
+  expect(openSignIn).toHaveBeenCalledOnce();
+});
 
 it("moves Tab through every settings section", async () => {
   await page.viewport(1280, 800);

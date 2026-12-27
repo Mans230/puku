@@ -1,32 +1,28 @@
-import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   BotGroup,
   BotGroupWriteInput,
-  BotMessageInput,
-  BotCoordinateInput,
+  defaultBotGroupSettings,
   TaskAgentId,
+  validGroupFolders,
   type Bot,
   type TaskChange,
 } from "@t3tools/tasks-contracts/v1";
+import { createGroupLists, sameGroup, shownGroups } from "@t3tools/tasks-client/bots/groupList";
 import * as Schema from "effect/Schema";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
-  createBotDispatch,
   currentMembers,
-  groupChatDetails,
   groupEntryContent,
   groupFeedUnfinished,
   groupWriteInput,
   mergeGroupEdits,
-  messageParticipants,
+  mergeGroupSettings,
   projectBots,
   toggleMember,
-  watchGroupChanges,
 } from "./botGroups";
 
-const decodeMessage = Schema.decodeSync(BotMessageInput);
-const decodeBrief = Schema.decodeSync(BotCoordinateInput);
 const decodeGroup = Schema.decodeUnknownSync(BotGroupWriteInput);
 const projectId = ProjectId.make("app");
 const other = ProjectId.make("other");
@@ -48,20 +44,81 @@ const bot = (id: TaskAgentId, project = projectId, archived = false, enabled = t
   ({ projectId: project, agent: { id, enabled, archivedAt: archived ? now : null } }) as Bot;
 
 describe("bot groups on mobile", () => {
+  it("hydrates a new group's header before navigating even with an older read in flight", async () => {
+    const id = EnvironmentId.make("app");
+    const room = ThreadId.make("bot-group:room");
+    const request = Promise.withResolvers<readonly BotGroup[]>();
+    const groups = vi
+      .fn()
+      .mockReturnValueOnce(request.promise)
+      .mockResolvedValue([{ ...group, threadId: room }]);
+    const directory = createGroupLists(() => ({
+      tasks: { subscribe: () => () => {} },
+      bots: { groups },
+    }));
+    const stop = directory.subscribe(id, () => {});
+    await Promise.resolve();
+    directory.opened(id, group, room);
+    expect(directory.read(id).groups?.[0]?.threadId).toBe(room);
+    request.resolve([group]);
+    await request.promise;
+    expect(directory.read(id).groups?.[0]?.threadId).toBe(room);
+    expect(groups).toHaveBeenCalledTimes(2);
+    stop();
+    expect(directory.read(id).groups).toBeUndefined();
+  });
+
+  it("recognizes edits before closing Info or changing conversations", () => {
+    const draft = { ...group, memberIds: [bob, alice], settings: defaultBotGroupSettings };
+    expect(sameGroup(group, draft)).toBe(true);
+    expect(sameGroup(group, { ...draft, presidentId: bob })).toBe(false);
+    expect(
+      sameGroup(group, { ...draft, settings: { ...draft.settings, instructions: "Review" } }),
+    ).toBe(false);
+    expect(sameGroup(group, { ...draft, settings: { ...draft.settings, folders: ["app"] } })).toBe(
+      false,
+    );
+    expect(
+      sameGroup(undefined, { name: "", description: "", memberIds: [], presidentId: null }),
+    ).toBe(true);
+    expect(sameGroup(undefined, draft)).toBe(false);
+  });
+
+  it("validates project folders the same way on the phone and the server", () => {
+    expect(validGroupFolders(["app/src", "docs\\guides"])).toBe(true);
+    for (const path of [
+      "/tmp",
+      "C:\\work",
+      "../other",
+      "app/../other",
+      "app\nother",
+      "a".repeat(501),
+    ]) {
+      expect(validGroupFolders([path])).toBe(false);
+    }
+    expect(validGroupFolders(Array.from({ length: 13 }, (_, index) => String(index)))).toBe(false);
+  });
+
   it("reads on focus, follows agent changes and resyncs, and cancels pending reads on blur", async () => {
     const refresh = vi.fn();
     const unsubscribe = vi.fn();
     let emit: (change: TaskChange) => void = () => {};
-    const watch = () =>
-      watchGroupChanges(
-        {
-          subscribe: (listener) => {
-            emit = listener;
-            return unsubscribe;
-          },
+    const id = EnvironmentId.make("app");
+    const directory = createGroupLists(() => ({
+      tasks: {
+        subscribe(listener) {
+          emit = listener;
+          return unsubscribe;
         },
-        refresh,
-      );
+      },
+      bots: {
+        groups: async () => {
+          refresh();
+          return [group];
+        },
+      },
+    }));
+    const watch = () => directory.subscribe(id, () => {});
     const change: TaskChange = {
       kind: "changed",
       sequence: 1,
@@ -129,13 +186,8 @@ describe("bot groups on mobile", () => {
     expect(projectBots(bots, projectId)).toEqual([bots[0], bots[2]]);
     expect(projectBots(bots, projectId, group)).toEqual([bots[0]]);
     expect(projectBots(bots, other, group)).toEqual([]);
-    expect(groupChatDetails(group, bots, true).forms).toEqual([{ kind: "edit", group }]);
-    const active = [bot(alice), bot(bob)];
-    expect(groupChatDetails(group, active, true).forms).toEqual([
-      { kind: "message", group },
-      { kind: "edit", group },
-    ]);
-    expect(groupChatDetails(group, active, false).forms).toEqual([]);
+    expect(shownGroups([group], (id) => id, "BoB")).toEqual([group]);
+    expect(shownGroups([group], (id) => id, "other")).toEqual([]);
   });
 
   it("keeps Markdown in the group's workspace and opens the chat for failures and input requests", () => {
@@ -197,15 +249,15 @@ describe("bot groups on mobile", () => {
     );
   });
 
-  it("keeps the bot whose menu was opened as sender and never defaults to a different bot if it disappeared", () => {
-    const bots = [bot(alice), bot(bob)];
-    expect(messageParticipants(bots, bob)).toEqual({
-      sender: bots[1],
-      recipients: [bots[0]],
-      recipient: bots[0],
-    });
-    expect(messageParticipants(bots, charlie).sender).toBeUndefined();
-    expect(messageParticipants(bots, bob, bob).recipient).toBeUndefined();
+  it("preserves remote settings while editing the goal", () => {
+    const current = { ...defaultBotGroupSettings, maxConcurrent: 3, folders: ["app"] };
+    const merged = mergeGroupSettings(
+      undefined,
+      { ...defaultBotGroupSettings, instructions: "Review" },
+      current,
+    );
+    expect(merged).toEqual({ ...current, instructions: "Review" });
+    expect(groupWriteInput({ ...group, settings: { ...merged, maxConcurrent: 0 } })).toBeNull();
   });
 
   it("keeps a full group editable without exceeding 32 members", () => {
@@ -213,48 +265,6 @@ describe("bot groups on mobile", () => {
     const full = { memberIds, presidentId: null };
     expect(toggleMember(full, alice)).toEqual(full);
     expect(toggleMember(full, memberIds[0]!).memberIds).toHaveLength(31);
-  });
-
-  it("reuses the request after a timeout, changes it on edits and returns the chat", async () => {
-    const result = { threadId: ThreadId.make("chat-alice"), messageId: MessageId.make("message") };
-    const sendMessage = vi
-      .fn(async (_input: BotMessageInput) => result)
-      .mockRejectedValueOnce(new Error("timeout"));
-    const coordinate = vi
-      .fn(async (_input: BotCoordinateInput) => result)
-      .mockRejectedValueOnce(new Error("timeout"));
-    const client = { sendMessage, coordinate };
-    let id = 0;
-    const dispatch = createBotDispatch(() => String(++id));
-    const message = { senderId: alice, recipientId: bob, text: "Review" };
-    await expect(dispatch(client, message)).rejects.toThrow("timeout");
-    expect(await dispatch(client, message)).toEqual(result);
-    expect(sendMessage.mock.calls[0]).toEqual(sendMessage.mock.calls[1]);
-    expect(sendMessage.mock.calls[1]?.[0]).toEqual(
-      decodeMessage({
-        senderId: alice,
-        recipientId: bob,
-        text: "Review",
-        requestId: "1",
-      }),
-    );
-    await dispatch(client, { ...message, groupId: group.id });
-    expect(sendMessage.mock.calls[2]?.[0]).toMatchObject({ groupId: group.id, requestId: "2" });
-    await dispatch(client, { ...message, groupId: group.id, text: "Review again" });
-    expect(sendMessage.mock.calls[3]?.[0]).toMatchObject({ text: "Review again", requestId: "3" });
-    const brief = { groupId: group.id, text: "Plan" };
-    await expect(dispatch(client, brief)).rejects.toThrow("timeout");
-    await dispatch(client, brief);
-    expect(coordinate.mock.calls[0]).toEqual(coordinate.mock.calls[1]);
-    expect(coordinate).toHaveBeenCalledWith(
-      decodeBrief({
-        groupId: group.id,
-        text: "Plan",
-        requestId: "4",
-      }),
-    );
-    await dispatch(client, brief);
-    expect(coordinate.mock.calls[2]?.[0].requestId).toBe("5");
   });
 
   it("follows a waiting member even when the president has already replied", () => {

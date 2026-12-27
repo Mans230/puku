@@ -1,10 +1,15 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { withoutComposerRecipientChats } from "@t3tools/tasks-client/composerRecipients";
+import {
+  composerRecipientMention,
+  withoutComposerRecipientChats,
+} from "@t3tools/tasks-client/composerRecipients";
 import { msg, useMessages } from "gt-react-native";
 import { useMemo } from "react";
 
 import { useProjects } from "../../state/entities";
+import { projectBots } from "./botGroups";
+import { useThreadGroup } from "./useBotGroups";
 import { useComposerBots } from "./botsData";
 import { botMentionText, botsSharingName, matchMentionBots } from "./botState";
 
@@ -33,6 +38,12 @@ export function useBotComposerItems(
   const messages = useMessages();
   const projects = useProjects();
   const bots = useComposerBots(environmentId);
+  const group = useThreadGroup(environmentId, threadId);
+  const participants = group
+    ? projectBots(bots, group.projectId, group)
+    : threadId?.startsWith("bot-group:")
+      ? []
+      : bots;
   const shells = useMemo(
     () =>
       withoutComposerRecipientChats(
@@ -49,15 +60,31 @@ export function useBotComposerItems(
   const items = (query: string) =>
     threadId === null
       ? []
-      : matchMentionBots(bots, threadId, query).map((bot) => ({
-          id: `bot:${bot.agent.id}`,
-          type: "bot" as const,
-          mention: botMentionText(bot, bots, threadId),
-          label: bot.agent.name,
-          description:
-            (botsSharingName(bot, bots, threadId).length > 0
-              ? projectTitle(bot.projectId)
-              : undefined) ?? messages(msg("Ask this bot here")),
-        }));
+      : [
+          ...(group && "everyone".startsWith(query.toLowerCase())
+            ? [
+                {
+                  id: "bot-group:everyone",
+                  type: "bot" as const,
+                  mention: composerRecipientMention("everyone"),
+                  label: "everyone",
+                  description: messages(msg("Ask the whole group")),
+                },
+              ]
+            : []),
+          ...matchMentionBots(participants, threadId, query).map((bot) => ({
+            id: `bot:${bot.agent.id}`,
+            type: "bot" as const,
+            mention:
+              group && bot.agent.name.toLowerCase() === "everyone"
+                ? composerRecipientMention(bot.agent.id)
+                : botMentionText(bot, participants, threadId),
+            label: bot.agent.name,
+            description:
+              (botsSharingName(bot, participants, threadId).length > 0
+                ? projectTitle(bot.projectId)
+                : undefined) ?? messages(msg("Ask this bot here")),
+          })),
+        ];
   return { items, threadShells: shells };
 }

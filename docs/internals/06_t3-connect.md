@@ -42,10 +42,12 @@ Deployment and Clerk configuration live in the [Connect setup runbook](../operat
   together.
 - **Connect sessions never renew on the host.** They last an hour and every new one is minted
   through the relay, so unlinking or account changes cut a device off without the host learning
-  about them. A device that wants a route independent of the relay pairs directly instead: over its
-  Connect session it asks for a pairing code bound to that session's DPoP key (`bindToSessionKey`),
-  so a code read off a plain-HTTP LAN is useless to anyone else, and redeems it on the found
-  address. The result is an ordinary renewable pairing the host lists and revokes, and the client
+  about them. Both the bootstrap and saved Connect endpoint must have HTTPS and WSS on
+  the same host and port. Discovery can list an HTTP route for pairing, but Connect must skip
+  it even when an older client saved it first. For direct pairing the device asks over its
+  Connect session for a code bound to that session's DPoP key (`bindToSessionKey`), then
+  redeems it at the discovered address. This binding protects the code on a plain HTTP LAN.
+  The resulting pairing is renewable. The host lists and revokes it, and the client
   marks the route `pairedOver: "t3-connect"` so a Connect sign-out or account switch removes it.
 - **Anti-hijack and anti-SSRF rules.** Managed tunnels expose only the server's own loopback HTTP
   origin (ignoring caller-supplied origins). The relay refuses to relink an active environment ID

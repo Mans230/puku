@@ -2,7 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 
 /** The desktop sidebar's groups, as the phone's Chats list shows them. */
-export type SidebarGroup = "computers" | "projects" | "bots" | "pinned" | "threads";
+export type SidebarGroup = "computers" | "projects" | "groups" | "bots" | "pinned" | "threads";
 
 export type SidebarGroupsOpen = Readonly<Record<SidebarGroup, boolean>>;
 
@@ -10,6 +10,7 @@ export type SidebarGroupsOpen = Readonly<Record<SidebarGroup, boolean>>;
 export const DEFAULT_SIDEBAR_GROUPS_OPEN: SidebarGroupsOpen = {
   computers: false,
   projects: false,
+  groups: true,
   bots: true,
   pinned: true,
   threads: true,
@@ -31,6 +32,7 @@ export function decodeSidebarGroupsOpen(raw: string | null): SidebarGroupsOpen {
   return {
     computers: value("computers"),
     projects: value("projects"),
+    groups: value("groups"),
     bots: value("bots"),
     pinned: value("pinned"),
     threads: value("threads"),

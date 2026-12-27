@@ -21,6 +21,14 @@ export type AndroidWorkspaceNavigationTab = WorkspaceTab | "settings";
 
 const WORKSPACE_ROUTES = new Set(["Home", "Thread", "PullRequest", "Issue"]);
 
+/** Switching Home's list panes needs no stack reset. A reset would wake every focus reader. */
+export function androidWorkspaceTabNeedsReset(
+  state: NavigationState,
+  tab: AndroidWorkspaceNavigationTab,
+) {
+  return tab === "settings" || state.routes.length !== 1 || state.routes[0]?.name !== "Home";
+}
+
 /** The Settings tab resets over Home alone so stale chat and PR history is dropped. */
 export function androidWorkspaceTabNavigationState(
   state: NavigationState,

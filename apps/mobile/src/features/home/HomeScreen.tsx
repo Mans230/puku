@@ -126,7 +126,7 @@ import {
 } from "../layout/workspace/WorkspaceTabsContext";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import { useOfflineHomeEmptyState } from "./useOfflineHomeEmptyState";
-import { chatsBotEnvironmentIds, useWithoutBotChats } from "../bots/botsData";
+import { chatsBotEnvironmentIds, useBotSections, useWithoutBotChats } from "../bots/botsData";
 import { sidebarListItemsAreEqual, type SidebarListItem } from "./sidebar/sidebarListItems";
 import { useChatsSidebarList } from "./sidebar/useChatsSidebarList";
 import type { OpenThread } from "./HostPressurePill";
@@ -526,6 +526,10 @@ export function HomeScreen(props: HomeScreenProps) {
     useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
+  // Filtering ordinary chats and listing the bots must use one list snapshot.
+  const botSections = useBotSections(
+    chatsBotEnvironmentIds(props.environments, props.selectedEnvironmentId),
+  );
   const {
     layout: threadListLayout,
     items: threadListItems,
@@ -533,10 +537,7 @@ export function HomeScreen(props: HomeScreenProps) {
     olderSettledShelf,
     olderSettledFailed,
   } = useThreadList({
-    threads: useWithoutBotChats(
-      props.threads,
-      chatsBotEnvironmentIds(props.environments, props.selectedEnvironmentId),
-    ),
+    threads: useWithoutBotChats(props.threads, botSections),
     pendingTasks: props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
@@ -636,6 +637,7 @@ export function HomeScreen(props: HomeScreenProps) {
                   detail: gt`Create a task to start a new coding session.`,
                 };
   const sidebar = useChatsSidebarList(props, {
+    botSections,
     items: threadListItems,
     emptyThreadsHint: emptyCopy.title,
     rowLayout,
@@ -658,7 +660,10 @@ export function HomeScreen(props: HomeScreenProps) {
   });
   // Puku: the chats list is the sidebar-style list, with upstream's shelf spacer in it.
   const homeListItems = insertThreadListShelfSpacer(sidebar.listData);
-  const hasAnyThreads =
+  const hasAnyChats =
+    (props.catalogState.hasConnections &&
+      !props.catalogState.isLoadingConnections &&
+      sidebar.hasBots) ||
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
     threadListLayout.settledCount > 0 ||
@@ -674,9 +679,10 @@ export function HomeScreen(props: HomeScreenProps) {
         ? workspace.bottomClearance
         : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
   );
-  const listMounted = hasAnyThreads && (Platform.OS !== "android" || threadListItems.length > 0);
-  // Android unmounts the list for an empty search. A remount measures rows afresh, so a pixel
-  // offset drifts; anchor on the row that was at the top when returning to the unfiltered list.
+  // Bots have their own rows outside the ordinary thread list. A search that finds only
+  // bots still has rows to measure and a position to keep when switching tabs.
+  const hasRows = threadListItems.length > 0 || sidebar.hasBotRows;
+  const listMounted = hasAnyChats && (Platform.OS !== "android" || hasRows);
   const [lastListMounted, setLastListMounted] = useState(listMounted);
   const [remountScrollIndex, setRemountScrollIndex] = useState<ListScrollTarget | undefined>();
   if (lastListMounted !== listMounted) {
@@ -726,7 +732,8 @@ export function HomeScreen(props: HomeScreenProps) {
       return <ThreadListShelfSpacer store={shelfAnchor.store} />;
     }
     const sidebarRow = sidebar.renderItem(item);
-    if (sidebarRow !== null || item.type === "sidebar-group") return sidebarRow;
+    if (sidebarRow !== null || item.type === "sidebar-group" || item.type === "sidebar-bot")
+      return sidebarRow;
     if (item.type === "list-pending") {
       const pendingScopeKey = scopedProjectKey(
         item.pendingTask.environmentId,
@@ -949,7 +956,7 @@ export function HomeScreen(props: HomeScreenProps) {
   };
 
   // A hidden list gets no layout, so it never reports its rows as laid out.
-  const hasRowsToLayOut = props.visible && hasAnyThreads && threadListItems.length > 0;
+  const hasRowsToLayOut = props.visible && hasAnyChats && hasRows;
   // Until the sidebar column measures itself, Home lays out with the screen's insets (the unfolded
   // Duo's bar edge), then jumps. The column reports presented only after that, so check the tab.
   const awaitsColumnInsets =
@@ -981,10 +988,7 @@ export function HomeScreen(props: HomeScreenProps) {
   );
 
   // Without threads the groups still list projects and bots, so only a missing computer empties it.
-  if (
-    !hasAnyThreads &&
-    (emptyState.showsAddEnvironment || emptyState.loading || emptyState.retry)
-  ) {
+  if (!hasAnyChats && (emptyState.showsAddEnvironment || emptyState.loading || emptyState.retry)) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface={sidebarSurface ? "drawer" : "screen"}>

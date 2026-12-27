@@ -26,11 +26,15 @@ CLIs you already use and turns them into teammates that remember, talk to each o
 
 ## Install
 
-Download Puku from the [latest release](https://github.com/Mans230/puku/releases/latest):
+Start with the computer that runs your bots. Both downloads are on the
+[latest release](https://github.com/Mans230/puku/releases/latest) page.
 
-- **Windows**: run the `.exe`. The installer is not signed yet, so SmartScreen warns you on first
-  launch: select **More info**, then **Run anyway**.
-- **Android**: install the `.apk` and allow installs from your browser when Android asks.
+- **Windows x64**. Download the `.exe` installer. It is unsigned, so SmartScreen may show a
+  warning. Compare the output of `Get-FileHash .\Puku-*-x64.exe` in PowerShell with
+  [SHA256SUMS.txt](https://github.com/Mans230/puku/releases/latest/download/SHA256SUMS.txt)
+  before running it.
+- **Android**. Install [Puku-android.apk](https://github.com/Mans230/puku/releases/latest/download/Puku-android.apk)
+  on your phone. The signed APK supports ARM64 and x86-64 devices.
 
 There are no ready-made macOS, Linux or iPhone builds yet.
 
@@ -56,10 +60,6 @@ in **Settings → Sharing & access**. See [Remote access](./docs/user/remote-acc
 - **Automations.** Create tasks on a schedule, so workers start on their own.
 - **Computer use.** Agents get a managed browser and can see and control the desktop.
 - **Remote access.** Reach your computer from your phone or another computer.
-
-## Feedback
-
-Found a bug or have an idea? Open an [issue on GitHub](https://github.com/Mans230/puku/issues).
 
 ## Run from source
 

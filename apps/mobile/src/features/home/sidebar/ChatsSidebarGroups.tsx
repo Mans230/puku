@@ -1,7 +1,9 @@
 import type { EnvironmentId, ScopedProjectRef } from "@t3tools/contracts";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 
+import { GroupsSection } from "../../bots/GroupsSection";
 import { BotsSection } from "../../bots/BotsSection";
+import type { BotSection } from "../../bots/botState";
 import {
   SidebarComputersGroup,
   SidebarProjectsGroup,
@@ -11,7 +13,7 @@ import {
 
 /**
  * The desktop sidebar's groups above the threads, in its order: Computers (from a second
- * computer on), Projects and Bots. Pinned and Threads head the list's own rows.
+ * computer on), Projects, Groups and Bots. Pinned and Threads head the list's own rows.
  */
 export function ChatsSidebarGroups(props: {
   readonly computers: ReadonlyArray<SidebarComputer>;
@@ -21,7 +23,9 @@ export function ChatsSidebarGroups(props: {
   readonly selectedProjectKey: string | null;
   readonly onProjectChange: (key: string | null) => void;
   readonly onNewChat: (project: EnvironmentProject) => void;
-  readonly botEnvironmentIds: ReadonlyArray<EnvironmentId>;
+  readonly botSections: ReadonlyArray<BotSection>;
+  readonly selectedThreadKey: string | null;
+  readonly shownBotCount: number;
   readonly botProjectRefs: ReadonlyArray<ScopedProjectRef> | null;
   readonly query: string;
 }) {
@@ -38,8 +42,15 @@ export function ChatsSidebarGroups(props: {
         onSelect={props.onProjectChange}
         onNewChat={props.onNewChat}
       />
+      <GroupsSection
+        sections={props.botSections}
+        projectRefs={props.botProjectRefs}
+        query={props.query}
+        selectedThreadKey={props.selectedThreadKey}
+      />
       <BotsSection
-        environmentIds={props.botEnvironmentIds}
+        sections={props.botSections}
+        shownCount={props.shownBotCount}
         projectRefs={props.botProjectRefs}
         query={props.query}
       />

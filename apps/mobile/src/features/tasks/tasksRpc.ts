@@ -6,13 +6,12 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { createTasksEnvironmentAccess } from "@t3tools/tasks-client/environmentAccess";
-import {
-  resolveTasksWebAccess,
-  type TasksWebAccess,
-  type TasksWebAvailability,
-  type TasksWsRpcProtocolClient,
+import type {
+  TasksWebAccess,
+  TasksWebAvailability,
+  TasksWsRpcProtocolClient,
 } from "@t3tools/tasks-client/rpc";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -22,6 +21,8 @@ import { useSyncExternalStore } from "react";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { useEnvironmentScope } from "../../state/session";
+import { mobileTasksAccess } from "./mobileTasksAccess";
 
 /** Carries a Tasks RPC failure through the environment command. */
 class TasksRpcFailure extends Schema.TaggedError<TasksRpcFailure>()("TasksRpcFailure", {
@@ -96,16 +97,19 @@ export const readTasksAccess = tasksAccess.readAccess;
 export const readTasksPlannerAvailability = tasksAccess.readPlannerAvailability;
 export const subscribeTasksAccess = tasksAccess.subscribe;
 
-// One object per availability, so effects that depend on access rerun only when it changes.
-const ACCESS_BY_AVAILABILITY: Readonly<Record<TasksWebAvailability, TasksWebAccess>> = {
-  loading: resolveTasksWebAccess({ availability: "loading" }),
-  unavailable: resolveTasksWebAccess({ availability: "unavailable" }),
-  enabled: resolveTasksWebAccess({ availability: "enabled" }),
-};
-
-/** Whether the environment's server serves Tasks; the first read starts the check. */
-export function useTasksAccess(environmentId: EnvironmentId | null): TasksWebAccess | null {
+/** Read-only counters need the capability probe without a per-row write permission subscription. */
+export function useTasksAvailability(
+  environmentId: EnvironmentId | null,
+): TasksWebAvailability | null {
   const read = () => (environmentId ? tasksAccess.readAccess(environmentId).availability : null);
-  const availability = useSyncExternalStore(tasksAccess.subscribe, read, read);
-  return availability === null ? null : ACCESS_BY_AVAILABILITY[availability];
+  return useSyncExternalStore(tasksAccess.subscribe, read, read);
+}
+
+export function useTasksAccess(environmentId: EnvironmentId | null): TasksWebAccess | null {
+  const availability = useTasksAvailability(environmentId);
+  const canOperate = useEnvironmentScope(
+    availability === "enabled" ? environmentId : null,
+    AuthOrchestrationOperateScope,
+  );
+  return mobileTasksAccess(availability, canOperate);
 }

@@ -1,12 +1,16 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useGT } from "gt-react";
-import { ArrowRightLeftIcon, SendIcon, Trash2Icon } from "lucide-react";
+import { Trash2Icon } from "lucide-react";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { mergeGroupSettings, sameGroup } from "@t3tools/tasks-client/bots/groupList";
 import { isBotArchived } from "@t3tools/tasks-client/bots/bots";
 import {
   type Bot,
   type BotGroup,
+  defaultBotGroupSettings,
+  validGroupFolders,
+  type BotGroupAction,
   type BotGroupWriteInput,
   type TaskAgentId,
 } from "@t3tools/tasks-contracts/v1";
@@ -40,7 +44,7 @@ import {
 } from "../../../../apps/web/src/components/ui/select.tsx";
 import { randomUUID } from "../../../../apps/web/src/lib/utils.ts";
 import { readTasksWebClient } from "../environmentApi.ts";
-import { BotAvatar, errorText } from "./botData.tsx";
+import { BotAvatar, botPage, errorText } from "./botData.tsx";
 
 interface BotDialogProps {
   readonly environmentId: EnvironmentId;
@@ -132,20 +136,21 @@ export function useBotAction() {
   };
 }
 
-type GroupFields = Pick<BotGroup, "name" | "description" | "memberIds" | "presidentId">;
-
-const sameGroup = (a: GroupFields, b: GroupFields) =>
-  a.name === b.name &&
-  a.description === b.description &&
-  a.presidentId === b.presidentId &&
-  a.memberIds.length === b.memberIds.length &&
-  a.memberIds.every((id) => b.memberIds.includes(id));
+type GroupFields = Pick<
+  BotGroup,
+  "name" | "description" | "memberIds" | "presidentId" | "settings"
+>;
 
 /** Puts the edits made to `base` on top of `latest`, so an untouched field is not reverted. */
 function rebaseGroup(base: GroupFields, edited: GroupFields, latest: GroupFields): GroupFields {
   return {
     name: edited.name === base.name ? latest.name : edited.name,
     description: edited.description === base.description ? latest.description : edited.description,
+    settings: mergeGroupSettings(
+      base.settings,
+      edited.settings ?? defaultBotGroupSettings,
+      latest.settings,
+    ),
     memberIds: [
       ...latest.memberIds.filter(
         (id) => edited.memberIds.includes(id) || !base.memberIds.includes(id),
@@ -168,9 +173,10 @@ export function BotGroupEditor({
   saved,
 }: BotDialogProps & {
   readonly projectId: ProjectId;
-  readonly saved: () => void;
+  readonly saved: (updated?: BotGroup) => void;
 }) {
   const gt = useGT();
+  const navigate = useNavigate();
   const client = readTasksWebClient(environmentId).bots;
   // The version being edited, not the page's, which moves on when another client saves.
   const [group, setGroup] = useState(opened);
@@ -178,6 +184,19 @@ export function BotGroupEditor({
   const [id] = useState(() => group?.id ?? randomUUID());
   const [name, setName] = useState(group?.name ?? "");
   const [description, setDescription] = useState(group?.description ?? "");
+  const [settings, setSettings] = useState(group?.settings ?? defaultBotGroupSettings);
+  const [folders, setFolders] = useState(() => settings.folders.join("\n"));
+  const [action, setAction] = useState<BotGroupAction | null>(null);
+  const paths = [
+    ...new Set(
+      folders
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const validPaths = validGroupFolders(paths);
+  const draft = { ...settings, folders: paths };
   const [ids, setIds] = useState<readonly TaskAgentId[]>(group?.memberIds ?? []);
   const [president, setPresident] = useState(group?.presidentId ?? null);
   const [deleting, setDeleting] = useState(false);
@@ -209,7 +228,7 @@ export function BotGroupEditor({
     const latest = (await client.groups({})).find((entry) => entry.id === id);
     if (latest?.updatedAt === group?.updatedAt) return false;
     if (latest && sameGroup(latest, input)) {
-      saved();
+      saved(latest);
       return true;
     }
     setGroup(latest);
@@ -221,11 +240,19 @@ export function BotGroupEditor({
     }
     const next = rebaseGroup(
       group ?? latest,
-      { name: input.name, description: input.description, memberIds: ids, presidentId: president },
+      {
+        name: input.name,
+        description: input.description,
+        memberIds: ids,
+        presidentId: president,
+        settings: draft,
+      },
       latest,
     );
     setName(next.name);
     setDescription(next.description);
+    setSettings(next.settings ?? defaultBotGroupSettings);
+    setFolders(next.settings?.folders.join("\n") ?? "");
     setIds(next.memberIds);
     setPresident(next.presidentId);
     setNotice(
@@ -240,20 +267,38 @@ export function BotGroupEditor({
         id,
         name: name.trim(),
         description: description.trim(),
+        settings: draft,
         projectId,
         memberIds,
         presidentId,
         expectedUpdatedAt: group?.updatedAt ?? null,
       };
       try {
-        await client.saveGroup(input);
+        saved(await client.saveGroup(input));
       } catch (cause) {
         if (await recover(input).catch(() => false)) return;
         throw cause;
       }
-      saved();
     });
   };
+  const runAction = (request: BotGroupAction) =>
+    void run(async () => {
+      if (!group) return;
+      const threadId = await client.openGroup({ id, action: request });
+      saved({ ...group, threadId });
+      await navigate({
+        to: "/$environmentId/$threadId",
+        params: { environmentId, threadId },
+        replace: true,
+      });
+    });
+  const clean =
+    group && sameGroup(group, { name, description, memberIds, presidentId, settings: draft });
+  const retryOptions = [
+    { id: "wait", title: gt`Wait for me` },
+    { id: "backup", title: gt`Retry up to 3 times, then use a backup model` },
+    { id: "lead", title: gt`Retry up to 3 times, then ask the lead bot` },
+  ] as const;
   const remove = () =>
     void run(async () => {
       await client.removeGroup({ id });
@@ -270,7 +315,7 @@ export function BotGroupEditor({
       <DialogPopup showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{group ? gt`Edit group` : gt`New group`}</DialogTitle>
-          <DialogDescription>{gt`The President Bot receives your task and can ask members for help.`}</DialogDescription>
+          <DialogDescription>{gt`The lead bot coordinates the group and can assign work to members.`}</DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <label className="grid gap-2 text-sm font-medium">
@@ -283,12 +328,23 @@ export function BotGroupEditor({
             />
           </label>
           <label className="grid gap-2 text-sm font-medium">
-            {gt`Description`}
+            {gt`Title`}
             <Textarea
               value={description}
+              placeholder={gt`Describe this group`}
               disabled={busy}
               maxLength={2000}
               onChange={(event) => setDescription(event.target.value)}
+            />
+          </label>
+          <label className="grid gap-2 text-sm font-medium">
+            {gt`Instructions`}
+            <Textarea
+              value={settings.instructions}
+              disabled={busy}
+              maxLength={8000}
+              placeholder={gt`What will this group work on?`}
+              onChange={(event) => setSettings({ ...settings, instructions: event.target.value })}
             />
           </label>
           <fieldset className="space-y-2">
@@ -350,14 +406,126 @@ export function BotGroupEditor({
             </div>
           </fieldset>
           <BotPicker
-            label={gt`President Bot`}
+            label={gt`Lead bot`}
             bots={presidents}
             value={presidentId}
             disabled={busy}
             optional
             onPick={setPresident}
           />
-          {!deleting && error}
+          <div className="grid gap-2 text-sm font-medium">
+            {gt`No reply from a bot`}
+            <Select
+              value={settings.retry}
+              disabled={busy}
+              onValueChange={(id) => {
+                const option = retryOptions.find((entry) => entry.id === id);
+                if (option) setSettings({ ...settings, retry: option.id });
+              }}
+            >
+              <SelectTrigger aria-label={gt`No reply from a bot`}>
+                <SelectValue>
+                  {retryOptions.find((entry) => entry.id === settings.retry)?.title}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup alignItemWithTrigger={false}>
+                {retryOptions.map((option) => (
+                  <SelectItem key={option.id} value={option.id}>
+                    {option.title}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+            <p className="text-xs font-normal text-muted-foreground">{gt`Only unanswered questions are retried. Tasks are never repeated.`}</p>
+          </div>
+          <div className="grid gap-2 text-sm font-medium">
+            {gt`Bots at once`}
+            <Select
+              value={String(settings.maxConcurrent)}
+              disabled={busy}
+              onValueChange={(id) => {
+                if (id) setSettings({ ...settings, maxConcurrent: Number(id) });
+              }}
+            >
+              <SelectTrigger aria-label={gt`Bots at once`}>
+                <SelectValue>
+                  {settings.maxConcurrent === 2 ? gt`2 (default)` : settings.maxConcurrent}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup alignItemWithTrigger={false}>
+                {Array.from({ length: 8 }, (_, i) => (
+                  <SelectItem key={i} value={String(i + 1)}>
+                    {i === 1 ? gt`2 (default)` : i + 1}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </div>
+          <label className="grid gap-2 text-sm font-medium">
+            {gt`Shared memories`}
+            <Textarea
+              value={settings.memories}
+              disabled={busy}
+              maxLength={8000}
+              placeholder={gt`Facts every member should remember`}
+              onChange={(event) => setSettings({ ...settings, memories: event.target.value })}
+            />
+          </label>
+          <label className="grid gap-2 text-sm font-medium">
+            {gt`Project folders`}
+            <Textarea
+              value={folders}
+              aria-invalid={!validPaths}
+              disabled={busy}
+              maxLength={6012}
+              placeholder={gt`One folder per line`}
+              onChange={(event) => setFolders(event.target.value)}
+            />
+            {validPaths ? (
+              <span className="text-xs font-normal text-muted-foreground">{gt`Add up to 12 paths relative to this project. Members use them as context with their existing permissions.`}</span>
+            ) : (
+              <span
+                role="alert"
+                className="text-xs font-normal text-destructive"
+              >{gt`Use up to 12 paths inside this project, each 500 characters or fewer.`}</span>
+            )}
+          </label>
+          {group && (
+            <div className="flex flex-wrap gap-2 border-t pt-3">
+              <Button
+                disabled={busy || !clean}
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  close();
+                  void navigate(botPage(environmentId, { groups: true, group: group.id }));
+                }}
+              >{gt`Earlier conversations`}</Button>
+              {group.threadId && (
+                <>
+                  <Button
+                    disabled={busy || !clean}
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAction({ type: "new", threadId: group.threadId! })}
+                  >{gt`New conversation`}</Button>
+                  <Button
+                    disabled={busy || !clean}
+                    size="sm"
+                    variant="outline"
+                    onClick={() => runAction({ type: "compact", threadId: group.threadId! })}
+                  >{gt`Compact context`}</Button>
+                  <Button
+                    disabled={busy || !clean}
+                    size="sm"
+                    variant="ghost-destructive"
+                    onClick={() => setAction({ type: "deleteHistory", threadId: group.threadId! })}
+                  >{gt`Delete history`}</Button>
+                </>
+              )}
+            </div>
+          )}
+          {!deleting && !action && error}
           {notice && (
             <p role="alert" className="text-sm wrap-anywhere">
               {notice}
@@ -374,10 +542,51 @@ export function BotGroupEditor({
             </div>
           )}
           <Button variant="outline" disabled={busy} onClick={close}>{gt`Cancel`}</Button>
-          <Button disabled={busy || !name.trim() || !memberIds.length} onClick={save}>
+          <Button
+            disabled={busy || !name.trim() || !memberIds.length || !validPaths}
+            onClick={save}
+          >
             {group ? gt`Save changes` : gt`Create group`}
           </Button>
         </DialogFooter>
+        {action && (
+          <AlertDialog
+            open
+            onOpenChange={(open) => {
+              if (!open && !busy) setAction(null);
+            }}
+          >
+            <AlertDialogPopup>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  {action.type === "new"
+                    ? gt`Start a new conversation?`
+                    : gt`Delete this conversation?`}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {action.type === "new"
+                    ? gt`The group keeps its setup and shared memories. Earlier messages stay in history.`
+                    : gt`This removes the current group chat. Earlier conversations and the bots’ own chats stay.`}
+                </AlertDialogDescription>
+                {error}
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setAction(null)}
+                >{gt`Cancel`}</Button>
+                <Button
+                  variant={action.type === "new" ? "default" : "destructive"}
+                  disabled={busy}
+                  onClick={() => runAction(action)}
+                >
+                  {action.type === "new" ? gt`New conversation` : gt`Delete history`}
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogPopup>
+          </AlertDialog>
+        )}
         {group && deleting && (
           <AlertDialog
             open
@@ -406,136 +615,6 @@ export function BotGroupEditor({
             </AlertDialogPopup>
           </AlertDialog>
         )}
-      </DialogPopup>
-    </Dialog>
-  );
-}
-
-export function BotMessageDialog({
-  environmentId,
-  group,
-  bots,
-  sender,
-  close,
-}: BotDialogProps & {
-  readonly sender: Bot | undefined;
-}) {
-  const gt = useGT();
-  const navigate = useNavigate();
-  const { busy, run, error } = useBotAction();
-  const [text, setText] = useState("");
-  const [from, setFrom] = useState(sender?.agent.id ?? bots[0]?.agent.id ?? null);
-  const [to, setTo] = useState(bots.find((bot) => bot.agent.id !== from)?.agent.id ?? null);
-  const source = bots.find((bot) => bot.agent.id === from);
-  const target = bots.find((bot) => bot.agent.id === to && bot !== source);
-  const attempt = useRef<{ key: string; requestId: string } | null>(null);
-  const ready = source && target;
-  const send = () =>
-    void run(async () => {
-      const body = text.trim();
-      if (!body || !ready) return;
-      // A lost response must not start another turn when the user retries the same message.
-      const key = JSON.stringify([group?.id, from, to, body]);
-      if (attempt.current?.key !== key) attempt.current = { key, requestId: randomUUID() };
-      const input = { text: body, requestId: attempt.current.requestId };
-      const client = readTasksWebClient(environmentId).bots;
-      const result = await client.sendMessage({
-        ...input,
-        senderId: source.agent.id,
-        recipientId: target.agent.id,
-        ...(group && { groupId: group.id }),
-      });
-      await navigate({
-        to: "/$environmentId/$threadId",
-        params: { environmentId, threadId: result.threadId },
-        replace: Boolean(sender),
-      });
-    });
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) close();
-      }}
-    >
-      <DialogPopup showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>
-            {gt`Bot-to-bot message`}
-            {group && <span className="font-normal text-muted-foreground"> · {group.name}</span>}
-          </DialogTitle>
-          <DialogDescription>{gt`Replies appear in the sending bot's chat.`}</DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          <div className="grid items-end gap-2 sm:grid-cols-[1fr_auto_1fr]">
-            <BotPicker
-              label={gt`From`}
-              bots={bots}
-              value={from}
-              disabled={busy}
-              onPick={(id) => {
-                if (id === to) setTo(from);
-                setFrom(id);
-              }}
-            />
-            <div className="hidden sm:block">
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={gt`Swap bots`}
-                title={gt`Swap bots`}
-                disabled={busy || !ready}
-                onClick={() => {
-                  setFrom(to);
-                  setTo(from);
-                }}
-              >
-                <ArrowRightLeftIcon />
-              </Button>
-            </div>
-            <BotPicker
-              label={gt`To`}
-              bots={bots.filter((bot) => bot.agent.id !== from)}
-              value={to}
-              disabled={busy}
-              onPick={setTo}
-            />
-          </div>
-          <label className="grid gap-2 text-sm font-medium">
-            {gt`Message`}
-            <Textarea
-              rows={5}
-              value={text}
-              disabled={busy}
-              maxLength={8000}
-              onChange={(event) => setText(event.target.value)}
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Enter" &&
-                  (event.ctrlKey || event.metaKey) &&
-                  !event.nativeEvent.isComposing
-                ) {
-                  event.preventDefault();
-                  send();
-                }
-              }}
-            />
-          </label>
-          {!ready && (
-            <p
-              role="alert"
-              className="text-sm text-muted-foreground"
-            >{gt`Some members are no longer available in this project.`}</p>
-          )}
-          {error}
-        </DialogPanel>
-        <DialogFooter>
-          <Button variant="outline" disabled={busy} onClick={close}>{gt`Cancel`}</Button>
-          <Button disabled={busy || !ready || !text.trim()} onClick={send}>
-            <SendIcon />
-            {busy ? gt`Sending…` : gt`Send`}
-          </Button>
-        </DialogFooter>
       </DialogPopup>
     </Dialog>
   );

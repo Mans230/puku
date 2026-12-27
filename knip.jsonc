@@ -24,8 +24,8 @@
     },
     "scripts": {
       // Knip loads its preprocessor through a CLI option; native verification and
-      // worktree setup (from t3.json) run directly. Puku's apply-branding
-      // runs by hand after an upstream merge (docs/branding.md). release-desktop.yml
+      // worktree setup (from t3.json) run directly. The apply-branding and apply-puku
+      // scripts run by hand after an upstream merge (docs/branding.md). release-desktop.yml
       // bundles the Windows verify script with esbuild through a path knip does not
       // trace, electron-builder loads the macOS signer and the Linux afterPack hook by
       // path, and mobile-e2e.ts runs
@@ -47,6 +47,7 @@
         "scenarios/*.ts",
         "setup-worktree.ts",
         "apply-branding.ts",
+        "apply-puku.ts",
         "sign-macos.ts",
         "prepare-server-compile-cache.cjs",
         "smoke-desktop-app.ts",

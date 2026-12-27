@@ -33,6 +33,7 @@ import {
   BotChats,
   botChatKeys,
   readRememberedBotChats,
+  webBotListCache,
 } from "./rememberedBotChats.ts";
 import {
   botChatStatus,
@@ -138,6 +139,7 @@ function releaseNotice(environmentId: EnvironmentId) {
  */
 const botLists = createBotLists({
   client: readTasksWebClient,
+  cache: webBotListCache,
   onLoad: rememberBotChats,
   onSettle: releaseNotice,
   onFailure: (environmentId, cause, retry) => {
@@ -287,7 +289,7 @@ export function botPage(
   target:
     | { readonly bot: TaskAgentId }
     | { readonly thread: ThreadId }
-    | { readonly groups: true; readonly sender?: TaskAgentId; readonly group?: string }
+    | { readonly groups: true; readonly group?: string }
     | null = null,
 ) {
   return { to: "/bots", search: { environment: environmentId, ...target } } as never;

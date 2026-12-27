@@ -701,7 +701,20 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
     forbids: ['"Dev" : "Beta"'],
   },
   { path: "apps/web/index.html", requires: ["<title>Puku</title>"] },
-  { path: "apps/web/public/manifest.webmanifest", requires: ['"name": "Puku"'] },
+  {
+    path: "apps/web/public/manifest.webmanifest",
+    requires: ['"name": "Puku"', '"short_name": "Puku"'],
+    forbids: ['"T3 Code"'],
+  },
+  // Verified links stay off until the Puku apps and hosted site are configured together.
+  {
+    path: "apps/web/public/.well-known/assetlinks.json",
+    forbids: ["com.t3tools.t3code"],
+  },
+  {
+    path: "apps/web/public/.well-known/apple-app-site-association.json",
+    forbids: ["com.t3tools.t3code"],
+  },
   {
     path: "apps/web/src/components/T3Wordmark.tsx",
     requires: ['href="/apple-touch-icon.png"'],

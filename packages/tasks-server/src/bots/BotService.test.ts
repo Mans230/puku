@@ -1,8 +1,10 @@
 import { assert, it } from "@effect/vitest";
+import { makeSqlStatementCounter } from "../../../../apps/server/benchmarks/SqlStatementCounter.integration.ts";
 import {
   MessageId,
   ProjectId,
   ProviderInstanceId,
+  RunId,
   ScheduledTaskId,
   ThreadId,
   type OrchestrationV2DomainEvent,
@@ -1001,6 +1003,85 @@ it.effect("a model picked in the chat stays until the bot's model setting change
   ),
 );
 
+it.effect("a late rename cannot undo a phone edit, change permissions or resume a paused bot", () =>
+  runRecorded(() =>
+    Effect.gen(function* () {
+      const bots = yield* BotService;
+      const repository = yield* TaskRepository;
+      const stale = newBot("full-access");
+      const first = yield* bots.save(stale);
+      const chosen = { ...modelSelection, instanceId: ProviderInstanceId.make("codex-2") };
+      const phone = yield* bots.save({
+        ...newBot(),
+        config: {
+          ...config,
+          modelSelection: chosen,
+          runtimeMode: "approval-required",
+          instructions: "Review only.",
+        },
+        memoryReview: "off",
+        memoryMode: "agent",
+      });
+      yield* repository.upsertAgent({ ...phone.agent, enabled: false });
+      const renamed = yield* bots.save({
+        ...stale,
+        name: "Reviewer",
+        settingsEdit: { threadId: first.threadId, fields: ["name"] },
+        memoryMode: "upcomputer",
+        memoryReview: "on",
+      });
+      assert.equal(renamed.agent.name, "Reviewer");
+      assert.deepStrictEqual(renamed.agent.config, phone.agent.config);
+      assert.isFalse(renamed.agent.enabled);
+      assert.equal(renamed.memoryMode, "agent");
+      assert.equal(renamed.memoryReview, "off");
+      const revised = yield* bots.save({
+        ...stale,
+        config: { ...stale.config, instructions: "Review TypeScript.", runtimeMode: "full-access" },
+        settingsEdit: { threadId: first.threadId, fields: ["instructions", "memoryReview"] },
+        memoryReview: "on",
+      });
+      assert.equal(revised.agent.name, "Reviewer");
+      assert.equal(revised.agent.config.instructions, "Review TypeScript.");
+      assert.equal(revised.agent.config.runtimeMode, "approval-required");
+      assert.equal(revised.memoryReview, "on");
+      const refused = yield* Effect.flip(
+        bots.save({
+          ...stale,
+          settingsEdit: { threadId: ThreadId.make("old-chat"), fields: ["runtimeMode"] },
+        }),
+      );
+      assert.include(refused.message, "no longer owns");
+      assert.equal((yield* bots.get(first.agent.id)).agent.config.runtimeMode, "approval-required");
+    }),
+  ),
+);
+
+it.effect("saving a fallback account keeps concurrent edits and yields to a chosen model", () =>
+  runRecorded(() =>
+    Effect.gen(function* () {
+      const bots = yield* BotService;
+      const before = yield* bots.save(newBot());
+      const other = { ...modelSelection, instanceId: ProviderInstanceId.make("codex-2") };
+      yield* bots.save({ ...newBot(), config: { ...config, instructions: "Keep it short." } });
+      yield* bots.saveFallback(before, other);
+      const updated = yield* bots.get(before.agent.id);
+      assert.strictEqual(updated.agent.config.instructions, "Keep it short.");
+      assert.deepStrictEqual(updated.agent.config.modelSelection, other);
+      const chosen = { ...other, model: "another-model" };
+      yield* bots.save({
+        ...newBot(),
+        config: { ...updated.agent.config, modelSelection: chosen },
+      });
+      yield* bots.saveFallback(updated, modelSelection);
+      assert.deepStrictEqual(
+        (yield* bots.get(before.agent.id)).agent.config.modelSelection,
+        chosen,
+      );
+    }),
+  ),
+);
+
 it.effect("a busy bot chat on another provider still saves settings that keep the model", () =>
   runRecorded(() =>
     Effect.gen(function* () {
@@ -1080,6 +1161,36 @@ it.effect("the bot chat delegates through task agents; a background run does not
       assert.include(background, "This is a background task run");
     }),
   ),
+);
+
+it.effect(
+  "agent work belongs to its chat and reusing a request id in another turn creates new work",
+  () =>
+    run(
+      Effect.gen(function* () {
+        const bots = yield* BotService;
+        yield* seedBot;
+        const assign = (turnId: string, title = "Background") =>
+          bots
+            .assign({
+              agentId: botId,
+              sourceThreadId: botThread,
+              sourceMessageId: MessageId.make(turnId),
+              sourceRunId: RunId.make("run-" + turnId),
+              requestId: "1",
+              title,
+              description: "",
+            })
+            .pipe(Effect.provideService(BotWorkOwner, botThread));
+        const first = yield* assign("one");
+        assert.equal(first.createdBy, "agent");
+        assert.equal(first.rootThreadId, botThread);
+        assert.equal(first.sourceRunId, "run-one");
+        assert.equal((yield* assign("one")).id, first.id);
+        assert.include((yield* Effect.flip(assign("one", "Different"))).message, "different task");
+        assert.notEqual((yield* assign("two", "Different")).id, first.id);
+      }),
+    ),
 );
 
 it.effect("bot_assign tasks report to the bot chat and count in its run counts", () =>
@@ -1178,6 +1289,37 @@ it.effect("an archived bot counts its open tasks and takes no new work until una
       assert.isNull(back.agent.archivedAt);
       yield* bots.assign({ agentId: botId, requestId: "back", title: "Work", description: "" });
       assert.strictEqual((yield* listed).openTaskCount, 4);
+    }),
+  ),
+);
+
+it.effect("refreshing a large bot list keeps the latest run per bot in two SQL reads", () =>
+  run(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const bots = yield* BotService;
+      yield* seedBot;
+      yield* sql`WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<99)
+        INSERT INTO task_agents (id, name, enabled, start_statuses_json, start_tags_json, config_json, created_at, updated_at)
+        SELECT 'bench:' || i, 'Agent ' || i, 1, '[]', '[]', config_json, created_at, updated_at
+        FROM task_agents CROSS JOIN seq WHERE id = ${botId}`;
+      yield* sql`INSERT INTO bots(agent_id, thread_id, project_id, allowed_projects_json)
+        SELECT id, 'bench-chat:' || id, ${project}, '[]' FROM task_agents WHERE id LIKE 'bench:%'`;
+      yield* sql`WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<50)
+        INSERT INTO task_agent_runs(id,task_id,agent_id,thread_id,model_selection_json,status,started_at,completed_at)
+        SELECT 'run-' || id || '-' || i, 'task-' || id || '-' || i, id, 'thread-' || id || '-' || i,
+        json_extract(config_json, '$.modelSelection'), 'completed', created_at, updated_at
+        FROM task_agents CROSS JOIN seq`;
+      const counter = makeSqlStatementCounter();
+      const listed = yield* bots.list.pipe(Effect.withTracer(counter.tracer));
+      assert.lengthOf(listed, 100);
+      assert.strictEqual(counter.count(), 2);
+      for (const bot of listed)
+        assert.deepStrictEqual(bot.latestTaskRun, {
+          threadId: ThreadId.make(`thread-${bot.agent.id}-1`),
+          status: "completed",
+          completedAt: timestamp,
+        });
     }),
   ),
 );
@@ -1582,6 +1724,10 @@ it.effect("overflow archives only the least recently retrieved eligible fact, at
       assert.include(ids(before), "protected");
       const refusal = yield* bots.remember(detail("rejected"), "bot").pipe(Effect.flip);
       assert.include(refusal.message, "Memory is full");
+      assert.equal(refusal.code, "bot_memory_full");
+      const context = yield* bots.context(turn(botThread, "Remember: one more fact"));
+      assert.include(context.text, "This request was not saved");
+      assert.notInclude(context.text, "already saved");
       assert.deepStrictEqual(yield* bots.memory(botId), before);
       assert.equal((yield* bots.searchMemory(botId, "rejected", 0)).total, 0);
       assert.deepStrictEqual(
@@ -1692,6 +1838,61 @@ it.effect("the bot cannot change or forget the user's entries; the user can", ()
       assert.deepStrictEqual(yield* text, ["Tests run in CI and locally"]);
     }),
   ),
+);
+
+it.effect(
+  "a stale editor cannot change, hide, delete or recreate a memory from another device",
+  () =>
+    run(
+      Effect.gen(function* () {
+        const bots = yield* BotService;
+        yield* seedBot;
+        const fact = {
+          agentId: botId,
+          id: "shared",
+          projectId: project,
+          text: "Friday",
+          source: "user",
+        };
+        const first = yield* bots.remember({ ...fact, expectedUpdatedAt: null }, "user");
+        assert.isNotNull(first);
+        const expectedUpdatedAt = first!.updatedAt;
+        const duplicate = yield* bots
+          .remember({ ...fact, expectedUpdatedAt: null }, "user")
+          .pipe(Effect.flip);
+        assert.equal(duplicate.code, "bot_memory_conflict");
+        // The test clock stays still, including when both devices act within the same millisecond.
+        const second = yield* bots.remember({ ...fact, text: "Monday", expectedUpdatedAt }, "user");
+        assert.isNotNull(second);
+        assert.notEqual(second!.updatedAt, expectedUpdatedAt);
+        const stale = yield* bots
+          .remember({ ...fact, expectedUpdatedAt }, "user")
+          .pipe(Effect.flip);
+        assert.equal(stale.code, "bot_memory_conflict");
+        const hide = yield* bots
+          .setMemoryInclusion(botId, fact.id, "searchable", expectedUpdatedAt)
+          .pipe(Effect.flip);
+        assert.equal(hide.code, "bot_memory_conflict");
+        const remove = yield* bots
+          .forget(botId, fact.id, "user", expectedUpdatedAt)
+          .pipe(Effect.flip);
+        assert.equal(remove.code, "bot_memory_conflict");
+        assert.deepStrictEqual(yield* bots.memory(botId), [second]);
+        const shown = yield* bots.setMemoryInclusion(
+          botId,
+          fact.id,
+          "searchable",
+          second!.updatedAt,
+        );
+        assert.notEqual(shown.updatedAt, second!.updatedAt);
+        yield* bots.forget(botId, fact.id, "user", shown.updatedAt);
+        const deleted = yield* bots
+          .remember({ ...fact, expectedUpdatedAt: shown.updatedAt }, "user")
+          .pipe(Effect.flip);
+        assert.equal(deleted.code, "bot_memory_conflict");
+        assert.deepStrictEqual(yield* bots.memory(botId), []);
+      }),
+    ),
 );
 
 it.effect("the bot's memory changes and accepted suggestions show in its chat", () =>
@@ -1915,6 +2116,22 @@ const agentName = (id: TaskAgentId) =>
     Effect.flatMap(TaskRepository, (repository) => repository.getAgentById({ id })),
     (agent) => Option.getOrThrow(agent).name,
   );
+
+it.effect("changing memory review alone refreshes the bot list on other clients", () =>
+  Effect.gen(function* () {
+    const { gate, services } = yield* harness;
+    yield* Deferred.succeed(gate, undefined);
+    yield* Effect.gen(function* () {
+      const bots = yield* BotService;
+      const input = newBot();
+      yield* bots.save({ ...input, memoryReview: "on" });
+      const changed = yield* nextAgentChange;
+      yield* bots.save({ ...input, memoryReview: "off" });
+      yield* changed;
+      assert.equal((yield* bots.list)[0]?.memoryReview, "off");
+    }).pipe(Effect.provide(services));
+  }),
+);
 
 it.effect("renaming a bot's chat renames the bot; other threads touch no agent", () =>
   Effect.gen(function* () {

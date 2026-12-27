@@ -31,7 +31,7 @@ export function BotRoutines({
   disabled,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly bot: Bot;
+  readonly bot: Bot | Pick<Bot, "projectId" | "threadId">;
   readonly connected: boolean;
   readonly disabled: boolean;
 }) {
@@ -52,7 +52,12 @@ export function BotRoutines({
     reportFailure: false,
   });
   const [busy, setBusy] = useState(false);
-  const unavailable = disabled || busy || !connected || !tasks.successResult || isBotArchived(bot);
+  const unavailable =
+    disabled ||
+    busy ||
+    !connected ||
+    !tasks.successResult ||
+    ("agent" in bot && isBotArchived(bot));
   const unsupported = gt`This app needs a newer version of ${{ product: "Puku" }} on this machine.`;
   const toggle = async (task: ScheduledTask) => {
     if (unavailable || !canToggle) return;
@@ -107,7 +112,11 @@ export function BotRoutines({
       ) : !routines ? (
         <Text className="p-4 text-sm text-foreground-muted">{gt`Loading…`}</Text>
       ) : routines.length === 0 ? (
-        <Text className="p-4 text-sm text-foreground-muted">{gt`No routines yet. A routine sends this bot a prompt on a schedule.`}</Text>
+        <Text className="p-4 text-sm text-foreground-muted">
+          {"agent" in bot
+            ? gt`No routines yet. A routine sends this bot a prompt on a schedule.`
+            : gt`A routine sends a prompt to this group on a schedule.`}
+        </Text>
       ) : (
         routines.map((task) => (
           <View key={task.id} className="gap-1 border-b border-border-subtle px-4 py-3">

@@ -86,9 +86,19 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
   all others" removes them.
 - `filesystem:read` reads anything the server's OS user can read, including
   paths outside projects.
-- Plain HTTP on a LAN or tailnet is the user's choice. `t3 serve` warns when
+- Puku Connect requires HTTPS and WSS, including on discovered routes. Plain
+  HTTP on a LAN or tailnet is a direct pairing choice. `t3 serve` warns when
   advertising a non-loopback HTTP address. The iOS app allows arbitrary loads so
-  it can reach these addresses.
+  it can reach these addresses. Production Android builds require TLS with
+  system roots for the configured relay, hosted app and Clerk API host.
+  The production Puku relay also protects its tunnel zone, `zekohost.com`,
+  including all subdomains. A custom deployment should set its own
+  `managedTunnelZone` in the Android build. The Android base policy permits
+  HTTP and user-installed CAs for other hosts, including private computers.
+- The Windows and Android clients reject redirects on Connect and computer
+  API requests. Android also rejects redirects on WebSocket upgrades for
+  React Native and the preview tunnel. Configure the final HTTPS and WSS
+  endpoints directly. Interactive sign-in still uses its browser callbacks.
 - `access-control-allow-origin: *` on the environment API. Auth is a bearer
   header, so the wildcard grants nothing a caller without a token lacks.
 - Rendered Markdown loads remote images and media from the host its author

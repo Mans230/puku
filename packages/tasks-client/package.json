@@ -67,6 +67,10 @@
       "types": "./src/bots/botList.ts",
       "import": "./src/bots/botList.ts"
     },
+    "./bots/groupList": {
+      "types": "./src/bots/groupList.ts",
+      "import": "./src/bots/groupList.ts"
+    },
     "./bots/botStatus": {
       "types": "./src/bots/botStatus.ts",
       "import": "./src/bots/botStatus.ts"

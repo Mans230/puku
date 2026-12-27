@@ -202,6 +202,24 @@ export type Bot = typeof Bot.Type;
 export const BotWriteInput = Schema.Struct({
   id: TaskAgentId,
   threadId: Schema.optional(ThreadId),
+  /** Editors send a complete form for older hosts. New hosts apply only these edits to this chat. */
+  settingsEdit: Schema.optional(
+    Schema.Struct({
+      threadId: ThreadId,
+      fields: Schema.Array(
+        Schema.Literals([
+          "name",
+          "instructions",
+          "selection",
+          "runtimeMode",
+          "appearance",
+          "projectId",
+          "memoryMode",
+          "memoryReview",
+        ]),
+      ),
+    }),
+  ),
   projectId: ProjectId,
   allowedProjectIds: Schema.Array(ProjectId),
   name: TrimmedNonEmptyString,
@@ -332,6 +350,8 @@ export const BotMemoryWriteInput = Schema.Struct({
   source: BotMemory.fields.source,
   /** Omit to keep the current inclusion, defaulting to essential on creation. */
   inclusion: BotMemory.fields.inclusion,
+  /** The fact shown by the editor, or null when creating. Older clients omit it. */
+  expectedUpdatedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
 });
 export type BotMemoryWriteInput = typeof BotMemoryWriteInput.Type;
 /** The person's `@bot` message from `threadId`; the bot's reply comes back to that thread. */
@@ -349,11 +369,41 @@ export const BotMentionResult = Schema.Struct({
 export type BotMentionResult = typeof BotMentionResult.Type;
 
 const groupId = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
+export function validGroupFolders(paths: readonly string[]) {
+  return (
+    paths.length <= 12 &&
+    paths.every(
+      (folder) =>
+        folder.length > 0 &&
+        folder.length <= 500 &&
+        !/^(?:[a-z]:|[/\\])|[\x00-\x1f]|(?:^|[/\\])\.\.(?:[/\\]|$)/iu.test(folder),
+    )
+  );
+}
+export const BotGroupSettings = Schema.Struct({
+  instructions: Schema.String.check(Schema.isMaxLength(8000)),
+  maxConcurrent: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 })),
+  retry: Schema.Literals(["wait", "backup", "lead"]),
+  memories: Schema.String.check(Schema.isMaxLength(8000)),
+  folders: Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(500))).check(
+    Schema.isMaxLength(12),
+  ),
+});
+export type BotGroupSettings = typeof BotGroupSettings.Type;
+export const defaultBotGroupSettings: BotGroupSettings = {
+  instructions: "",
+  maxConcurrent: 2,
+  retry: "wait",
+  memories: "",
+  folders: [],
+};
 export const BotGroupWriteInput = Schema.Struct({
   id: groupId,
   projectId: ProjectId,
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),
   description: Schema.String.check(Schema.isMaxLength(2000)),
+  /** Omitted by older clients. Keep the saved settings when editing from those clients. */
+  settings: Schema.optional(BotGroupSettings),
   memberIds: Schema.Array(TaskAgentId).check(Schema.isMinLength(1), Schema.isMaxLength(32)),
   presidentId: Schema.NullOr(TaskAgentId),
   /**
@@ -367,12 +417,21 @@ export type BotGroupWriteInput = typeof BotGroupWriteInput.Type;
 const { expectedUpdatedAt: _expected, ...groupFields } = BotGroupWriteInput.fields;
 export const BotGroup = Schema.Struct({
   ...groupFields,
+  /** Shared chat, separate from every member's private thread. Created on first open. */
+  threadId: Schema.optional(ThreadId),
+  hasEarlierConversations: Schema.optional(Schema.Literal(true)),
   // Moving or removing a group's last bot leaves its settings available for reassignment.
   memberIds: Schema.Array(TaskAgentId),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });
 export type BotGroup = typeof BotGroup.Type;
+export const BotGroupAction = Schema.Struct({
+  type: Schema.Literals(["new", "compact", "deleteHistory"]),
+  /** Refuse a stale action after a different device replaced this conversation. */
+  threadId: ThreadId,
+});
+export type BotGroupAction = typeof BotGroupAction.Type;
 
 const messageFields = {
   requestId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
@@ -429,6 +488,7 @@ export const BOTS_RPC_METHODS = {
   extract: `${BOTS_RPC_NAMESPACE}.extract`,
   mention: `${BOTS_RPC_NAMESPACE}.mention`,
   groups: `${BOTS_RPC_NAMESPACE}.groups`,
+  openGroup: `${BOTS_RPC_NAMESPACE}.openGroup`,
   saveGroup: `${BOTS_RPC_NAMESPACE}.saveGroup`,
   removeGroup: `${BOTS_RPC_NAMESPACE}.removeGroup`,
   sendMessage: `${BOTS_RPC_NAMESPACE}.sendMessage`,
@@ -442,6 +502,10 @@ export const BOTS_RPC_METHODS = {
 } as const;
 const agentInput = Schema.Struct({ agentId: TaskAgentId });
 const entryInput = Schema.Struct({ ...agentInput.fields, id: TrimmedNonEmptyString });
+const memoryEdit = Schema.Struct({
+  ...entryInput.fields,
+  expectedUpdatedAt: Schema.optional(IsoDateTime),
+});
 export const BotsRpcGroup = RpcGroup.make(
   /** Facts archived to make room, most recently archived first. */
   Rpc.make(BOTS_RPC_METHODS.archivedMemory, {
@@ -457,7 +521,7 @@ export const BotsRpcGroup = RpcGroup.make(
   }),
   /** Changes when a fact is shown to the bot. Its text and owner stay the same. */
   Rpc.make(BOTS_RPC_METHODS.setMemoryInclusion, {
-    payload: Schema.Struct({ ...entryInput.fields, inclusion: BotMemoryInclusion }),
+    payload: Schema.Struct({ ...memoryEdit.fields, inclusion: BotMemoryInclusion }),
     success: BotMemory,
     error: TaskError,
   }),
@@ -465,13 +529,18 @@ export const BotsRpcGroup = RpcGroup.make(
   Rpc.make(BOTS_RPC_METHODS.introduce, { payload: BotIntroduceInput, error: TaskError }),
   /** The group's latest messages between the person, its president and its members. */
   Rpc.make(BOTS_RPC_METHODS.groupFeed, {
-    payload: Schema.Struct({ id: groupId }),
+    payload: Schema.Struct({ id: groupId, earlier: Schema.optional(Schema.Boolean) }),
     success: Schema.Array(BotGroupMessage),
     error: TaskError,
   }),
   Rpc.make(BOTS_RPC_METHODS.groups, {
     payload: Schema.Struct({}),
     success: Schema.Array(BotGroup),
+    error: TaskError,
+  }),
+  Rpc.make(BOTS_RPC_METHODS.openGroup, {
+    payload: Schema.Struct({ id: groupId, action: Schema.optional(BotGroupAction) }),
+    success: ThreadId,
     error: TaskError,
   }),
   Rpc.make(BOTS_RPC_METHODS.saveGroup, {
@@ -519,7 +588,7 @@ export const BotsRpcGroup = RpcGroup.make(
     success: BotMemory,
     error: TaskError,
   }),
-  Rpc.make(BOTS_RPC_METHODS.forget, { payload: entryInput, error: TaskError }),
+  Rpc.make(BOTS_RPC_METHODS.forget, { payload: memoryEdit, error: TaskError }),
   Rpc.make(BOTS_RPC_METHODS.proposals, {
     payload: agentInput,
     success: Schema.Array(BotMemoryProposal),

@@ -444,6 +444,14 @@ const AUDIENCE_REQUIRED =
 const lacksAudience = (raw: unknown) =>
   typeof raw === "object" && raw !== null && (raw as { audience?: unknown }).audience === undefined;
 
+// Group assignments must go through the same membership, permission, capacity
+// and retry checks even when the caller knows a worker's tag or targetAgentId.
+const GROUP_ASSIGNMENT =
+  "In a group use bot_assign with a member's recipientId and a stable requestId for agent work. Use task_create only for the person's own tasks.";
+
+const groupAssignmentError = (context: TaskToolInvocationContext, audience: TaskAudience) =>
+  audience === "agent" && context.threadId?.startsWith("bot-group:") ? GROUP_ASSIGNMENT : null;
+
 /** Where task_create's tasks show, so a caller sees at once whose task it made. */
 const SHOWN_IN: Record<TaskAudience, string> = {
   person:
@@ -732,6 +740,7 @@ const make = Effect.gen(function* () {
           text: `${named} is invalid: ${item.failure.message}\nNo task was created.`,
         };
       const invalid =
+        groupAssignmentError(context, item.success.audience) ??
         taskKindAudienceError(item.success.kind ?? "task", item.success.audience) ??
         personTaskStatusError(item.success.audience, item.success.status);
       if (invalid !== null)
@@ -845,7 +854,9 @@ const make = Effect.gen(function* () {
               ...(project === undefined ? {} : yield* projectAgentQueues(repository, project.id)),
               // Creating tasks is the common case; the other texts come on request.
               promptGuidance: {
-                taskCreation: guidance.taskCreation,
+                taskCreation: context.threadId?.startsWith("bot-group:")
+                  ? `${GROUP_ASSIGNMENT}\n${guidance.taskCreation}`
+                  : guidance.taskCreation,
                 ...(include.includes("agentCreation")
                   ? { agentCreation: guidance.agentCreation, taskExecution: guidance.taskExecution }
                   : {}),
@@ -883,6 +894,7 @@ const make = Effect.gen(function* () {
             return { isError: true, text: `${AUDIENCE_REQUIRED} No task was created.` };
           const input = yield* decoders.task_create(args);
           const invalid =
+            groupAssignmentError(context, input.audience) ??
             taskKindAudienceError(input.kind ?? "task", input.audience) ??
             personTaskStatusError(input.audience, input.status);
           if (invalid !== null) return { isError: true, text: `${invalid} No task was created.` };
@@ -971,6 +983,9 @@ const make = Effect.gen(function* () {
           // A status set with the update must suit the audience it ends with;
           // a task handed to a person without one reopens (see upsert).
           const invalid =
+            (before.value.audience === "person" && input.audience
+              ? groupAssignmentError(context, input.audience)
+              : null) ??
             taskKindAudienceError(
               input.kind ?? before.value.kind,
               input.audience ?? before.value.audience,

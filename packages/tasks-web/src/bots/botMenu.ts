@@ -11,7 +11,10 @@ import { botPage, readShownBots } from "./botData.tsx";
 
 /** Whether the thread is a bot's own chat, by the bot list as last shown. */
 export function isBotChat({ environmentId, threadId }: ExperimentalWebThreadAccessoryProps) {
-  return readShownBots(environmentId)?.some((bot) => bot.threadId === threadId) ?? false;
+  return (
+    threadId.startsWith("bot-group:") ||
+    (readShownBots(environmentId)?.some((bot) => bot.threadId === threadId) ?? false)
+  );
 }
 
 /** Uses the list the Bots sidebar section keeps, so the menu needs no request. */

@@ -42,6 +42,10 @@ export function createAutosave<T>(initial: T | null, initialWrite: (value: T) =>
     }
   };
   return {
+    /** A server refresh can acknowledge an earlier draft while a later edit is still in flight. */
+    isSaving() {
+      return running;
+    },
     /** The current form, or null while it is invalid. */
     update(value: T | null, nextWrite: (value: T) => Promise<void>) {
       latest = value;

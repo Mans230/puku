@@ -5,13 +5,18 @@ import type { Bot } from "@t3tools/tasks-contracts/v1";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import { useWorkspaceState } from "../../state/workspace";
+import { useWorkspaceEnvironments } from "../../state/workspace";
 import { readTasksAccess, readTasksClient, subscribeTasksAccess } from "../tasks/tasksRpc";
 import { botChatKeys, botSectionOf, type BotSection } from "./botState";
 import { savedBotLists } from "./savedBotLists";
 
 /** Each computer's bot list, shared by the Bots section and the composer's `@` menu. */
-export const botLists = createBotLists({ client: readTasksClient, onLoad: savedBotLists.save });
+export const botLists = createBotLists({
+  client: readTasksClient,
+  cache: savedBotLists.live,
+  reuseUnchanged: true,
+  onLoad: savedBotLists.save,
+});
 
 /** A computer's bots as last loaded, or as saved on the phone before they load; null if neither. */
 export const readShownBots = (environmentId: EnvironmentId) =>
@@ -26,7 +31,9 @@ export const chatsBotEnvironmentIds = (
 ) =>
   selectedEnvironmentId === null
     ? environments.map((environment) => environment.environmentId)
-    : [selectedEnvironmentId];
+    : environments.some((environment) => environment.environmentId === selectedEnvironmentId)
+      ? [selectedEnvironmentId]
+      : [];
 
 const seenConnected = new Set<EnvironmentId>();
 /** Computers that went away after they had connected; their list reloads when they return. */
@@ -38,7 +45,8 @@ const awayAfterConnected = new Set<EnvironmentId>();
  */
 export function subscribeBotLists(key: string, connectedKey: string, listener: () => void) {
   const connected = ids(connectedKey);
-  for (const environmentId of ids(key)) {
+  const shown = ids(key);
+  for (const environmentId of shown) {
     if (connected.includes(environmentId)) seenConnected.add(environmentId);
     else if (seenConnected.has(environmentId)) awayAfterConnected.add(environmentId);
   }
@@ -50,7 +58,7 @@ export function subscribeBotLists(key: string, connectedKey: string, listener: (
       if (readable && !stop) {
         stops.set(environmentId, botLists.subscribe(environmentId, listener));
         // The task stream that announces bot changes may still wait out its retry delay.
-        if (awayAfterConnected.delete(environmentId)) botLists.refreshShown();
+        if (awayAfterConnected.delete(environmentId)) botLists.refreshEnvironment(environmentId);
       }
       if (!readable && stop) {
         stop();
@@ -63,7 +71,7 @@ export function subscribeBotLists(key: string, connectedKey: string, listener: (
     follow();
     listener();
   });
-  const stopSaved = savedBotLists.subscribe(listener);
+  const stopSaved = savedBotLists.subscribe(shown, listener);
   return () => {
     stopAccess();
     stopSaved();
@@ -78,59 +86,59 @@ export function subscribeBotLists(key: string, connectedKey: string, listener: (
 export function useBotSections(
   environmentIds: ReadonlyArray<EnvironmentId>,
 ): ReadonlyArray<BotSection> {
-  const { environments } = useWorkspaceState();
+  const environments = useWorkspaceEnvironments();
   const key = environmentIds.join("\n");
-  const connectedKey = environmentIds
-    .filter((environmentId) =>
-      environments.some(
-        (environment) =>
-          environment.environmentId === environmentId &&
-          environment.connectionState === "connected",
-      ),
-    )
-    .join("\n");
+  const connectedIds = new Set(
+    environments
+      .filter((entry) => entry.connectionState === "connected")
+      .map((entry) => entry.environmentId),
+  );
+  const connectedKey = environmentIds.filter((id) => connectedIds.has(id)).join("\n");
   const subscribe = useCallback(
     (listener: () => void) => subscribeBotLists(key, connectedKey, listener),
     [key, connectedKey],
   );
   const read = () =>
-    ids(key)
+    environmentIds
       .map((environmentId) => {
-        const connected = ids(connectedKey).includes(environmentId);
+        const connected = connectedIds.has(environmentId);
         // Tasks access is asked only once connected, so its retries do not delay the first answer.
         const availability = connected ? readTasksAccess(environmentId).availability : "loading";
-        return `${availability}\t${botLists.version(environmentId)}\t${connected}`;
+        const saved = botLists.read(environmentId).loaded
+          ? 0
+          : savedBotLists.version(environmentId);
+        return `${availability}\t${botLists.version(environmentId)}\t${connected}\t${saved}`;
       })
-      .join("\n") + `\n${savedBotLists.version()}`;
+      .join("\n");
   const snapshot = useSyncExternalStore(subscribe, read, read);
-  return useMemo(
-    () =>
-      ids(key).flatMap((environmentId, index) => {
-        const [availability, , connected] = snapshot.split("\n")[index]?.split("\t") ?? [];
-        const section = botSectionOf(
-          environmentId,
-          availability as "loading" | "unavailable" | "enabled",
-          botLists.read(environmentId),
-          { saved: savedBotLists.read(environmentId), connected: connected === "true" },
-        );
-        return section === null ? [] : [section];
-      }),
-    [key, snapshot],
-  );
+  return useMemo(() => {
+    const lines = snapshot.split("\n");
+    return ids(key).flatMap((environmentId, index) => {
+      const [availability, , connected] = lines[index]?.split("\t") ?? [];
+      const section = botSectionOf(
+        environmentId,
+        availability as "loading" | "unavailable" | "enabled",
+        botLists.read(environmentId),
+        { saved: savedBotLists.read(environmentId), connected: connected === "true" },
+      );
+      return section === null ? [] : [section];
+    });
+  }, [key, snapshot]);
 }
 
 /** Chats without the bot chats, which the Bots section lists, as on the desktop. */
 export function useWithoutBotChats(
   threads: ReadonlyArray<EnvironmentThreadShell>,
-  environmentIds: ReadonlyArray<EnvironmentId>,
+  sections: ReadonlyArray<BotSection>,
 ): ReadonlyArray<EnvironmentThreadShell> {
-  const sections = useBotSections(environmentIds);
   const chats = useMemo(() => botChatKeys(sections), [sections]);
   return useMemo(
     () =>
-      chats.size === 0
-        ? threads
-        : threads.filter((thread) => !chats.has(scopedThreadKey(thread.environmentId, thread.id))),
+      threads.filter(
+        (thread) =>
+          !thread.id.startsWith("bot-group:") &&
+          !chats.has(scopedThreadKey(thread.environmentId, thread.id)),
+      ),
     [chats, threads],
   );
 }

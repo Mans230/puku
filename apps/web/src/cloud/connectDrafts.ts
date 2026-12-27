@@ -53,6 +53,17 @@ export function archiveConnectDrafts(
   }
 }
 
+function readConnectDrafts(storage: DraftStorage, key: string) {
+  try {
+    const raw = storage.getItem(key);
+    return raw ? normalizeCurrentPersistedComposerDraftStoreState(JSON.parse(raw)) : null;
+  } catch {
+    // Keep an unreadable archive intact. This runs inside the sign-in subscription,
+    // so one computer's damaged data must not prevent the others from reconnecting.
+    return null;
+  }
+}
+
 // A returning account may have lost access to a computer while signed out.
 // Restore only after the relay makes that computer available again.
 export function restoreConnectDrafts(
@@ -62,9 +73,8 @@ export function restoreConnectDrafts(
 ) {
   for (const environmentId of environmentIds) {
     const key = archiveKey(accountId, environmentId);
-    const raw = storage.getItem(key);
-    if (!raw) continue;
-    const saved = normalizeCurrentPersistedComposerDraftStoreState(JSON.parse(raw));
+    const saved = readConnectDrafts(storage, key);
+    if (!saved) continue;
     useComposerDraftStore.setState((state) => ({
       draftsByThreadKey: {
         ...Object.fromEntries(

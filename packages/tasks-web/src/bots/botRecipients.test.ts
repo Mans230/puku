@@ -33,9 +33,19 @@ vi.mock("../environmentApi.ts", () => ({
 }));
 
 const novaBot = {
-  agent: { id: TaskAgentId.make("bot:nova"), name: "Nova", archivedAt: null },
+  agent: { id: TaskAgentId.make("bot:nova"), name: "Nova", archivedAt: null, enabled: true },
+  projectId: "project",
   threadId: ThreadId.make("thread-nova"),
 };
+
+vi.mock("./groupData.ts", () => ({
+  groupLists: {
+    read: () => ({
+      groups: [{ threadId: "bot-group:room", projectId: "project", memberIds: ["bot:nova"] }],
+    }),
+    subscribe: () => () => undefined,
+  },
+}));
 
 vi.mock("./botData.tsx", () => ({
   readShownBots: () => [novaBot],
@@ -50,6 +60,24 @@ const nova = { agent: shown, threadId: ThreadId.make("thread-nova") };
 const release = { agent: shown, threadId: ThreadId.make("thread-release") };
 
 describe("bots a chat can address with @", () => {
+  it("keeps group addresses inline even without permission to send private mentions", () => {
+    permissionState.allowed = false;
+    const inRoom = (id: string) =>
+      botComposerRecipients({ environmentId: env, threadId: ThreadId.make(id) });
+    expect(inRoom("bot-group:loading")).toEqual([]);
+    const recipients = inRoom("bot-group:room");
+    expect(recipients.map(({ id }) => id)).toEqual(["everyone", "Nova"]);
+    expect(recipients.every((recipient) => recipient.inline && !("send" in recipient))).toBe(true);
+    try {
+      novaBot.agent.name = "Everyone";
+      expect(inRoom("bot-group:room").map(({ id }) => id)).toEqual(["everyone", "bot:nova"]);
+      novaBot.agent.enabled = false;
+      expect(inRoom("bot-group:room").map(({ id }) => id)).toEqual(["everyone"]);
+    } finally {
+      novaBot.agent.name = "Nova";
+      novaBot.agent.enabled = true;
+    }
+  });
   it("offers every bot in an ordinary chat", () => {
     expect(addressableBots([nova, release], ThreadId.make("thread-chat"))).toEqual([nova, release]);
   });

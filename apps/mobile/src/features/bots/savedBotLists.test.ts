@@ -48,7 +48,7 @@ function harness(stored: Record<string, string> = {}) {
     },
   });
   let changes = 0;
-  lists.subscribe(() => {
+  lists.subscribe([here], () => {
     changes += 1;
   });
   /** Ends the launch read with what was stored before it. */
@@ -75,15 +75,48 @@ describe("saved bot lists", () => {
     expect(next.changes()).toBe(1);
   });
 
-  it("replaces the saved list with a refreshed one, so a removed bot disappears", () => {
-    const { lists, writes } = harness();
+  it("replaces the saved list with a refreshed one, so a removed bot disappears", async () => {
+    const { lists, writes, changes } = harness();
     lists.save(here, [nova, researcher]);
     lists.save(here, [nova]);
     expect(lists.read(here)).toEqual([nova]);
-    expect(writes).toHaveLength(2);
     // An unchanged list is not written again.
     lists.save(here, [nova]);
+    expect(changes()).toBe(2);
+    await lists.forget(here);
     expect(writes).toHaveLength(2);
+  });
+
+  it("keeps other computers out of a focused bot page and drains writes before removal", async () => {
+    const elsewhere = EnvironmentId.make("elsewhere");
+    const first = Promise.withResolvers<void>();
+    const written: string[] = [];
+    const lists = createSavedBotLists({
+      loadAll: async () => [],
+      save: async (id, payload) => {
+        if (id !== here) return;
+        if (payload === storedList([nova])) await first.promise;
+        written.push(payload);
+      },
+    });
+    let changes = 0;
+    const stop = lists.subscribe([here], () => changes++);
+    lists.save(elsewhere, [nova]);
+    expect(changes).toBe(0);
+    expect(lists.version(here)).toBe(0);
+    lists.save(here, [nova]);
+    lists.save(here, [researcher]);
+    const clearing = lists.forget(here).then(() => written.push("removed"));
+    expect(lists.read(here)).toBeNull();
+    expect(written).toEqual([]);
+    expect(changes).toBe(3);
+    stop();
+    first.resolve();
+    await clearing;
+    expect(written).toEqual([storedList([nova]), storedList([researcher]), "removed"]);
+    lists.save(here, []);
+    expect(changes).toBe(3);
+    await lists.forget(here);
   });
 
   it("keeps a list that loads after a fresher one from replacing it", async () => {
@@ -95,11 +128,11 @@ describe("saved bot lists", () => {
 
   it("forgets a removed computer's list", async () => {
     const { lists, finishLoad } = harness({ [here]: storedList([nova]) });
-    lists.forget(here);
+    await lists.forget(here);
     await finishLoad();
     expect(lists.read(here)).toBeNull();
     lists.save(here, [researcher]);
-    lists.forget(here);
+    await lists.forget(here);
     expect(lists.read(here)).toBeNull();
   });
 

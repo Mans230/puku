@@ -1,28 +1,29 @@
-name: Puku Android
+name: Puku release builds
 on:
   push:
     branches: [build/bot-teams-android, build/bot-teams-release]
   workflow_dispatch:
+    inputs:
+      run_emulator:
+        description: Run the optional Android emulator smoke test
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+env:
+  T3CODE_MOBILE_VERSION: 0.1.0
+  T3CODE_RELAY_URL: ${{ vars.PUKU_RELAY_URL || vars.T3CODE_RELAY_URL }}
+  T3CODE_CLERK_PUBLISHABLE_KEY: ${{ vars.PUKU_CLERK_PUBLISHABLE_KEY || vars.T3CODE_CLERK_PUBLISHABLE_KEY }}
+  T3CODE_CLERK_JWT_TEMPLATE: ${{ vars.PUKU_CLERK_JWT_TEMPLATE || vars.T3CODE_CLERK_JWT_TEMPLATE }}
+  T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.PUKU_CLERK_CLI_OAUTH_CLIENT_ID || vars.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID }}
+  T3CODE_HOSTED_APP_URL: ${{ vars.PUKU_HOSTED_APP_URL || vars.T3CODE_HOSTED_APP_URL }}
+
 jobs:
-  apk:
+  configuration:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
-    env:
-      APP_VARIANT: production
-      EXPO_NO_GIT_STATUS: "1"
-      NODE_OPTIONS: --max-old-space-size=6144
-      T3CODE_MOBILE_VERSION: 0.1.0
-      # The app offers updates from our own GitHub releases.
-      T3CODE_ANDROID_DISTRIBUTION: github
-      T3CODE_RELAY_URL: ${{ vars.PUKU_RELAY_URL || vars.T3CODE_RELAY_URL }}
-      T3CODE_CLERK_PUBLISHABLE_KEY: ${{ vars.PUKU_CLERK_PUBLISHABLE_KEY || vars.T3CODE_CLERK_PUBLISHABLE_KEY }}
-      T3CODE_CLERK_JWT_TEMPLATE: ${{ vars.PUKU_CLERK_JWT_TEMPLATE || vars.T3CODE_CLERK_JWT_TEMPLATE }}
-      T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.PUKU_CLERK_CLI_OAUTH_CLIENT_ID || vars.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID }}
-      T3CODE_HOSTED_APP_URL: ${{ vars.PUKU_HOSTED_APP_URL || vars.T3CODE_HOSTED_APP_URL }}
+    timeout-minutes: 5
     steps:
       - name: Validate Connect configuration
         shell: bash
@@ -36,10 +37,144 @@ jobs:
             echo "::error::Set all five Connect repository variables. Missing: ${missing[*]}"
             exit 1
           fi
-          if [[ $T3CODE_RELAY_URL != https://* ]]; then
-            echo "::error::T3CODE_RELAY_URL must start with https://, or the app turns Connect off."
+          if [[ $T3CODE_RELAY_URL != https://* || $T3CODE_HOSTED_APP_URL != https://* ]]; then
+            echo "::error::The relay and hosted app must both use HTTPS."
             exit 1
           fi
+
+  verify:
+    if: github.ref == 'refs/heads/build/bot-teams-release'
+    needs: configuration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: true
+      - name: Check Puku branding and translations
+        run: |
+          node scripts/check-branding.ts
+          vp run i18n:check
+      - name: Check the workspace for unused code
+        run: vp run knip:check
+      - name: Check formatting, lint and types across the workspace
+        run: |
+          vp run --filter @t3tools/desktop ensure:electron
+          vp run check
+      - name: Check group behavior and task ownership
+        run: |
+          vp test run --maxWorkers=2 \
+            apps/server/src/provider/AgentContextBudget.test.ts \
+            packages/tasks-server/src/agents/TaskAgentService.v2.integration.test.ts \
+            packages/tasks-server/src/bots/BotMentions.test.ts \
+            packages/tasks-server/src/bots/BotService.test.ts \
+            packages/tasks-web/src/bots/botRecipients.test.ts
+      - name: Check Android group screens and compiler coverage
+        env:
+          T3_MOBILE_TEST_PLATFORM: android
+        run: |
+          vp test run --maxWorkers=2 \
+            apps/mobile/src/features/bots/botGroups.upcomputer.test.ts \
+            apps/mobile/src/features/bots/botSubscriptions.upcomputer.test.ts \
+            apps/mobile/src/reactCompilerCoverage.test.ts
+      - name: Check desktop chats, groups and connection settings
+        run: |
+          node apps/web/node_modules/playwright/cli.js install --only-shell chromium
+          vp test run --maxWorkers=1 \
+            apps/web/src/components/ChatView.browser.test.tsx \
+            apps/web/src/components/settings/EnvironmentRoutesList.browser.test.tsx \
+            apps/web/src/components/settings/SettingsSidebarNav.composition.browser.test.tsx \
+            apps/web/src/product/botGroups.upcomputer.browser.test.tsx
+
+  windows:
+    if: github.ref == 'refs/heads/build/bot-teams-release'
+    needs: configuration
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - name: Prepare the Spectre-mitigated MSVC libraries for the resource monitor
+        shell: pwsh
+        run: |
+          $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
+          $vs = & "$installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw "Visual Studio C++ tools were not found" }
+          $toolset = Get-ChildItem "$vs\VC\Tools\MSVC" -Directory | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+          if (!$toolset -or !(Test-Path "$($toolset.FullName)\lib\spectre\x64")) {
+            $options = @('modify', '--installPath', ('"' + $vs + '"'), '--add', 'Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre', '--quiet', '--norestart')
+            $process = Start-Process -FilePath "$installer\setup.exe" -ArgumentList $options -Wait -PassThru -WindowStyle Hidden
+            if ($process.ExitCode -notin @(0, 3010)) { throw "Visual Studio installer exited with $($process.ExitCode)" }
+          }
+      - name: Build Windows x64 installer
+        shell: pwsh
+        run: |
+          $version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version
+          if ($version -ne $env:T3CODE_MOBILE_VERSION) { throw "Desktop and Android versions differ" }
+          node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --build-version $version --verbose
+      - name: Check installer and updater files
+        shell: pwsh
+        run: |
+          $installer = "release/Puku-$env:T3CODE_MOBILE_VERSION-x64.exe"
+          foreach ($file in @($installer, "$installer.blockmap", "release/latest.yml")) {
+            if ((Get-Item -LiteralPath $file).Length -le 0) { throw "Empty release file $file" }
+          }
+          7z t $installer
+          if ($LASTEXITCODE -ne 0) { throw "Invalid NSIS archive" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: puku-windows-x64
+          path: |
+            release/Puku-*-x64.exe
+            release/Puku-*-x64.exe.blockmap
+            release/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+      - name: Launch the packaged app with an isolated profile
+        shell: pwsh
+        run: |
+          $installer = "release/Puku-$env:T3CODE_MOBILE_VERSION-x64.exe"
+          $temp = Join-Path $env:RUNNER_TEMP puku-launch
+          7z e $installer "-o$temp" -r app-64.7z -y
+          if ($LASTEXITCODE -ne 0) { throw "Could not read the installer payload" }
+          7z x "$temp/app-64.7z" "-o$temp/app" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "Could not unpack the installer payload" }
+          $feed = Get-Content -LiteralPath "$temp/app/resources/app-update.yml" -Raw
+          $owner, $repo = $env:GITHUB_REPOSITORY.Split('/')
+          foreach ($part in @("provider: github", "owner: $owner", "repo: $repo")) {
+            if ($part -cnotin ($feed -split '\r?\n')) { throw "The packaged update feed is missing $part" }
+          }
+          node scripts/smoke-desktop-app.ts --executable "$temp/app/Puku.exe"
+
+  apk:
+    needs: configuration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      APP_VARIANT: production
+      EXPO_NO_GIT_STATUS: "1"
+      NODE_OPTIONS: --max-old-space-size=6144
+      # The app offers updates from our own GitHub releases.
+      T3CODE_ANDROID_DISTRIBUTION: github
+    steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -79,6 +214,11 @@ jobs:
           "$tools/apksigner" verify "$apk"
           "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging"
           grep -F "package: name='com.zekohost.puku.mobile'" "$RUNNER_TEMP/badging"
+          grep -F "versionName='$T3CODE_MOBILE_VERSION'" "$RUNNER_TEMP/badging"
+          grep -F "targetSdkVersion:'36'" "$RUNNER_TEMP/badging"
+          grep -F "'arm64-v8a'" "$RUNNER_TEMP/badging"
+          grep -F "'x86_64'" "$RUNNER_TEMP/badging"
+          unzip -tq "$apk"
           unzip -l "$apk" | grep 'assets/index.android.bundle'
       - uses: actions/upload-artifact@v7
         with:
@@ -87,8 +227,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Enable KVM
+        if: github.event_name == 'workflow_dispatch' && inputs.run_emulator
         run: sudo chmod 666 /dev/kvm
       - name: Launch the app and check the foreground activity
+        if: github.event_name == 'workflow_dispatch' && inputs.run_emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -102,6 +244,7 @@ jobs:
             adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F com.zekohost.puku.mobile
             adb exec-out screencap -p > android-start.png
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch' && inputs.run_emulator
         with:
           name: android-start
           path: android-start.png

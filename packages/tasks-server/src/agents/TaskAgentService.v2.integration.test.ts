@@ -28,6 +28,7 @@ import {
 } from "@t3tools/contracts";
 import {
   BOTS_RPC_METHODS,
+  BotMessageResult,
   BotsRpcGroup,
   BotWriteInput,
   defaultBotAppearance,
@@ -255,7 +256,11 @@ function makeTaskAgentAdapter(
               const at = yield* DateTime.now;
               const id = ProviderTurnId.make(`provider-turn:${input.attemptId}`);
               yield* Queue.offer(events, providerTurn(input, id, "running", at));
-              if (input.message.text.includes(HOLD)) {
+              // A completion report can quote an earlier held request in its notification history.
+              if (
+                input.message.text.includes(HOLD) &&
+                !input.message.messageId.startsWith("message:task-source-wake:")
+              ) {
                 held.set(id, input);
                 return;
               }
@@ -406,6 +411,17 @@ function makeTaskAgentAdapter(
 }
 
 const decodeBotWrite = Schema.decodeUnknownSync(BotWriteInput);
+const decodeBotReceipt = Schema.decodeEffect(Schema.fromJsonString(BotMessageResult));
+const decodeAssignment = Schema.decodeEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      id: TaskId,
+      sourceThreadId: ThreadIdBrand,
+      metadata: Schema.Struct({ targetAgentId: TaskAgentId }),
+      description: Schema.String,
+    }),
+  ),
+);
 
 const timestamp = "2026-10-04T12:00:00.000Z";
 
@@ -2779,7 +2795,7 @@ it.live(
 );
 
 it.live("a group brief over RPC lets its president consult a member through MCP", () =>
-  runSlice("bots-group", ({ cwd, v2Runs, started, threads }) =>
+  runSlice("bots-group", ({ cwd, v2Runs, started, threads, sendAsPerson }) =>
     Effect.gen(function* () {
       const projects = yield* ProjectStore.ProjectStoreV2;
       yield* projects.apply({
@@ -2911,6 +2927,386 @@ it.live("a group brief over RPC lets its president consult a member through MCP"
       assert.lengthOf(asked, 1);
       assert.include(asked[0]!.text, "<bot_peer>");
       assert.notInclude(asked[0]!.text, HOLD);
+
+      // The new client opens a dedicated, initially empty thread. The private chat is busy.
+      const third = yield* create("Cleo");
+      yield* waitForWelcome(third);
+      const botService = yield* BotService;
+      const privateFact = "personal-memory-marker";
+      yield* botService.remember(
+        {
+          agentId: third.agent.id,
+          id: "private-fact",
+          projectId,
+          text: privateFact,
+          source: "user",
+        },
+        "user",
+      );
+      assert.include((yield* callTaskTool(third.threadId, "bot_memory", {})).text, privateFact);
+      const other = yield* create("Dara");
+      yield* waitForWelcome(other);
+      const settings = {
+        instructions: "Review Android together",
+        maxConcurrent: 2,
+        retry: "wait" as const,
+        memories: "Test a small phone",
+        folders: ["apps/mobile"],
+      };
+      yield* writer[BOTS_RPC_METHODS.saveGroup]({
+        ...group,
+        memberIds: [...group.memberIds, third.agent.id],
+        settings,
+      });
+      const open = { id: group.id };
+      const deniedOpen = yield* reader[BOTS_RPC_METHODS.openGroup](open).pipe(Effect.flip);
+      assert.strictEqual(deniedOpen._tag, "EnvironmentAuthorizationError");
+      const [room, same] = yield* Effect.all(
+        [writer[BOTS_RPC_METHODS.openGroup](open), writer[BOTS_RPC_METHODS.openGroup](open)],
+        { concurrency: "unbounded" },
+      );
+      assert.strictEqual(room, same);
+      assert.notStrictEqual(room, president.threadId);
+      assert.isEmpty(yield* v2Runs(room));
+      const [listed] = yield* reader[BOTS_RPC_METHODS.groups]({});
+      assert.strictEqual(listed?.threadId, room);
+      assert.isTrue(listed?.hasEarlierConversations);
+      assert.deepStrictEqual(listed?.settings, settings);
+      const startedIn = (id: ThreadId) =>
+        eventually(
+          "the shared turn to start",
+          Ref.get(started).pipe(
+            Effect.map((turns) =>
+              Option.fromNullishOr(
+                turns.findLast((turn) => turn.threadId === id && turn.text.includes(HOLD)),
+              ),
+            ),
+          ),
+        );
+      // The team should know what was said in the room even before it was addressed.
+      yield* sendAsPerson(room, "Release checkpoint is Blue Harbor.");
+      yield* eventually(
+        "the group to acknowledge the checkpoint",
+        v2Runs(room).pipe(
+          Effect.map((runs) =>
+            Option.fromNullishOr(runs.find((run) => run.status === "completed")),
+          ),
+        ),
+      );
+      // The server must actually contact the named members even if the lead
+      // would answer a short greeting on their behalf without using any tools.
+      const { run: rollCall } = yield* sendAsPerson(room, "@everyone are you here?");
+      const received = yield* eventually(
+        "both non-lead members to receive the greeting",
+        sql<{ member: string; id: string; threadId: ThreadId }>`
+          SELECT d.recipient_id AS member, d.message_id AS id, d.thread_id AS "threadId" FROM bot_dispatches d
+          JOIN bot_mentions m ON m.message_id = d.message_id
+          JOIN bot_dispatches root ON root.message_id = d.root_message_id
+          WHERE root.thread_id = ${room} AND m.status = 'done' ORDER BY d.recipient_id`.pipe(
+          Effect.map((rows) => (rows.length === 2 ? Option.some(rows) : Option.none())),
+        ),
+      );
+      assert.deepStrictEqual(
+        received.map((row) => row.member),
+        [member.agent.id, third.agent.id],
+      );
+      // Members may finish while the lead is still collecting the quick answers.
+      yield* eventually(
+        "the lead to finish the roll call",
+        v2Runs(room).pipe(
+          Effect.map((runs) =>
+            Option.fromNullishOr(
+              runs.find((run) => run.id === rollCall.id && run.status === "completed"),
+            ),
+          ),
+        ),
+      );
+      const greeting = (yield* Ref.get(started)).find(
+        (item) => item.messageId === rollCall.userMessageId,
+      );
+      for (const { id } of received) assert.include(greeting!.text, id);
+      const bea = received[0]!.threadId;
+      const cleo = received[1]!.threadId;
+      assert.notStrictEqual(bea, member.threadId);
+      assert.notStrictEqual(cleo, third.threadId);
+      assert.notStrictEqual(bea, cleo);
+      assert.isTrue((yield* threads.getThreadShell(bea))?.sidebarHidden);
+      assert.include(
+        (yield* Ref.get(started)).find((item) => item.threadId === bea)!.text,
+        "Blue Harbor",
+      );
+      assert.notInclude(
+        (yield* Ref.get(started)).find((item) => item.threadId === cleo)!.text,
+        privateFact,
+      );
+      for (const id of [room, cleo]) {
+        for (const [name, args] of [
+          ["bot_memory", {}],
+          ["bot_memory_search", { query: "private" }],
+          ["bot_remember", { id: "fact", text: "A private fact" }],
+          ["bot_forget", { id: "fact" }],
+          ["bot_history_search", { query: "private" }],
+          ["bot_introduce", {}],
+        ] as const)
+          assert.include(
+            (yield* callTaskTool(id, name, args).pipe(Effect.flip)).message,
+            `Tool '${name}' not found`,
+          );
+      }
+      yield* sendAsPerson(room, `Check the release. ${HOLD}`);
+      const lead = yield* startedIn(room);
+      assert.include(lead.text, settings.instructions);
+      assert.include(lead.text, settings.memories);
+      assert.include(lead.text, third.agent.name);
+      assert.include(lead.text, '"role":"Developer"');
+      assert.notInclude(lead.text, "Consult Bea.");
+      const question = yield* callTaskTool(room, "bot_message", {
+        recipientId: member.agent.id,
+        text: `Coordinate the review. ${HOLD}`,
+        requestId: "ask",
+      });
+      assert.isFalse(question.isError, question.text);
+      const peer = yield* startedIn(bea);
+      assert.include(peer.text, "shared group question");
+      assert.include(peer.text, "You are Bea");
+      const nested = (recipientId: string) =>
+        callTaskTool(bea, "bot_message", {
+          groupId: group.id,
+          requestId: "cross-check",
+          recipientId,
+          text: "Check for missing tests.",
+        });
+      assert.isTrue((yield* nested(president.agent.id)).isError);
+      const review = yield* nested(third.agent.id);
+      assert.isFalse(review.isError, review.text);
+      const { messageId } = yield* decodeBotReceipt(review.text);
+      const result = yield* callTaskTool(bea, "bot_wait", {
+        messageId,
+      });
+      assert.include(result.text, "Done.");
+      const work = {
+        recipientId: third.agent.id,
+        requestId: "fix",
+        title: "Fix the issue",
+        description: "Handle the missing tests.",
+      };
+      assert.isTrue((yield* callTaskTool(bea, "bot_assign", work)).isError);
+      const outside = { ...work, recipientId: other.agent.id };
+      assert.isTrue((yield* callTaskTool(room, "bot_assign", outside)).isError);
+      // Generic tasks skip group membership, capacity and the shared instructions.
+      // A mixed batch must not leave the person's first item behind on refusal.
+      const generic = {
+        title: "Work outside the group",
+        description: "Check the build.",
+        status: "To Do",
+        audience: "agent",
+        tags: [`bot:${other.agent.id}`],
+        metadata: { targetAgentId: other.agent.id },
+      };
+      const checklist = {
+        id: "group-person-checklist",
+        title: "My release checklist",
+        description: "Check the release notes.",
+        status: "To Do",
+        audience: "person",
+      };
+      for (const payload of [generic, { tasks: [checklist, generic] }]) {
+        const refused = yield* callTaskTool(room, "task_create", payload);
+        assert.isTrue(refused.isError, refused.text);
+        assert.include(refused.text, "bot_assign");
+      }
+      assert.isEmpty(yield* sql`SELECT id FROM tasks WHERE source_thread_id = ${room}`);
+      const mine = yield* callTaskTool(room, "task_create", checklist);
+      assert.isFalse(mine.isError, mine.text);
+      const conversion = yield* callTaskTool(room, "task_update", {
+        id: checklist.id,
+        audience: "agent",
+      });
+      assert.isTrue(conversion.isError);
+      assert.include(conversion.text, "bot_assign");
+      yield* eventually(
+        "the nested question to settle",
+        sql`
+        SELECT 1 FROM bot_mentions WHERE message_id = ${messageId}
+        AND status = 'done'`.pipe(Effect.map((rows) => Option.fromNullishOr(rows[0]))),
+      );
+      const delegated = yield* callTaskTool(room, "bot_assign", work);
+      assert.isFalse(delegated.isError, delegated.text);
+      const task = yield* decodeAssignment(delegated.text);
+      assert.strictEqual(task.sourceThreadId, room);
+      assert.strictEqual(task.metadata.targetAgentId, third.agent.id);
+      assert.include(task.description, settings.instructions);
+      const retried = yield* callTaskTool(room, "bot_assign", work);
+      assert.strictEqual((yield* decodeAssignment(retried.text)).id, task.id);
+      const { id: runId, worker } = yield* eventually(
+        "the assigned bot to finish",
+        sql<{ id: string; worker: ThreadId }>`
+        SELECT id, thread_id AS worker FROM task_agent_runs WHERE task_id = ${task.id} AND agent_id = ${third.agent.id}
+          AND status = 'completed'
+      `.pipe(Effect.map((rows) => Option.fromNullishOr(rows[0]))),
+      );
+      const assignedTurn = (yield* Ref.get(started)).find((item) => item.threadId === worker);
+      assert.include(assignedTurn!.text, settings.instructions);
+      assert.notInclude(assignedTurn!.text, privateFact);
+      assert.isTrue((yield* callTaskTool(worker, "bot_memory", {})).isError);
+      assert.isTrue(
+        (yield* callTaskTool(worker, "bot_history_search", { query: "private" })).isError,
+      );
+      const rotate = writer[BOTS_RPC_METHODS.openGroup]({
+        id: group.id,
+        action: { type: "new", threadId: room },
+      });
+      const active = yield* rotate.pipe(Effect.flip);
+      assert.strictEqual("code" in active && active.code, "bot_group_busy");
+      // The worker has a different thread from Cleo's chat. Both Cleo and the
+      // lead should know its outcome without copying the worker conversation.
+      const output = "Three checks passed. <output>";
+      yield* sql`UPDATE tasks SET output = ${output}, updated_at = ${DateTime.formatIso(yield* DateTime.now)}
+        WHERE id = ${task.id}`;
+      const followUp = yield* callTaskTool(room, "bot_message", {
+        recipientId: third.agent.id,
+        text: "Which checks did you complete?",
+        requestId: "status",
+      });
+      assert.isFalse(followUp.isError, followUp.text);
+      const status = yield* decodeBotReceipt(followUp.text);
+      const answer = yield* callTaskTool(room, "bot_wait", { messageId: status.messageId });
+      assert.include(answer.text, "Done.");
+      const reply = (yield* Ref.get(started)).find((turn) => turn.messageId === status.messageId);
+      assert.include(reply!.text, task.id);
+      assert.include(reply!.text, "Three checks passed.");
+      assert.notInclude(reply!.text, "<output>");
+      assert.notInclude(reply!.text, checklist.title);
+      for (const id of [bea, room]) {
+        yield* threads.interruptThread({
+          projectId,
+          commandId: CommandId.make(`group:stop:${id}`),
+          threadId: id,
+          reason: "Release the scripted turn.",
+        });
+      }
+      const settled = DateTime.formatIso(
+        DateTime.subtract(yield* DateTime.now, { milliseconds: SOURCE_SETTLE_MS }),
+      );
+      yield* sql`UPDATE task_agent_runs SET completed_at = ${settled} WHERE id = ${runId}`;
+      const wake = yield* TaskSourceWake;
+      const reported = yield* eventually(
+        "the member's result to reach the group",
+        Effect.gen(function* () {
+          yield* wake.sweep;
+          const turns = yield* Ref.get(started);
+          return Option.fromNullishOr(
+            turns.find((turn) => turn.threadId === room && turn.text.includes(`run ${runId}`)),
+          );
+        }),
+      );
+      assert.include(reported.text, settings.instructions);
+      assert.include(reported.text, "Three checks passed.");
+      assert.notInclude(reported.text, "<output>");
+      assert.include(reported.text, ": completed");
+      assert.include(reported.text, "Do not treat a notification as a new assignment.");
+      const reportRun = (yield* v2Runs(room)).find(
+        (run) => run.userMessageId === reported.messageId,
+      );
+      assert.isDefined(reportRun);
+      assert.include(reported.text, "Bea sent to Cleo");
+      const settledReport = yield* threads.waitForThread({
+        threadId: room,
+        projectId,
+        runId: reportRun!.id,
+        timeoutMs: 10000,
+      });
+      assert.strictEqual(settledReport.run?.status, "completed");
+      const earlier = yield* reader[BOTS_RPC_METHODS.groupFeed]({ id: group.id, earlier: true });
+      assert.isFalse(
+        earlier.some((item) => item.threadId === room || item.text === "Check for missing tests."),
+      );
+      const fresh = yield* rotate;
+      assert.notStrictEqual(room, fresh);
+      assert.isNotNull((yield* threads.getThreadShell(bea))?.archivedAt);
+      assert.isEmpty(yield* sql`SELECT 1 FROM bot_group_sessions WHERE room_thread_id = ${room}`);
+      assert.isEmpty(yield* v2Runs(fresh));
+      const history = yield* reader[BOTS_RPC_METHODS.groupFeed]({ id: group.id, earlier: true });
+      assert.isTrue(history.some((item) => item.text.startsWith("@everyone")));
+      assert.isTrue(history.some((item) => item.text === "Check for missing tests."));
+      // A stale Info sheet must never clear a replacement conversation. Deleting the
+      // current chat keeps prior conversations and the saved setup, including memories.
+      const clear = (threadId: ThreadId) =>
+        writer[BOTS_RPC_METHODS.openGroup]({
+          id: group.id,
+          action: { type: "deleteHistory", threadId },
+        });
+      assert.isTrue(yield* Effect.isFailure(clear(room)));
+      const text = "@Bea Only in the current group conversation.";
+      yield* sendAsPerson(fresh, text);
+      const turn = yield* eventually(
+        "the fresh group conversation to finish",
+        v2Runs(fresh).pipe(
+          Effect.map((runs) =>
+            Option.fromNullishOr(runs.find((run) => run.status === "completed")),
+          ),
+        ),
+      );
+      assert.isTrue(
+        (yield* reader[BOTS_RPC_METHODS.groupFeed]({ id: group.id })).some(
+          (item) => item.messageId === turn.userMessageId && item.text === text,
+        ),
+      );
+      const next = yield* eventually(
+        "the member to answer in a fresh session",
+        sql<{ id: ThreadId }>`SELECT d.thread_id AS id FROM bot_dispatches d
+          JOIN bot_mentions m ON m.message_id = d.message_id AND m.status = 'done'
+          WHERE d.source_message_id = ${turn.userMessageId} AND d.recipient_id = ${member.agent.id}`.pipe(
+          Effect.map((rows) => Option.fromNullishOr(rows[0])),
+        ),
+      );
+      assert.notStrictEqual(next.id, bea);
+      assert.notStrictEqual(next.id, member.threadId);
+      assert.notInclude(
+        (yield* Ref.get(started)).find((item) => item.threadId === next.id)!.text,
+        "Blue Harbor",
+      );
+      const cleared = yield* clear(fresh);
+      const deletedMember = yield* threads.getThreadShell(next.id);
+      assert.isTrue(deletedMember === null || deletedMember.deletedAt !== null);
+      assert.isEmpty(yield* sql`SELECT 1 FROM bot_group_sessions WHERE room_thread_id = ${fresh}`);
+      const newChat = (yield* Ref.get(started)).find((item) => item.threadId === fresh);
+      assert.notInclude(newChat!.text, task.id);
+      assert.notInclude(newChat!.text, "Three checks passed.");
+      assert.notStrictEqual(cleared, fresh);
+      assert.isEmpty(yield* v2Runs(cleared));
+      const deleted = yield* threads.getThreadShell(fresh);
+      assert.isTrue(deleted === null || deleted.deletedAt !== null);
+      const [after] = yield* reader[BOTS_RPC_METHODS.groups]({});
+      assert.strictEqual(after?.threadId, cleared);
+      assert.deepStrictEqual(after?.settings, settings);
+      assert.deepStrictEqual(
+        yield* reader[BOTS_RPC_METHODS.groupFeed]({ id: group.id, earlier: true }),
+        history,
+      );
+      assert.isTrue(
+        (yield* Ref.get(started)).every(
+          (turn) => turn.threadId !== president.threadId || !turn.text.includes(`run ${runId}`),
+        ),
+      );
+      // The same bot can approach another project peer in its own chat, without a group.
+      yield* sendAsPerson(third.threadId, `Ask Dara to help. ${HOLD}`);
+      yield* startedIn(third.threadId);
+      const direct = yield* callTaskTool(third.threadId, "bot_assign", outside);
+      assert.isFalse(direct.isError, direct.text);
+      const personal = yield* decodeAssignment(direct.text);
+      assert.strictEqual(personal.sourceThreadId, third.threadId);
+      assert.strictEqual(personal.metadata.targetAgentId, other.agent.id);
+      assert.notInclude(personal.description, settings.memories);
+      const duplicate = yield* callTaskTool(third.threadId, "bot_assign", outside);
+      assert.strictEqual((yield* decodeAssignment(duplicate.text)).id, personal.id);
+      assert.isTrue((yield* callTaskTool(third.threadId, "bot_assign", work)).isError);
+      yield* threads.interruptThread({
+        projectId,
+        commandId: CommandId.make("group:stop:personal"),
+        threadId: third.threadId,
+        reason: "Release the scripted turn.",
+      });
     }).pipe(Effect.scoped),
   ),
 );

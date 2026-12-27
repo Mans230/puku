@@ -39,7 +39,13 @@ const make = Effect.gen(function* () {
   const repair = Effect.fn("InboxProject.repair")(
     function* (projectId: ProjectId, folder: string) {
       // A folder on an external drive comes back when the drive is mounted again.
-      if (path.resolve(folder).startsWith("/Volumes/")) return;
+      // A Mac path in a copied database can have Windows separators. Resolving
+      // it on Windows first would silently prepend the current drive.
+      if (
+        folder.replaceAll("\\", "/").startsWith("/Volumes/") ||
+        path.resolve(folder).startsWith("/Volumes/")
+      )
+        return;
       const exists = yield* fileSystem.exists(folder).pipe(Effect.orElseSucceed(() => true));
       if (exists) return;
       yield* projects.moveProject({ projectId, workspaceRoot });

@@ -62,6 +62,7 @@ const expectFetchCall = (
   expect(init).toEqual(
     expect.objectContaining({
       method: expected.method,
+      redirect: "error",
     }),
   );
   expect(init.headers).toEqual(expect.objectContaining(expected.headers ?? {}));

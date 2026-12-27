@@ -9,13 +9,19 @@ import * as McpInvocationContext from "./McpInvocationContext.ts";
 import type { McpThreadCaller } from "./McpInvocationContext.ts";
 
 /** Why the calling thread may only read now, or null. A failure refuses too. */
-export type ToolCallGate = (caller: McpThreadCaller) => Effect.Effect<string | null, Error>;
+export type ToolCallGate = (
+  caller: McpThreadCaller,
+  name: string,
+) => Effect.Effect<string | null, Error>;
 
 let toolCallGate: ToolCallGate | undefined;
+let gatedSandboxTools: ReadonlyArray<string> = [];
 
 // Providers need the same read-only annotations as the gate before they can offer a tool.
 const registeredReads = new Set<ReadonlyArray<string>>();
-export const readOnlyToolNames = () => [...new Set([...registeredReads].flat())];
+// The provider can expose these narrowly gated tools in its sandbox. All writes still
+// require the live gate and handler to authorize each call.
+export const sandboxToolNames = () => [...new Set([...registeredReads, gatedSandboxTools].flat())];
 
 export const registerToolReads = (tools: Readonly<Record<string, Tool.Any>>) =>
   Effect.acquireRelease(
@@ -36,14 +42,21 @@ export const registerToolReads = (tools: Readonly<Record<string, Tool.Any>>) =>
   );
 
 /** Registers the gate for the lifetime of the calling scope. */
-export const registerToolCallGate = (gate: ToolCallGate) =>
+export const registerToolCallGate = (
+  gate: ToolCallGate,
+  sandboxTools: ReadonlyArray<string> = [],
+) =>
   Effect.acquireRelease(
     Effect.sync(() => {
       toolCallGate = gate;
+      gatedSandboxTools = sandboxTools.filter((name) => /^[a-zA-Z0-9_-]+$/.test(name));
     }),
     () =>
       Effect.sync(() => {
-        if (toolCallGate === gate) toolCallGate = undefined;
+        if (toolCallGate === gate) {
+          toolCallGate = undefined;
+          gatedSandboxTools = [];
+        }
       }),
   );
 
@@ -142,11 +155,11 @@ export const assertThreadSendAllowed = Effect.fn("ToolCallGate.assertThreadSendA
     return yield* new OrchestratorMcpFailure({ code: "capability_denied", message: refusal });
 });
 
-const assertAllowed = Effect.fn("ToolCallGate.assertAllowed")(function* () {
+const assertAllowed = Effect.fn("ToolCallGate.assertAllowed")(function* (name: string) {
   if (toolCallGate === undefined) return;
   const { thread } = yield* McpInvocationContext.McpInvocationContext;
   if (thread === undefined) return;
-  const refusal = yield* toolCallGate(thread).pipe(
+  const refusal = yield* toolCallGate(thread, name).pipe(
     Effect.catchCause((cause) =>
       Effect.logWarning("Could not check whether a thread may change things", { cause }).pipe(
         Effect.as(
@@ -172,7 +185,7 @@ export const gated = (
     if (tool !== undefined && Context.get(tool.annotations, Tool.Readonly)) return handle;
     return (params: unknown) =>
       Effect.andThen(
-        assertAllowed(),
+        assertAllowed(name),
         Effect.suspend(() =>
           (handle as (params: unknown) => Effect.Effect<unknown, Error>)(params),
         ),

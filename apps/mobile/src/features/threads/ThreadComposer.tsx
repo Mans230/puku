@@ -611,8 +611,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     queuedEditAttachments.some((attachment) => voiceMessageDuration(attachment) !== null);
   const offeredPromptSuggestion =
     draftMessage.length === 0 ? (props.promptSuggestion ?? null) : null;
-  const editorPlaceholder = offeredPromptSuggestion ?? props.placeholder;
-  const editorPlaceholderHint = offeredPromptSuggestion === null ? undefined : gt`Space to use`;
+  // Keep the preview on one line. Space still inserts the complete, multiline suggestion.
+  const editorPlaceholder = offeredPromptSuggestion?.replace(/\s+/gu, " ") ?? props.placeholder;
   const { usesLargeControls, paddingVertical: surfacePaddingVertical } = useComposerChrome();
   const showsCommandMenu =
     !isEditorLocked &&
@@ -634,7 +634,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   // Animate only while typing; a thread switch or restored draft lands in place.
   const compactEditor = useCompactComposerEditor(
     bodyText,
-    draftMessage.length > 0 || offeredPromptSuggestion !== null,
+    draftMessage.length > 0,
     Platform.OS === "ios" && isFocused,
   );
   useAnimatedReaction(
@@ -898,22 +898,23 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
 
   // A bot's model is set in its settings, so its chat has no model picker.
   const bot = useThreadBot(props.environmentId, props.selectedThread.id);
-  const modelControl = bot ? null : (
-    // Only the expanded label can truncate; shrinking the icon-only control clips the icon.
-    <View className={compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
-      <ComposerModelControl
-        size={usesLargeControls ? "large" : "regular"}
-        modelOption={currentModelOption}
-        selection={currentModelSelection}
-        provider={selectedProviderStatus?.driver}
-        reportedSelection={props.reportedModelSelection}
-        prompt={draftMessage}
-        surfaceColor={composerPanel}
-        iconOnly={!compactEditor.isExpanded}
-        onPress={openSettings}
-      />
-    </View>
-  );
+  const modelControl =
+    bot || props.selectedThread.id.startsWith("bot-group:") ? null : (
+      // Only the expanded label can truncate; shrinking the icon-only control clips the icon.
+      <View className={compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
+        <ComposerModelControl
+          size={usesLargeControls ? "large" : "regular"}
+          modelOption={currentModelOption}
+          selection={currentModelSelection}
+          provider={selectedProviderStatus?.driver}
+          reportedSelection={props.reportedModelSelection}
+          prompt={draftMessage}
+          surfaceColor={composerPanel}
+          iconOnly={!compactEditor.isExpanded}
+          onPress={openSettings}
+        />
+      </View>
+    );
 
   const compactBeforeSend =
     props.compactBeforeSend && !showResumeAction && queuedEdit === null
@@ -1257,7 +1258,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     insertPaste();
                   }}
                   placeholder={editorPlaceholder}
-                  placeholderHint={editorPlaceholderHint}
                   onFocus={handleFocus}
                   onBlur={handleBlur}
                   onSubmit={(alternate) =>

@@ -117,7 +117,9 @@ EAS submit needs our own App Store Connect record first: `eas.json` names no `as
 Until our domains serve Apple association files, the iOS build has no associated domains
 (universal links, passkeys), no Apple sign-in, no EAS project and no over-the-air updates. Push
 and Live Activities go through Puku Connect's APNs key. Android likewise has no verified app
-links (our domain serves no `assetlinks.json` for our package yet) and no Play record; it gets FCM
+links and no Play record. The hosted web build ships empty Android and Apple app associations.
+Add Puku's app IDs, approved signing identities and matching mobile link configuration together
+before enabling verified links. Android gets FCM
 push only from a build given our `google-services.json` through `T3CODE_ANDROID_GOOGLE_SERVICES_FILE`.
 
 ## User-visible copy and artwork

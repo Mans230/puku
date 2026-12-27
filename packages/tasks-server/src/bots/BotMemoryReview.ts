@@ -94,7 +94,7 @@ const make = Effect.gen(function* () {
       )
         continue;
       if (op.type === "forget") {
-        yield* bots.forget(agentId, id, "bot", before);
+        yield* bots.forget(agentId, id, "bot", before, bot.threadId);
         current.delete(id);
         continue;
       }
@@ -111,12 +111,14 @@ const make = Effect.gen(function* () {
         },
         "bot",
         before ?? null,
+        bot.threadId,
       );
       if (written) {
         current.set(id, written);
         // A review write must not reset turns that arrived during generation.
         yield* sql`UPDATE bots SET memory_saved_at = ${cursor.savedAt}
-          WHERE agent_id = ${agentId} AND memory_saved_at = ${written.updatedAt}`;
+          WHERE agent_id = ${agentId} AND thread_id = ${cursor.threadId}
+            AND memory_saved_at = ${written.updatedAt}`;
       }
     }
   });
@@ -158,10 +160,6 @@ const make = Effect.gen(function* () {
       if (!activity?.at || (yield* Clock.currentTimeMillis) - Date.parse(activity.at) < IDLE_MS)
         return;
     }
-    const bot = yield* bots.get(agentId);
-    if (!eligible(bot)) return;
-    const project = yield* projects.getShell(bot.projectId);
-    if (Option.isNone(project)) return;
     const rows =
       yield* sql<Message>`SELECT m.role, substr(json_extract(m.payload_json, '$.text'), 1, 2000) AS text
       FROM orchestration_v2_projection_messages m
@@ -178,6 +176,11 @@ const make = Effect.gen(function* () {
       16_000,
     ).reverse();
     const snapshot = yield* bots.memory(agentId);
+    // Check ownership after both reads. A sweep can outlive the bot whose turns it captured.
+    const bot = yield* bots.get(agentId);
+    if (!eligible(bot) || bot.threadId !== cursor.threadId) return;
+    const project = yield* projects.getShell(bot.projectId);
+    if (Option.isNone(project)) return;
     const memories = bounded(
       snapshot
         .map(botMemoryForModel)
@@ -207,7 +210,7 @@ const make = Effect.gen(function* () {
     )
       return;
     const [state] = yield* sql<{ savedAt: string }>`SELECT memory_saved_at AS "savedAt"
-      FROM bots WHERE agent_id = ${agentId}`;
+      FROM bots WHERE agent_id = ${agentId} AND thread_id = ${cursor.threadId}`;
     if (state?.savedAt !== cursor.savedAt) return;
     const visible = new Set(memories.map((entry) => entry.id));
     // A turn may finish while generation runs. Only acknowledge the captured end of the window.
@@ -231,7 +234,7 @@ const make = Effect.gen(function* () {
     const wait = Math.min(IDLE_MS * 2 ** Math.max(0, failures - 1), MAX_RETRY_MS);
     const retryAt = (yield* Clock.currentTimeMillis) + wait;
     yield* sql`UPDATE bots SET review_retry_at = ${retryAt}, review_failures = ${failures}
-      WHERE agent_id = ${cursor.agentId}`;
+      WHERE agent_id = ${cursor.agentId} AND thread_id = ${cursor.threadId}`;
   });
 
   const sweep = Effect.gen(function* () {

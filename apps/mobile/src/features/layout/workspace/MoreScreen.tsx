@@ -12,7 +12,7 @@ import { withNativeGlassHeaderItem } from "../native-glass-header-items";
 import { MORE_TAB, openedFromMore } from "./moreTab";
 import type { NavigationTab } from "./navigation-tab-order";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
-import { useWorkspaceTabs } from "./WorkspaceTabsContext";
+import { useWorkspaceTabControls } from "./WorkspaceTabsContext";
 
 /** The More tab: the desktop's sections the bar leaves out. */
 export function MoreScreen() {
@@ -20,7 +20,7 @@ export function MoreScreen() {
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
   const insets = useSafeAreaInsets();
-  const bottomClearance = useWorkspaceTabs()?.bottomClearance ?? 0;
+  const bottomClearance = useWorkspaceTabControls()?.bottomClearance ?? 0;
   return (
     <View className="flex-1 bg-screen">
       {/* A list opened before in this slot leaves its search behind. */}

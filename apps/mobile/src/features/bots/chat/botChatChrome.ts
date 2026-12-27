@@ -8,6 +8,7 @@ import type { UpIconName } from "../../../components/up-icons/UpIcon";
 import { useDeviceType } from "../../../native/native-layout-metrics";
 import { useAdaptiveWorkspaceLayout } from "../../layout/adaptive-workspace-context";
 import { showSidePanelOverChat, updateSidePanel } from "../../side-panel/sidePanelState";
+import { useThreadGroup } from "../useBotGroups";
 import { useThreadBot } from "../botsData";
 import type { BotChatMenuRow } from "./botChatPanelContext";
 import { BOT_CHAT_GAP } from "./floatingControlLayout";
@@ -160,13 +161,15 @@ export function useBotChatMenu(threadKey: string) {
 export function useBotChatChrome(environmentId: EnvironmentId | null, threadId: ThreadId | null) {
   const gt = useGT();
   const bot = useThreadBot(environmentId, threadId);
+  const group = useThreadGroup(environmentId, threadId);
+  const name = group?.name ?? bot?.agent.name;
   const deviceType = useDeviceType();
   const { layout } = useAdaptiveWorkspaceLayout();
   const threadKey =
     environmentId !== null && threadId !== null ? botChatKey(environmentId, threadId) : "";
   const panelOpen = useBotChatPanelOpen(threadKey);
   if (
-    bot === null ||
+    !name ||
     environmentId === null ||
     threadId === null ||
     deviceType !== "phone" ||
@@ -175,10 +178,9 @@ export function useBotChatChrome(environmentId: EnvironmentId | null, threadId: 
     return null;
   }
   return {
-    bot,
     threadKey,
     panelOpen,
     barInset: BOT_CHAT_BAR_INSET,
-    placeholder: gt`Ask ${{ name: bot.agent.name }}`,
+    placeholder: gt`Ask ${{ name }}`,
   };
 }

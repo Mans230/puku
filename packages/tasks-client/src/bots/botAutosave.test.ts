@@ -35,7 +35,9 @@ describe("bot settings autosave", () => {
         }),
     );
     change({ ...start, name: "Sent" }, 0);
+    expect(autosave.isSaving()).toBe(false);
     await vi.runAllTimersAsync();
+    expect(autosave.isSaving()).toBe(true);
     expect(saves).toHaveLength(1);
     change({ ...start, name: "Queued" }, 0);
     let stopped = false;
@@ -46,6 +48,7 @@ describe("bot settings autosave", () => {
     expect(stopped).toBe(false);
     finish();
     await stopping;
+    expect(autosave.isSaving()).toBe(false);
     await vi.runAllTimersAsync();
     expect(saves.map((form) => form.name)).toEqual(["Sent"]);
   });
@@ -110,6 +113,7 @@ describe("bot settings autosave", () => {
     });
     change({ ...start, color: "red" }, 0);
     await vi.runAllTimersAsync();
+    expect(autosave.isSaving()).toBe(false);
     fail = false;
     change({ ...start, color: "red", name: "Memo" }, 0);
     await vi.runAllTimersAsync();

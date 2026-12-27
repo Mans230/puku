@@ -9,7 +9,13 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import { TaskAgentId, TaskError, type TaskChange } from "@t3tools/tasks-contracts/v1";
+import {
+  defaultBotGroupSettings,
+  TaskAgentId,
+  TaskError,
+  type TaskChange,
+} from "@t3tools/tasks-contracts/v1";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -28,6 +34,7 @@ import { TASK_MIGRATION_CONTRIBUTION } from "../persistence/migrations/index.ts"
 import { TaskRepository } from "../persistence/TaskRepository.ts";
 import { TaskRepositoryLive } from "../persistence/TaskRepositoryLive.ts";
 import { fallbackSelections, makeBotAccountFallback } from "./BotAccountFallback.ts";
+import { groupAddress } from "./BotGroupAddress.ts";
 import { BotMentions, layer as BotMentionsLayer } from "./BotMentions.ts";
 import { BotService } from "./BotService.ts";
 
@@ -41,9 +48,33 @@ const messageId = MessageId.make("message-mention");
 const runId = RunId.make("run-b");
 const at = DateTime.makeUnsafe("2026-11-22T10:00:00.000Z");
 
+it("resolves the opening group address using the same names, quotes and ids as the composer", () => {
+  const roster = [
+    { id: senderId, name: "Bro" },
+    { id: botId, name: "Puku" },
+  ];
+  const direct = (...ids: TaskAgentId[]) => ({ kind: "direct" as const, ids });
+  assert.deepStrictEqual(groupAddress(" @everyone hi", roster), direct(senderId, botId));
+  assert.deepStrictEqual(groupAddress("@Bro and @pUKu, hi", roster), direct(senderId, botId));
+  assert.deepStrictEqual(groupAddress("Puku, are you here?", roster), direct(botId));
+  assert.deepStrictEqual(groupAddress("puku are you here", roster), direct(botId));
+  assert.deepStrictEqual(groupAddress("Puku reviewed it", roster), { kind: "hint", ids: [botId] });
+  for (const text of ["FYI @everyone", "@everyoneElse", "@Puku.md", "Brothers", "hi"]) {
+    assert.isNull(groupAddress(text, roster));
+  }
+  const pair = [...roster, { id: TaskAgentId.make("ci"), name: "Puku CI" }];
+  assert.deepStrictEqual(groupAddress('@"Puku CI" hi', pair), direct(pair[2]!.id));
+  assert.deepStrictEqual(groupAddress("@Puku CI hi", pair), direct(pair[2]!.id));
+  const twins = [...roster, { id: TaskAgentId.make("twin"), name: "PUKU" }];
+  assert.strictEqual(groupAddress("@Puku hi", twins)?.kind, "ambiguous");
+  assert.deepStrictEqual(groupAddress("@twin hello", twins), direct(twins[2]!.id));
+});
+
 interface Dispatched {
   readonly type: string;
   readonly threadId?: string;
+  readonly modelSelection?: unknown;
+  readonly runId?: RunId;
   readonly notification?: {
     readonly outcome: string;
     readonly summary: string;
@@ -52,6 +83,8 @@ interface Dispatched {
   };
 }
 interface Sent {
+  readonly messageId: MessageId;
+  readonly modelSelection?: unknown;
   readonly createdBy: string;
   readonly senderThreadId?: string;
   readonly threadId: string;
@@ -133,9 +166,25 @@ const harness = Effect.gen(function* () {
       },
     ] as Array<{
       readonly sourceThreadId: ThreadId;
-      readonly item: { readonly type: string; readonly messageId: MessageId };
+      readonly item: {
+        readonly type: string;
+        readonly messageId: MessageId;
+        readonly phase?: string;
+      };
     }>,
-    messagesByThread: new Map<ThreadId, Map<MessageId, { role: string; text: string }>>([
+    messagesByThread: new Map<
+      ThreadId,
+      Map<
+        MessageId,
+        {
+          role: string;
+          text: string;
+          createdBy?: string;
+          creationSource?: string;
+          notification?: unknown;
+        }
+      >
+    >([
       [
         botAThread,
         new Map([[MessageId.make("origin-1"), { role: "user", text: "We pick a launch date." }]]),
@@ -146,6 +195,7 @@ const harness = Effect.gen(function* () {
       readonly release: Deferred.Deferred<void>;
     } | null,
     failNextSend: false,
+    nextRun: runId,
     botArchivedAt: null as string | null,
     botEnabled: true,
     botRemoved: false,
@@ -154,6 +204,20 @@ const harness = Effect.gen(function* () {
   };
   const threads = Layer.mock(ThreadManagementService)({
     streamDomainEvents: Stream.fromQueue(domainEvents),
+    getThreadShell: (threadId) =>
+      Effect.succeed(
+        chat.missingThreads.has(threadId)
+          ? null
+          : ({
+              id: threadId,
+              projectId: project,
+              title: chat.originTitle,
+              deletedAt: chat.deletedThreads.has(threadId) ? at : null,
+              archivedAt: null,
+              runtimeMode: "full-access",
+              interactionMode: "default",
+            } as never),
+      ),
     dispatch: (command) =>
       Queue.offer(dispatched, command as Dispatched).pipe(Effect.as({} as never)),
     isProviderInstanceEnabledForProject: () => Effect.succeed(true),
@@ -174,7 +238,7 @@ const harness = Effect.gen(function* () {
           return yield* Effect.fail(new Error("send failed") as never);
         }
         sends.push(input);
-        return { run: { id: runId }, delivery: "started" } as never;
+        return { run: { id: chat.nextRun }, delivery: "started" } as never;
       }),
     getThreadRecords: (threadId: ThreadId) =>
       chat.missingThreads.has(threadId)
@@ -241,19 +305,30 @@ const harness = Effect.gen(function* () {
       }),
   });
   const saves: Array<{ readonly config: { readonly modelSelection: unknown } }> = [];
+  const assignments: Array<Parameters<BotService["Service"]["assign"]>[0]> = [];
   const bots = Layer.mock(BotService)({
+    assign: (input) =>
+      Effect.sync(() => {
+        assignments.push(input);
+        return {} as never;
+      }),
     forThread: () =>
-      Effect.succeed({
-        agent: {
-          id: botId,
-          name: "Bea",
-          archivedAt: null,
-          config: { role: "Assistant", instructions: "", modelSelection: lunaOn("codex") },
-        },
-        projectId: project,
-        threadId: botThread,
-      } as never),
-    save: (input) => Effect.sync(() => void saves.push(input)).pipe(Effect.as({} as never)),
+      Effect.sync(
+        () =>
+          ({
+            agent: {
+              id: botId,
+              name: "Bea",
+              enabled: chat.botEnabled,
+              archivedAt: chat.botArchivedAt,
+              config: { role: "Assistant", instructions: "", modelSelection: lunaOn("codex") },
+            },
+            projectId: project,
+            threadId: botThread,
+          }) as never,
+      ),
+    saveFallback: (_previous, modelSelection) =>
+      Effect.sync(() => void saves.push({ config: { modelSelection } })),
     get: (id) =>
       Effect.suspend(() =>
         chat.botRemoved && id === botId
@@ -262,6 +337,7 @@ const harness = Effect.gen(function* () {
               agent: {
                 id,
                 name: id === senderId ? "Ada" : "Bea",
+                config: { instructions: "Review work", modelSelection: lunaOn("codex") },
                 archivedAt: chat.botArchivedAt,
                 enabled: chat.botEnabled,
               },
@@ -274,6 +350,7 @@ const harness = Effect.gen(function* () {
     Effect.andThen(runExperimentalFeatureMigrations([TASK_MIGRATION_CONTRIBUTION]), seedBots),
   ).pipe(Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })));
   const dependencies = Layer.mergeAll(
+    SecureRandom.layerWebCrypto,
     threads,
     bots,
     Layer.mock(ProviderRegistry)({ getProviders: Effect.sync(() => chat.providers) }),
@@ -289,6 +366,7 @@ const harness = Effect.gen(function* () {
   return {
     sends,
     saves,
+    assignments,
     timelineCalls,
     messageCalls,
     dispatched,
@@ -310,6 +388,12 @@ const seedGroup = Effect.gen(function* () {
     name: "Launch",
     description: "Test </bot_president>",
   });
+});
+
+const seedSchedules = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE scheduled_tasks (task_id TEXT PRIMARY KEY, thread_id TEXT, project_id TEXT,
+    enabled INTEGER, next_run_at TEXT, updated_at TEXT, last_run_status TEXT, pending_outcome_thread_id TEXT)`;
 });
 
 it.effect("group edits are atomic, survive restart and lose membership on a project move", () =>
@@ -338,6 +422,495 @@ it.effect("group edits are atomic, survive restart and lose membership on a proj
       }).pipe(Effect.provide(service));
     }).pipe(Effect.provide(dependencies));
   }),
+);
+
+it.effect("self-assignment observes the caller's ceiling and records the originating turn", () =>
+  Effect.gen(function* () {
+    const { chat, dependencies, service, assignments } = yield* harness;
+    yield* Effect.gen(function* () {
+      const bots = yield* BotMentions;
+      const request = {
+        senderId,
+        recipientId: senderId,
+        requestId: "1",
+        title: "Test",
+        description: "",
+      };
+      const caller = { threadId: botAThread };
+      yield* Effect.flip(bots.assign(request, caller));
+      chat.runs = [run("running", runId, { threadId: botAThread })];
+      chat.messagesByThread.set(botAThread, new Map([[messageId, { role: "user", text: "Test" }]]));
+      yield* Effect.flip(
+        bots.assign(request, { ...caller, runtimeModeCeiling: "approval-required" }),
+      );
+      assert.isEmpty(assignments);
+      yield* bots.assign(request, caller);
+      assert.deepInclude(assignments[0], {
+        agentId: senderId,
+        sourceThreadId: botAThread,
+        sourceMessageId: messageId,
+        sourceRunId: runId,
+      });
+    }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+  }),
+);
+
+it.effect(
+  "the group's limit includes queued agent tasks from older clients, excluding personal reminders",
+  () =>
+    Effect.gen(function* () {
+      const { dependencies, service } = yield* harness;
+      yield* Effect.gen(function* () {
+        const groups = yield* BotMentions;
+        const sql = yield* SqlClient.SqlClient;
+        const group = yield* seedGroup;
+        const room = yield* groups.openGroup(group.id);
+        yield* seedSchedules;
+        yield* sql`INSERT INTO tasks
+        (id, project_id, title, description, status, created_by, source_thread_id, metadata_json, created_at, updated_at, rank)
+        VALUES ('legacy-task', ${project}, 'Build', '', 'To Do', 'agent', ${room}, '{}', 'now', 'now', '0000000100000000')`;
+        const reset = groups.openGroup(group.id, { type: "new", threadId: room });
+        assert.equal((yield* Effect.flip(reset)).code, "bot_group_busy");
+        yield* sql`UPDATE tasks SET audience = 'person' WHERE id = 'legacy-task'`;
+        assert.notEqual(yield* reset, room);
+      }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+    }),
+);
+
+it.effect(
+  "group compaction keeps the roster, receipts and goal without resending; history survives lead removal",
+  () =>
+    Effect.gen(function* () {
+      const { dependencies, service, sends } = yield* harness;
+      yield* Effect.gen(function* () {
+        const bots = yield* BotMentions;
+        const group = yield* bots.saveGroup({
+          ...(yield* seedGroup),
+          settings: {
+            ...defaultBotGroupSettings,
+            instructions: "Ship safely",
+            memories: "abc".repeat(2550),
+          },
+        });
+        const room = yield* bots.openGroup(group.id);
+        const input = {
+          messageId,
+          threadId: room,
+          projectId: project,
+          text: "@everyone check this",
+          createdBy: "user" as const,
+        };
+        const started = yield* bots.groupContext(input);
+        assert.isString(started.marker);
+        const recovered = started.recovery!("Note " + "x".repeat(8000));
+        assert.isAtMost(recovered.length, 9900);
+        assert.include(recovered, "Ship safely");
+        assert.include(recovered, sends[0]!.messageId);
+        assert.include(recovered, botId);
+        assert.include(recovered, "</bot_president>");
+        const restored = yield* bots.groupContext(input);
+        const same = yield* bots.groupContext({ ...input, deliveredMarker: restored.marker! });
+        assert.equal(same.update, "");
+        assert.equal(sends.length, 1);
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE bot_mentions SET status = 'done'`;
+        yield* seedSchedules;
+        yield* bots.openGroup(group.id, { type: "new", threadId: room });
+        yield* bots.saveGroup({ ...group, presidentId: null });
+        assert.isTrue((yield* bots.groups)[0]?.hasEarlierConversations);
+        yield* sql`DELETE FROM bot_group_members WHERE group_id = ${group.id}`;
+        assert.isTrue((yield* bots.groups)[0]?.hasEarlierConversations);
+      }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+    }),
+);
+
+it.effect.each(["completed", "failed"])(
+  "a verified %s task can finish the original group brief only",
+  (status) =>
+    Effect.gen(function* () {
+      const { chat, dependencies, service, sends, assignments } = yield* harness;
+      yield* Effect.gen(function* () {
+        const bots = yield* BotMentions;
+        const sql = yield* SqlClient.SqlClient;
+        const group = yield* seedGroup;
+        const room = yield* bots.openGroup(group.id);
+        const wake = MessageId.make("message:task-source-wake:batch");
+        const original = RunId.make("brief-run");
+        const follow = run("running", runId, { threadId: room, userMessageId: wake });
+        const text = "Build it and ask for review";
+        yield* bots.groupContext({
+          messageId,
+          threadId: room,
+          projectId: project,
+          text,
+          createdBy: "user",
+        });
+        chat.runs = [run("completed", original, { threadId: room }), follow];
+        chat.messagesByThread.set(
+          room,
+          new Map([
+            [messageId, { role: "user", createdBy: "user", text }],
+            [
+              wake,
+              {
+                role: "user",
+                createdBy: "agent",
+                creationSource: "server",
+                text: "Report",
+                notification: {
+                  source: { kind: "task_agent_run", tasks: [{ id: "bot-work:one" }] },
+                },
+              },
+            ],
+          ]),
+        );
+        const caller = { threadId: room };
+        const request = {
+          senderId,
+          recipientId: botId,
+          groupId: group.id,
+          requestId: "review",
+          text: "Review",
+        };
+        yield* Effect.flip(bots.sendMessage(request, caller));
+        yield* sql`INSERT INTO tasks
+        (id, project_id, title, description, status, created_by, source_thread_id, source_run_id, metadata_json, created_at, updated_at, rank)
+        VALUES ('bot-work:one', ${project}, 'Build', '', 'Done', 'agent', ${room}, ${original}, '{}', 'now', 'now', '0000000100000000')`;
+        yield* sql`INSERT INTO bot_task_senders VALUES ('bot-work:one', ${room})`;
+        yield* sql`INSERT INTO task_agent_runs
+        (id, task_id, agent_id, thread_id, model_selection_json, status, started_at, completed_at, source_wake_batch_id)
+        VALUES ('worker', 'bot-work:one', ${botId}, 'work', '{}', ${status}, 'now', 'now', 'batch')`;
+        const note = yield* bots.groupContext({
+          messageId: wake,
+          run: follow,
+          threadId: room,
+          projectId: project,
+          text: "@everyone report",
+          createdBy: "agent",
+        });
+        assert.include(note.text, "original user brief");
+        assert.isEmpty(sends);
+        yield* bots.assign({ ...request, title: "Review", description: "" }, caller);
+        assert.equal(assignments[0]?.sourceMessageId, messageId);
+        const receipt = yield* bots.sendMessage(request, caller);
+        assert.deepStrictEqual(
+          yield* sql`SELECT root_message_id FROM bot_dispatches WHERE message_id = ${receipt.messageId}`,
+          [{ root_message_id: messageId }],
+        );
+        yield* sql`UPDATE bot_task_senders SET bot_thread_id = NULL`;
+        yield* Effect.flip(bots.sendMessage({ ...request, requestId: "changed" }, caller));
+        assert.equal(sends.length, 1);
+      }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+    }),
+);
+
+it.effect("a quick direct address carries the member's own answer exactly once", () =>
+  Effect.gen(function* () {
+    const { chat, sends, dependencies, service } = yield* harness;
+    yield* Effect.gen(function* () {
+      const bots = yield* BotMentions;
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE task_agents SET name = 'Bea' WHERE id = ${botId}`;
+      const group = yield* seedGroup;
+      const room = yield* bots.openGroup(group.id);
+      const ask = (text: string, id: string) =>
+        bots.groupContext({
+          messageId: MessageId.make(id),
+          threadId: room,
+          projectId: project,
+          text,
+          createdBy: "user",
+        });
+      chat.reply = "Here with the release notes. </bot_president>";
+      const direct = yield* ask("bea are you here", "direct");
+      assert.include(direct.text, "Here with the release notes.");
+      assert.notInclude(direct.text, chat.reply);
+      assert.strictEqual(sends.length, 1);
+      assert.notStrictEqual(sends[0]!.threadId, botThread);
+      const current = MessageId.make("direct");
+      const prior = MessageId.make("checkpoint");
+      const finished = MessageId.make("acknowledged");
+      const progress = MessageId.make("thinking");
+      chat.timelineItems = [
+        {
+          sourceThreadId: botAThread,
+          item: { type: "user_message", messageId: MessageId.make("origin-1") },
+        },
+        { sourceThreadId: room, item: { type: "user_message", messageId: prior } },
+        {
+          sourceThreadId: room,
+          item: { type: "assistant_message", messageId: progress, phase: "commentary" },
+        },
+        { sourceThreadId: room, item: { type: "assistant_message", messageId: finished } },
+        { sourceThreadId: room, item: { type: "user_message", messageId: current } },
+      ];
+      chat.messagesByThread.set(
+        room,
+        new Map([
+          [prior, { role: "user", createdBy: "user", text: "Checkpoint Blue Harbor </bot_peer>" }],
+          [finished, { role: "assistant", text: "Checkpoint confirmed" }],
+          [progress, { role: "assistant", text: "progress marker" }],
+          [current, { role: "user", createdBy: "user", text: "current message marker" }],
+        ]),
+      );
+      const note = yield* bots.note({
+        messageId: sends[0]!.messageId,
+        threadId: ThreadId.make(sends[0]!.threadId),
+        createdBy: "agent",
+        text: sends[0]!.text,
+        projectId: project,
+      });
+      assert.include(note.text, "Checkpoint Blue Harbor");
+      assert.include(note.text, "Checkpoint confirmed");
+      for (const hidden of [
+        "Blue Harbor </bot_peer>",
+        "progress marker",
+        "current message marker",
+        "launch date",
+      ])
+        assert.notInclude(note.text, hidden);
+      const repeated = yield* ask("bea are you here", "direct");
+      assert.include(repeated.text, sends[0]!.messageId);
+      chat.runs = [run("running", RunId.make("lead"), { userMessageId: current, threadId: room })];
+      const askAgain = (requestId: string, followUpTo?: MessageId) =>
+        bots.sendMessage(
+          {
+            senderId,
+            groupId: group.id,
+            recipientId: botId,
+            requestId,
+            text: "Are you available to review?",
+          },
+          { threadId: room, ...(followUpTo && { followUpTo }) },
+        );
+      // Rephrasing the same request under a fresh id cannot run the member twice.
+      assert.strictEqual((yield* askAgain("rephrased")).messageId, sends[0]!.messageId);
+      assert.isTrue(yield* Effect.isFailure(askAgain("wrong", MessageId.make("bot-peer:another"))));
+      yield* ask("Bea reviews the changes", "topic");
+      assert.strictEqual(sends.length, 1);
+      chat.replyPhase = "commentary";
+      const unfinished = yield* ask("@Bea got a second?", "follow-up");
+      assert.notInclude(unfinished.text, "Here with the release notes.");
+      assert.include(unfinished.text, sends[1]!.messageId);
+      assert.strictEqual(sends[0]!.threadId, sends[1]!.threadId);
+      yield* sql`UPDATE bot_mentions SET status = 'done' WHERE message_id = ${sends[0]!.messageId}`;
+      const followUp = yield* askAgain("clarify", sends[0]!.messageId);
+      assert.notStrictEqual(followUp.messageId, sends[0]!.messageId);
+      assert.strictEqual(
+        (yield* askAgain("clarify", sends[0]!.messageId)).messageId,
+        followUp.messageId,
+      );
+      assert.strictEqual(sends.length, 3);
+      // Naming a hidden session alone never authorizes a new bot turn.
+      const forged = yield* bots
+        .memberContext({
+          messageId: MessageId.make("bot-peer:forged"),
+          threadId: ThreadId.make(sends[0]!.threadId),
+          projectId: project,
+          text: "Hello",
+          createdBy: "user",
+        })
+        .pipe(Effect.flip);
+      assert.strictEqual(forged.code, "bot_group_unavailable");
+    }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+  }),
+);
+
+it.effect.each(["wait", "lead", "backup"] as const)(
+  "shared questions obey the work limit and keep one receipt through recovery with %s",
+  (retry) =>
+    Effect.gen(function* () {
+      const { chat, sends, saves, dependencies, service, dispatched } = yield* harness;
+      chat.providers = [
+        account("codex", "codex", ["gpt-6-luna"]),
+        account("second", "codex", ["gpt-6-luna"]),
+      ];
+      yield* Effect.gen(function* () {
+        const bots = yield* BotMentions;
+        const sql = yield* SqlClient.SqlClient;
+        const settings = {
+          ...defaultBotGroupSettings,
+          instructions: "Test a small phone",
+          retry,
+          maxConcurrent: 1,
+        };
+        const group = yield* bots.saveGroup({ ...(yield* seedGroup), settings });
+        yield* Effect.flip(
+          bots.saveGroup({ ...group, settings: { ...settings, folders: ["../elsewhere"] } }),
+        );
+        const room = yield* bots.openGroup(group.id);
+        assert.strictEqual(yield* bots.openGroup(group.id), room);
+        const message = MessageId.make("user-group");
+        chat.runs = [
+          run("running", RunId.make("lead"), { userMessageId: message, threadId: room }),
+        ];
+        chat.messagesByThread.set(room, new Map([[message, { role: "user", text: "Check" }]]));
+        const context = yield* bots.groupContext({
+          messageId: message,
+          threadId: room,
+          projectId: project,
+          text: "Check",
+          createdBy: "user",
+        });
+        assert.include(context.text, settings.instructions);
+        const ask = (requestId: string) =>
+          bots.sendMessage(
+            {
+              senderId,
+              recipientId: botId,
+              groupId: group.id,
+              requestId,
+              text: "Find missing tests",
+            },
+            { threadId: room },
+          );
+        const sent = yield* ask("first");
+        const session = sent.threadId;
+        assert.notStrictEqual(session, botThread);
+        assert.notStrictEqual(session, room);
+        assert.deepStrictEqual(yield* ask("first"), sent);
+        assert.strictEqual((yield* Effect.flip(ask("second"))).code, "bot_group_busy");
+        chat.runs = [];
+        // The lead's turn can end before a member answers.
+        assert.strictEqual(
+          (yield* Effect.flip(bots.openGroup(group.id, { type: "new", threadId: room }))).code,
+          "bot_group_busy",
+        );
+        chat.messagesByThread.set(
+          session,
+          new Map([[sent.messageId, { role: "user", text: sends[0]!.text }]]),
+        );
+        chat.reply = undefined;
+        if (retry === "wait") {
+          chat.error = "You've hit your usage limit.";
+          chat.errorClass = "usage_limit";
+        }
+        const failures = retry === "wait" ? 1 : 4;
+        for (let attempt = 1; attempt <= failures; attempt++) {
+          const current = chat.nextRun;
+          chat.runs.push(
+            run("failed", current, {
+              threadId: session,
+              userMessageId: sends.at(-1)!.messageId,
+              providerInstanceId: ProviderInstanceId.make("codex"),
+              modelSelection: lunaOn("codex"),
+            }),
+          );
+          chat.nextRun = RunId.make("retry-" + attempt);
+          yield* bots.recover;
+          if (retry === "wait") break;
+          assert.strictEqual(sends.length, attempt + 1);
+          if (attempt <= 3) {
+            assert.strictEqual(sends.at(-1)?.threadId, session);
+            assert.strictEqual(sends.at(-1)?.text, sends[0]!.text);
+            assert.deepStrictEqual(sends.at(-1)?.modelSelection, lunaOn("codex"));
+            const note = yield* bots.note({
+              messageId: sends.at(-1)!.messageId,
+              threadId: session,
+              projectId: project,
+              createdBy: "agent",
+              text: sends[0]!.text,
+            });
+            assert.isTrue(note.readOnly);
+            assert.include(note.text, "shared group question");
+          }
+        }
+        if (retry === "lead") {
+          assert.strictEqual(sends.at(-1)?.threadId, room);
+          assert.include(sends.at(-1)!.text, "> Find missing tests");
+          assert.notInclude(sends.at(-1)!.text, "From bot");
+        } else if (retry === "backup") {
+          assert.strictEqual(sends.at(-1)?.threadId, session);
+          assert.deepStrictEqual(sends.at(-1)?.modelSelection, lunaOn("second"));
+          chat.runs.push(
+            run("completed", chat.nextRun, {
+              threadId: session,
+              userMessageId: sends.at(-1)!.messageId,
+            }),
+          );
+          chat.replyRunId = chat.nextRun;
+          chat.reply = "The backup answered.";
+          yield* bots.recover;
+        }
+        yield* bots.recover;
+        assert.strictEqual(sends.length, retry === "wait" ? 1 : 5);
+        assert.isEmpty(saves);
+        const rows =
+          yield* sql`SELECT status FROM bot_mentions WHERE message_id = ${sent.messageId}`;
+        assert.deepStrictEqual(rows, [{ status: "done" }]);
+        const commands = yield* Queue.takeAll(dispatched);
+        if (retry === "wait")
+          assert.isFalse(commands.some(({ type }) => type === "message.dispatch"));
+        const replies = commands.filter((row) => row.notification?.source.step === "reply");
+        assert.strictEqual(replies.length, 1);
+        if (retry === "backup") assert.strictEqual(replies[0]?.notification?.detail, chat.reply);
+        else assert.strictEqual(replies[0]?.notification?.outcome, "failed");
+      }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+    }),
+);
+
+it.effect(
+  "a new group conversation keeps its routines and setup without reopening an old session",
+  () =>
+    Effect.gen(function* () {
+      const { dependencies, service, dispatched, sends } = yield* harness;
+      yield* Effect.gen(function* () {
+        const groups = yield* BotMentions;
+        const sql = yield* SqlClient.SqlClient;
+        const settings = { ...defaultBotGroupSettings, memories: "Ship on Thursday." };
+        const group = yield* groups.saveGroup({ ...(yield* seedGroup), settings });
+        const first = yield* groups.openGroup(group.id);
+        assert.isUndefined((yield* groups.groups)[0]?.hasEarlierConversations);
+        yield* seedSchedules;
+        yield* sql`INSERT INTO scheduled_tasks VALUES
+        ('group', ${first}, ${project}, 1, 'tomorrow', NULL, 'running', NULL),
+        ('personal', ${botAThread}, ${project}, 1, 'tomorrow', NULL, 'completed', NULL)`;
+        const reset = groups.openGroup(group.id, { type: "new", threadId: first });
+        const busy = yield* Effect.flip(reset);
+        assert.include(busy.message, "routine");
+        assert.strictEqual(yield* groups.openGroup(group.id), first);
+        yield* sql`UPDATE scheduled_tasks SET last_run_status = 'completed'`;
+        const second = yield* reset;
+        assert.notStrictEqual(second, first);
+        yield* Effect.flip(reset);
+        assert.strictEqual(yield* groups.openGroup(group.id), second);
+        assert.deepStrictEqual((yield* groups.groups)[0]?.settings, settings);
+        assert.deepStrictEqual(
+          yield* sql`SELECT thread_id, enabled, next_run_at FROM scheduled_tasks ORDER BY task_id`,
+          [
+            { thread_id: second, enabled: 1, next_run_at: "tomorrow" },
+            { thread_id: botAThread, enabled: 1, next_run_at: "tomorrow" },
+          ],
+        );
+        assert.strictEqual(
+          yield* groups.openGroup(group.id, { type: "compact", threadId: second }),
+          second,
+        );
+        assert.strictEqual(sends.length, 1);
+        assert.strictEqual(sends[0]?.text, "/compact");
+        const third = yield* groups.openGroup(group.id, {
+          type: "deleteHistory",
+          threadId: second,
+        });
+        assert.notStrictEqual(third, second);
+        yield* groups.removeGroup(group.id);
+        assert.deepStrictEqual(
+          yield* sql`SELECT thread_id, enabled FROM scheduled_tasks ORDER BY task_id`,
+          [
+            { thread_id: third, enabled: 0 },
+            { thread_id: botAThread, enabled: 1 },
+          ],
+        );
+        const commands = yield* Queue.takeAll(dispatched);
+        assert.isTrue(
+          commands.some((item) => item.threadId === first && item.type === "thread.archive"),
+        );
+        assert.isTrue(
+          commands.some((item) => item.threadId === second && item.type === "thread.delete"),
+        );
+        assert.isFalse(commands.some((item) => item.threadId === botAThread));
+      }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+    }),
 );
 
 it.effect("a group keeps members that went inactive, but only active bots can join", () =>
@@ -504,7 +1077,17 @@ it.effect(
         chat.replyRunId = nextId;
         assert.deepStrictEqual(yield* bots.wait(sender, sent.messageId), {
           status: "completed",
-          reply: chat.reply,
+          reply: chat.reply!,
+          truncated: false,
+        });
+        const stopped = run("interrupted", runId, { userMessageId: sent.messageId });
+        const restarted = run("completed", nextId, { restartContinuationOfRunId: runId });
+        chat.waitResults.set(runId, stopped);
+        chat.waitResults.set(nextId, restarted);
+        chat.runs = [stopped, restarted];
+        assert.deepStrictEqual(yield* bots.wait(sender, sent.messageId), {
+          status: "completed",
+          reply: chat.reply!,
           truncated: false,
         });
         chat.waitResults.clear();
@@ -530,7 +1113,7 @@ it.effect(
         chat.runs = [run("running", RunId.make("later"), { userMessageId: "message-later" })];
         assert.deepStrictEqual(yield* bots.wait(yield* directory.get(senderId), sent.messageId), {
           status: "completed",
-          reply: chat.reply,
+          reply: chat.reply!,
           truncated: false,
         });
       }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
@@ -620,9 +1203,14 @@ it.effect("bounds sends per turn and revokes group replies when membership ends"
           },
           { threadId: botAThread },
         );
+      for (let i = 0; i < 8; i++) {
+        chat.failNextSend = true;
+        yield* Effect.flip(send(`failed-${i}`));
+      }
       for (let i = 0; i < 8; i++) yield* send(String(i));
       const first = yield* send("0");
-      yield* Effect.flip(send("9"));
+      assert.include((yield* Effect.flip(send("9"))).message, "eight bot messages");
+      yield* Effect.flip(send("failed-0"));
       assert.strictEqual(sends.length, 8);
       yield* bots.removeGroup(group.id);
       chat.runs = [run("completed")];
@@ -658,6 +1246,30 @@ it.effect("a continued brief or peer request keeps its limits, receipts and untr
 
       chat.runs = [run("running", RunId.make("started"), { userMessageId: president })];
       const sent = yield* send("0");
+      // The process stopped after the receiving chats accepted both messages, before the
+      // dispatch receipts were marked sent. A third message never reached its chat.
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE bot_dispatches SET sent = 0`;
+      yield* sql`INSERT INTO bot_dispatches
+        (message_id, fingerprint, project_id, recipient_id, thread_id)
+        VALUES ('bot-peer:lost', 'missing', ${project}, ${botId}, ${botThread})`;
+      chat.messagesByThread.set(
+        botAThread,
+        new Map([[president, { role: "user", text: brief.text }]]),
+      );
+      chat.messagesByThread.set(
+        botThread,
+        new Map([[sent.messageId, { role: "user", text: ask.text }]]),
+      );
+      chat.runs = [run("running", runId, { userMessageId: sent.messageId })];
+      yield* bots.recover;
+      assert.deepStrictEqual(yield* sql`SELECT message_id FROM bot_dispatches WHERE sent = 0`, [
+        { message_id: "bot-peer:lost" },
+      ]);
+      assert.deepStrictEqual(yield* bots.coordinate(brief), {
+        threadId: botAThread,
+        messageId: president,
+      });
       chat.runs = [
         started,
         run("running", RunId.make("resumed"), {
@@ -1059,6 +1671,63 @@ it("picks another account with the same model before Claude Opus, never a spent 
   assert.deepStrictEqual(instances([codex, claude], ["codex", "claude"]), []);
 });
 
+it.effect("a late interruption cannot settle the mention after a restart took it over", () =>
+  Effect.gen(function* () {
+    const { chat, domainEvents, dependencies, service, notifications } = yield* harness;
+    yield* Effect.gen(function* () {
+      const mentions = yield* BotMentions;
+      yield* mentions.mention({ agentId: botId, threadId: botAThread, messageId, text: "Hi" });
+      yield* notifications;
+      yield* Effect.forkChild(mentions.relay);
+      const next = RunId.make("restarted");
+      const continuation = { restartContinuationOfRunId: runId };
+      chat.runs = [run("interrupted"), run("completed", next, continuation)];
+      chat.replyRunId = next;
+      yield* Queue.offer(domainEvents, runEvent("run.created", run("running", next, continuation)));
+      yield* Queue.offer(domainEvents, runEvent("run.updated", run("interrupted")));
+      yield* Queue.offer(
+        domainEvents,
+        runEvent("run.updated", run("completed", next, continuation)),
+      );
+      const reply = yield* notifications;
+      assert.strictEqual(reply.notification?.summary, "Bea replied");
+      assert.strictEqual(reply.notification?.detail, chat.reply);
+    }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+  }),
+);
+
+it.effect("disabling a bot during account lookup cancels its automatic continuation", () =>
+  Effect.gen(function* () {
+    const { chat, saves, dispatched, dependencies } = yield* harness;
+    const failed = run("failed", runId, {
+      providerInstanceId: "codex",
+      modelSelection: lunaOn("codex"),
+    });
+    chat.runs = [failed];
+    chat.error = "You've hit your usage limit.";
+    chat.errorClass = "usage_limit";
+    chat.providers = [
+      account("codex", "codex", ["gpt-6-luna"]),
+      account("codex-2", "codex", ["gpt-6-luna"]),
+    ];
+    yield* Effect.gen(function* () {
+      const providers = yield* ProviderRegistry;
+      const fallback = makeBotAccountFallback(yield* BotService, yield* ThreadManagementService, {
+        ...providers,
+        getProviders: Effect.sync(() => {
+          chat.botEnabled = false;
+          return chat.providers;
+        }),
+      });
+      assert.isFalse(yield* fallback(failed));
+      assert.isFalse(chat.botEnabled);
+      assert.isFalse(yield* fallback(failed));
+      assert.isEmpty(saves);
+      assert.strictEqual(yield* Queue.size(dispatched), 0);
+    }).pipe(Effect.provide(dependencies));
+  }),
+);
+
 it.effect(
   "a limited bot goes on under another account, and its answer still reaches the origin",
   () =>
@@ -1114,6 +1783,60 @@ it.effect(
           [lunaOn("codex-2")],
         );
       }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+    }),
+);
+
+it.effect(
+  "switching accounts preserves the bot's default and each queued message's model options",
+  () =>
+    Effect.gen(function* () {
+      const { chat, saves, dispatched, dependencies } = yield* harness;
+      const failed = run("failed", runId, {
+        ordinal: 1,
+        providerInstanceId: "codex",
+        modelSelection: { ...lunaOn("codex"), options: [{ id: "reasoningEffort", value: "high" }] },
+      });
+      const queued = (id: string, modelSelection: unknown) =>
+        run("queued", RunId.make(id), {
+          userMessageId: id,
+          providerInstanceId: "codex",
+          modelSelection,
+        });
+      const options = [{ id: "reasoningEffort", value: "persistent" }];
+      chat.runs = [
+        failed,
+        queued("waiting", { ...lunaOn("codex"), options }),
+        queued("different", { ...lunaOn("codex"), model: "different-model" }),
+      ];
+      chat.providers = [
+        account("codex", "codex", ["gpt-6-luna", "different-model"]),
+        account("codex-2", "codex", ["gpt-6-luna"]),
+      ];
+      chat.messagesByThread.set(
+        botThread,
+        new Map([
+          [MessageId.make("waiting"), { role: "user", text: "Keep going" }],
+          [MessageId.make("different"), { role: "user", text: "Use the other model" }],
+        ]),
+      );
+      chat.error = "You've hit your usage limit.";
+      chat.errorClass = "usage_limit";
+      yield* Effect.gen(function* () {
+        const fallback = makeBotAccountFallback(
+          yield* BotService,
+          yield* ThreadManagementService,
+          yield* ProviderRegistry,
+        );
+        assert.isTrue(yield* fallback(failed));
+        assert.isEmpty(saves);
+        const edits = (yield* Queue.takeAll(dispatched)).filter(
+          (command) => command.type === "queued-run.edit",
+        );
+        assert.deepStrictEqual(
+          edits.map((edit) => [edit.runId, edit.modelSelection]),
+          [["waiting", { ...lunaOn("codex-2"), options }]],
+        );
+      }).pipe(Effect.provide(dependencies));
     }),
 );
 

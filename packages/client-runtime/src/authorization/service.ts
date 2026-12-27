@@ -32,7 +32,7 @@ import {
   type ConnectionAttemptError,
   type DirectDpopConnection,
 } from "../connection/model.ts";
-import { isNearbyAddress } from "../connection/routes.ts";
+import { isNearbyAddress, isSecureConnectEndpoint } from "../connection/routes.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { environmentEndpointUrl } from "../environment/endpoint.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
@@ -368,6 +368,12 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
     }
   });
 
+  const invalidConnectEndpoint = () =>
+    new ConnectionBlockedError({
+      reason: "configuration",
+      ...translatableDetail(msg("Puku Connect requires HTTPS and WSS on the same host and port.")),
+    });
+
   const obtainBootstrap = Effect.fn("relay.connection.bootstrap.obtain")(function* (
     environmentId: EnvironmentId,
     identity: ClientCapabilities.CloudSessionIdentity,
@@ -394,6 +400,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
         actual: connected.environmentId,
       });
     }
+    if (!isSecureConnectEndpoint(connected.endpoint)) return yield* invalidConnectEndpoint();
     yield* assertSession(identity);
     return connected;
   });
@@ -488,6 +495,7 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
           Option.isSome(cached) &&
           cached.value.environmentId === input.expectedEnvironmentId &&
           cached.value.accountId === identity.accountId &&
+          isSecureConnectEndpoint(cached.value.endpoint) &&
           cached.value.dpopThumbprint === thumbprint &&
           cached.value.expiresAtEpochMs > now + DPOP_ACCESS_TOKEN_REFRESH_SKEW_MS &&
           cached.value.accessToken !== input.rejectedAccessToken &&
@@ -713,6 +721,9 @@ const makeWithOptions = Effect.fn("RemoteEnvironmentAuthorization.make")(functio
     input: Parameters<RemoteEnvironmentAuthorization["Service"]["authorizeDpop"]>[0],
   ) {
     const endpoint = input.directEndpoint;
+    if (endpoint !== undefined && !isSecureConnectEndpoint(endpoint)) {
+      return yield* invalidConnectEndpoint();
+    }
     const connectionMethod = endpoint === undefined ? "relay" : "direct";
     const directDescriptor =
       endpoint === undefined

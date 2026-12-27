@@ -39,7 +39,7 @@ bot: keep talking in the same one.
 The agent's working memory of the conversation stays bounded, but the full history is kept. The
 bot can search its older messages when it needs them.
 
-To ask a bot from any other chat, including another bot's chat, pick it from the `@` menu
+In a regular thread or a bot's private chat, pick a bot from the `@` menu
 anywhere in the message, or start the message with `@` and its name, such as
 `@Release helper prepare version 2.1` or `@Nova, now check the build`. An `@Name` later in the
 text is ordinary text, so "see the comment from @Nova" stays in the open chat. Before you send, the
@@ -50,35 +50,55 @@ you wrote in; its agent sees the reply the next time you write to it. A busy bot
 current turn ends. When the bot needs an approval or an answer first, the chat shows a link to
 the bot's chat, where you give it.
 
-A bot's chat uses a compact one-line composer. To get the full composer with its model controls,
-turn on **Settings → Chat → Full composer in bot chats**.
+On a phone, the message bar starts at one line. An automatic suggestion stays on one line until
+you accept it with Space. Longer drafts grow as you type or paste, up to four lines, then scroll.
+Sending or clearing your draft brings the bar back to one line. On a computer, turn on
+**Settings → Chat → Full composer in bot chats** to see the model controls.
 
 ## Work together
 
-Open **Bot groups** under **Bots** on your computer, or **Chats → Bots → Bot groups & messages**
-on Android. Connect to the computer that hosts your bots. Both clients need the updated server.
+Find **Groups** above **Bots** in Chats on Android or in the sidebar on your computer. Each
+group opens straight into a chat. Connect to the computer that hosts your bots. Group chats need
+an updated server.
 
-1. Choose **New group**, name it and select active bots from the same project.
-2. Pick a member as **President Bot** and save. You can edit the group to change or remove the
-   president later. Deleting the group leaves its bots and their chats intact.
-3. Choose **Work together** and give the president a brief. For example, “Ask the tester for a
-   release checklist and the reviewer for risks. Combine both answers into a go/no-go decision.”
-4. Open the group to follow one shared conversation: your briefs, what the bots ask each other and
-   their answers. Write there to give the president another brief. When a member needs an approval
-   or an answer, the conversation links to that bot's chat.
+1. Tap **+** beside **Groups**. Choose **New group** if you see the group directory.
+2. Name the group, pick members from the same project and choose a **Lead bot**.
+3. Give the group a short **Title** and put the goal and any constraints in **Instructions**.
+   For instance, “Prepare the Android release. Check small phones and wait for me before publishing.”
+4. Open the group and write normally. Try “Bro, ask Puku to check the settings screen, then assign
+   the fixes and tell me what still needs my decision.”
 
-Use **Bot-to-bot message** to choose a sender and a recipient yourself. The question goes to the
-recipient's permanent chat and the answer returns to the sender. A group limits the choices to
-its members. The president gets no extra permissions. A coordinating turn can send up to eight
-messages. Bots use `bot_message` from their own chat to reach other bots. A bot's forks,
-delegated agents and background workers can't send directly to another bot's chat. This also
-applies when a bot edits a task you created, including active runs and later retries.
+Your messages, files, work details and replies stay in the group. Tap a sent or reply entry to
+read what the bots said. Type `@` to choose a member. Use `@everyone` to ask the lead to collect
+input from the group. A group mention stays in the shared conversation.
 
-While a bot answers another bot, its Puku tools can only read. The provider runs that
-turn in read-only mode where supported, or in **Supervised** mode so you can review changes.
-If the provider can't enforce either restriction, the reply stops and you can switch providers.
-The next ordinary message uses the bot's usual permissions. An archived member keeps its place
-in the group but gets no messages. Each bot uses its own provider and can incur usage charges.
+The lead can ask for advice or assign a task. Each member answers in a session dedicated to this
+group. Members see recent group messages and shared facts. Their personal chats and private bot
+memories stay separate.
+
+A member answering a question can consult another member. The group sees the question and reply.
+A member can’t send a question back up the chain. A single request can start up to eight such
+questions. Ask a bot directly in its own chat to work with any other active bot in the same project.
+Each bot keeps its own permissions and provider. Provider usage can cost money.
+
+### Group info
+
+Tap the group's name or open **Info** from its menu on Android. On a computer, select the group
+name in the chat header. Edit the goal, members, lead, shared memories and project folders there.
+Folder paths are relative to the project and grant no additional access. On Android, open
+**Routines** to send scheduled prompts to the group.
+
+**Bots at once** limits concurrent questions and assigned work. The default is two. **Wait for me**
+leaves an unanswered question for you to handle, even when a provider reaches its usage limit.
+You can instead choose up to three retries followed by an available backup model or an answer
+from the lead. Retries apply only to questions. An assigned task runs separately, and its status
+and result return to the group.
+
+**New conversation** starts fresh and keeps the previous messages in **Earlier conversations**.
+**Compact context** asks the provider to shorten the context. **Delete history** removes the
+current conversation after confirmation. The group setup, routines, shared memories and the bots'
+personal chats stay. **Delete group** closes the group and pauses its routines. The bots keep their
+own chats.
 
 ## Change a bot
 

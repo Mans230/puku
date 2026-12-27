@@ -207,18 +207,6 @@ export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
     reason: "Names upstream's bundle id in order to replace it.",
   },
   {
-    path: "apps/web/public/.well-known/",
-    line: /com\.t3tools\.t3code/,
-    reason:
-      "Upstream's app association files; ours wait for confirmed bundle ids (docs/branding.md).",
-  },
-  {
-    path: "apps/web/public/manifest.webmanifest",
-    line: /^ {2}"(short_)?name": "T3 Code",$/,
-    reason:
-      "Upstream's duplicate keys; the Puku pair after them wins and is pinned in the registry.",
-  },
-  {
     path: "apps/desktop/resources/installer.nsh",
     line: /T3 Code \((Alpha|Beta|Nightly)\)/,
     reason:

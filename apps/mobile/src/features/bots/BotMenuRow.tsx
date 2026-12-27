@@ -10,6 +10,8 @@ export function BotMenuRow(props: {
   readonly description?: string;
   readonly value: string;
   readonly icon?: UpIconName;
+  readonly leading?: UpIconName;
+  readonly stacked?: boolean;
   readonly disabled?: boolean;
   readonly options: ReadonlyArray<{
     readonly id: string;
@@ -23,21 +25,33 @@ export function BotMenuRow(props: {
   const row = (
     <View
       className={cn(
-        "min-h-14 flex-row items-center gap-3 px-4 py-3",
+        "min-h-14 px-4 py-3",
+        props.stacked ? "gap-2" : "flex-row items-center gap-3",
         props.disabled && "opacity-45",
       )}
     >
-      <View className="min-w-0 flex-1 gap-0.5">
+      {props.leading ? (
+        <UpIcon name={props.leading} size={22} tintColorClassName="accent-icon-muted" />
+      ) : null}
+      <View className={cn("min-w-0 gap-0.5", !props.stacked && "flex-1")}>
         <Text className="text-base text-foreground">{props.title}</Text>
         {props.description ? (
           <Text className="text-sm text-foreground-muted">{props.description}</Text>
         ) : null}
       </View>
-      <View className="max-w-[55%] shrink flex-row items-center gap-1.5">
+      <View
+        className={cn(
+          "flex-row items-center gap-1.5",
+          props.stacked ? "justify-between" : "max-w-[55%] shrink",
+        )}
+      >
         {props.icon ? (
           <UpIcon name={props.icon} size={18} tintColorClassName="accent-icon-muted" />
         ) : null}
-        <Text className="shrink text-base text-foreground-muted" numberOfLines={1}>
+        <Text
+          className="shrink text-base text-foreground-muted"
+          numberOfLines={props.stacked ? 4 : 1}
+        >
           {props.value}
         </Text>
         <UpIcon name="chevrons-up-down" size={16} tintColorClassName="accent-chevron" />

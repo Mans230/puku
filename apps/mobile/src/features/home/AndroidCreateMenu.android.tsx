@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, View, type ViewInstance } from "react-native";
@@ -8,8 +8,10 @@ import { UpIcon, type UpIconName } from "../../components/up-icons/UpIcon";
 import { AppText } from "../../components/ui/AppText";
 import { OverlayPortal } from "../../components/ui/OverlayPortal";
 import { useHardwareBack } from "../../lib/backHandler";
-import { useWorkspaceState } from "../../state/workspace";
+import { useEnvironmentsWithScope } from "../../state/session";
+import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useBotSections } from "../bots/botsData";
+import { newBotEnvironmentId } from "../bots/botState";
 import { chooseTasksEnvironment, tasksEnvironments } from "../tasks/taskListState";
 import { useTasksAccess } from "../tasks/tasksRpc";
 import { useTasksPreferences } from "../tasks/tasksPreferences";
@@ -32,11 +34,12 @@ interface CreateChoice {
 function useCreateChoices(onNewChat: () => void): ReadonlyArray<CreateChoice> {
   const gt = useGT();
   const navigation = useNavigation();
-  const { environments } = useWorkspaceState();
+  const environments = useWorkspaceEnvironments();
   const connected = environments
     .filter((environment) => environment.connectionState === "connected")
     .map((environment) => environment.environmentId);
-  const botEnvironmentId = useBotSections(connected)[0]?.environmentId ?? null;
+  const writable = useEnvironmentsWithScope(environments, AuthOrchestrationOperateScope);
+  const botEnvironmentId = newBotEnvironmentId(useBotSections(connected), environments, writable);
   const preferences = useTasksPreferences();
   const taskEnvironmentId = chooseTasksEnvironment(
     tasksEnvironments(environments),

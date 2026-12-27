@@ -272,7 +272,11 @@ export const Auth = {
 
   setRelayDpop(
     ref: HostRef,
-    update: null | { readonly accessToken?: string; readonly expiresInMs?: number },
+    update: null | {
+      readonly accessToken?: string;
+      readonly expiresInMs?: number;
+      readonly endpoint?: { readonly httpBaseUrl: string; readonly wsBaseUrl: string };
+    },
   ): StoryStep {
     return doStep(`update cached relay DPoP for ${ref.environmentId}`, (state) =>
       Effect.gen(function* () {
@@ -288,6 +292,9 @@ export const Auth = {
           ref.environmentId,
           new TokenStore.RemoteDpopAccessToken({
             ...cached,
+            ...(update.endpoint === undefined
+              ? {}
+              : { endpoint: { ...cached.endpoint, ...update.endpoint } }),
             ...(update.accessToken === undefined ? {} : { accessToken: update.accessToken }),
             ...(update.expiresInMs === undefined
               ? {}

@@ -106,6 +106,8 @@ export async function routeBotMention(input: {
   };
   readonly onSent: () => void;
 }): Promise<boolean> {
+  // A group mention stays in the shared thread, including attachments and follow-up work.
+  if (input.threadId.startsWith("bot-group:")) return false;
   if (input.blocked || !getComposerDraftSnapshot(input.draftKey).text.includes("@")) return false;
   await input.flushInput();
   const draft = getComposerDraftSnapshot(input.draftKey).text;

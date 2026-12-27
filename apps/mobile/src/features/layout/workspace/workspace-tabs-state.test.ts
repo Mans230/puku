@@ -137,7 +137,7 @@ vi.mock("../../../components/ui/NativeThemeHost.android", () => ({
     createElement("div", null, children),
 }));
 vi.mock("../../../state/workspace", () => ({
-  useWorkspaceState: () => ({ state: { hasConnections: true } }),
+  useWorkspaceConnectionState: () => ({ hasConnections: true }),
 }));
 vi.mock("react-native", () => ({
   BackHandler: {

@@ -389,6 +389,7 @@ import {
   threadFamilies,
 } from "../../state/threads";
 import { ThreadWorkflowOpening, useWorkflowOpening } from "./thread-workflow-opening";
+import { GroupChatOpening } from "../bots/chat/GroupChatOpening";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useV2ItemSupport } from "../../state/v2-item-support";
 import {
@@ -3418,6 +3419,7 @@ function UserMessageMarkdownContent(props: UserMessageContentProps) {
 
 function ThreadFeedPlaceholder(props: {
   readonly bottomInset: number;
+  readonly children?: ReactNode;
   readonly detail: string;
   readonly horizontalPadding: number;
   readonly title: string;
@@ -3425,6 +3427,7 @@ function ThreadFeedPlaceholder(props: {
 }) {
   return (
     <View
+      pointerEvents="box-none"
       style={{
         flex: 1,
         flexGrow: 1,
@@ -3435,11 +3438,15 @@ function ThreadFeedPlaceholder(props: {
         paddingHorizontal: props.horizontalPadding + 24,
       }}
     >
-      <View className="max-w-[320px] items-center gap-2">
-        <Text className="text-center font-t3-bold text-lg text-foreground">{props.title}</Text>
-        <Text className="text-center text-sm leading-normal text-foreground-secondary">
-          {props.detail}
-        </Text>
+      <View pointerEvents="box-none" className="max-w-[320px] items-center gap-2">
+        {props.children ?? (
+          <>
+            <Text className="text-center font-t3-bold text-lg text-foreground">{props.title}</Text>
+            <Text className="text-center text-sm leading-normal text-foreground-secondary">
+              {props.detail}
+            </Text>
+          </>
+        )}
       </View>
     </View>
   );
@@ -5520,7 +5527,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         props.activeWorkStartedAt === null &&
         props.contentPresentation.kind === "ready" ? (
           <View
-            pointerEvents="none"
+            pointerEvents={props.threadId.startsWith("bot-group:") ? "box-none" : "none"}
             style={[StyleSheet.absoluteFill, { left: contentLeftInset, right: contentRightInset }]}
           >
             <ThreadFeedPlaceholder
@@ -5529,7 +5536,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               topInset={topContentInset}
               bottomInset={bottomContentInset}
               horizontalPadding={horizontalPadding}
-            />
+            >
+              {props.threadId.startsWith("bot-group:") ? (
+                <GroupChatOpening environmentId={props.environmentId} threadId={props.threadId} />
+              ) : null}
+            </ThreadFeedPlaceholder>
           </View>
         ) : null}
         <VideoPreviewModal

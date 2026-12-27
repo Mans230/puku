@@ -45,7 +45,9 @@ Each Puku Connect account can link up to **3 host machines** (phones and browser
 
 A host can have multiple routes (LAN, Tailscale, VPN, public URL, SSH, Puku Connect). Puku automatically learns LAN and Tailscale routes when network access is enabled, connects over the fastest working route, and switches back to higher-priority routes when you return home. On Android, connections follow the saved order. For example, placing LAN and Tailscale above Puku Connect gives both direct routes time to respond before the app tries the relay. Reorder or add routes in **Settings → Environments** (**Add route**).
 
-Routes Puku finds for a machine you added through Puku Connect still sign in through Puku Connect, so they stop working if Puku Connect is unreachable. To make one independent, choose **Pair directly** on that route while you are connected through Puku Connect. The button appears only when the machine runs a Puku version that supports it; update the machine if you don't see it. The host then lists this device under **Sharing & access** like any paired device, and you can revoke it there. Signing out of Puku Connect, or switching accounts, removes these routes from the device.
+Puku Connect uses only encrypted routes, including for previously saved computers. A discovered HTTP address stays visible in Settings for direct pairing. Connect skips it when choosing a route. Use HTTPS when possible. On plain HTTP, other people on the network may be able to read your messages and files.
+
+Routes Puku finds for a machine added through Puku Connect still sign in through Puku Connect. To keep using a route when the relay is unreachable, choose **Pair directly** on that route while connected. Confirm a plain HTTP connection only on a network you trust. If the button is missing, update the host. You can revoke the device under **Sharing & access**. Signing out of Puku Connect or switching accounts removes these routes from the device.
 
 ### Tailscale HTTPS
 

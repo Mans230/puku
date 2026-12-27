@@ -59,7 +59,7 @@ export function useBotGroupFeed(
       if (stale) return;
       loading = true;
       readTasksWebClient(environmentId)
-        .bots.groupFeed({ id: groupId })
+        .bots.groupFeed({ id: groupId, earlier: true })
         .then(
           (messages) => {
             if (stopped) return;

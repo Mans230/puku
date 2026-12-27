@@ -7,7 +7,9 @@ import {
   botProjectSaveEnded,
   botProjectSent,
   botProjectSynced,
+  botSettingsEdit,
   botWriteInput,
+  pendingBotEdits,
   type BotProjectSync,
   DEFAULT_BOT_INSTRUCTIONS,
   randomBotAppearance,
@@ -26,6 +28,24 @@ const form: BotForm = {
 };
 
 describe("botWriteInput", () => {
+  it("releases acknowledged edits so another device can change a setting while this form stays open", () => {
+    const edits = pendingBotEdits(
+      { name: "Still typing", selection: { ...form.selection! }, runtimeMode: form.runtimeMode },
+      form,
+    );
+    expect(edits).toEqual({ name: "Still typing" });
+    const fromPhone = { ...form, runtimeMode: "approval-required" as const };
+    const updated = botWriteInput({ ...fromPhone, ...edits });
+    expect(updated?.config.runtimeMode).toBe("approval-required");
+    expect(updated?.settingsEdit).toBeUndefined();
+    const threadId = ThreadId.make("thread-1");
+    expect(botSettingsEdit(updated!, threadId, edits).settingsEdit).toEqual({
+      threadId,
+      fields: ["name"],
+    });
+    expect(pendingBotEdits(edits, { ...form, name: "Still typing" })).toEqual({});
+  });
+
   it("waits for a name, instructions, a model and a project", () => {
     expect(botWriteInput({ ...form, name: "  " })).toBeNull();
     expect(botWriteInput({ ...form, instructions: "" })).toBeNull();

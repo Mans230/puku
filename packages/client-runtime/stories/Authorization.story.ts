@@ -281,15 +281,19 @@ describe("Spec: Authorization, DPoP Renewal, and Relay Auth", () => {
   );
 
   it.effect(
-    "reuses cached relay DPoP over learned LAN and refuses token leak on impersonated LAN origin",
+    "keeps Connect credentials on secure routes and checks the identity of a learned HTTPS host",
     () => {
       const box = Story.Host.define("env-dpop-lan", {
         label: "LAN DPoP Box",
         httpBaseUrl: "https://deep-relay.example.test",
-        aliasOrigins: ["http://192.168.1.77:3773"],
+        aliasOrigins: ["https://desk.example.test", "http://192.168.1.77:3773"],
         dpopEnabled: true,
       });
       const lanEndpoint = {
+        httpBaseUrl: "https://desk.example.test",
+        wsBaseUrl: "wss://desk.example.test",
+      };
+      const insecure = {
         httpBaseUrl: "http://192.168.1.77:3773",
         wsBaseUrl: "ws://192.168.1.77:3773",
       };
@@ -303,6 +307,13 @@ describe("Spec: Authorization, DPoP Renewal, and Relay Auth", () => {
         Story.Client.registerRelay(box),
         Story.Client.awaitConnected(box, { minGeneration: 1 }),
 
+        Auth.rememberCounts(box, { origin: insecure.httpBaseUrl }),
+        Auth.authorize(box, {
+          mode: "dpop",
+          directEndpoint: insecure,
+          expectFailure: { tag: "ConnectionBlockedError", reason: "configuration" },
+        }),
+        Auth.expectCounts(box, { hostHttpRequestsDelta: 0, origin: insecure.httpBaseUrl }),
         Auth.rememberCounts(box),
         Auth.authorize(box, {
           mode: "dpop",
@@ -341,6 +352,17 @@ describe("Spec: Authorization, DPoP Renewal, and Relay Auth", () => {
         Story.Client.registerRelay(box),
         Story.Client.awaitConnected(box, { minGeneration: 1 }),
 
+        // A saved endpoint with an insecure socket must be replaced even for an HTTP-only caller.
+        Auth.setRelayDpop(box, {
+          endpoint: {
+            httpBaseUrl: "https://deep-relay.example.test",
+            wsBaseUrl: "ws://deep-relay.example.test/ws",
+          },
+        }),
+        Auth.rememberCounts(box),
+        Auth.authorize(box, { mode: "dpop-http", expectTruthyToken: true }),
+        Auth.expectCounts(box, { relayConnectsDelta: 1 }),
+
         // 401 session_expired evicts cached relay token and re-connects once.
         Auth.rememberCounts(box),
         Auth.setHostFault(box, {
@@ -374,6 +396,17 @@ describe("Spec: Authorization, DPoP Renewal, and Relay Auth", () => {
         }),
         Auth.expectCounts(box, { hostHttpRequestsDelta: 0 }),
         Auth.setRelay(box, { environmentIdOverride: null }),
+        Auth.setRelay(box, {
+          endpoint: {
+            httpBaseUrl: "https://deep-relay.example.test",
+            wsBaseUrl: "wss://different.example.test/ws",
+          },
+        }),
+        Auth.authorize(box, {
+          mode: "dpop",
+          expectFailure: { tag: "ConnectionBlockedError", reason: "configuration" },
+        }),
+        Auth.expectCounts(box, { hostHttpRequestsDelta: 0 }),
       );
     },
   );

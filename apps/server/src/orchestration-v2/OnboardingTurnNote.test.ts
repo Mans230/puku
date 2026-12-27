@@ -86,6 +86,21 @@ it.effect("is not sent on a later turn", () =>
   }),
 );
 
+it.effect("a first message in a configured group never starts the personal setup interview", () =>
+  Effect.gen(function* () {
+    const thread = {
+      ...rootThread,
+      lineage: { ...rootThread.lineage, rootThreadId: ThreadId.make("bot-group:release") },
+    };
+    for (const creationSource of ["mobile", "web"] as const) {
+      assert.strictEqual(
+        yield* note({ thread, message: { ...personMessage, creationSource } }),
+        "",
+      );
+    }
+  }),
+);
+
 it.effect("stops once setup removed the onboarding block", () =>
   Effect.gen(function* () {
     const withoutBlock = DEFAULT_CUSTOM_INSTRUCTIONS.slice(

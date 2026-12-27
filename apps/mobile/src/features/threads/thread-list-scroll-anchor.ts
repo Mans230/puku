@@ -1,12 +1,10 @@
 import { useRef } from "react";
-import type { ThreadListRowItem } from "./threadList";
 import type { ThreadListShelfSpacerItem } from "./thread-list-shelf-anchor";
-import type { SidebarGroupHeaderItem } from "../home/sidebar/sidebarListItems";
+import type { SidebarListItem } from "../home/sidebar/sidebarListItems";
 
 type ScrollAnchorItem =
-  | ThreadListRowItem
+  | SidebarListItem
   | ThreadListShelfSpacerItem
-  | SidebarGroupHeaderItem
   | { readonly type: "list-show-more"; readonly key: string };
 
 interface AnchorSnapshot<ItemT extends ScrollAnchorItem> {
@@ -59,7 +57,11 @@ export function isSimpleActiveInsertion<ItemT extends ScrollAnchorItem>(
         return false;
       }
       if ("expanded" in old && "expanded" in item && old.expanded !== item.expanded) return false;
+      if (old.type === "sidebar-group" && item.type === "sidebar-group" && old.open !== item.open)
+        return false;
       if (
+        item.type !== "sidebar-bot" &&
+        item.type !== "sidebar-group" &&
         item.type !== "list-thread" &&
         item.type !== "list-group" &&
         item.type !== "list-pending" &&

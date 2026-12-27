@@ -13,6 +13,7 @@ import { createAutosave } from "@t3tools/tasks-client/bots/botAutosave";
 import { isBotArchived } from "@t3tools/tasks-client/bots/bots";
 import { isUnknownMethodError } from "@t3tools/tasks-client/rpc";
 import {
+  botSettingsEdit,
   botWriteInput,
   DEFAULT_BOT_INSTRUCTIONS,
   randomBotAppearance,
@@ -42,7 +43,7 @@ import { buildModelOptions, resolveNewTaskModelSelection } from "../../lib/model
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import { uuidv4 } from "../../lib/uuid";
 import { useEnvironmentServerConfig, useProjects, useThreadShell } from "../../state/entities";
-import { useWorkspaceState } from "../../state/workspace";
+import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { readTasksClient, useTasksAccess } from "../tasks/tasksRpc";
 import { waitForThreadShell } from "../threads/threadForkNavigation";
@@ -61,7 +62,7 @@ import {
   BOT_SHAPE_LABELS,
 } from "./character/appearanceLabels";
 import { botColors, botShapes } from "./character/catalog";
-import { changeBotForm, forgetBotForm, useBotFormChanges } from "./botFormStore";
+import { changeBotForm, forgetBotForm, syncBotForm, useBotFormChanges } from "./botFormStore";
 import { botLists, useBotSections } from "./botsData";
 import { createBotIntroduction, newBotIdentity } from "./botState";
 import { useBotArchive } from "./useBotArchive";
@@ -108,6 +109,49 @@ function useAutosave(value: BotWriteInput | null, write: (value: BotWriteInput) 
   return autosave;
 }
 
+// Keep the expensive choices independent of typing into the name and instructions.
+function useBotProjectModel(
+  environmentId: EnvironmentId,
+  sourceProjectId: ProjectId | null,
+  preferredProjectId: ProjectId | null,
+  preferredSelection: ModelSelection | null,
+) {
+  const allProjects = useProjects();
+  const serverConfig = useEnvironmentServerConfig(environmentId);
+  // An adopted chat can keep its own scratch project and worktree.
+  const projects = allProjects
+    .filter(
+      (project) =>
+        project.environmentId === environmentId &&
+        (project.isScratch !== true || project.id === sourceProjectId),
+    )
+    .sort((left, right) => left.title.localeCompare(right.title));
+  const projectId =
+    preferredProjectId ??
+    projects.find((entry) => entry.id === sourceProjectId)?.id ??
+    projects[0]?.id ??
+    null;
+  const project = projects.find((entry) => entry.id === projectId) ?? null;
+  const modelOptions = buildModelOptions(serverConfig, preferredSelection, undefined, projectId);
+  const selection =
+    preferredSelection ??
+    resolveNewTaskModelSelection({
+      draftSelection: null,
+      projectDefaultSelection: project?.defaultModelSelection ?? null,
+      stickySelection: null,
+      modelOptions,
+    }) ??
+    undefined;
+  const selectedOption = selection
+    ? modelOptions.find(
+        (option) =>
+          option.selection.instanceId === selection.instanceId &&
+          option.selection.model === selection.model,
+      )
+    : undefined;
+  return { projects, projectId, project, selection, selectedOption };
+}
+
 export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams>) {
   const gt = useGT();
   const locale = useLocale();
@@ -116,7 +160,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
   const formKey = useRoute().key;
   const selectDetail = useSelectWorkspaceDetail();
   const environmentId = EnvironmentId.make(route.params.environmentId);
-  const { environments } = useWorkspaceState();
+  const environments = useWorkspaceEnvironments();
   const environment = environments.find((entry) => entry.environmentId === environmentId);
   const connected = environment?.connectionState === "connected";
   const access = useTasksAccess(connected ? environmentId : null);
@@ -149,45 +193,12 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the form's changes live in a store the model picker shares; they go with the sheet
   useEffect(() => () => forgetBotForm(formKey), [formKey]);
 
-  // A chat without a project keeps its own: the server keeps a chat's worktree in its project.
-  const projects = useProjects()
-    .filter(
-      (project) =>
-        project.environmentId === environmentId &&
-        (project.isScratch !== true || project.id === source?.projectId),
-    )
-    .sort((left, right) => left.title.localeCompare(right.title));
-  const sourceProjectId = projects.some((entry) => entry.id === source?.projectId)
-    ? source?.projectId
-    : undefined;
-  const projectId: ProjectId | null =
-    changes.projectId ?? bot?.projectId ?? sourceProjectId ?? projects[0]?.id ?? null;
-  const project = projects.find((entry) => entry.id === projectId) ?? null;
-  const serverConfig = useEnvironmentServerConfig(environmentId);
-  const modelOptions = buildModelOptions(
-    serverConfig,
+  const { projects, projectId, project, selection, selectedOption } = useBotProjectModel(
+    environmentId,
+    source?.projectId ?? null,
+    changes.projectId ?? bot?.projectId ?? null,
     changes.selection ?? bot?.agent.config.modelSelection ?? source?.modelSelection ?? null,
-    undefined,
-    projectId,
   );
-  const selection: ModelSelection | undefined =
-    changes.selection ??
-    bot?.agent.config.modelSelection ??
-    source?.modelSelection ??
-    resolveNewTaskModelSelection({
-      draftSelection: null,
-      projectDefaultSelection: project?.defaultModelSelection ?? null,
-      stickySelection: null,
-      modelOptions,
-    }) ??
-    undefined;
-  const selectedOption = selection
-    ? modelOptions.find(
-        (option) =>
-          option.selection.instanceId === selection.instanceId &&
-          option.selection.model === selection.model,
-      )
-    : undefined;
   const creating = route.params.agentId === undefined && threadId === undefined;
   const [customize, setCustomize] = useState(false);
   const form = {
@@ -223,13 +234,14 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
   const editable = canWrite && !busy && !missing && !waitingForBots;
   const saveFailed = useRef(false);
   const closed = useRef(false);
+  const lastLoaded = useRef(bot);
 
   // A saved bot saves as it changes; a new one waits for Create bot.
   const autosave = useAutosave(bot && loaded ? draft : null, async (input) => {
+    // A cold load, reconnect, or edit made on Windows can also change the form.
+    if (!bot || Object.keys(changes).length === 0) return;
     try {
-      await client.save(input);
-      setError(null);
-      botLists.refreshShown();
+      await client.save(botSettingsEdit(input, bot.threadId, changes));
     } catch (cause) {
       saveFailed.current = true;
       const message = gt`Couldn't save ${{ name: input.name }}'s settings: ${{ reason: errorMessage(cause) }}. Try again.`;
@@ -237,7 +249,16 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
       else setError(message);
       throw cause;
     }
+    const refreshed = lastLoaded.current;
+    if (refreshed && refreshed !== bot) syncBotForm(formKey, refreshed);
+    setError(null);
+    botLists.refreshEnvironment(environmentId);
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reconciles the external form store shared with the model picker after a server refresh
+  useEffect(() => {
+    lastLoaded.current = loaded ? bot : undefined;
+    if (loaded && bot && !autosave.isSaving()) syncBotForm(formKey, bot);
+  }, [autosave, bot, formKey, loaded]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a save sent as the sheet closes has no sheet left to show its error
   useEffect(() => {
     closed.current = false;
@@ -308,7 +329,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
       else setError(errorMessage(cause));
       return null;
     });
-    if (saved !== null) botLists.refreshShown();
+    if (saved !== null) botLists.refreshEnvironment(environmentId);
     const ready =
       saved !== null && (await waitForThreadShell(scopeThreadRef(environmentId, saved.threadId)));
     setSaving(false);
@@ -341,7 +362,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
               .then(() => client.remove({ agentId: id }))
               .then(
                 () => {
-                  botLists.refreshShown();
+                  botLists.refreshEnvironment(environmentId);
                   openChat(String(bot.threadId));
                 },
                 (cause: unknown) => {
@@ -428,7 +449,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
       {canWrite && waitingForBots && section?.state === "failed" ? (
         <Pressable
           accessibilityRole="button"
-          onPress={botLists.refreshShown}
+          onPress={() => botLists.refreshEnvironment(environmentId)}
           className="min-h-12 justify-center"
         >
           <Text className="text-sm text-danger-foreground">{gt`Bots didn't load on ${{ computer: environment?.environmentLabel ?? gt`this computer` }}`}</Text>

@@ -1,5 +1,5 @@
 import "~/index.css";
-import { EnvironmentId, MessageId, ProjectId, TurnItemId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ProjectId, ThreadId, TurnItemId } from "@t3tools/contracts";
 import type { BotGroup, BotGroupMessage } from "@t3tools/tasks-contracts/v1";
 import { installBotServer } from "../../test/fakeBotServer";
 import * as DateTime from "effect/DateTime";
@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { BotGroupConversation } from "../../../../packages/tasks-web/src/bots/BotGroupConversation.tsx";
 import { BotMentionNotificationCard } from "../../../../packages/tasks-web/src/bots/BotMentionNotificationCard.tsx";
+import { GroupChatsSection } from "../../../../packages/tasks-web/src/bots/GroupChats.tsx";
 import { BotGroupsPage } from "../../../../packages/tasks-web/src/bots/BotGroupsPage.tsx";
 import { render } from "../../test/render";
 import { SidebarProvider } from "../components/ui/sidebar";
@@ -23,10 +24,10 @@ const bots = [
   bot("builder", "Builder"),
 ];
 
-function setup(id: string, sender: string | null = null, canManage = true) {
+function setup(id: string, canManage = true) {
   return (
     <SidebarProvider>
-      <BotGroupsPage environmentId={EnvironmentId.make(id)} sender={sender} canManage={canManage} />
+      <BotGroupsPage environmentId={EnvironmentId.make(id)} canManage={canManage} />
     </SidebarProvider>
   );
 }
@@ -57,10 +58,10 @@ const entry = (
   ...fields,
 });
 
-function conversation(id: string) {
+function conversation(id: string, groupId = "team") {
   return (
     <SidebarProvider>
-      <BotGroupConversation environmentId={EnvironmentId.make(id)} groupId="team" canManage />
+      <BotGroupConversation environmentId={EnvironmentId.make(id)} groupId={groupId} canManage />
     </SidebarProvider>
   );
 }
@@ -69,7 +70,7 @@ describe("Bot groups", () => {
   it("keeps an empty group visible and requires write access and confirmation to delete it", async () => {
     using data = installBotServer(bots);
     data.groups = [{ ...group({ presidentId: null }), memberIds: [] }];
-    await using screen = await render(setup("empty-team", null, false));
+    await using screen = await render(setup("empty-team", false));
     const heading = screen.getByRole("heading", { name: "Reviewers" });
     await expect.element(heading).toBeVisible();
     const edit = screen.getByRole("button", { name: "Edit group" });
@@ -90,42 +91,55 @@ describe("Bot groups", () => {
 
   it("keeps the president among current project members and opens the returned chat for group work", async () => {
     using data = installBotServer(bots);
-    await using screen = await render(setup("team"));
+    await using screen = await render(setup("team"), {
+      router: "/bots?environment=team&groups=true",
+    });
     await userEvent.click(screen.getByRole("button", { name: "New group" }));
     await userEvent.fill(page.getByRole("textbox", { name: "Group name" }), "Release");
     await expect.element(page.getByRole("checkbox", { name: "Other" })).not.toBeInTheDocument();
     await expect.element(page.getByRole("checkbox", { name: "Disabled" })).not.toBeInTheDocument();
+    await userEvent.fill(
+      page.getByRole("textbox", { name: "Instructions" }),
+      "Review the changelog together",
+    );
+    await userEvent.click(page.getByRole("combobox", { name: "Bots at once" }));
+    await userEvent.click(page.getByRole("option", { name: "3", exact: true }));
     await userEvent.click(page.getByRole("checkbox", { name: "Scout" }));
     await userEvent.click(page.getByRole("checkbox", { name: "Builder" }));
-    await userEvent.click(page.getByRole("combobox", { name: "President Bot" }));
+    await userEvent.click(page.getByRole("combobox", { name: "Lead bot" }));
     await expect.element(page.getByRole("option", { name: "Writer" })).not.toBeInTheDocument();
     await userEvent.click(page.getByRole("option", { name: "Scout" }));
     await userEvent.click(page.getByRole("checkbox", { name: "Scout" }));
     await expect
-      .element(page.getByRole("combobox", { name: "President Bot" }))
+      .element(page.getByRole("combobox", { name: "Lead bot" }))
       .toHaveTextContent("None");
     await userEvent.click(page.getByRole("checkbox", { name: "Writer" }));
-    await userEvent.click(page.getByRole("combobox", { name: "President Bot" }));
+    await userEvent.click(page.getByRole("combobox", { name: "Lead bot" }));
     await userEvent.click(page.getByRole("option", { name: "Builder" }));
     await userEvent.click(page.getByRole("button", { name: "Create group" }));
     await expect.element(screen.getByRole("heading", { name: "Release" })).toBeVisible();
     expect(data.groups[0]).toMatchObject({
       name: "Release",
       presidentId: "builder",
+      settings: { instructions: "Review the changelog together", maxConcurrent: 3, retry: "wait" },
       memberIds: ["writer", "builder"],
       projectId: data.bots[0]!.projectId,
     });
     await userEvent.click(screen.getByRole("button", { name: "Open conversation" }));
     await vi.waitFor(() =>
-      expect(screen.router!.state.location.search).toMatchObject({
-        environment: "team",
-        groups: true,
-        group: data.groups[0]!.id,
-      }),
+      expect(decodeURIComponent(screen.router!.state.location.pathname)).toBe(
+        `/team/bot-group:${data.groups[0]!.id}`,
+      ),
     );
+    expect(data.groups[0]!.threadId).not.toBe(bots[4]!.threadId);
+    screen.router!.history.back();
+    await vi.waitFor(() => {
+      expect(screen.router!.state.location.search).toEqual({ environment: "team", groups: true });
+      expect(screen.router!.state.location.state.__TSR_index).toBe(0);
+    });
   });
 
-  it("shows who said what, links to the chat that waits, and briefs the president", async () => {
+  it("keeps earlier messages readable and links to a member who needs input", async () => {
     using data = installBotServer(bots);
     data.groups = [group({ presidentId: bots[0]!.agent.id })];
     data.feed = [
@@ -152,20 +166,8 @@ describe("Bot groups", () => {
     await expect.element(log.getByText("Scout is working on it")).toBeVisible();
     await expect.element(log.getByText("Writer needs your input")).toBeVisible();
 
-    const field = screen.getByRole("textbox", { name: "Message Scout" });
-    await userEvent.fill(field, "Ship it");
-    data.feed = [
-      ...data.feed,
-      entry("second", { kind: "brief", recipientId: bots[0]!.agent.id, text: "Ship it" }),
-    ];
-    await userEvent.keyboard("{Enter}");
-    await expect.element(log.getByText("Ship it")).toBeVisible();
-    await expect.element(field).toHaveValue("");
-    expect(data.brief).toEqual({
-      groupId: "team",
-      text: "Ship it",
-      requestId: expect.any(String),
-    });
+    await expect.element(screen.getByRole("textbox")).not.toBeInTheDocument();
+    expect(data.brief).toBeNull();
 
     await userEvent.click(log.getByRole("button", { name: "Open Writer's chat" }));
     await vi.waitFor(() =>
@@ -173,15 +175,76 @@ describe("Bot groups", () => {
     );
   });
 
-  it("offers to choose a president before a group without one can be briefed", async () => {
+  it("returns to the selected project's groups after opening a conversation", async () => {
+    using data = installBotServer(bots);
+    const other = bots[1]!;
+    data.groups = [
+      {
+        ...group({ presidentId: other.agent.id }),
+        projectId: other.projectId,
+        memberIds: [other.agent.id],
+      },
+    ];
+    await using screen = await render(setup("projects"), {
+      router: "/bots?environment=projects&groups=true",
+    });
+    await userEvent.click(screen.getByRole("combobox", { name: "Project" }));
+    await userEvent.click(page.getByRole("option", { name: other.projectId }));
+    await userEvent.click(screen.getByRole("button", { name: "Open conversation" }));
+    await vi.waitFor(() =>
+      expect(decodeURIComponent(screen.router!.state.location.pathname)).toBe(
+        "/projects/bot-group:team",
+      ),
+    );
+    screen.router!.history.back();
+    await vi.waitFor(() => expect(screen.router!.state.location.pathname).toBe("/bots"));
+    await screen.rerender(setup("projects"));
+    await expect
+      .element(screen.getByRole("combobox", { name: "Project" }))
+      .toHaveTextContent(other.projectId);
+    await expect.element(screen.getByRole("heading", { name: "Reviewers" })).toBeVisible();
+    expect(screen.router!.state.location.state.__TSR_index).toBe(0);
+  });
+
+  it("offers to choose a lead before opening a group that needs one", async () => {
     using data = installBotServer(bots);
     data.groups = [group({ presidentId: null })];
-    await using screen = await render(conversation("leaderless"));
-    await userEvent.click(screen.getByRole("button", { name: "Choose a President Bot" }));
-    await userEvent.click(page.getByRole("combobox", { name: "President Bot" }));
+    await using screen = await render(setup("leaderless"));
+    await userEvent.click(screen.getByRole("button", { name: "Assign lead bot" }));
+    await userEvent.click(page.getByRole("combobox", { name: "Lead bot" }));
     await userEvent.click(page.getByRole("option", { name: "Writer" }));
     await userEvent.click(page.getByRole("button", { name: "Save changes" }));
-    await expect.element(screen.getByRole("textbox", { name: "Message Writer" })).toBeVisible();
+    await vi.waitFor(() => expect(data.groups[0]!.presidentId).toBe("writer"));
+  });
+
+  it("keeps earlier messages in view with all 32 group members", async () => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    await using _viewport = {
+      [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+    };
+    await page.viewport(600, 600);
+    const members = Array.from({ length: 32 }, (_, index) =>
+      bot(`member-${index}`, `Project release coordinator ${index}`),
+    );
+    using data = installBotServer(members);
+    data.groups = [
+      {
+        ...group({ presidentId: members[0]!.agent.id }),
+        memberIds: members.map((member) => member.agent.id),
+      },
+    ];
+    data.feed = [entry("brief", { kind: "brief", text: "Check the release" })];
+    await using screen = await render(conversation("large-team"));
+    const message = screen.getByText("Check the release");
+    await expect.element(message).toBeVisible();
+    expect(message.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
+    expect(message.element().getBoundingClientRect().top).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole("button", { name: members[31]!.agent.name }));
+    await vi.waitFor(() =>
+      expect(screen.router!.state.location.pathname).toBe(`/large-team/${members[31]!.threadId}`),
+    );
   });
 
   it("keeps archived members when saving and never offers inactive bots as new ones", async () => {
@@ -200,7 +263,7 @@ describe("Bot groups", () => {
     await userEvent.click(screen.getByRole("button", { name: "Edit group" }));
     await expect.element(page.getByRole("checkbox", { name: "Retired Archived" })).toBeChecked();
     await expect.element(page.getByRole("checkbox", { name: "Disabled" })).not.toBeInTheDocument();
-    await userEvent.fill(page.getByRole("textbox", { name: "Description" }), "Checks releases");
+    await userEvent.fill(page.getByRole("textbox", { name: "Title" }), "Checks releases");
     await userEvent.click(page.getByRole("button", { name: "Save changes" }));
     await vi.waitFor(() =>
       expect(data.groups[0]).toMatchObject({
@@ -228,7 +291,7 @@ describe("Bot groups", () => {
       .element(page.getByRole("alert"))
       .toMatchTextContent(/^This group changed while you were editing\./);
     await expect.element(name).toHaveValue("Mine");
-    await expect.element(page.getByRole("textbox", { name: "Description" })).toHaveValue("Theirs");
+    await expect.element(page.getByRole("textbox", { name: "Title" })).toHaveValue("Theirs");
     expect(data.groups[0]!.name).toBe("Reviewers");
 
     data.groups = [];
@@ -298,27 +361,30 @@ describe("Bot groups", () => {
     await expect.element(screen.getByText(shown, { exact: true })).toBeVisible();
   });
 
-  it("sends from the chosen bot to a peer in the same project and retries without duplicating a turn", async () => {
-    using data = installBotServer(bots, { interruptFirstMessage: true });
-    await using screen = await render(setup("messages", "writer"));
-    await expect.element(page.getByRole("combobox", { name: "From" })).toHaveTextContent("Writer");
-    await userEvent.click(page.getByRole("combobox", { name: "To", exact: true }));
-    await expect.element(page.getByRole("option", { name: "Writer" })).not.toBeInTheDocument();
-    await userEvent.click(page.getByRole("option", { name: "Builder" }));
-    await userEvent.fill(page.getByRole("textbox", { name: "Message" }), "Review this change");
-    const send = page.getByRole("button", { name: "Send", exact: true });
-    await userEvent.click(send);
-    await expect.element(page.getByRole("alert")).toBeVisible();
-    await userEvent.click(send);
-    await vi.waitFor(() =>
-      expect(screen.router!.state.location.pathname).toBe("/messages/reply-chat"),
+  it("opens a group by name in the sidebar without a sender picker or an extra directory", async () => {
+    using data = installBotServer(bots);
+    const environmentId = EnvironmentId.make("messages");
+    // A read-only viewer can open an existing chat without creating a thread.
+    data.groups = [
+      { ...group({ presidentId: bots[0]!.agent.id }), threadId: ThreadId.make("bot-group:team") },
+    ];
+    await using screen = await render(
+      <SidebarProvider>
+        <GroupChatsSection lists={[{ environmentId, bots, loaded: true }]} />
+      </SidebarProvider>,
     );
-    expect(data.sent[0]).toEqual({
-      senderId: "writer",
-      recipientId: "builder",
-      text: "Review this change",
-      requestId: expect.any(String),
-    });
-    expect(data.sent[1]).toEqual(data.sent[0]);
+    const row = screen.getByRole("button", { name: "Reviewers" });
+    await expect.element(row).toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Bot groups" }))
+      .not.toBeInTheDocument();
+    await userEvent.click(row);
+    await vi.waitFor(() =>
+      expect(decodeURIComponent(screen.router!.state.location.pathname)).toBe(
+        "/messages/bot-group:team",
+      ),
+    );
+    expect(data.sent).toEqual([]);
+    expect(data.brief).toBeNull();
   });
 });

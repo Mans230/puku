@@ -12,7 +12,7 @@ import {
   androidHomeFabPosition,
   type AndroidHomeFabLayout as SharedAndroidHomeFabLayout,
 } from "./AndroidHomeFab.shared";
-import { useWorkspaceState } from "../../state/workspace";
+import { useWorkspaceConnectionState } from "../../state/workspace";
 import { FabScrollContext, FabSuppressionContext, FabTopContext } from "./FabScrollContext";
 import { updateFabScroll } from "./fab-scroll";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
@@ -52,7 +52,7 @@ function SidebarFabLayout(props: AndroidHomeFabLayoutProps) {
   const { appearance } = useAppearancePreferences();
   const { fontScale } = useWindowDimensions();
   const [layoutWidth, setLayoutWidth] = useState<number | null>(null);
-  const { state } = useWorkspaceState();
+  const state = useWorkspaceConnectionState();
   const [expanded, setExpanded] = useState(true);
   const { scale, fabSize } = useAndroidControlSizing();
   const enabledTabs = useEnabledNavigationTabs();

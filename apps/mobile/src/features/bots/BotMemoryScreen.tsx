@@ -1,7 +1,13 @@
 import type { StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId } from "@t3tools/contracts";
 import { isUnknownMethodError } from "@t3tools/tasks-client/rpc";
-import { TaskAgentId, type BotMemory, type BotMemoryInclusion } from "@t3tools/tasks-contracts/v1";
+import {
+  TaskAgentId,
+  TaskError,
+  type BotMemory,
+  type BotMemoryInclusion,
+} from "@t3tools/tasks-contracts/v1";
+import * as Schema from "effect/Schema";
 import { useGT } from "gt-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -14,7 +20,7 @@ import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Menu } from "../../components/ui/Menu";
 import { UpIcon } from "../../components/up-icons/UpIcon";
-import { useWorkspaceState } from "../../state/workspace";
+import { useWorkspaceEnvironments } from "../../state/workspace";
 import { PullRequestSheetContent } from "../pull-requests/PullRequestSheetContent";
 import { readTasksClient, useTasksAccess } from "../tasks/tasksRpc";
 import { useBotSections } from "./botsData";
@@ -22,9 +28,12 @@ import {
   applyBotMemoryChange,
   changeBotFact,
   loadBotMemory,
+  reviewedBotFact,
   sameBotFact,
   type BotMemoryPage,
 } from "./botState";
+
+const isTaskError = Schema.is(TaskError);
 
 export type BotMemoryParams = {
   readonly environmentId: string;
@@ -50,7 +59,7 @@ function Memory(props: BotMemoryParams) {
   const gt = useGT();
   const environmentId = EnvironmentId.make(props.environmentId);
   const agentId = TaskAgentId.make(props.agentId);
-  const { environments } = useWorkspaceState();
+  const environments = useWorkspaceEnvironments();
   const environment = environments.find((entry) => entry.environmentId === environmentId);
   const connected = environment?.connectionState === "connected";
   const access = useTasksAccess(connected ? environmentId : null);
@@ -74,7 +83,7 @@ function Memory(props: BotMemoryParams) {
   const refresh = useCallback(() => {
     if (!readable) return;
     const current = ++request.current;
-    loadBotMemory(client, agentId)
+    return loadBotMemory(client, agentId)
       .then(
         (page): MemoryLoad => ({ state: "ready", ...page }),
         (cause: unknown): MemoryLoad => ({
@@ -92,7 +101,7 @@ function Memory(props: BotMemoryParams) {
   }, [readable, client, agentId, unsupported]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the bot's memory from its computer once access allows it
   useEffect(() => {
-    refresh();
+    void refresh();
     return () => {
       request.current++;
     };
@@ -107,23 +116,29 @@ function Memory(props: BotMemoryParams) {
     try {
       await run();
     } catch (cause) {
-      setError({
-        id,
-        message: isUnknownMethodError(cause)
-          ? unsupported
-          : cause instanceof Error
-            ? cause.message
-            : String(cause),
-      });
+      if (isTaskError(cause) && cause.code === "bot_memory_conflict") {
+        // The draft stays mounted so the person can compare and explicitly overwrite.
+        await refresh();
+        if (!draft) Dialog.alert(gt`This memory changed or was removed. Check the latest version.`);
+      } else {
+        setError({
+          id,
+          message: isUnknownMethodError(cause)
+            ? unsupported
+            : cause instanceof Error
+              ? cause.message
+              : String(cause),
+        });
+      }
     }
     inFlight.current = false;
     setBusy(false);
   };
-  const update = (id: string, inclusion?: BotMemoryInclusion) =>
-    change(id, async () => {
+  const update = (entry: BotMemory, inclusion?: BotMemoryInclusion) =>
+    change(entry.id, async () => {
       const saved = inclusion
-        ? await client.setMemoryInclusion({ agentId, id, inclusion })
-        : await client.restoreMemory({ agentId, id });
+        ? await client.setMemoryInclusion({ ...reviewedBotFact(entry), inclusion })
+        : await client.restoreMemory({ agentId, id: entry.id });
       setLoad((current) =>
         current.state === "ready"
           ? { state: "ready", ...applyBotMemoryChange(current, saved) }
@@ -163,9 +178,11 @@ function Memory(props: BotMemoryParams) {
             accessibilityRole="alert"
             className="text-sm text-foreground-muted"
           >{gt`This memory changed. Compare the saved text with your edit.`}</Text>
+          <Text className="text-xs font-medium text-foreground-muted">{gt`Saved`}</Text>
           <Text selectable className="text-base text-foreground">
             {latest.text}
           </Text>
+          <Text className="text-xs font-medium text-foreground-muted">{gt`Draft`}</Text>
         </>
       ) : !latest && load.state === "ready" && !missing ? (
         <Text
@@ -255,7 +272,7 @@ function Memory(props: BotMemoryParams) {
               label={gt`Restore`}
               accessibilityHint={entry.text}
               disabled={busy || draft !== null}
-              onPress={() => void update(entry.id)}
+              onPress={() => void update(entry)}
             />
           ) : entry.inclusion ? (
             <Menu
@@ -272,7 +289,7 @@ function Memory(props: BotMemoryParams) {
                   (event === "essential" || event === "searchable") &&
                   event !== entry.inclusion
                 )
-                  void update(entry.id, event);
+                  void update(entry, event);
               }}
             >
               <Pressable
@@ -334,7 +351,7 @@ function Memory(props: BotMemoryParams) {
       ) : load.state === "error" ? (
         <>
           <EmptyState title={gt`Couldn't load this memory`} detail={load.error} variant="plain" />
-          <Button label={gt`Retry`} onPress={refresh} />
+          <Button label={gt`Retry`} onPress={() => void refresh()} />
         </>
       ) : load.entries.length === 0 && !load.archived?.length ? (
         // An agent that keeps its own memory saves nothing here; the note above says so.

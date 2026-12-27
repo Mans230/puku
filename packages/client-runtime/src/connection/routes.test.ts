@@ -141,7 +141,7 @@ describe("learned routes", () => {
     routes?.map((route) => connectionRouteId(route.target)) ?? null;
   const profileOf = (route: ConnectionRoute) => Option.getOrThrow(route.profile);
 
-  it("learns a LAN address over Puku Connect, ahead of it, using the Puku Connect credential", () => {
+  it("keeps a discovered HTTP route for explicit pairing without using Connect credentials on it", () => {
     const routes = mergeLearnedRoutes({
       entry: relayOnly,
       activeRoute: RELAY,
@@ -154,6 +154,17 @@ describe("learned routes", () => {
       authorization: "t3-connect",
       wsBaseUrl: "ws://192.168.1.10:3773/",
     });
+    const restored = entryWithRoutes(relayOnly, routes!);
+    expect(ids(usableRoutes(restored))).toEqual(["relay"]);
+    expect(
+      mergeLearnedRoutes({
+        entry: restored,
+        activeRoute: RELAY,
+        reported: [{ httpBaseUrl: "http://192.168.1.10:3773/" }],
+        allowInsecure: true,
+      }),
+    ).toBeNull();
+    expect(ids(usableRoutes(entryWithRoutes(relayOnly, [LAN, RELAY])))).toEqual(["lan", "relay"]);
   });
 
   it("replaces a learned LAN address when the server reports a new one", () => {
@@ -247,9 +258,10 @@ describe("learned routes", () => {
       reported: [{ kind: "lan", httpBaseUrl: `${lanOrigin}/` }],
       allowInsecure: true,
     });
-    // The stale route is gone; the address is learned again with T3 Connect's credential.
+    // The stale route is gone. The address remains visible for explicit pairing.
     expect(ids(routes)).toEqual([`learned:${ENVIRONMENT_ID}:${lanOrigin}`, "public", "relay"]);
     expect(profileOf(routes![0]!)).toMatchObject({ authorization: "t3-connect" });
+    expect(ids(usableRoutes(entryWithRoutes(relayOnly, routes!)))).toEqual(["public", "relay"]);
   });
 
   it("learns plain HTTP LAN addresses over a token paired over plain HTTP", () => {
@@ -351,5 +363,9 @@ describe("learned routes", () => {
       expect(profileOf(route)).toMatchObject({ authorization: "t3-connect" });
       expect(connectionRouteId(route.target)).not.toContain("@");
     }
+    expect(ids(usableRoutes(entryWithRoutes(entry, next)))).toEqual([
+      `learned:${ENVIRONMENT_ID}:https://desk.tail1234.ts.net`,
+      "relay",
+    ]);
   });
 });

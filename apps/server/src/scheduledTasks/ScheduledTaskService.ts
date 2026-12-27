@@ -350,7 +350,7 @@ export class ScheduledTaskService extends Context.Service<
     readonly delete: (
       input: ScheduledTaskDeleteInput,
     ) => Effect.Effect<ScheduledTaskDeleteResult, ScheduledTaskError>;
-    readonly notifyPaused: (ids: ReadonlyArray<string>) => Effect.Effect<void>;
+    readonly notifyThreadChange: (pausedIds: ReadonlyArray<string>) => Effect.Effect<void>;
     /** Deletes only tasks that still target this thread, including their webhook deliveries. */
     readonly deleteForThread: (threadId: ThreadId) => Effect.Effect<void, ScheduledTaskError>;
     /** Points tasks bound to these threads at the project the threads moved to. */
@@ -626,10 +626,10 @@ const resolveNotices = (
   );
 
 /** Run inside the owner's transaction, then publish the returned effect after commit. */
-export const makePauseThreadSchedules = Effect.gen(function* () {
+export const makeThreadScheduleActions = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const scheduler = yield* Effect.serviceOption(ScheduledTaskService);
-  return Effect.fn("ScheduledTaskService.pauseThreadSchedules")(function* (
+  const pause = Effect.fn("ScheduledTaskService.pauseThreadSchedules")(function* (
     threadId: ThreadId,
     at: string,
   ) {
@@ -638,9 +638,33 @@ export const makePauseThreadSchedules = Effect.gen(function* () {
       WHERE thread_id = ${threadId} AND enabled = 1 RETURNING task_id`;
     return paused.length === 0 || Option.isNone(scheduler)
       ? Effect.void
-      : scheduler.value.notifyPaused(paused.map((row) => row.task_id));
+      : scheduler.value.notifyThreadChange(paused.map((row) => row.task_id));
   });
+  // Keep the schedule itself, its next run and webhook identity when the owner starts
+  // a fresh conversation in the same project. Never redirect an in-flight delivery.
+  const replace = Effect.fn("ScheduledTaskService.replaceThread")(function* (
+    previous: ThreadId,
+    next: ThreadId,
+    projectId: ProjectId,
+    at: string,
+  ) {
+    const [busy] = yield* sql`SELECT 1 FROM scheduled_tasks
+      WHERE thread_id = ${previous} AND (last_run_status = 'running'
+        OR pending_outcome_thread_id IS NOT NULL) LIMIT 1`;
+    if (busy) return yield* taskError("Wait for the group's routine to finish first.");
+    const moved = yield* sql`UPDATE scheduled_tasks SET thread_id = ${next}, updated_at = ${at}
+      WHERE thread_id = ${previous} AND project_id = ${projectId} RETURNING task_id`;
+    return moved.length === 0 || Option.isNone(scheduler)
+      ? Effect.void
+      : scheduler.value.notifyThreadChange([]);
+  });
+  return { pause, replace };
 });
+
+export const makePauseThreadSchedules = Effect.map(
+  makeThreadScheduleActions,
+  (actions) => actions.pause,
+);
 
 function formatRunTime(iso: string | null): string {
   const at = iso === null ? Option.none() : DateTime.make(iso);
@@ -3584,7 +3608,7 @@ export const layer = Layer.effect(
       upsert,
       setEnabled,
       delete: deleteTask,
-      notifyPaused: Effect.fn("ScheduledTaskService.notifyPaused")((ids) =>
+      notifyThreadChange: Effect.fn("ScheduledTaskService.notifyThreadChange")((ids) =>
         Effect.forEach(ids, (id) => resolveNotices(id, ["stuck", "missed"]), {
           discard: true,
         }).pipe(Effect.andThen(notifyChanged)),

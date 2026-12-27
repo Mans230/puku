@@ -21,13 +21,7 @@ import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifi
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import {
-  ArchiveIcon,
-  MessageSquareIcon,
-  PlusIcon,
-  SettingsIcon,
-  UsersRoundIcon,
-} from "lucide-react";
+import { ArchiveIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { useGT, useMessages } from "gt-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
@@ -59,11 +53,7 @@ import {
   SidebarRowContextMenu,
   SidebarRowContextMenuTrigger,
 } from "../../../../apps/web/src/sidebarThreadRow/SidebarRowContextMenu.ts";
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "../../../../apps/web/src/components/ui/sidebar.tsx";
+import { SidebarMenu, SidebarMenuItem } from "../../../../apps/web/src/components/ui/sidebar.tsx";
 import { SidebarEmptyRow } from "../../../../apps/web/src/sidebarProjects/SidebarEmptyRow.tsx";
 import { useSidebarProjectScope } from "../../../../apps/web/src/sidebarProjects/sidebarProjectScope.ts";
 import {
@@ -122,6 +112,7 @@ import { activeBots } from "@t3tools/tasks-client/bots/bots";
 import { useArchivedBotChatNotice, useBotArchive } from "./botArchive.tsx";
 import { botRowMenuEntries } from "./botMenu.ts";
 import { BOTS_ORDER_STORAGE_KEY, botOrderKey, moveBotInOrder, orderBots } from "./botOrder.ts";
+import { GroupChatHeader, GroupChatsSection } from "./GroupChats.tsx";
 import { botsInProjectScope } from "./botProjectScope.ts";
 import {
   BotAvatar,
@@ -347,10 +338,6 @@ export function BotsSection({ lists }: { readonly lists: ReadonlyArray<BotSectio
   };
   // New bots go to the first computer shown: this one in All computers.
   const createOn = lists[0]!.environmentId;
-  const groupsActive = useLocation({
-    select: (location) =>
-      location.pathname === "/bots" && (location.search as Record<string, unknown>).groups === true,
-  });
   const canWrite = useExperimentalFeatureRpcPermission(createOn, BOTS_RPC_METHODS.save);
   const navigate = useNavigate();
   const isActive = useIsBotActive();
@@ -369,80 +356,68 @@ export function BotsSection({ lists }: { readonly lists: ReadonlyArray<BotSectio
     if (canWrite) void navigate(botPage(createOn));
   };
   return (
-    <Collapsible open={open}>
-      <div className={SIDEBAR_SECTION_GAP}>
-        <SidebarSectionHeader
-          title={gt`Bots`}
-          open={open}
-          onToggle={() => setOpen(!open)}
-          action={
-            <SidebarSectionHeaderAction label={gt`New bot`} track="bots.create" onClick={create}>
-              <PlusIcon />
-            </SidebarSectionHeaderAction>
-          }
-        />
-      </div>
-      {/* Each bot's run pill rises above its compact target, over the panel's top edge. */}
-      <CollapsiblePanel className="[[data-sidebar-compact=true]_&]:overflow-visible">
-        <div className={`${SIDEBAR_SECTION_HEADER_GAP} ${SIDEBAR_MENU_SCOPE}`}>
-          <SidebarMenu>
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCenter}
-              modifiers={DRAG_MODIFIERS}
-              onDragEnd={handleDragEnd}
-            >
-              <SortableContext
-                items={shown.map(({ environmentId, bot }) => botOrderKey(environmentId, bot))}
-                strategy={verticalListSortingStrategy}
-              >
-                {shown.map(({ environmentId, bot }) => (
-                  <SortableBotItem
-                    key={botOrderKey(environmentId, bot)}
-                    id={botOrderKey(environmentId, bot)}
-                  >
-                    <BotRow
-                      environmentId={environmentId}
-                      bot={bot}
-                      active={isActive(environmentId, bot)}
-                      onOpen={() => openBotChat(navigate, environmentId, bot)}
-                      onSettings={() => {
-                        void navigate(botPage(environmentId, { bot: bot.agent.id }));
-                      }}
-                      onArchive={() => botArchive.archive(environmentId, bot)}
-                    />
-                  </SortableBotItem>
-                ))}
-              </SortableContext>
-            </DndContext>
-            <SidebarMenuItem>
-              <SidebarCompactTooltip label={gt`Bot groups`}>
-                <SidebarMenuButton
-                  isActive={groupsActive}
-                  aria-label={gt`Bot groups`}
-                  data-track="bots.groups"
-                  onClick={() =>
-                    void navigate(botPage(shown[0]?.environmentId ?? createOn, { groups: true }))
-                  }
-                >
-                  <UsersRoundIcon />
-                  <span className="flex-1 truncate">{gt`Bot groups`}</span>
-                </SidebarMenuButton>
-              </SidebarCompactTooltip>
-            </SidebarMenuItem>
-            {/* The section always shows; the Projects filter only picks its rows. */}
-            {shown.length > 0 ? null : lists.some((list) => activeBots(list.bots).length > 0) ? (
-              <li className="px-3 py-1 text-xs text-sidebar-muted-foreground [[data-sidebar-compact=true]_&]:hidden">
-                {gt`No bots in this project`}
-              </li>
-            ) : (
-              <SidebarEmptyRow label={gt`New bot`} disabled={!canWrite} onClick={create} />
-            )}
-          </SidebarMenu>
+    <>
+      <GroupChatsSection lists={lists} />
+      <Collapsible open={open}>
+        <div className={SIDEBAR_SECTION_GAP}>
+          <SidebarSectionHeader
+            title={gt`Bots`}
+            open={open}
+            onToggle={() => setOpen(!open)}
+            action={
+              <SidebarSectionHeaderAction label={gt`New bot`} track="bots.create" onClick={create}>
+                <PlusIcon />
+              </SidebarSectionHeaderAction>
+            }
+          />
         </div>
-      </CollapsiblePanel>
-      {botArchive.dialog}
-    </Collapsible>
+        {/* Each bot's run pill rises above its compact target, over the panel's top edge. */}
+        <CollapsiblePanel className="[[data-sidebar-compact=true]_&]:overflow-visible">
+          <div className={`${SIDEBAR_SECTION_HEADER_GAP} ${SIDEBAR_MENU_SCOPE}`}>
+            <SidebarMenu>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                modifiers={DRAG_MODIFIERS}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext
+                  items={shown.map(({ environmentId, bot }) => botOrderKey(environmentId, bot))}
+                  strategy={verticalListSortingStrategy}
+                >
+                  {shown.map(({ environmentId, bot }) => (
+                    <SortableBotItem
+                      key={botOrderKey(environmentId, bot)}
+                      id={botOrderKey(environmentId, bot)}
+                    >
+                      <BotRow
+                        environmentId={environmentId}
+                        bot={bot}
+                        active={isActive(environmentId, bot)}
+                        onOpen={() => openBotChat(navigate, environmentId, bot)}
+                        onSettings={() => {
+                          void navigate(botPage(environmentId, { bot: bot.agent.id }));
+                        }}
+                        onArchive={() => botArchive.archive(environmentId, bot)}
+                      />
+                    </SortableBotItem>
+                  ))}
+                </SortableContext>
+              </DndContext>
+              {/* The section always shows; the Projects filter only picks its rows. */}
+              {shown.length > 0 ? null : lists.some((list) => activeBots(list.bots).length > 0) ? (
+                <li className="px-3 py-1 text-xs text-sidebar-muted-foreground [[data-sidebar-compact=true]_&]:hidden">
+                  {gt`No bots in this project`}
+                </li>
+              ) : (
+                <SidebarEmptyRow label={gt`New bot`} disabled={!canWrite} onClick={create} />
+              )}
+            </SidebarMenu>
+          </div>
+        </CollapsiblePanel>
+        {botArchive.dialog}
+      </Collapsible>
+    </>
   );
 }
 
@@ -498,7 +473,6 @@ export function BotRow({
   const gt = useGT();
   const m = useMessages();
   const status = useBotStatus(environmentId, bot);
-  const navigate = useNavigate();
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const detail = m(status.detail);
   const dragging = useContext(BotDragging);
@@ -662,16 +636,6 @@ export function BotRow({
         </SidebarCompactTooltip>
         {/* A sibling of the row: clicks in the portaled menu do not bubble to the row. */}
         <MenuPopup align="start" sideOffset={2}>
-          {canOperate && bot.agent.enabled && (
-            <MenuItem
-              onClick={() =>
-                void navigate(botPage(environmentId, { groups: true, sender: bot.agent.id }))
-              }
-            >
-              <MessageSquareIcon />
-              {gt`Message another bot`}
-            </MenuItem>
-          )}
           {menuEntries.map((entry) =>
             entry === "settings" ? (
               <MenuItem key={entry} onClick={onSettings}>
@@ -720,12 +684,15 @@ export function BotHeader({
 }) {
   const { bots, loaded, enabled } = useBots(environmentId);
   const bot = enabled && loaded ? bots.find((item) => item.threadId === threadId) : undefined;
-  const isBotChat = bot !== undefined;
+  const groupChat = threadId.startsWith("bot-group:");
+  const isBotChat = bot !== undefined || groupChat;
   useArchivedBotChatNotice(environmentId, bot);
   const chatKey = isBotChat ? scopedThreadKey(scopeThreadRef(environmentId, threadId)) : null;
   // A bot chat runs for days: its minimap shows one tick per day.
   useTimelineMinimapByDay(chatKey);
   useCompactComposerChat(chatKey);
+  if (groupChat)
+    return <GroupChatHeader environmentId={environmentId} threadId={threadId} bots={bots} />;
   if (!isBotChat) return null;
   return <span hidden data-chat-header-hidden />;
 }

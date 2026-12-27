@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
+import { createBotListCache } from "@t3tools/tasks-client/bots/botList";
 import { Bot } from "@t3tools/tasks-contracts/v1";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -19,6 +20,7 @@ export interface SavedBotStorage {
 interface Entry {
   readonly bots: ReadonlyArray<Bot> | null;
   readonly payload: string | null;
+  readonly version: number;
 }
 
 /**
@@ -26,52 +28,73 @@ interface Entry {
  * while the computer is away. A list loaded from the computer replaces it.
  */
 export function createSavedBotLists(storage: SavedBotStorage) {
+  const live = createBotListCache();
   const entries = new Map<EnvironmentId, Entry>();
-  const listeners = new Set<() => void>();
-  let version = 0;
+  const pendingWrites = new Map<EnvironmentId, Promise<void>>();
+  const listeners = new Map<EnvironmentId, Set<() => void>>();
 
-  const notify = () => {
-    version += 1;
-    for (const listener of listeners) listener();
+  const notify = (environmentId: EnvironmentId) => {
+    for (const listener of listeners.get(environmentId) ?? []) listener();
   };
 
   // Read once at launch, ahead of the first Chats render; a list saved or forgotten since wins.
   storage.loadAll().then(
     (payloads) => {
-      let loaded = false;
+      const loaded = new Set<() => void>();
       for (const payload of payloads) {
         const saved = Option.getOrNull(decodeSavedBotList(payload));
         const environmentId = saved?.environmentId as EnvironmentId | undefined;
         if (!saved || !environmentId || entries.has(environmentId)) continue;
-        entries.set(environmentId, { bots: saved.bots, payload });
-        loaded = true;
+        entries.set(environmentId, { bots: saved.bots, payload, version: 1 });
+        for (const listener of listeners.get(environmentId) ?? []) loaded.add(listener);
       }
-      if (loaded) notify();
+      for (const listener of loaded) listener();
     },
     () => {},
   );
 
   return {
+    live,
     /** The saved bots, or null while none are known. */
     read: (environmentId: EnvironmentId): ReadonlyArray<Bot> | null =>
       entries.get(environmentId)?.bots ?? null,
     save: (environmentId: EnvironmentId, bots: ReadonlyArray<Bot>) => {
       const previous = entries.get(environmentId);
       const payload = encodeSavedBotList({ environmentId, bots });
-      entries.set(environmentId, { bots, payload });
-      notify();
-      if (payload !== previous?.payload) void storage.save(environmentId, payload).catch(() => {});
+      if (payload === previous?.payload) return;
+      entries.set(environmentId, { bots, payload, version: (previous?.version ?? 0) + 1 });
+      const previousWrite = pendingWrites.get(environmentId);
+      const save = () => storage.save(environmentId, payload).catch(() => {});
+      const write = previousWrite ? previousWrite.then(save) : save();
+      pendingWrites.set(environmentId, write);
+      void write.then(() => {
+        if (pendingWrites.get(environmentId) === write) pendingWrites.delete(environmentId);
+      });
+      // The live load publishes immediately after this save. Subscribers already
+      // following its result don't need a second render for the offline copy.
+      notify(environmentId);
     },
-    /** Drops the list from memory; removing the computer clears its stored copy. */
+    /** Invalidate reads now and let all earlier writes finish before deleting the stored copy. */
     forget: (environmentId: EnvironmentId) => {
-      entries.set(environmentId, { bots: null, payload: null });
-      notify();
+      const version = (entries.get(environmentId)?.version ?? 0) + 1;
+      entries.set(environmentId, { bots: null, payload: null, version });
+      live.forget(environmentId);
+      notify(environmentId);
+      return pendingWrites.get(environmentId) ?? Promise.resolve();
     },
-    version: () => version,
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
+    version: (environmentId: EnvironmentId) => entries.get(environmentId)?.version ?? 0,
+    subscribe: (ids: ReadonlyArray<EnvironmentId>, listener: () => void) => {
+      for (const id of ids) {
+        let current = listeners.get(id);
+        if (!current) listeners.set(id, (current = new Set()));
+        current.add(listener);
+      }
       return () => {
-        listeners.delete(listener);
+        for (const id of ids) {
+          const current = listeners.get(id);
+          current?.delete(listener);
+          if (current?.size === 0) listeners.delete(id);
+        }
       };
     },
   };
