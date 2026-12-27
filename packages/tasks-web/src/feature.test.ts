@@ -14,7 +14,11 @@ const chunk = vi.hoisted(() => {
 vi.mock("./bots/Bots.tsx", () => chunk.loaded);
 vi.mock("./bots/botMenu.ts", () => chunk.loaded);
 
-import { claimedSidebarThreadKeys } from "../../../apps/web/src/product/sidebarThreadClaims.ts";
+import {
+  claimedSidebarThreadKeys,
+  holdsAllSidebarThreads,
+  isSidebarThreadClaimed,
+} from "../../../apps/web/src/product/sidebarThreadClaims.ts";
 import {
   removeLocalStorageItem,
   writeLocalStorageValue,
@@ -23,20 +27,24 @@ import { BOT_CHATS_STORAGE_KEY, BotChats } from "./bots/rememberedBotChats.ts";
 import { TASKS_WEB_FEATURE } from "./feature.tsx";
 
 describe("the sidebar's Bots section", () => {
-  it("keeps the remembered bot chats out of Threads while its code loads", async () => {
-    // The first start after updating from 0.0.40 loads this code from a cold cache, and the
-    // remembered Chef and Builder chats showed under Threads until it arrived.
+  it("keeps thread targets out of the way until Groups and Bots take their places", async () => {
     const here = EnvironmentId.make("feature-remembered");
+    const cold = EnvironmentId.make("feature-first-start");
+    const thread = scopedThreadKey(scopeThreadRef(cold, ThreadId.make("saved-chat")));
     const chat = scopedThreadKey(scopeThreadRef(here, ThreadId.make("chef-chat")));
     writeLocalStorageValue(BOT_CHATS_STORAGE_KEY, { [here]: ["chef-chat"] }, {}, BotChats);
     const Section = TASKS_WEB_FEATURE.sidebarSection!;
     const view = await act(async () => create(createElement(Section)));
-    expect([...claimedSidebarThreadKeys()]).toEqual([chat]);
+    const loading = claimedSidebarThreadKeys();
+    expect(holdsAllSidebarThreads(loading)).toBe(true);
+    expect(isSidebarThreadClaimed(loading, here, chat)).toBe(true);
+    expect(isSidebarThreadClaimed(loading, cold, thread)).toBe(true);
 
     // Loaded: the section itself claims what its lists say from here on.
     await act(async () => chunk.load({ SidebarBots: () => null }));
-    expect([...claimedSidebarThreadKeys()]).toEqual([]);
-    view.unmount();
+    expect(isSidebarThreadClaimed(claimedSidebarThreadKeys(), cold, thread)).toBe(false);
+    expect(claimedSidebarThreadKeys().size).toBe(0);
+    await act(async () => view.unmount());
     removeLocalStorageItem(BOT_CHATS_STORAGE_KEY);
   });
 });

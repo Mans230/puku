@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { PlusIcon, UsersRoundIcon } from "lucide-react";
@@ -73,7 +73,7 @@ function GroupRows({ environmentId, bots }: BotSectionList) {
     )
     .join("\n");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep the same chat out of Threads, even when Groups is collapsed
-  useEffect(
+  useLayoutEffect(
     () => claimSidebarThreads("groups:" + environmentId, keys ? keys.split("\n") : []),
     [environmentId, keys],
   );
@@ -147,7 +147,7 @@ export function GroupChatsSection({ lists }: { readonly lists: readonly BotSecti
   const gt = useGT();
   const navigate = useNavigate();
   const [open, setOpen] = useLocalStorage("upcomputer:groups-open", true, Schema.Boolean);
-  const environmentId = lists[0]!.environmentId;
+  const environmentId = lists[0]?.environmentId ?? null;
   const canManage = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   return (
     <div className={SIDEBAR_SECTION_GAP}>
@@ -156,6 +156,7 @@ export function GroupChatsSection({ lists }: { readonly lists: readonly BotSecti
         open={open}
         onToggle={() => setOpen(!open)}
         action={
+          environmentId !== null &&
           canManage && (
             <SidebarSectionHeaderAction
               label={gt`New group`}

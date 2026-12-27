@@ -22,7 +22,7 @@ import {
   type ExperimentalWebThreadRowAccessoryProps,
 } from "../../../apps/web/src/product/WebFeature.ts";
 import { TasksWebRpcGroup } from "@t3tools/tasks-client/rpc";
-import { RememberedBotChatsHold } from "./bots/rememberedBotChats.ts";
+import { HoldThreadsWhileLoadingBots } from "./bots/rememberedBotChats.ts";
 import { TASK_TAB_FAMILY, taskTabTitles } from "./ui/taskTabTitles.ts";
 
 export { forgetEnvironmentBots } from "./bots/rememberedBotChats.ts";
@@ -117,7 +117,7 @@ function ArchivedBots(props: ExperimentalWebArchiveSectionProps) {
 
 function SidebarBots() {
   return (
-    <Suspense fallback={<RememberedBotChatsHold />}>
+    <Suspense fallback={<HoldThreadsWhileLoadingBots />}>
       <LazySidebarBots />
     </Suspense>
   );

@@ -1,11 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Threads a feature's sidebar section already lists, such as a bot's
- * permanent chat, by scoped thread key. The Threads list leaves them out so a
- * thread appears once. A section claims only while it is mounted, so threads
- * never disappear behind a section the sidebar does not show. Search, links
- * and the command palette still find them.
+ * Mounted sections keep their chats out of Threads, including while they load.
+ * Search, direct links and the command palette can still open them.
  */
 const claims = new Map<string, ReadonlySet<string>>();
 const listeners = new Set<() => void>();
@@ -30,8 +27,9 @@ export function claimSidebarThreads(owner: string, threadKeys: Iterable<string>)
   };
 }
 
-/** Claims every thread of a computer, as while it is not yet known which are its bot chats. */
-export const allSidebarThreadsClaimKey = (environmentId: string) => `${environmentId}\u0000*`;
+/** A null computer covers the brief interval before the sidebar's section code loads. */
+export const allSidebarThreadsClaimKey = (environmentId: string | null) =>
+  `${environmentId ?? ""}\u0000*`;
 
 /** Whether a computer's threads are all held back, so an empty Threads list says nothing yet. */
 export const holdsAllSidebarThreads = (claimed: ReadonlySet<string>) =>
@@ -42,7 +40,11 @@ export function isSidebarThreadClaimed(
   environmentId: string,
   threadKey: string,
 ): boolean {
-  return claimed.has(threadKey) || claimed.has(allSidebarThreadsClaimKey(environmentId));
+  return (
+    claimed.has(threadKey) ||
+    claimed.has(allSidebarThreadsClaimKey(environmentId)) ||
+    claimed.has(allSidebarThreadsClaimKey(null))
+  );
 }
 
 export function claimedSidebarThreadKeys(): ReadonlySet<string> {

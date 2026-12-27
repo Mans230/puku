@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { createBotListCache } from "@t3tools/tasks-client/bots/botList";
 import * as Schema from "effect/Schema";
 
@@ -10,7 +10,10 @@ import {
   readLocalStorageValue,
   writeLocalStorageValue,
 } from "../../../../apps/web/src/hooks/useLocalStorage.ts";
-import { claimSidebarThreads } from "../../../../apps/web/src/product/sidebarThreadClaims.ts";
+import {
+  allSidebarThreadsClaimKey,
+  claimSidebarThreads,
+} from "../../../../apps/web/src/product/sidebarThreadClaims.ts";
 
 /** Each computer's bot chat thread ids as its last loaded list had them. */
 export const BOT_CHATS_STORAGE_KEY = "upcomputer:bot-chats";
@@ -41,20 +44,11 @@ export const botChatKeys = (environmentId: EnvironmentId, threadIds: ReadonlyArr
   );
 
 /**
- * Holds every remembered bot chat out of Threads while the Bots section's code loads. On the
- * first start after an update that load is slow, and the chats showed under Threads meanwhile.
+ * The first click on a thread can land on New bot when the lazy sections appear above it.
+ * Hold rows only for the code load, then let each computer's own list decide what to show.
  */
-export function RememberedBotChatsHold() {
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the claims registry entry while mounted
-  useEffect(
-    () =>
-      claimSidebarThreads(
-        "bots:loading",
-        Object.entries(readRememberedBotChats()).flatMap(([environmentId, threadIds]) =>
-          botChatKeys(EnvironmentId.make(environmentId), threadIds),
-        ),
-      ),
-    [],
-  );
+export function HoldThreadsWhileLoadingBots() {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- claim rows before the first paint of the Suspense fallback
+  useLayoutEffect(() => claimSidebarThreads("bots:loading", [allSidebarThreadsClaimKey(null)]), []);
   return null;
 }

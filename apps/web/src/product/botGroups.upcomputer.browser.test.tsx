@@ -8,6 +8,8 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { BotGroupConversation } from "../../../../packages/tasks-web/src/bots/BotGroupConversation.tsx";
 import { BotMentionNotificationCard } from "../../../../packages/tasks-web/src/bots/BotMentionNotificationCard.tsx";
 import { GroupChatsSection } from "../../../../packages/tasks-web/src/bots/GroupChats.tsx";
+import { groupLists } from "../../../../packages/tasks-web/src/bots/groupData.ts";
+import { readTasksWebAccess } from "../../../../packages/tasks-web/src/environmentApi.ts";
 import { BotGroupsPage } from "../../../../packages/tasks-web/src/bots/BotGroupsPage.tsx";
 import { render } from "../../test/render";
 import { SidebarProvider } from "../components/ui/sidebar";
@@ -359,6 +361,31 @@ describe("Bot groups", () => {
       />,
     );
     await expect.element(screen.getByText(shown, { exact: true })).toBeVisible();
+  });
+
+  it("keeps the row below Groups in place when an empty computer finishes loading", async () => {
+    using data = installBotServer([]);
+    data.groups = [];
+    const environmentId = EnvironmentId.make("empty-sidebar");
+    const sidebar = (loaded: boolean) => (
+      <SidebarProvider>
+        <div>
+          <GroupChatsSection lists={loaded ? [{ environmentId, bots: [], loaded: true }] : []} />
+          <div data-testid="after-groups">Threads</div>
+        </div>
+      </SidebarProvider>
+    );
+    await using screen = await render(sidebar(false));
+    await expect.element(screen.getByRole("button", { name: "Groups" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "New group" })).not.toBeInTheDocument();
+    const top = () => screen.getByTestId("after-groups").element().getBoundingClientRect().top;
+    const before = top();
+    // The real sidebar supplies a list only after the computer grants access to its bots.
+    await vi.waitFor(() => expect(readTasksWebAccess(environmentId).canReadAgents).toBe(true));
+    await screen.rerender(sidebar(true));
+    await vi.waitFor(() => expect(groupLists.read(environmentId).groups).toEqual([]));
+    await expect.element(screen.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(top()).toBe(before);
   });
 
   it("opens a group by name in the sidebar without a sender picker or an extra directory", async () => {

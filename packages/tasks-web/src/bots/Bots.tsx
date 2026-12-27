@@ -2,7 +2,7 @@ import {
   createContext,
   Fragment,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -145,8 +145,8 @@ function useBotLists() {
   const lists = useBotSectionLists(environmentIds);
   // A loaded computer's chats are the Bots section's own claim; these cover the rest.
   const remembered = useRememberedBotChatKeys(environmentIds);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the claims registry entry while mounted
-  useEffect(
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- take over the loading section's claim before the thread rows paint
+  useLayoutEffect(
     () => claimSidebarThreads("bots:remembered", remembered ? remembered.split("\n") : []),
     [remembered],
   );
@@ -222,6 +222,7 @@ function LoadingBotsSection({ rows }: { readonly rows: number }) {
   const [open] = useLocalStorage(BOTS_OPEN_STORAGE_KEY, true, Schema.Boolean);
   return (
     <div aria-hidden inert data-bots-loading="">
+      <GroupChatsSection lists={[]} />
       <div className={SIDEBAR_SECTION_GAP}>
         <SidebarSectionHeader
           title={gt`Bots`}
@@ -350,8 +351,11 @@ export function BotsSection({ lists }: { readonly lists: ReadonlyArray<BotSectio
       bots.map((bot) => scopedThreadKey(scopeThreadRef(environmentId, bot.threadId))),
     )
     .join("\n");
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the claims registry entry while mounted
-  useEffect(() => claimSidebarThreads("bots", chatKeys ? chatKeys.split("\n") : []), [chatKeys]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- replace the loading claim with the actual bot chats before paint
+  useLayoutEffect(
+    () => claimSidebarThreads("bots", chatKeys ? chatKeys.split("\n") : []),
+    [chatKeys],
+  );
   const create = () => {
     if (canWrite) void navigate(botPage(createOn));
   };
