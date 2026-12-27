@@ -370,7 +370,7 @@ export function CommandPalette({ children }: { children: ReactNode }) {
   const setOpen = (open: boolean) => dispatchCommandPalette({ _tag: "SetOpen", open });
   const openChildSearch = (mode: "files" | "content", context: CommandPaletteReturnContext) =>
     dispatchCommandPalette({ _tag: "OpenChildSearch", mode, context });
-  // UpComputer: a draft move armed for an add from this palette ends when it closes.
+  // Puku: a draft move armed for an add from this palette ends when it closes.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- disarms a module-level intent when the palette closes
   useEffect(() => {
     if (!state.open) disarmDraftMoveIntoAddedProject();
@@ -1646,7 +1646,7 @@ function OpenCommandPaletteDialog(props: {
       value: "action:triage",
       searchTerms: ["triage", "bug", "issue", "report", "broken", "debug", "help", "support"],
       title: gt`Triage an issue`,
-      description: gt`An agent investigates an Up.computer problem and helps file an issue`,
+      description: gt`An agent investigates a Puku problem and helps file an issue`,
       icon: <BugIcon className={ITEM_ICON_CLASS} />,
       run: () => startTriage(triageEnvironmentId),
     });
@@ -2083,7 +2083,7 @@ function OpenCommandPaletteDialog(props: {
       "openclaw",
       "hermes",
     ],
-    title: gt`Use Up.computer in another app (MCP)`,
+    title: gt`Use Puku in another app (MCP)`,
     icon: <PlugIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       openUseInAnotherApp(
@@ -2517,7 +2517,7 @@ function OpenCommandPaletteDialog(props: {
       return;
     }
 
-    // UpComputer: a draft armed to move into the project added here takes this one.
+    // Puku: a draft armed to move into the project added here takes this one.
     claimDraftMoveForAddedProject(scopeProjectRef(input.environmentId, projectId));
     selectAddedProjectInSidebar(scopeProjectRef(input.environmentId, projectId));
     const navigationResult = await settlePromise(() =>
@@ -2860,7 +2860,7 @@ function OpenCommandPaletteDialog(props: {
       addProjectCloneFlow.environmentId,
       startResult.value.projectId,
     );
-    // UpComputer: claimed before the palette closes, which disarms an unclaimed draft move.
+    // Puku: claimed before the palette closes, which disarms an unclaimed draft move.
     claimDraftMoveForAddedProject(projectRef);
     if (palette.open) setOpen(false);
     selectAddedProjectInSidebar(projectRef);

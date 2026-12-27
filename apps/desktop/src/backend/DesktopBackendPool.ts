@@ -224,7 +224,7 @@ export const layer = Layer.effect(
           yield* electronDialog.showErrorBox(
             m(msg("WSL isn't available")),
             m(
-              msg`Up.computer couldn't start in WSL (${{ reason }}), so it's running on Windows for this launch. It tries WSL again the next time the app starts.`,
+              msg`Puku couldn't start in WSL (${{ reason }}), so it's running on Windows for this launch. It tries WSL again the next time the app starts.`,
             ),
           );
           yield* appSettings.applyWslWindowsFallbackInMemory;
@@ -237,7 +237,7 @@ export const layer = Layer.effect(
         yield* electronDialog.showErrorBox(
           m(msg("WSL isn't available")),
           m(
-            msg`Up.computer couldn't start in WSL (${{ reason }}), so it's running on Windows for now. Fix WSL, then turn it back on in Settings > Sharing & access.`,
+            msg`Puku couldn't start in WSL (${{ reason }}), so it's running on Windows for now. Fix WSL, then turn it back on in Settings > Sharing & access.`,
           ),
         );
         // Clear wslOnly too so enabling WSL cannot restore a failed mode.
@@ -282,19 +282,16 @@ export const layer = Layer.effect(
                   environment.baseDir,
                 )
               : DesktopHomeOwner.unknownHomeOwnerMessage(run.wslT3Home ?? null);
-          yield* electronDialog.showErrorBox(
-            m(msg("This Up.computer home is unavailable")),
-            message,
-          );
+          yield* electronDialog.showErrorBox(m(msg("This Puku home is unavailable")), message);
           return yield* electronApp.quit;
         }
         const { response } = yield* electronDialog
           .showMessageBox({
             type: "warning",
-            title: "Up.computer is still running in the background",
-            message: "Up.computer is still running in the background",
+            title: "Puku is still running in the background",
+            message: "Puku is still running in the background",
             detail:
-              "A previous Up.computer session did not shut down and is still using your data. Choose Quit it and reopen to stop it and start normally.",
+              "A previous Puku session did not shut down and is still using your data. Choose Quit it and reopen to stop it and start normally.",
             buttons: ["Quit it and reopen", "Quit"],
             defaultId: 0,
             cancelId: 1,
@@ -305,8 +302,8 @@ export const layer = Layer.effect(
         if (!stopped) {
           yield* logBackendPoolWarning("leftover backend did not stop", { pid: orphanPid });
           yield* electronDialog.showErrorBox(
-            "Up.computer couldn't stop the previous session",
-            `The previous session (process ${orphanPid}) is still running. Restart your computer, then open Up.computer again.`,
+            "Puku couldn't stop the previous session",
+            `The previous session (process ${orphanPid}) is still running. Restart your computer, then open Puku again.`,
           );
           return yield* electronApp.quit;
         }
@@ -323,7 +320,7 @@ export const layer = Layer.effect(
         const shell = yield* Effect.serviceOption(ElectronShell.ElectronShell);
         const logDir = Option.isSome(environment) ? environment.value.logDir : null;
         const diagnostics = [
-          `Up.computer ${yield* HostProcess.Platform} ${yield* HostProcess.Architecture}`,
+          `Puku ${yield* HostProcess.Platform} ${yield* HostProcess.Architecture}`,
           `Restarts: ${input.attempts}`,
           `Last exit: ${input.reason}`,
           ...(logDir === null ? [] : [`Logs: ${logDir}`]),
@@ -331,10 +328,10 @@ export const layer = Layer.effect(
         const { response } = yield* electronDialog
           .showMessageBox({
             type: "error",
-            title: "Up.computer stopped working",
-            message: "Up.computer stopped working",
-            detail: `The part of Up.computer that runs your agents stopped and is restarting. If this keeps happening, restart the app or contact us with the diagnostics.\n\nDetails: ${input.reason}`,
-            buttons: ["Restart Up.computer", "Copy diagnostics", "Keep waiting"],
+            title: "Puku stopped working",
+            message: "Puku stopped working",
+            detail: `The part of Puku that runs your agents stopped and is restarting. If this keeps happening, restart the app or contact us with the diagnostics.\n\nDetails: ${input.reason}`,
+            buttons: ["Restart Puku", "Copy diagnostics", "Keep waiting"],
             defaultId: 0,
             cancelId: 2,
           })
@@ -377,8 +374,8 @@ export const layer = Layer.effect(
               // Without a window the app looks like it never opened.
               Effect.andThen(
                 electronDialog.showErrorBox(
-                  "Up.computer couldn't open its window",
-                  "Up.computer started but couldn't open its window. Quit and open it again, and contact us if this keeps happening.",
+                  "Puku couldn't open its window",
+                  "Puku started but couldn't open its window. Quit and open it again, and contact us if this keeps happening.",
                 ),
               ),
             ),

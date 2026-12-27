@@ -6,16 +6,16 @@ Use a [scheduled prompt](./project-settings.md#scheduled-prompts-and-webhooks) f
 
 ## Enable workflows
 
-Turn on **Settings → Labs → Workflows** on the server that will run them (or set `"workflowsEnabled": true` in `~/.upcomputer/userdata/settings.json` on headless servers). Existing runs pause while disabled and resume when re-enabled.
+Turn on **Settings → Labs → Workflows** on the server that will run them (or set `"workflowsEnabled": true` in `~/.puku/userdata/settings.json` on headless servers). Existing runs pause while disabled and resume when re-enabled.
 
 ## Create a workflow
 
-Place `.ts` files in `~/.upcomputer/workflows/` (or the path in `T3CODE_WORKFLOWS`). The server watches the folder and hot-reloads valid edits.
+Place `.ts` files in `~/.puku/workflows/` (or the path in `T3CODE_WORKFLOWS`). The server watches the folder and hot-reloads valid edits.
 
-- **With an agent (recommended)**: Copy the [`t3-workflows` skill](https://github.com/krl-gr/upcomputer/blob/main/skills/t3-workflows/SKILL.md) into your agent's skills folder (e.g. `~/.claude/skills/` or `~/.agents/skills/`) and describe what you want.
-- **Directly**: Edit files in `~/.upcomputer/workflows/` or use **Definitions** on the Workflows page (**Open workflows** in the command palette; saving/deleting in the app requires terminal access).
+- **With an agent (recommended)**: Copy the [`t3-workflows` skill](https://github.com/Mans230/puku/blob/main/skills/t3-workflows/SKILL.md) into your agent's skills folder (e.g. `~/.claude/skills/` or `~/.agents/skills/`) and describe what you want.
+- **Directly**: Edit files in `~/.puku/workflows/` or use **Definitions** on the Workflows page (**Open workflows** in the command palette; saving/deleting in the app requires terminal access).
 
-Example (`~/.upcomputer/workflows/release.ts`):
+Example (`~/.puku/workflows/release.ts`):
 
 ```ts
 const { workflow, step, ask, stop, title } = T3;
@@ -46,7 +46,7 @@ If a later step needs the result of delegated work, give `T3.agent` a `returns` 
 
 Choose a `quiet` period longer than the expected wait. With `quiet: "20 minutes"`, the workflow can prompt the agent for a missing result after its thread has been idle for 20 minutes, even if a delegated task is still running. The `timeout: "45 minutes"` timer starts after the first turn launches and includes the wait for the result and any corrections.
 
-Without `quiet`, the workflow asks for a missing result as soon as the turn ends. Without `returns`, the step ignores `quiet` and returns the agent's last message when the first turn completes. If the agent sends no text, Up.computer supplies `Child task completed without an assistant result.` on the workflow server or an empty string in a linked environment.
+Without `quiet`, the workflow asks for a missing result as soon as the turn ends. Without `returns`, the step ignores `quiet` and returns the agent's last message when the first turn completes. If the agent sends no text, Puku supplies `Child task completed without an assistant result.` on the workflow server or an empty string in a linked environment.
 
 ## CLI commands
 

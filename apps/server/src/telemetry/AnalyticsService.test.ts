@@ -313,7 +313,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
         "server.stopped",
       );
 
-      // UpComputer: like an environment opt-out at startup, it holds for the whole run, and the
+      // Puku: like an environment opt-out at startup, it holds for the whole run, and the
       // install writes no identity.
       const startEnv: NodeJS.ProcessEnv = { DO_NOT_TRACK: "1" };
       const fromStart = yield* sendFor(

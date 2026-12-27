@@ -1,4 +1,4 @@
-// Each `@public` value is used by apps/mobile, which Up.computer keeps outside
+// Each `@public` value is used by apps/mobile, which Puku keeps outside
 // the pnpm workspace.
 export {
   /** @public */

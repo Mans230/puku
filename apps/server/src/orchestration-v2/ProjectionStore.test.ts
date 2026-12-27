@@ -8997,7 +8997,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           [
             "message:turn-start-commands:compact",
             "message:turn-start-commands:goal",
-            // UpComputer: turn notes skip every earlier slash command, so all of them are read.
+            // Puku: turn notes skip every earlier slash command, so all of them are read.
             "message:turn-start-commands:later",
             "message:turn-start-commands:rolled-back",
           ],
@@ -9023,7 +9023,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             params,
           )).map((row) => row.detail);
         });
-        // UpComputer: the messages read takes every slash command, so the deferred-command index is not used.
+        // Puku: the messages read takes every slash command, so the deferred-command index is not used.
         for (const [table, index] of [
           ["subagents", "orchestration_v2_projection_subagents_routable_idx"],
           ["context_transfers", "orchestration_v2_projection_context_transfers_fork_idx"],
@@ -9471,7 +9471,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
   );
 
   it.effect.each([
-    ["Up.computer's idle compaction", "agent", "server", undefined, true, "/compact"],
+    ["Puku's idle compaction", "agent", "server", undefined, true, "/compact"],
     ["compacting on return", "user", "web", "onReturn", true, "/compact"],
     ["a typed /compact", "user", "mobile", undefined, false, "/compact"],
   ] as const)(

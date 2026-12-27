@@ -70,7 +70,7 @@ function RetainedWorkspaceTab(props: {
   const slotWorkspace = {
     ...workspace,
     // The settings slot also shows an overflow tab, which it does without Settings open.
-    // Up.computer's fifth slot opens on More, not on the Settings list.
+    // Puku's fifth slot opens on More, not on the Settings list.
     settingsOpen: props.active
       ? workspace.settingsOpen
       : props.slot === "settings" && props.tab !== MORE_TAB,

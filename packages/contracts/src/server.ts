@@ -68,7 +68,7 @@ const ServerConfigIssues = ForwardCompatibleArray(ServerConfigIssue);
 export const ServerProviderState = Schema.Literals(["ready", "warning", "error", "disabled"]);
 export type ServerProviderState = typeof ServerProviderState.Type;
 
-/** UpComputer: why a status check did not reach `ready`, in categories only, never its text. */
+/** Puku: why a status check did not reach `ready`, in categories only, never its text. */
 export const ServerProviderStatusReason = Schema.Literals([
   "migration",
   "startup_timeout",
@@ -345,7 +345,7 @@ export const ServerProvider = Schema.Struct({
   auth: ServerProviderAuth,
   checkedAt: IsoDateTime,
   message: Schema.optional(TrimmedNonEmptyString),
-  // UpComputer: set on the placeholder a driver publishes until its first
+  // Puku: set on the placeholder a driver publishes until its first
   // status check finishes, so clients do not present it as a real result.
   statusPending: Schema.optionalKey(Schema.Boolean),
   // A category this build does not know reads as absent, so the provider still decodes.
@@ -1201,7 +1201,7 @@ export const BackgroundNotice = Schema.Struct({
 });
 export type BackgroundNotice = typeof BackgroundNotice.Type;
 
-/** Reported while UpComputer Connect holds an older key for the environment, so clients read its link state again. */
+/** Reported while Puku Connect holds an older key for the environment, so clients read its link state again. */
 export const LINK_KEY_STALE_NOTICE_ID = "remote-access:link-key-stale";
 
 /** The boolean `T3CODE_FEATURE_FLAGS` a server started with. Unset flags are off. */

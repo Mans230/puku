@@ -33,7 +33,7 @@ export class ServerOwnsDatabaseError extends Schema.TaggedError<ServerOwnsDataba
   { stateDir: Schema.String },
 ) {
   override get message(): string {
-    return `Another Up.computer process, usually a running server, owns ${this.stateDir}, and this CLI would change its database schema. Use the \`t3\` that matches the running server, or stop that server, then retry. The database was not changed.`;
+    return `Another Puku process, usually a running server, owns ${this.stateDir}, and this CLI would change its database schema. Use the \`t3\` that matches the running server, or stop that server, then retry. The database was not changed.`;
   }
 }
 
@@ -59,7 +59,7 @@ const damagedDatabaseError = (dbPath: string, cause: SqlError.SqlError) =>
     reason: new SqlError.UnknownError({
       cause,
       operation: "open",
-      message: `The Up.computer database at ${dbPath} is damaged or is not a SQLite database, so Up.computer cannot start. To recover, quit Up.computer, then move that file and any -wal and -shm files next to it out of the folder, or replace them with a backup. Up.computer creates a new database on the next start.`,
+      message: `The Puku database at ${dbPath} is damaged or is not a SQLite database, so Puku cannot start. To recover, quit Puku, then move that file and any -wal and -shm files next to it out of the folder, or replace them with a backup. Puku creates a new database on the next start.`,
     }),
   });
 
@@ -165,7 +165,7 @@ const makeLayerFromPath = <E, R>(makeSetup: (dbPath: string) => Layer.Layer<neve
 export const layerFromPath = makeLayerFromPath(() => layerSetup);
 
 /**
- * Up.computer: one connection and no worker threads, for a database the caller
+ * Puku: one connection and no worker threads, for a database the caller
  * closes into one file (`journal_mode = DELETE` needs every other connection
  * closed), such as the V1 cutover's staging copy.
  */

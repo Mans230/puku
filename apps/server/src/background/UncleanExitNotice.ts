@@ -35,9 +35,9 @@ export const layer = Layer.effectDiscard(
           id: "app:unclean-exit",
           area: "app",
           severity: "warning",
-          title: "Up.computer closed unexpectedly",
+          title: "Puku closed unexpectedly",
           message:
-            "Up.computer closed unexpectedly last time, so running agents were stopped. Open a thread and send a message to continue.",
+            "Puku closed unexpectedly last time, so running agents were stopped. Open a thread and send a message to continue.",
         });
       }
     }

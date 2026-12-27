@@ -6,7 +6,7 @@ import { RoutedFormSheetContext } from "../../../components/ui/RoutedFormSheetCo
 import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 
 /**
- * Up.computer: a pushed screen whose bar and body share the screen's colour on an Android phone,
+ * Puku: a pushed screen whose bar and body share the screen's colour on an Android phone,
  * as the main tabs do, instead of a header band over a rounded card.
  */
 export const FlatScreenChromeContext = createContext(false);

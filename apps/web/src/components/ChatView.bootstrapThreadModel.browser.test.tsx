@@ -91,7 +91,7 @@ it("keeps Codex while it is still being checked", async () => {
     version: null,
     status: "warning",
     auth: { status: "unknown" },
-    // UpComputer: our server flags the unchecked snapshot, and the composer keeps a flagged agent.
+    // Puku: our server flags the unchecked snapshot, and the composer keeps a flagged agent.
     statusPending: true,
   });
 

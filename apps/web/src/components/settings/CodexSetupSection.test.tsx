@@ -161,7 +161,7 @@ it("shows no status error while switching to the existing CLI", async () => {
   expect(onModeChange).toHaveBeenCalledWith("existing");
 
   // The server already treats the instance as a CLI one and stops answering.
-  state.queryError = new Error("This provider does not support sign-in in Up.computer.");
+  state.queryError = new Error("This provider does not support sign-in in Puku.");
   render(onModeChange);
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });

@@ -1,7 +1,7 @@
 import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 
 /**
- * Up.computer: the chat's "More actions" menu, without Agents while the Subagents UI is off.
+ * Puku: the chat's "More actions" menu, without Agents while the Subagents UI is off.
  * With nothing left in it there is no menu, so the button goes too.
  */
 export function threadActivityMenu(

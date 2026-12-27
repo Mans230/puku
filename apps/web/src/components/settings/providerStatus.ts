@@ -14,7 +14,7 @@ import {
 } from "../ProviderUpdateLaunchNotification.logic";
 
 export const PROVIDER_STATUS_STYLES = {
-  // UpComputer: not reported yet, or its first check is still running.
+  // Puku: not reported yet, or its first check is still running.
   checking: {
     dot: "bg-muted-foreground/50",
   },
@@ -27,7 +27,7 @@ export const PROVIDER_STATUS_STYLES = {
   neutral: {
     dot: "bg-muted-foreground",
   },
-  // UpComputer: an agent that is not installed is a normal state, not an error.
+  // Puku: an agent that is not installed is a normal state, not an error.
   notInstalled: {
     dot: "bg-muted-foreground/50",
   },
@@ -47,7 +47,7 @@ export function providerAuthLabel(
   resolve: MessageResolver = mSource,
 ): string | undefined {
   if (auth.type === "customEndpoint") return resolve(msg("Custom API endpoint"));
-  // UpComputer: a bare type is an internal id ("opencode", "apiKey"), not words for people.
+  // Puku: a bare type is an internal id ("opencode", "apiKey"), not words for people.
   return auth.label;
 }
 
@@ -71,7 +71,7 @@ export function getProviderStatusKey(
   enabled: boolean = provider?.enabled ?? true,
 ): ProviderStatusKey {
   if (!enabled || provider?.enabled === false) return "disabled";
-  // UpComputer: `statusPending` marks the placeholder published before the first check.
+  // Puku: `statusPending` marks the placeholder published before the first check.
   if (provider === undefined || provider.statusPending === true) return "checking";
   if (isAntigravitySignInUnchecked(provider)) return "neutral";
   if (!provider.installed) return "notInstalled";
@@ -96,10 +96,10 @@ export function getProviderSummary(
       headline: resolve(msg({ context: "provider status" })`Disabled`),
       detail:
         message ??
-        resolve(msg("This provider is installed but disabled for new sessions in Up.computer.")),
+        resolve(msg("This provider is installed but disabled for new sessions in Puku.")),
     };
   }
-  // UpComputer: the placeholder before the first check says nothing about the provider yet.
+  // Puku: the placeholder before the first check says nothing about the provider yet.
   if (provider.statusPending === true) {
     return { headline: resolve(msg("Checking…")), detail: null };
   }
@@ -202,7 +202,7 @@ export function getProviderVersionAdvisoryPresentation(
     // Latest package versions cannot be updated into recommendations requiring another package.
     const isAlreadyLatest = advisory?.status === "current";
     return {
-      // UpComputer: an old version an update fixes is not alarming news, just a step.
+      // Puku: an old version an update fixes is not alarming news, just a step.
       title:
         compatibility.status === "broken" && !latestIsIncompatible
           ? resolve(msg("Update required"))
@@ -247,12 +247,12 @@ export function getProviderVersionAdvisoryPresentation(
 
 const MANAGED_OPENCODE_BINARY = /[\\/]tools[\\/]opencode[\\/]([^\\/]+)[\\/]opencode(?:\.exe)?$/;
 
-/** UpComputer: its server offers no update for this copy; app releases move the pin. */
+/** Puku: its server offers no update for this copy; app releases move the pin. */
 export const isManagedOpenCodeBinaryPath = (binaryPath: string) =>
   MANAGED_OPENCODE_BINARY.test(binaryPath);
 
 /**
- * UpComputer: the OpenCode the desktop app installs for a new user, at
+ * Puku: the OpenCode the desktop app installs for a new user, at
  * `<home>/tools/opencode/<version>/opencode`, is a 1.x release the app pins and
  * tests, so OpenCode's "Limited support" note for 1.x is not shown for it.
  */
@@ -271,7 +271,7 @@ export function withoutManagedOpenCodeNote(
   return rest;
 }
 
-/** UpComputer: the oldest version with full support, from the recommendation or a `>=` range. */
+/** Puku: the oldest version with full support, from the recommendation or a `>=` range. */
 function providerCompatibilityFloor(
   compatibility: Pick<
     ServerProviderCompatibilityAdvisory,
@@ -282,7 +282,7 @@ function providerCompatibilityFloor(
   return /^>=\s*(\d[\w.+-]*)$/.exec(compatibility.recommendedRange?.trim() ?? "")?.[1] ?? null;
 }
 
-/** UpComputer: the row names Update all only when that button updates this install. */
+/** Puku: the row names Update all only when that button updates this install. */
 export function providerRowCanUpdateAll(
   provider: ServerProvider | undefined,
   providers: ReadonlyArray<ServerProvider>,
@@ -295,7 +295,7 @@ export function providerRowCanUpdateAll(
 }
 
 /**
- * UpComputer: the provider row's note for an old version: the version to reach and how,
+ * Puku: the provider row's note for an old version: the version to reach and how,
  * rather than a bare "Incompatible". When updating cannot help, the plain status stays.
  */
 export function providerCompatibilityRowHint(

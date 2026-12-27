@@ -1,4 +1,4 @@
-// UpComputer: OpenCode 1.x `serve` installs its plugin package into each config directory with an
+// Puku: OpenCode 1.x `serve` installs its plugin package into each config directory with an
 // in-process npm Arborist that took 2 to 4.5 GB and a full core for over a minute, so the server
 // stopped answering mid-turn. Installing first with the binary's own Bun (about 3 s) leaves it
 // nothing to do; any failure is logged and the server then behaves as it did before.

@@ -24,7 +24,7 @@ export function findAssistantCitationSourceAnchor(
   document: Document,
   citation: AssistantCitation,
 ): AssistantCitationSourceAnchor | null {
-  // UpComputer: a task's output marks its source with the task id and no thread.
+  // Puku: a task's output marks its source with the task id and no thread.
   const [sourceId, threadId] = isTaskOutputCitation(citation)
     ? [citation.taskId, undefined]
     : [citation.messageId, citation.threadId];

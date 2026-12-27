@@ -761,7 +761,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
   // With several machines, some sample threads run on a second one.
   const showsEnvironments = several ?? spansEnvironments;
   const { layout } = props;
-  // UpComputer: the preview draws the row the sidebar draws, compact or upstream's.
+  // Puku: the preview draws the row the sidebar draws, compact or upstream's.
   const PreviewRow: typeof SidebarThreadRow =
     surface === "upcomputer" ? SidebarCompactThreadRow : SidebarThreadRow;
   const localLabel =

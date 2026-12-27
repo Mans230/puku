@@ -70,7 +70,7 @@ interface LegacyThreadRow {
   readonly branch_pull_request_json: string | null;
   readonly active_order_key: string | null;
   readonly deleted_at: string | null;
-  /** UpComputer V1 columns; NULL on upstream V1 databases. */
+  /** Puku V1 columns; NULL on upstream V1 databases. */
   readonly sidebar_visible?: number | null;
   readonly linked_project_ids_json?: string | null;
   readonly project_links_pinned?: number | null;
@@ -227,7 +227,7 @@ const PI_DRIVER = ProviderDriverKind.make("pi");
 
 /**
  * The Pi session file a V1 thread can resume natively. Pi-based providers
- * (UpComputer V1 `pi` and `up`) recorded `resumeCursor.sessionFile`, and the
+ * (Puku V1 `pi` and `puku`) recorded `resumeCursor.sessionFile`, and the
  * v2 Pi adapter resumes by that path. A missing file would fail the resume, so
  * such threads keep upstream's transcript handoff instead.
  */
@@ -319,7 +319,7 @@ function importedThread(row: LegacyThreadRow, importedAt: DateTime.Utc): Orchest
     pinOrderKey: row.pin_order_key?.trim() || null,
     lastVisitedAt: null,
     deletedAt: nullableDateTime(row.deleted_at, updatedAt),
-    // UpComputer V1: task-run threads hidden from lists, and linked projects.
+    // Puku V1: task-run threads hidden from lists, and linked projects.
     ...(row.sidebar_visible === 0 ? { sidebarHidden: true } : {}),
     ...(linkedProjectIds.length > 0 ? { linkedProjectIds } : {}),
     ...(row.project_links_pinned === 1 ? { projectLinksPinned: true } : {}),
@@ -511,7 +511,7 @@ const make = Effect.gen(function* () {
     );
   });
 
-  // UpComputer V1 added these thread columns; upstream V1 databases lack them.
+  // Puku V1 added these thread columns; upstream V1 databases lack them.
   const upComputerV1Columns = Effect.gen(function* () {
     const columns = new Set(
       (yield* sql<{ readonly name: string }>`

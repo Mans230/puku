@@ -2,7 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import type { Discovery } from "@t3tools/client-runtime/relay";
 
 /*
- * UpComputer Connect sign-in on the desktop app: a fresh sign-in publishes this computer and
+ * Puku Connect sign-in on the desktop app: a fresh sign-in publishes this computer and
  * adds the account's other computers, with no wizard. Launching signed in publishes nothing, so
  * publishing turned off stays off; while this computer is on Connect, later computers are added.
  */
@@ -123,7 +123,7 @@ export function signInPublishStep(input: {
     : "publish";
 }
 
-/** Whether this computer is on UpComputer Connect for the signed-in account. */
+/** Whether this computer is on Puku Connect for the signed-in account. */
 export function connectIsOnFor(
   account: string,
   linkData: {

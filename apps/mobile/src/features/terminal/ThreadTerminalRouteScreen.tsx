@@ -67,7 +67,7 @@ import {
 } from "../../lib/appearancePreferences";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { BotChatPanelContext } from "../bots/chat/botChatPanelContext";
-import { SidePanelLeading } from "../side-panel/sidePanelBar"; // Up.computer
+import { SidePanelLeading } from "../side-panel/sidePanelBar"; // Puku
 import {
   useAttachedTerminalSession,
   useKnownTerminalSessions,
@@ -628,7 +628,7 @@ function ThreadTerminal(props: {
     ];
   }, [hostPlatform]);
   const isKeyboardVisible = useKeyboardState((state) => state.isVisible);
-  // Up.computer: a phone bot chat's panel is the screen's colour, which in dark is not card-alt:
+  // Puku: a phone bot chat's panel is the screen's colour, which in dark is not card-alt:
   // a card-alt body and footer drew a hard line above the composer. The panel also shrinks for
   // the keyboard itself, so the terminal keeps the composer's inset and adds no keyboard height.
   const botChatPanel = use(BotChatPanelContext);
@@ -900,7 +900,7 @@ function ThreadTerminal(props: {
           onClose={() => setCapturedOutput(null)}
           onAttach={() => {
             setCapturedOutput(null);
-            // Up.computer: a phone bot chat's panel keeps its composer in view, so stay on the tab.
+            // Puku: a phone bot chat's panel keeps its composer in view, so stay on the tab.
             if (!inBotChatPanel && navigation.canGoBack()) navigation.goBack();
           }}
         />
@@ -1016,7 +1016,7 @@ function ThreadTerminal(props: {
                 />
                 <TerminalSurface
                   ref={surfaceRef}
-                  // Up.computer: the bot chat's hidden panel must not take the keyboard.
+                  // Puku: the bot chat's hidden panel must not take the keyboard.
                   autoFocus={
                     canOperateTerminal && terminalAutoFocus && (botChatPanel?.shown ?? true)
                   }
@@ -1047,13 +1047,13 @@ function ThreadTerminal(props: {
               </View>
 
               {Platform.OS === "android" && !isKeyboardVisible ? (
-                <SidePanelLeading // Up.computer: a phone bot chat's panel shows it in its header row.
+                <SidePanelLeading // Puku: a phone bot chat's panel shows it in its header row.
                   className={`min-h-14 flex-row items-center gap-2 px-2 ${inBotChatPanel ? "" : "bg-card-alt"}`}
                 >
                   {hasNativeTerminalSurface() ? (
                     <Button label={gt`Attach output`} tone="text" onPress={requestCapture} />
                   ) : null}
-                  {/* Up.computer: in the bot chat's header row a spacer would push out the title. */}
+                  {/* Puku: in the bot chat's header row a spacer would push out the title. */}
                   {inBotChatPanel ? null : <View className="flex-1" />}
                   <IconButton
                     accessibilityLabel={gt`Show keyboard`}

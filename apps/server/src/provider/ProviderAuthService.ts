@@ -89,7 +89,7 @@ export const makeWithRelease = Effect.fn("ProviderAuthService.makeWithRelease")(
         instanceId,
         operation,
         detail: instance
-          ? "This provider does not support sign-in in Up.computer."
+          ? "This provider does not support sign-in in Puku."
           : "This provider instance is no longer available.",
       });
     }

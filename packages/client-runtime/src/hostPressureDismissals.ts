@@ -12,8 +12,8 @@ export function macOSMemoryMessage(
   formatBytes: (bytes: number) => string,
 ) {
   return memory.agentBytes === null
-    ? msg("macOS can include local agents and their tools in Up.computer’s memory total.")
-    : msg`Local agents and their tools use about ${{ usage: formatBytes(memory.agentBytes) }}. macOS can include this in Up.computer’s memory total.`;
+    ? msg("macOS can include local agents and their tools in Puku’s memory total.")
+    : msg`Local agents and their tools use about ${{ usage: formatBytes(memory.agentBytes) }}. macOS can include this in Puku’s memory total.`;
 }
 
 /** One machine's warning of one kind, hidden on this device. */

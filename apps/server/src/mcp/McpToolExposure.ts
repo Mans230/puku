@@ -59,11 +59,11 @@ const SEARCH_ONLY_TOOLS: ReadonlySet<string> = new Set([
   "t3_thread_group",
   // Called by a linked environment's server during a handoff, not by agents.
   "t3_thread_import",
-  // UpComputer: making, reading and changing an artifact stay listed.
+  // Puku: making, reading and changing an artifact stay listed.
   "artifact_list",
   "artifact_versions",
   "artifact_archive",
-  // UpComputer: only the brief that applies an instruction update uses these, by exact name.
+  // Puku: only the brief that applies an instruction update uses these, by exact name.
   "instruction_updates_get",
   "instruction_update_decide",
   "task_workflow_version_set",
@@ -74,13 +74,13 @@ const isSearchOnly = (tool: string) =>
 
 /**
  * `deferred`: only the direct tools until a search (Copilot). `deferred-proxy`: a fixed direct
- * set plus `tool_call`, for clients that freeze their toolbox per turn. UpComputer: `core` lists
+ * set plus `tool_call`, for clients that freeze their toolbox per turn. Puku: `core` lists
  * every tool but the search-only groups (OpenCode, whose models skip `tool_search` for tools they
  * need often).
  */
 export type ListingMode = McpToolExposureMode | "core";
 
-/** Reads the exposure header, including UpComputer's `core` mode. */
+/** Reads the exposure header, including Puku's `core` mode. */
 export const parseListingMode = (value: string | undefined): ListingMode | undefined => {
   const trimmed = value?.trim();
   return trimmed === "deferred" || trimmed === "deferred-proxy" || trimmed === "core"

@@ -1403,7 +1403,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
         assert.equal(error.code, "orchestration_error");
         assert.equal(
           error.message,
-          // Up.computer's plain wording for agents (`errorMessage`).
+          // Puku's plain wording for agents (`errorMessage`).
           "Couldn't stop the helper's report to this chat: refused by the orchestrator. Try again.",
         );
       }),
@@ -1716,9 +1716,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
     version: input.enabled === false ? null : "test",
     status: input.enabled === false ? "disabled" : "ready",
     auth: { status: input.enabled === false ? "unknown" : "authenticated" },
-    ...(input.enabled === false
-      ? { message: "Provider is disabled in Up.computer settings." }
-      : {}),
+    ...(input.enabled === false ? { message: "Provider is disabled in Puku settings." } : {}),
     checkedAt: "2026-09-13T00:00:00.000Z",
     models:
       input.model === undefined
@@ -3409,7 +3407,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             .pipe(Effect.flip);
         }).pipe(Effect.provide(layerService));
         assert.equal(error.code, "orchestration_error");
-        // Up.computer adds what to do next after the cause.
+        // Puku adds what to do next after the cause.
         assert.include(error.message, `${prefix}refused by the orchestrator`);
       }),
   );
@@ -3459,7 +3457,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         assert.equal(prefixed.code, "model_unavailable");
         assert.equal(
           prefixed.message,
-          // UpComputer: plain-language refusal around upstream's hint.
+          // Puku: plain-language refusal around upstream's hint.
           "Can't hand this to codex: it has no model anthropic/claude-opus-5-3. " +
             "Did you mean claude-opus-5-3? Pick one of its models, or another provider.",
         );

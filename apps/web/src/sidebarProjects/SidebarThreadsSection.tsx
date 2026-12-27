@@ -49,7 +49,7 @@ export function SidebarPinnedSectionHeader() {
 }
 
 /**
- * Whether upstream's thread list shows: false only while the UpComputer
+ * Whether upstream's thread list shows: false only while the Puku
  * Threads section (surface `sidebarProjects`) is collapsed.
  */
 export function useSidebarThreadListShown(): boolean {

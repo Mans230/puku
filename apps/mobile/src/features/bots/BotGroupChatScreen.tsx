@@ -235,7 +235,7 @@ function GroupChat(props: BotGroupChatParams) {
   const unavailable = !connected
     ? gt`Computer offline`
     : access?.availability === "unavailable"
-      ? gt`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`
+      ? gt`This app needs a newer version of ${{ product: "Puku" }} on this machine.`
       : deleted
         ? gt`This group was deleted. Your edits are still here.`
         : null;
@@ -283,7 +283,7 @@ function GroupChat(props: BotGroupChatParams) {
           )}
           ListEmptyComponent={
             unavailable || feed.error ? null : feed.unsupported ? (
-              <Text className="text-center text-base text-foreground-muted">{gt`This computer runs an older Up.computer that can't show the group's conversation. Update it, or read the replies in the President Bot's chat.`}</Text>
+              <Text className="text-center text-base text-foreground-muted">{gt`This computer runs an older Puku that can't show the group's conversation. Update it, or read the replies in the President Bot's chat.`}</Text>
             ) : feed.entries ? (
               <Text className="text-center text-base text-foreground-muted">
                 {president && canManage

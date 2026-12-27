@@ -156,7 +156,7 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((_notice, an
       notice.hosts.length === 1
         ? notice.devices.length === 1
           ? m(
-              msg`${{ device: firstDevice }} connected through ${{ product: "UpComputer Connect" }}. If this was not you, remove it in Settings → Access in Up.computer on that computer.`,
+              msg`${{ device: firstDevice }} connected through ${{ product: "Puku Connect" }}. If this was not you, remove it in Settings → Access in Puku on that computer.`,
             )
           : m(
               msg`${plural(
@@ -165,11 +165,11 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((_notice, an
                   one: part`${{ count: notice.devices.length }} device`,
                   other: part`${{ count: notice.devices.length }} devices`,
                 },
-              )} connected through ${{ product: "UpComputer Connect" }}. If this was not you, remove them in Settings → Access in Up.computer on that computer.`,
+              )} connected through ${{ product: "Puku Connect" }}. If this was not you, remove them in Settings → Access in Puku on that computer.`,
             )
         : notice.devices.length === 1
           ? m(
-              msg`${{ device: firstDevice }} connected through ${{ product: "UpComputer Connect" }}. If this was not you, remove it in Settings → Access in Up.computer on each computer.`,
+              msg`${{ device: firstDevice }} connected through ${{ product: "Puku Connect" }}. If this was not you, remove it in Settings → Access in Puku on each computer.`,
             )
           : m(
               msg`${plural(
@@ -178,7 +178,7 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((_notice, an
                   one: part`${{ count: notice.devices.length }} device`,
                   other: part`${{ count: notice.devices.length }} devices`,
                 },
-              )} connected through ${{ product: "UpComputer Connect" }}. If this was not you, remove them in Settings → Access in Up.computer on each computer.`,
+              )} connected through ${{ product: "Puku Connect" }}. If this was not you, remove them in Settings → Access in Puku on each computer.`,
             ),
       [{ title: m(msg("OK")), style: "default" }],
     );

@@ -1006,7 +1006,7 @@ describe("resolveSidebarListVisibility", () => {
   ) =>
     resolveSidebarListVisibility({ surface, workspaceKnown, workspaceSettled, workspaceDelivered });
 
-  it("keeps UpComputer's Projects rows and empty state back until their data is known", () => {
+  it("keeps Puku's Projects rows and empty state back until their data is known", () => {
     // The relaunch frame that showed "No threads yet" without "All projects"
     // and "No project" while a thread existed.
     expect(visibility("upcomputer", false, false, false)).toEqual({
@@ -1076,7 +1076,7 @@ describe("describeWorkspaceWaiting", () => {
         gtFallback,
       ),
     ).toEqual({ text: "Can’t reach 2 environments right now.", unreachable: true });
-    // UpComputer's Notifications card says it instead; the list only says what it waits for.
+    // Puku's Notifications card says it instead; the list only says what it waits for.
     expect(describeWorkspaceWaiting([environment("Cloud VM", true)], gtFallback, true)).toEqual({
       text: "Connecting to Cloud VM…",
       unreachable: false,

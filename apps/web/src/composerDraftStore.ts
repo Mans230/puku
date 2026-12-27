@@ -1354,7 +1354,7 @@ function legacyToModelSelectionByProvider(
   return result;
 }
 
-// UpComputer: a draft without a chosen model shows its provider's default,
+// Puku: a draft without a chosen model shows its provider's default,
 // and the default moves when the fresh provider check replaces the cached
 // catalog in a new order (OpenCode's Big Pickle, then Beam Free a second
 // later). For the session, each draft keeps the default it showed first in
@@ -1401,7 +1401,7 @@ function keepShownDefaultModel(
 }
 
 /**
- * UpComputer: a draft moved to another environment keeps the defaults it
+ * Puku: a draft moved to another environment keeps the defaults it
  * showed, where that environment's catalog lists them. What it showed in the
  * first environment stays there for a move back.
  */
@@ -1465,7 +1465,7 @@ export function deriveEffectiveComposerModelState(input: {
   threadModelSelection: ModelSelection | null | undefined;
   projectModelSelection: ModelSelection | null | undefined;
   settings: UnifiedSettings;
-  /** UpComputer: where to remember the default it shows; upstream passes none. */
+  /** Puku: where to remember the default it shows; upstream passes none. */
   shownDefaultScope?: ShownDefaultModelScope | null | undefined;
 }): EffectiveComposerModelState {
   const draft = draftModelSelectionApplies(input.draft, input.threadStarted) ? input.draft : null;
@@ -5265,7 +5265,7 @@ export function useComposerDraftModelState(
 }
 
 /**
- * UpComputer: the draft key the draft lifecycle releases, which scopes the default model a
+ * Puku: the draft key the draft lifecycle releases, which scopes the default model a
  * draft showed first. A composer that renders once more after its draft was removed gets
  * none, as nothing would release it again.
  */

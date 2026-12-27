@@ -277,7 +277,7 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
                     />
                   ) : attribution === "t3code" ? (
                     <Text fontSize={11} fontWeight="medium" color={theme.muted}>
-                      {m(msg("Sent by Up.computer"))}
+                      {m(msg("Sent by Puku"))}
                     </Text>
                   ) : null}
                   <Text

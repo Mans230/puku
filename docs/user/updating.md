@@ -1,10 +1,10 @@
-# Updating Up.computer
+# Updating Puku
 
-Up.computer clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the bell at the bottom of the sidebar and **Settings → Environments** handle updates. A dot on the bell means an update or a notification is waiting.
+Puku clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the bell at the bottom of the sidebar and **Settings → Environments** handle updates. A dot on the bell means an update or a notification is waiting.
 
 ## Update everything at once
 
-The desktop app and servers running as an Up.computer background service download updates for their current track in advance. Preparing an update leaves the app and server running. Choose when to install it, since restarting can interrupt work. Nightly builds can download several times a day.
+The desktop app and servers running as a Puku background service download updates for their current track in advance. Preparing an update leaves the app and server running. Choose when to install it, since restarting can interrupt work. Nightly builds can download several times a day.
 
 Choose **Update everything** under Updates in the sidebar's bell (web or desktop) to update outdated providers, behind servers, and the desktop app in one step.
 
@@ -14,28 +14,28 @@ Choose **Update everything** under Updates in the sidebar's bell (web or desktop
 
 ## Switch between Stable and Nightly
 
-The desktop app does not move itself to the other track. To switch, pick the track in **Settings → About → Update track**, then install that track's app in place of this one: Nightly from the [Nightly releases](https://github.com/krl-gr/upcomputer/releases?q=nightly), Stable from [up.computer/download](https://up.computer/download/). The **Download** button beside the track opens the right page. Your threads and settings carry over.
+The desktop app does not move itself to the other track. To switch, pick the track in **Settings → About → Update track**, then install that track's app in place of this one: Nightly from the [Nightly releases](https://github.com/Mans230/puku/releases?q=nightly), Stable from [github.com/Mans230/puku/releases](https://github.com/Mans230/puku/releases/). The **Download** button beside the track opens the right page. Your threads and settings carry over.
 
 - Going from Nightly to Stable, wait for a Stable release newer than your Nightly build. An older Stable may not support the database the Nightly build already updated.
-- Moving a background service to an older Stable release requires running `up update --channel stable --allow-downgrade` on that host.
+- Moving a background service to an older Stable release requires running `puku update --channel stable --allow-downgrade` on that host.
 
 ## Continue threads after restarts
 
-**Settings → Maintenance → Continue threads after restarts** is enabled by default. After an update, crash, or reboot (once Up.computer starts again), supported active threads automatically resume—and threads waiting on subagents or monitors are woken and notified that background work stopped.
+**Settings → Maintenance → Continue threads after restarts** is enabled by default. After an update, crash, or reboot (once Puku starts again), supported active threads automatically resume—and threads waiting on subagents or monitors are woken and notified that background work stopped.
 
 - Threads waiting for your approval, answer, or secret, and archived or snoozed threads, are not auto-resumed.
 - After 3 consecutive crash recoveries of an unfinished turn, the thread waits for your next message.
-- Updating from V1? Read [Threads from older Up.computer versions](./thread-migration.md).
+- Updating from V1? Read [Threads from older Puku versions](./thread-migration.md).
 
 ## Update a connected server manually
 
-| Situation                           | Action                                                                                                |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Background service / desktop server | Click **Update server** in **Settings → Environments** (desktop hosts relaunch automatically).        |
-| Installed `up` CLI                  | Run `up update <version>` on the host (then `up service restart` if you declined the restart prompt). |
+| Situation                           | Action                                                                                                    |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Background service / desktop server | Click **Update server** in **Settings → Environments** (desktop hosts relaunch automatically).            |
+| Installed `puku` CLI                | Run `puku update <version>` on the host (then `puku service restart` if you declined the restart prompt). |
 
-Up.computer is not published to npm. The desktop app and its server update from
-[GitHub Releases](https://github.com/krl-gr/upcomputer/releases). Release
+Puku is not published to npm. The desktop app and its server update from
+[GitHub Releases](https://github.com/Mans230/puku/releases). Release
 downloads for servers that run without the desktop app are not published yet, so
 updating such a server fails and it keeps running its current version.
 
@@ -53,11 +53,10 @@ Turn on **Automatically update provider CLIs** in **Settings → Providers → A
 ## Mobile updates
 
 - Update connected environments and providers from **Settings → Environments** on mobile.
-- **iPhone**: Update the app in TestFlight.
-- **Android**: The app offers a new version when your computers move to one, and shows it under **Settings → About**. You can also download the latest APK from [up.computer/download](https://up.computer/download/) and install it over the old one.
+- **Android**: The app offers a new version when your computers move to one, and shows it under **Settings → About**. You can also download the latest APK from [github.com/Mans230/puku/releases](https://github.com/Mans230/puku/releases/) and install it over the old one.
 
 ## Troubleshooting
 
 - **Version mismatch**: Update whichever side (app or server) the connection notice names.
-- **Failed update**: Retry once; confirm you updated the host machine (not just the client) and that only one server owns the Up.computer home directory.
+- **Failed update**: Retry once; confirm you updated the host machine (not just the client) and that only one server owns the Puku home directory.
 - **Desktop won't start?** If the recovery window reports an incompatible migration history, use the build that last wrote to the database or install a compatible update. Select **Update** if available or **Copy details** for a bug report.

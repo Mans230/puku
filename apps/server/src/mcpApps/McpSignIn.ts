@@ -269,7 +269,7 @@ const make = Effect.gen(function* () {
         throughRunOrdinal: 0,
         keepIf: unfinished,
         reason: "manual_shutdown",
-        detail: `Signed in to ${input.server}; reopening through Up.computer's MCP gateway.`,
+        detail: `Signed in to ${input.server}; reopening through Puku's MCP gateway.`,
       });
       if (!released) {
         yield* Effect.logInfo("mcp-sign-in.reopen-deferred", {
@@ -306,7 +306,7 @@ const make = Effect.gen(function* () {
     );
     if (runtime === undefined) return yield* stopped(input.server);
     if (runtime.mcpSignIn === undefined) {
-      return yield* fail(input.server, "This agent can't sign MCP servers in from Up.computer.");
+      return yield* fail(input.server, "This agent can't sign MCP servers in from Puku.");
     }
     return { providerThread, mcpSignIn: runtime.mcpSignIn };
   });
@@ -614,7 +614,7 @@ const make = Effect.gen(function* () {
       return yield* fail(name, "Turn on Labs → MCP gateway to sign servers in here.");
     }
     if (unavailable !== undefined || Option.isNone(oauth)) {
-      return yield* fail(name, `Up.computer can't sign ${name} in for the gateway.`);
+      return yield* fail(name, `Puku can't sign ${name} in for the gateway.`);
     }
     return { server, oauth: oauth.value };
   });
@@ -806,7 +806,7 @@ const make = Effect.gen(function* () {
           Effect.mapError((error) =>
             fail(
               input.name,
-              `Saved, but Up.computer couldn't sign out of the old address: ${error.detail}`,
+              `Saved, but Puku couldn't sign out of the old address: ${error.detail}`,
             ),
           ),
         );

@@ -42,7 +42,7 @@ export const AssistantMessageCitation = Schema.Struct({
 }).check(isQuote);
 export type AssistantMessageCitation = typeof AssistantMessageCitation.Type;
 
-/** UpComputer: a quote from a task's output. The title is the task's title when it was quoted. */
+/** Puku: a quote from a task's output. The title is the task's title when it was quoted. */
 export const TaskOutputCitation = Schema.Struct({
   ...citationFields,
   taskId: TrimmedNonEmptyString.check(Schema.isMaxLength(512)),

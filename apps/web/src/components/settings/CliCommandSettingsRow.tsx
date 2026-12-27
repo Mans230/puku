@@ -15,12 +15,12 @@ import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 const FAILURE_TITLES = {
-  install: msg("Could not install up"),
-  uninstall: msg("Could not remove up"),
-  addToPath: msg("Could not add up to PATH"),
+  install: msg("Could not install puku"),
+  uninstall: msg("Could not remove puku"),
+  addToPath: msg("Could not add puku to PATH"),
 } as const;
 
-/** The desktop `up` command's state, and its actions with a toast on failure. */
+/** The desktop `puku` command's state, and its actions with a toast on failure. */
 export function useDesktopCliCommand() {
   const m = useMessages();
   const bridge = getDesktopCliCommandBridge();
@@ -55,7 +55,7 @@ export function useDesktopCliCommand() {
 }
 
 /**
- * Settings → `up` command: puts the desktop app's bundled CLI on PATH, or takes
+ * Settings → `puku` command: puts the desktop app's bundled CLI on PATH, or takes
  * it off again. Hidden where the desktop build has no launcher to install.
  */
 export function CliCommandSettingsRow() {
@@ -67,10 +67,10 @@ export function CliCommandSettingsRow() {
   const installed = state.installedPath !== null;
   const description = state.shadowedBy
     ? resolve(
-        msg`Another up at ${{ path: state.shadowedBy }} runs first in a new terminal. Remove it to use Up.computer's.`,
+        msg`Another puku at ${{ path: state.shadowedBy }} runs first in a new terminal. Remove it to use Puku's.`,
       )
     : !installed
-      ? resolve(msg("Run Up.computer's CLI as `up` from any terminal."))
+      ? resolve(msg("Run Puku's CLI as `puku` from any terminal."))
       : state.onPath
         ? resolve(
             msg`Installed at ${{ path: state.installedPath }}. Open a new terminal to use it.`,
@@ -84,7 +84,7 @@ export function CliCommandSettingsRow() {
                 msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet.`,
               )
             : resolve(
-                msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH to run \`up\`.`,
+                msg`Installed at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH to run \`puku\`.`,
               );
 
   return (
@@ -105,8 +105,8 @@ export function CliCommandSettingsRow() {
             onClick={() => run(installed ? "uninstall" : "install")}
           >
             {installed
-              ? resolve(msg({ context: "verb, uninstalls the up command" })`Remove`)
-              : resolve(msg({ context: "verb, installs the up command" })`Install`)}
+              ? resolve(msg({ context: "verb, uninstalls the puku command" })`Remove`)
+              : resolve(msg({ context: "verb, installs the puku command" })`Install`)}
           </Button>
         </div>
       }

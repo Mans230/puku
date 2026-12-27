@@ -54,8 +54,8 @@ const writeSettings = (baseDir: string, settings: Record<string, unknown>) => {
   NodeFS.writeFileSync(settingsPathFor(baseDir), `${JSON.stringify(settings, null, 2)}\n`);
 };
 
-describe("up theme", () => {
-  it.effect("accepts the Up.computer theme", () =>
+describe("puku theme", () => {
+  it.effect("accepts the Puku theme", () =>
     Effect.gen(function* () {
       const baseDir = makeBaseDir();
       yield* runCli(["theme", "set", "upcomputer", "--base-dir", baseDir]);

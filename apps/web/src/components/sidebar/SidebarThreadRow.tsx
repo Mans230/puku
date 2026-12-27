@@ -682,7 +682,7 @@ export function SortableThreadRow(
       : rowProps.thread.runtime !== null
         ? asLaunchingThread(liveThread)
         : liveThread;
-  // UpComputer: the compact row takes the same props, so the list stays one list.
+  // Puku: the compact row takes the same props, so the list stays one list.
   const Row: typeof SidebarThreadRow =
     useSidebarThreadRowSurface() === "upcomputer" ? SidebarCompactThreadRow : SidebarThreadRow;
   // Keyed by variant so a card/slim switch remounts the row.

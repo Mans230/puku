@@ -27,7 +27,7 @@ function describeUnavailableInstance(
   if (entry.status === "ready" && entry.isAvailable) {
     return label;
   }
-  // UpComputer: the placeholder before the first status check.
+  // Puku: the placeholder before the first status check.
   if (entry.snapshot.statusPending === true) {
     return resolve(msg`${{ label }}: Checking…`);
   }
@@ -200,7 +200,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
         }
       }}
     >
-      {/* UpComputer: a fade shows the rail scrolls when more agents than fit are on. */}
+      {/* Puku: a fade shows the rail scrolls when more agents than fit are on. */}
       <ScrollArea className="flex-1" scrollFade hideScrollbars focusRing={false}>
         <div ref={sidebarContentRef} className="relative flex min-h-full flex-col gap-1 p-1">
           {selectedIndicatorTop !== null ? (

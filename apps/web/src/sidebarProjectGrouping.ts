@@ -111,7 +111,7 @@ export function resolveSidebarProjectScopeKey(input: {
         resolveScratchProjectScopeKey(input.key, candidate.memberProjects, input.settings) ===
           candidate.projectKey,
     ) ??
-    // UpComputer: a project just added is selected by its ref (`selectAddedProjectInSidebar`).
+    // Puku: a project just added is selected by its ref (`selectAddedProjectInSidebar`).
     input.groups.find((candidate) =>
       candidate.memberProjectRefs.some((ref) => scopedProjectKey(ref) === input.key),
     );

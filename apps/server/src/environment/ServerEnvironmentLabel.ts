@@ -221,7 +221,7 @@ export const resolveServerEnvironmentLabel = Effect.fn("resolveServerEnvironment
   }
 
   const hostname = normalizeLabel(yield* HostProcess.Hostname);
-  // UpComputer: Windows Sandbox and some cloud VMs name the machine with a GUID, which reads as an id.
+  // Puku: Windows Sandbox and some cloud VMs name the machine with a GUID, which reads as an id.
   if (hostname && GUID_HOSTNAME.test(hostname)) {
     return PLATFORM_LABELS[yield* HostProcess.Platform] ?? hostname;
   }
@@ -234,5 +234,5 @@ export const resolveServerEnvironmentLabel = Effect.fn("resolveServerEnvironment
     return hostname;
   }
 
-  return normalizeLabel(input.cwdBaseName) ?? "Up.computer";
+  return normalizeLabel(input.cwdBaseName) ?? "Puku";
 });

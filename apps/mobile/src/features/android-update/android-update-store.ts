@@ -190,7 +190,7 @@ async function downloadAndInstall(apk: AndroidApkRelease): Promise<void> {
     await downloadAndInstallApk(apk, {
       signal: download.signal,
       labels: {
-        title: m(msg`${{ product: "Up.computer" }} updated`),
+        title: m(msg`${{ product: "Puku" }} updated`),
         body: m(msg`Tap to open`),
         channel: m(msg`App updates`),
       },

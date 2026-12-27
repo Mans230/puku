@@ -1279,7 +1279,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     recordClientEvent,
     showProviderUnavailable,
   ]);
-  // UpComputer: "Something else" on the free agent's first message asks for the agent's name.
+  // Puku: "Something else" on the free agent's first message asks for the agent's name.
   const agentSetupOfferPlaceholder = useAgentSetupOfferTyping(routeThreadRef.threadId)
     ? m(AGENT_SETUP_OFFER_COPY.typePlaceholder)
     : null;
@@ -3419,7 +3419,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         </ComposerControl>
       </>
     ) : null;
-  // UpComputer: the footer branch below clones the bar itself to hand it `upComputerFooter`;
+  // Puku: the footer branch below clones the bar itself to hand it `upComputerFooter`;
   // cloning the context wrapper would set the prop on the provider and drop our footer.
   const composerControlsBar = (
     <ComposerControlsBar
@@ -4775,7 +4775,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : shortcutLabelForCommand(keybindings, "thread.stop", {
         context: { composerEmpty: true, turnRunning: true },
       });
-  // UpComputer: the footer opens this input from its own attach control.
+  // Puku: the footer opens this input from its own attach control.
   const composerAttachmentInput = (
     <input
       ref={attachmentInputRef}

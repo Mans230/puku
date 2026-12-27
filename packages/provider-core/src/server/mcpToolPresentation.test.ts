@@ -17,7 +17,7 @@ describe("mcpToolPresentation", () => {
   });
 
   // The app's own server is never shown as an integration; upstream replaced our
-  // "Used Up.computer integration" label, so only the tool's title remains.
+  // "Used Puku integration" label, so only the tool's title remains.
   it.each(["t3-code", "t3_code_direct"])(
     "never shows the app's own %s server as an integration",
     (serverName) => {

@@ -62,7 +62,7 @@ export function assistantCitationFromLocation(href: string): AssistantMessageCit
       Result.getOrThrow,
       parseAssistantCitationHref,
     );
-    // UpComputer: a task quote's source is a task, which is not revealed in a thread.
+    // Puku: a task quote's source is a task, which is not revealed in a thread.
     return citation && !isTaskOutputCitation(citation) ? citation : null;
   } catch {
     return null;

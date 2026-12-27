@@ -76,7 +76,7 @@ const repositoryIdentity = {
   provider: SourceControlProviderKind.make("github"),
   owner: "t3tools",
   name: "t3code",
-  displayName: "Up.computer",
+  displayName: "Puku",
 };
 
 function makeProject(

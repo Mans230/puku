@@ -34,7 +34,7 @@ import {
   windowsComputerUseSidecarEntry,
 } from "./lib/windows-computer-use-sidecar.ts";
 
-it.layer(NodeServices.layer)("build-desktop-artifact (Up.computer)", (it) => {
+it.layer(NodeServices.layer)("build-desktop-artifact (Puku)", (it) => {
   it.effect("Windows builds ship no prepared server bytecode; macOS builds still do", () =>
     Effect.gen(function* () {
       const win = yield* createBuildConfig(
@@ -64,7 +64,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact (Up.computer)", (it) => {
     ),
   );
 
-  it.effect("the .deb installs Up.computer's AppStream metadata, not T3 Code's", () =>
+  it.effect("the .deb installs Puku's AppStream metadata, not T3 Code's", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const linux = yield* createBuildConfig(
@@ -80,9 +80,9 @@ it.layer(NodeServices.layer)("build-desktop-artifact (Up.computer)", (it) => {
       const metainfo = fpm.find((mapping) => mapping.includes("/usr/share/metainfo/"));
       assert.isDefined(metainfo);
       const [source, target] = metainfo.split("=");
-      assert.strictEqual(target, "/usr/share/metainfo/computer.up.upcomputer.metainfo.xml");
+      assert.strictEqual(target, "/usr/share/metainfo/com.zekohost.puku.metainfo.xml");
       const xml = yield* fs.readFileString(source!);
-      assert.include(xml, "<id>computer.up.upcomputer</id>");
+      assert.include(xml, "<id>com.zekohost.puku</id>");
       assert.include(xml, '<launchable type="desktop-id">upcomputer.desktop</launchable>');
       assert.notMatch(xml, /T3|t3code|t3\.codes|pingdotgg/);
     }).pipe(
@@ -120,7 +120,7 @@ const makePackagedApp = Effect.fn("test.makePackagedApp")(function* (input: {
   return { packagedAppDir, unpackedFiles: unpackedEntries(getRawHeader(asarPath).header) };
 });
 
-it.layer(NodeServices.layer)("verifyWindowsComputerUseSidecar (Up.computer)", (it) => {
+it.layer(NodeServices.layer)("verifyWindowsComputerUseSidecar (Puku)", (it) => {
   it.effect.each(["x64", "arm64"] as const)(
     "accepts a %s server.asar that unpacked the computer use executable",
     (targetArch) =>
@@ -207,7 +207,7 @@ const packAsar = Effect.fn("test.packAsar")(function* (files: ReadonlyArray<stri
   return asarPath;
 });
 
-it.layer(NodeServices.layer)("open-computer-use Locked Use exclusion (Up.computer)", (it) => {
+it.layer(NodeServices.layer)("open-computer-use Locked Use exclusion (Puku)", (it) => {
   it.effect.each(["arm64", "x64", "universal"] as const)(
     "the %s macOS build excludes every Locked Use file and keeps the sidecar",
     (arch) =>
@@ -302,7 +302,7 @@ const SIDECAR_TARGETS = [
 ] as const;
 const HOST_PLATFORMS = { mac: "darwin", linux: "linux", win: "win32" } as const;
 
-it.layer(NodeServices.layer)("open-computer-use per-target executables (Up.computer)", (it) => {
+it.layer(NodeServices.layer)("open-computer-use per-target executables (Puku)", (it) => {
   it.effect.each(SIDECAR_TARGETS)(
     "the $platform $arch build ships only $kept",
     ({ platform, target, arch, kept }) =>

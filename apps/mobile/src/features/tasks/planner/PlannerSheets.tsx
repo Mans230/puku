@@ -448,7 +448,7 @@ function ReminderSettings(props: {
     return (
       <View className="items-start gap-2 px-2">
         <Text textRole="footnote" className="text-foreground-muted">
-          {gt`Up.computer couldn't load your reminder settings from this computer.`}
+          {gt`Puku couldn't load your reminder settings from this computer.`}
         </Text>
         <Button size="compact" label={gt`Retry`} onPress={props.schedule.retry} />
       </View>

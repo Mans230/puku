@@ -121,7 +121,7 @@ vi.mock(import("~/lib/imageCompression"), async (original) => {
   };
 });
 
-// Upstream's Issues, which the Up.computer product leaves off until a setting turns them on.
+// Upstream's Issues, which the Puku product leaves off until a setting turns them on.
 vi.mock(import("~/issuesSetting/issuesShown"), () => ({
   isIssuesSettingShown: () => false,
   areIssuesShown: () => true,
@@ -409,7 +409,7 @@ it("a file picked after the phone composer collapses still attaches", async () =
   expect(input).not.toBeNull();
 
   // Opening the native picker blurs the editor, which collapses upstream's phone composer.
-  // UpComputer: V1's phone composer stays whole, so the paperclip stays after the blur.
+  // Puku: V1's phone composer stays whole, so the paperclip stays after the blur.
   (editor.element() as HTMLElement).blur();
   await expect.element(page.getByRole("button", { name: "Attach files" })).toBeVisible();
   const files = new DataTransfer();
@@ -531,7 +531,7 @@ it("a rejected send leaves the timeline when a new draft was typed meanwhile", a
 
   await rejectPendingCommand("Attachment 'sample.png' cannot be sent.");
 
-  // Up.computer's banner wraps the reason in its own sentence.
+  // Puku's banner wraps the reason in its own sentence.
   await expect.element(page.getByText(/attachment 'sample\.png' cannot be sent\./i)).toBeVisible();
   await expect.element(page.getByText("Failed prompt")).not.toBeInTheDocument();
   expect(editor.element().textContent).toContain("Next draft");
@@ -757,7 +757,7 @@ it("returns focus to the pop-out composer when one of its menus closes", async (
   const popoutWindow = threadPopoutWindow(threadRef)!;
   const popout = popoutWindow.document;
   const trigger = await vi.waitFor(() => {
-    // UpComputer's trigger also names the provider: "Codex · GPT-5.4".
+    // Puku's trigger also names the provider: "Codex · GPT-5.4".
     const button = popout.querySelector<HTMLButtonElement>('button[aria-label$="GPT-5.4"]');
     expect(button).not.toBeNull();
     return button!;
@@ -904,7 +904,7 @@ it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone 
   });
 
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
-  // UpComputer: our phone composer never collapses (`isComposerCollapsedOnMobile`), so it
+  // Puku: our phone composer never collapses (`isComposerCollapsedOnMobile`), so it
   // shows the suggestion expanded, where upstream's collapsed row shows it first.
   await expect.element(page.getByText(/Check the touch composer tests/)).toBeVisible();
   await page.getByRole("button", { name: "Use suggested prompt" }).click();
@@ -1127,7 +1127,7 @@ it("a delegated thread names its source by the environment's current name in bot
     ...threadWithHistory("thread-delegated", 1),
     linkOrigin: {
       sessionId: "session-source",
-      label: "Up.computer · old-name",
+      label: "Puku · old-name",
       access: "full-access",
     },
     delegatedFrom: {
@@ -1224,7 +1224,7 @@ it("clicking the open thread's sidebar row again keeps the composer ready to typ
   const betaKey = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, beta.id));
   const betaRow = page.elementLocator(
     await vi.waitFor(() => {
-      // UpComputer's compact rows carry the key on their list item, as upstream's rows also do.
+      // Puku's compact rows carry the key on their list item, as upstream's rows also do.
       const row = document.querySelector<HTMLElement>(
         `[data-thread-item="${betaKey}"] [role="button"]`,
       );
@@ -1263,7 +1263,7 @@ it("F2 right after clicking the open thread's sidebar row still starts its renam
   const betaKey = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, beta.id));
   const betaRow = page.elementLocator(
     await vi.waitFor(() => {
-      // UpComputer's compact rows carry the key on their list item, as upstream's rows also do.
+      // Puku's compact rows carry the key on their list item, as upstream's rows also do.
       const row = document.querySelector<HTMLElement>(
         `[data-thread-item="${betaKey}"] [role="button"]`,
       );
@@ -1329,7 +1329,7 @@ async function openApp(path: string) {
   return { router, app: await render(<AppRoot router={router} />, { router: false }) };
 }
 
-// UpComputer: a bot writes first in its chat, and its page opens that chat.
+// Puku: a bot writes first in its chat, and its page opens that chat.
 describe("A new bot", () => {
   it("needs only a description, says hello first and offers starters until the person writes", async () => {
     const chat = welcomeChat("nova-hello");

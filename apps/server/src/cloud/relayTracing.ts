@@ -42,7 +42,7 @@ export const relayLayer = (
         ManagedPolicy.deniedBy(policy, "telemetry") === undefined ? tracingConfig : null,
         // Never the operator's own `service.instance.id`: it names their machine for their receiver.
         { ...resource, serviceInstanceId: processServiceInstanceId() },
-        // UpComputer: the Settings switch stops relay traces at once, including queued ones.
+        // Puku: the Settings switch stops relay traces at once, including queued ones.
         {
           isEnabled: () =>
             allowedFor(environment, undefined) &&

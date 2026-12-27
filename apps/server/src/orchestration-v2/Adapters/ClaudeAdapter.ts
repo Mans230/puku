@@ -12964,7 +12964,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               failure: makeProviderFailure({
                 class: "provider_error",
                 code: "claude_mod_ui_unsupported",
-                message: `The Claude Code mod "${focusedPlugin}" is waiting for input in its terminal pane, which Up.computer cannot show. Disable the mod for sessions run from Up.computer, or run the task in the Claude Code terminal.`,
+                message: `The Claude Code mod "${focusedPlugin}" is waiting for input in its terminal pane, which Puku cannot show. Disable the mod for sessions run from Puku, or run the task in the Claude Code terminal.`,
               }),
             });
             // Closing ends the CLI process and abandons the held tool call
@@ -14176,7 +14176,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             });
             return;
           }
-          // The failure card gives Up.computer's sign-in step; the CLI's "/login" is not one here.
+          // The failure card gives Puku's sign-in step; the CLI's "/login" is not one here.
           if (isClaudeLoginNotice(message)) return;
           if (isClaudeGoalAcknowledgement(message)) {
             // The CLI repeats a local command's output as the turn's result text.
@@ -16465,7 +16465,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 }
                 const nativeItemId = `bypass-policy-downgrade:${context.providerTurnId}`;
                 const notice =
-                  "Up.computer could not confirm Claude bypass permissions here, so Full access is running with approval checks.";
+                  "Puku could not confirm Claude bypass permissions here, so Full access is running with approval checks.";
                 yield* emitProviderEvent({
                   type: "turn_item.updated",
                   driver: CLAUDE_PROVIDER,

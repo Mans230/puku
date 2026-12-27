@@ -176,7 +176,7 @@ export const DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER: Partial<
   [ProviderDriverKind.make("antigravity")]: ANTIGRAVITY_DEFAULT_MODEL,
   [CLAUDE_DRIVER_KIND]: "claude-haiku-5-5",
   [CURSOR_DRIVER_KIND]: "composer-2.5",
-  // UpComputer: never Big Pickle automatically (free while its team collects data on it).
+  // Puku: never Big Pickle automatically (free while its team collects data on it).
   [OPENCODE_DRIVER_KIND]: "openai/gpt-5",
 };
 

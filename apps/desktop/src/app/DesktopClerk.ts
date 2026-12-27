@@ -99,7 +99,7 @@ export const desktopClerkFrontendApiHostname = resolveDesktopClerkFrontendApiHos
 
 const decodeLaunchInstanceMetadata = Schema.decodeUnknownOption(
   Schema.Struct({
-    // UpComputer: our Stable builds are labeled Alpha.
+    // Puku: our Stable builds are labeled Alpha.
     stageLabel: Schema.Literals(["Dev", "Alpha", "Beta", "Nightly"]),
     execPath: Schema.String,
   }),
@@ -219,7 +219,10 @@ export const make = Effect.gen(function* () {
           return false;
         if (channelSwitchPromptOpen) return true;
         channelSwitchPromptOpen = true;
-        const requestedApp = `${baseName} (${incoming.value.stageLabel})`;
+        const requestedApp =
+          incoming.value.stageLabel === "Alpha"
+            ? baseName
+            : `${baseName} (${incoming.value.stageLabel})`;
         const runningApp = environment.displayName;
         const targetExecPath = incoming.value.execPath;
         let switching = false;

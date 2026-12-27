@@ -1,6 +1,6 @@
 # Prompt links
 
-A prompt link opens Up.computer with a prefilled draft—useful for sharing prompts or adding one-click fixes in pull request comments.
+A prompt link opens Puku with a prefilled draft—useful for sharing prompts or adding one-click fixes in pull request comments.
 
 Links **never** auto-send or change your permission mode, branch, or worktree. They only open a draft for you to review and send.
 
@@ -11,9 +11,9 @@ Links **never** auto-send or change your permission mode, branch, or worktree. T
 - **By hand** (URL-encode the prompt, e.g. with `encodeURIComponent`):
 
 ```text
-https://app.up.computer/new?prompt=Rate%20my%20swearing
-https://app.up.computer/new?prompt=Fix%20the%20build&repo=owner/name&provider=codex&model=gpt-5.5
-https://app.up.computer/new?pr=owner/name/123&prompt=Fix%20the%20failing%20check
+https://app.zekohost.com/new?prompt=Rate%20my%20swearing
+https://app.zekohost.com/new?prompt=Fix%20the%20build&repo=owner/name&provider=codex&model=gpt-5.5
+https://app.zekohost.com/new?pr=owner/name/123&prompt=Fix%20the%20failing%20check
 ```
 
 | Parameter  | Description                                                       |
@@ -26,18 +26,18 @@ https://app.up.computer/new?pr=owner/name/123&prompt=Fix%20the%20failing%20check
 
 ## How links open
 
-Opening a link on `app.up.computer` asks whether to use the desktop/mobile app, the current browser, or the download page (**Remember my choice** skips this next time).
+Opening a link on `app.zekohost.com` asks whether to use the desktop/mobile app, the current browser, or the download page (**Remember my choice** skips this next time).
 
 - **No `repo`**: Opens a no-project draft on your last-used machine.
 - **`repo`**: Opens in your most recent project for that repo (or offers **Clone** / **Use without project**).
 - **`provider` / `model`**: Applied if configured; otherwise falls back to your default with a notice.
 - **`pr`**: Opens the thread linked to that PR, or prepares a new worktree draft on the PR branch after you confirm checkout.
-- **Thread prompt link** (`https://app.up.computer/<environment>/<thread>?prompt=…`): Prefills that thread's composer (asks before overwriting an existing draft).
+- **Thread prompt link** (`https://app.zekohost.com/<environment>/<thread>?prompt=…`): Prefills that thread's composer (asks before overwriting an existing draft).
 
-`repo` and `pr` URLs work on any source control host Up.computer supports, such as GitLab or Bitbucket Cloud. Links to other hosts are refused, and a repository off GitHub is always shown with its host.
+`repo` and `pr` URLs work on any source control host Puku supports, such as GitLab or Bitbucket Cloud. Links to other hosts are refused, and a repository off GitHub is always shown with its host.
 
-Up.computer strips invisible characters (such as zero-width and hidden tag characters) and warns you if a prompt contained them.
+Puku strips invisible characters (such as zero-width and hidden tag characters) and warns you if a prompt contained them.
 
 ## Share a thread
 
-**Copy thread** copies a link (`https://app.up.computer/threads/<environment>/<thread>`) that opens in Up.computer on desktop, web, or mobile and pastes into any composer as a thread chip. Only someone connected to the machine running that thread can view it.
+**Copy thread** copies a link (`https://app.zekohost.com/threads/<environment>/<thread>`) that opens in Puku on desktop, web, or mobile and pastes into any composer as a thread chip. Only someone connected to the machine running that thread can view it.

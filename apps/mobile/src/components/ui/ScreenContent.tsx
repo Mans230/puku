@@ -32,7 +32,7 @@ export function ScreenContent({
   readonly onLayout?: (event: LayoutChangeEvent) => void;
 }) {
   const { layout } = useAdaptiveWorkspaceLayout();
-  // Up.computer: under a phone bot chat's floating controls, and on a phone's main tabs, the body
+  // Puku: under a phone bot chat's floating controls, and on a phone's main tabs, the body
   // runs full bleed, as on iOS. So do Settings' pages there.
   const underBars = use(ContentUnderBarsContext) !== null;
   const flatTab = useFlatWorkspaceChrome();

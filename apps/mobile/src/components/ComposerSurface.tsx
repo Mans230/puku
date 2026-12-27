@@ -194,7 +194,7 @@ export function ComposerSurface(props: {
   readonly style: ViewStyle;
   readonly animateLayout?: boolean;
   readonly tone?: "warning";
-  /** Up.computer: the fill, edge and shadow that replace the surface's own, as a bot chat's. */
+  /** Puku: the fill, edge and shadow that replace the surface's own, as a bot chat's. */
   readonly raisedStyle?: ViewStyle;
 }) {
   const colors = useUniwindTheme();

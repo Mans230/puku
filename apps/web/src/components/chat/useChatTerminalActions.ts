@@ -438,7 +438,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       if (!activeThreadRef || !terminalFocusOwner) return false;
       return cycleThreadTerminal(activeThreadRef, terminalFocusOwner, "next");
     },
-    // Up.computer: products without the drawer send these to the right-panel terminal.
+    // Puku: products without the drawer send these to the right-panel terminal.
     "terminal.split": ({ terminalFocusOwner }) => {
       const terminalTarget = terminalCommandTarget(terminalFocusOwner);
       if (terminalTarget === null || !hasTerminalWriteAccess()) return false;

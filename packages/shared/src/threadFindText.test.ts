@@ -72,7 +72,7 @@ it("searches displayed prose and file-chip labels without hidden paths", () => {
   expect(
     assistantSegments("[important description](/tmp/actual.ts). `/tmp/inline-example.ts:42`"),
   ).toEqual(["important description. inline-example.ts · L42"]);
-  // UpComputer: assistant replies keep their line breaks, so a wrapped label is two lines.
+  // Puku: assistant replies keep their line breaks, so a wrapped label is two lines.
   expect(assistantSegments("[important\ndescription](/tmp/actual.ts)")).toEqual([
     "important",
     " description",
@@ -215,7 +215,7 @@ it("indexes an assistant reply's single line breaks as the lines it shows", () =
   ]);
 });
 
-// UpComputer: every assistant reply keeps its line breaks, so upstream's prose cases
+// Puku: every assistant reply keeps its line breaks, so upstream's prose cases
 // (insight openers inside a sentence lose them) do not apply here.
 it("keeps insight line breaks for backticked openers on their own line", () => {
   expect(assistantSegments("`★ Insight ─────`\nfirst line\nsecond line\n`─────`")).toEqual([
@@ -225,7 +225,7 @@ it("keeps insight line breaks for backticked openers on their own line", () => {
 });
 
 it("projects carriage-return soft line breaks to a space outside code blocks", () => {
-  // UpComputer: assistant replies keep their line breaks, so the prose case is a break here.
+  // Puku: assistant replies keep their line breaks, so the prose case is a break here.
   expect(assistantSegments("First\rsecond")).toEqual(["First", " second"]);
   expect(assistantSegments("```text\nFirst\rsecond\n```")).toEqual(["First\rsecond\n"]);
 });
@@ -298,7 +298,7 @@ it.each([
   ]);
 });
 
-// Up.computer: assistant replies always show single line breaks, insight or not.
+// Puku: assistant replies always show single line breaks, insight or not.
 it("keeps soft line breaks when an insight appears only inside a code block", () => {
   const text = "```text\n`★ Insight ─────`\n```\n\nWrapped\nprose.";
   expect(searchableMessageSegments({ role: "assistant", text, streaming: false })).toEqual([
@@ -323,7 +323,7 @@ it("matches plain-text paragraph and line-break splitting across user and assist
       text: "First line\nSecond line\n\nNext paragraph.",
       streaming: false,
     }),
-    // Up.computer: assistant replies show single line breaks like user messages.
+    // Puku: assistant replies show single line breaks like user messages.
   ).toEqual(["First line", " Second line", "Next paragraph."]);
   expect(
     searchableMessageSegments(

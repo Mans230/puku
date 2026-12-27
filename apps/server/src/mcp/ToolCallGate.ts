@@ -150,7 +150,7 @@ const assertAllowed = Effect.fn("ToolCallGate.assertAllowed")(function* () {
     Effect.catchCause((cause) =>
       Effect.logWarning("Could not check whether a thread may change things", { cause }).pipe(
         Effect.as(
-          "Up.computer couldn't check whether this turn may make changes, so nothing was done. Try again.",
+          "Puku couldn't check whether this turn may make changes, so nothing was done. Try again.",
         ),
       ),
     ),

@@ -4,7 +4,7 @@ import * as NodeChildProcess from "node:child_process";
 import { BRANDING_EXCEPTIONS, type BrandingException } from "./branding-exceptions.ts";
 
 /**
- * Up.computer's thin branding: user-visible copy says Up.computer, internal
+ * Puku's thin branding: user-visible copy says Puku, internal
  * names stay upstream's. `scripts/apply-branding.ts` rewrites the copy and
  * `scripts/check-branding.ts` fails when a merge brings T3 copy back.
  * See docs/branding.md.
@@ -25,7 +25,7 @@ const CLI_SUBCOMMANDS =
   "help|serve|start|app|pair|auth|environment|browser|project|thread|remote|status|service|update|uninstall|theme|cutover-v1|tasks|trace|doctor|policy|triage|connect";
 
 /**
- * The `t3` command is `up` here, the launcher the desktop app installs. Rewritten where it
+ * The `t3` command is `puku` here, the launcher the desktop app installs. Rewritten where it
  * names a subcommand, `--help` or a path, which leaves `npx t3` (upstream's npm package),
  * the `t3` MCP server (`mcp add t3 --url`) and `t3` as an identifier alone.
  */
@@ -34,7 +34,7 @@ const CLI_COMMAND_RULE: CopyRule = {
     `(?<![\\w./@$-]|npx |bunx |dlx )t3(?= (?:${CLI_SUBCOMMANDS})\\b| --help\\b| \\./)`,
     "g",
   ),
-  replacement: "up",
+  replacement: "puku",
 };
 
 /**
@@ -45,35 +45,35 @@ const CLI_COMMAND_RULE: CopyRule = {
 const CLI_PROSE_RULE: CopyRule = {
   pattern:
     /(?<![\w./@$'"-]|-g |npx |bunx |dlx )t3(?![\w@/'"`-]|\.(?![\s"'`])|:(?! \$\{))|(?<=["'])t3(?= \w)|(?<=`)t3(?=\\?`)/g,
-  replacement: "up",
+  replacement: "puku",
 };
 
 /** T3 standing alone for the app in the CLI's prose ("Start T3", "your T3 account"); T3 Chat is another product. */
 const CLI_PRODUCT_RULE: CopyRule = {
   pattern: /(?<![\w./@$'"`-])T3(?=[\s,;:!?]|'s\b|\.(?!\w))(?! Chat\b)/g,
-  replacement: "Up.computer",
+  replacement: "Puku",
 };
 
 /**
- * Help names the documented `UPCOMPUTER_*` alias of a variable the user sets
+ * Help names the documented `PUKU_*` alias of a variable the user sets
  * (`applyUpcomputerEnvAliases`). service.env keeps the `T3CODE_*` names it stores.
  */
 const CLI_ENV_ALIAS_RULE: CopyRule = {
   pattern: /\b(equivalent to|set) T3CODE_(?=[A-Z])/g,
-  replacement: "$1 UPCOMPUTER_",
+  replacement: "$1 PUKU_",
 };
 
 /**
  * Upstream's addresses and links in the relay's user copy (push text, the account deletion
- * email): mail to upstream's inbox goes to ours, and t3.codes and t3.tools links to up.computer.
+ * email): mail to upstream's inbox goes to ours, and t3.codes and t3.tools links to ours.
  */
 const RELAY_EMAIL_RULE: CopyRule = {
   pattern: /(?<![\w.+-])[\w.+-]+@(?:[\w-]+\.)*t3\.(?:codes|tools)(?![\w-])/g,
-  replacement: "support@up.computer",
+  replacement: "support@zekohost.com",
 };
 const RELAY_DOMAIN_RULE: CopyRule = {
   pattern: /(?<![\w@-])((?:[\w-]+\.)*)t3\.(?:codes|tools)(?![\w-])/g,
-  replacement: "$1up.computer",
+  replacement: "$1zekohost.com",
 };
 
 const RELAY_COPY_ROOTS = ["infra/relay/src/agentActivity/", "infra/relay/src/accounts/"] as const;
@@ -98,13 +98,13 @@ const isCliProseFile = (path: string): boolean =>
 const MOBILE_PRODUCT_RULE: CopyRule = {
   pattern:
     /(?<![\w./@$'-]|(?<!\b(?:gt|msg|part)|\))`|"(?=T3"))T3(?=[\s,;:!?"`]|'s\b|\.(?!\w)|$)(?! Chat\b)/g,
-  replacement: "Up.computer",
+  replacement: "Puku",
 };
 
 /** The app's name as a message argument (`msg("Open {app}", { app: "T3" })`), as in the widgets. */
 const MOBILE_APP_ARGUMENT_RULE: CopyRule = {
   pattern: /\bapp: "T3"/g,
-  replacement: 'app: "Up.computer"',
+  replacement: 'app: "Puku"',
 };
 
 /**
@@ -118,60 +118,52 @@ const isMobileFile = (path: string): boolean =>
   path.startsWith("apps/mobile/") && !TRANSLATION_FILE.test(path) && !NATIVE_COPY_FILE.test(path);
 
 /**
- * The desktop app's command is `up` where the web app's Settings row names it: its failure
+ * The desktop app's command is `puku` where the web app's Settings row names it: its failure
  * toasts, PATH hint and errors ("Could not install t3", "The t3 command is unavailable").
  */
 const WEB_CLI_COMMAND_RULE: CopyRule = {
   pattern:
     /(?<=\bCould not (?:install|remove|add) |\bto run \\?`)t3(?![\w.@/-])|(?<=\b[Tt]he )t3(?= command\b)/g,
-  replacement: "up",
+  replacement: "puku",
 };
 
 const isWebFile = (path: string): boolean =>
   path.startsWith("apps/web/src/") && !TRANSLATION_FILE.test(path);
 
-// After the phrase rules, which can leave "a Up.computer home". English only: "a" is a
-// word of its own in Spanish and Polish catalogs. An escape such as `\n` may touch the article.
-const ENGLISH_ARTICLE_RULE: CopyRule = {
-  pattern: /(?:\b|(?<=\\[nrt]))(a|A) (Up\.computer|UpComputer)\b/g,
-  replacement: "$1n $2",
-};
-
 export const COPY_RULES: ReadonlyArray<CopyRule> = [
   REMOTE_COMMAND_RULE,
   CLI_COMMAND_RULE,
-  { pattern: /\bT3 Code\b/g, replacement: "Up.computer" },
-  { pattern: /\ba T3 thread\b/g, replacement: "an Up.computer thread" },
+  { pattern: /\bT3 Code\b/g, replacement: "Puku" },
+  { pattern: /\ba T3 thread\b/g, replacement: "a Puku thread" },
   // Plain words for where a provider's CLI runs, as in "run `muse login` on this T3 server host".
   {
-    pattern: /\bthis (?:T3|Up\.computer) server host\b/g,
-    replacement: "the computer that runs Up.computer",
+    pattern: /\bthis (?:T3|Puku) server host\b/g,
+    replacement: "the computer that runs Puku",
   },
   {
     pattern: /\bT3 (thread|threads|server|home|process|system footprint)\b/g,
-    replacement: "Up.computer $1",
+    replacement: "Puku $1",
   },
-  { pattern: /\bT3 Server\b/g, replacement: "Up.computer server" },
-  { pattern: /\bT3 Connect\b/g, replacement: "UpComputer Connect" },
-  // Agent feedback goes to our PostHog, so it reaches the Up.computer team.
-  { pattern: /\bthe T3 team\b/g, replacement: "the Up.computer team" },
+  { pattern: /\bT3 Server\b/g, replacement: "Puku server" },
+  { pattern: /\bT3 Connect\b/g, replacement: "Puku Connect" },
+  // Agent feedback goes to our PostHog, so it reaches the Puku team.
+  { pattern: /\bthe T3 team\b/g, replacement: "the Puku team" },
   // Our server asks OpenRouter for zero data retention on cloud voice.
-  { pattern: /\bT3 requests\b/g, replacement: "Up.computer requests" },
+  { pattern: /\bT3 requests\b/g, replacement: "Puku requests" },
   // The home folder, as messages and docs name it for users.
-  { pattern: /~\/\.t3(?=[/\s`)'"]|$)/g, replacement: "~/.upcomputer" },
+  { pattern: /~\/\.t3(?=[/\s`)'"]|$)/g, replacement: "~/.puku" },
   // URL-encoded, as in links that prefill the name in another app.
-  { pattern: /\bT3%20Code\b/g, replacement: "Up.computer" },
-  ENGLISH_ARTICLE_RULE,
+  { pattern: /\bT3%20Code\b/g, replacement: "Puku" },
   // Text agents read and repeat to the user: the HTML render tools, the device hosts' errors,
   // the browser, MCP and pull request tools.
   {
     pattern:
       /\bT3('s (?:separate )?(?:headless browser|browser|home directory|MCP gateway|pull request watch)| (?:is (?:still )?installing|could not (?:install|read)|fits the frame|injects its|shows|wakes)\b)/g,
-    replacement: "Up.computer$1",
+    replacement: "Puku$1",
   },
   // Markdown links to the site. Other t3.codes URLs are upstream's schemas,
   // install scripts and test data.
-  { pattern: /\]\(https:\/\/t3\.codes\)/g, replacement: "](https://up.computer)" },
+  { pattern: /\]\(https:\/\/t3\.codes\)/g, replacement: "](https://github.com/Mans230/puku)" },
 ];
 
 const COPY_ROOTS = [
@@ -198,7 +190,7 @@ const TRANSLATION_FILE = /^apps\/(web|mobile|desktop)\/src\/i18n\/translations\/
 
 /**
  * User docs, on top of the copy rules: the home directory, the hosted app, the
- * `up` command the desktop app installs, and T3 standing alone for the app.
+ * `puku` command the desktop app installs, and T3 standing alone for the app.
  * Upstream's install scripts, package managers and release links need a manual
  * edit; check-branding does not catch those.
  */
@@ -208,15 +200,15 @@ const DOC_RULES: ReadonlyArray<CopyRule> = [
     // T3 Chat is another product, whose account link stays hidden in ours, and
     // T3 Tools is upstream's company.
     pattern: /\bT3(?! Code\b| Connect\b| Chat\b| Tools\b)(?='s\b|-owned\b|-managed\b|\s|$)/g,
-    replacement: "Up.computer",
+    replacement: "Puku",
   },
-  { pattern: /\bapp\.t3\.codes\b/g, replacement: "app.up.computer" },
-  { pattern: /`t3(?=[ `])/g, replacement: "`up" },
-  { pattern: /\$\(t3 /g, replacement: "$(up " },
-  { pattern: /\bnpx t3(?= )/g, replacement: "up" },
-  { pattern: /\*\*t3 command\*\*/g, replacement: "**up command**" },
+  { pattern: /\bapp\.t3\.codes\b/g, replacement: "app.zekohost.com" },
+  { pattern: /`t3(?=[ `])/g, replacement: "`puku" },
+  { pattern: /\$\(t3 /g, replacement: "$(puku " },
+  { pattern: /\bnpx t3(?= )/g, replacement: "puku" },
+  { pattern: /\*\*t3 command\*\*/g, replacement: "**puku command**" },
   // Commands at the start of a line, in code blocks.
-  { pattern: /^(\s*(?:sudo )?)t3(?=\s|$)/g, replacement: "$1up" },
+  { pattern: /^(\s*(?:sudo )?)t3(?=\s|$)/g, replacement: "$1puku" },
 ];
 
 const isDocFile = (path: string): boolean => path.endsWith(".md");
@@ -277,8 +269,8 @@ const ENGLISH_CATALOG = /^apps\/(web|mobile|desktop)\/src\/i18n\/translations\/e
 const T3_IN_COPY = /(?<![A-Za-z0-9])T3(?![A-Za-z0-9_])/;
 
 /**
- * Upstream's app URL schemes in user docs and copy. Ours are `upcomputer://` and
- * `upcomputer-dev://` (upcomputerIdentity.ts); code elsewhere may still name upstream's.
+ * Upstream's app URL schemes in user docs and copy. Ours are `puku://` and
+ * `puku-dev://` (upcomputerIdentity.ts); code elsewhere may still name upstream's.
  */
 const UPSTREAM_SCHEME = /(?<![\w-])t3code(?:-dev|-preview)?:\/\//;
 
@@ -289,7 +281,7 @@ const UPSTREAM_SCHEME = /(?<![\w-])t3code(?:-dev|-preview)?:\/\//;
 const SHIPPED_SOURCE = /^(apps|packages)\/[\w-]+\/src\/.+\.[cm]?[jt]sx?$/;
 const UPSTREAM_ORG = /\bpingdotgg\b/;
 
-/** Upstream's npm package as a command: on a user's machine it runs T3 Code, not Up.computer. */
+/** Upstream's npm package as a command: on a user's machine it runs T3 Code, not Puku. */
 const UPSTREAM_NPX = /\b(?:npx|bunx|dlx)(?: -y| --yes)? t3\b/;
 
 /**
@@ -412,7 +404,7 @@ export function rebrandLine(line: string, path = ""): string {
 }
 
 /** Every copy rule needs one of these in the line; testing for them first halves the scan. */
-const COPY_RULE_WORD = /t3|up\.?computer/i;
+const COPY_RULE_WORD = /t3|puku/i;
 
 /** The copy rules alone, before exceptions. */
 export function applyCopyRules(line: string, path = ""): string {
@@ -425,9 +417,7 @@ export function applyCopyRules(line: string, path = ""): string {
   }
   if (C_COMMENT.test(line)) return line;
   return [
-    ...(isLocaleCatalog(path)
-      ? COPY_RULES.filter((rule) => rule !== ENGLISH_ARTICLE_RULE)
-      : COPY_RULES),
+    ...COPY_RULES,
     ...(isCliProseFile(path) ? [CLI_PROSE_RULE] : []),
     ...(isCliFile(path) ? [CLI_PRODUCT_RULE, CLI_ENV_ALIAS_RULE] : []),
     ...(isMobileFile(path) ? [MOBILE_PRODUCT_RULE, MOBILE_APP_ARGUMENT_RULE] : []),
@@ -454,7 +444,7 @@ export function listTrackedFiles(repoRoot: string): ReadonlyArray<string> {
 }
 
 /**
- * Every place that sets the Up.computer identity, with the text that must be
+ * Every place that sets the Puku identity, with the text that must be
  * there and the upstream text that must not come back. docs/branding.md
  * explains each entry; `scripts/check-branding.ts` enforces them.
  */
@@ -465,34 +455,34 @@ export interface BrandingRegistryEntry {
 }
 
 export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
-  // Identity values, all from V1.
+  // Identity values.
   {
     path: "packages/shared/src/upcomputerIdentity.ts",
     requires: [
-      'UPCOMPUTER_PRODUCT_NAME = "Up.computer"',
-      'UPCOMPUTER_APP_ID = "computer.up.upcomputer"',
-      'UPCOMPUTER_DESKTOP_PRODUCT_NAME = "Up.computer (Alpha)"',
-      'UPCOMPUTER_NIGHTLY_DESKTOP_PRODUCT_NAME = "Up.computer (Nightly)"',
-      'UPCOMPUTER_USER_DATA_DIR_NAME = "Up.computer"',
-      'UPCOMPUTER_DEVELOPMENT_USER_DATA_DIR_NAME = "Up.computer (Dev)"',
-      'UPCOMPUTER_PROTOCOL_SCHEME = "upcomputer"',
-      'UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME = "upcomputer-dev"',
-      'UPCOMPUTER_EXECUTABLE_NAME = "upcomputer"',
-      'UPCOMPUTER_HOME_DIRECTORY_NAME = ".upcomputer"',
-      'UPCOMPUTER_UPDATE_REPOSITORY = "Mans230/upcomputer"',
-      'UPCOMPUTER_SITE_URL = "https://up.computer"',
-      'UPCOMPUTER_LOCAL_TEST_APP_NAME = "UpComputer Local Test"',
-      'UPCOMPUTER_LOCAL_TEST_APP_ID = "computer.up.upcomputer.localtest"',
-      'UPCOMPUTER_LOCAL_TEST_HOME_DIRECTORY_NAME = ".upcomputer-local-test"',
-      'UPCOMPUTER_DEMO_APP_ID = "computer.up.upcomputer.demo"',
-      'UPCOMPUTER_DEMO_HOME_DIRECTORY_NAME = ".upcomputer-demo"',
+      'UPCOMPUTER_PRODUCT_NAME = "Puku"',
+      'UPCOMPUTER_APP_ID = "com.zekohost.puku"',
+      'UPCOMPUTER_DESKTOP_PRODUCT_NAME = "Puku"',
+      'UPCOMPUTER_NIGHTLY_DESKTOP_PRODUCT_NAME = "Puku (Nightly)"',
+      'UPCOMPUTER_USER_DATA_DIR_NAME = "Puku"',
+      'UPCOMPUTER_DEVELOPMENT_USER_DATA_DIR_NAME = "Puku (Dev)"',
+      'UPCOMPUTER_PROTOCOL_SCHEME = "puku"',
+      'UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME = "puku-dev"',
+      'UPCOMPUTER_EXECUTABLE_NAME = "puku"',
+      'UPCOMPUTER_HOME_DIRECTORY_NAME = ".puku"',
+      'UPCOMPUTER_UPDATE_REPOSITORY = "Mans230/puku"',
+      'UPCOMPUTER_SITE_URL = "https://github.com/Mans230/puku"',
+      'UPCOMPUTER_LOCAL_TEST_APP_NAME = "Puku Local Test"',
+      'UPCOMPUTER_LOCAL_TEST_APP_ID = "com.zekohost.puku.localtest"',
+      'UPCOMPUTER_LOCAL_TEST_HOME_DIRECTORY_NAME = ".puku-local-test"',
+      'UPCOMPUTER_DEMO_APP_ID = "com.zekohost.puku.demo"',
+      'UPCOMPUTER_DEMO_HOME_DIRECTORY_NAME = ".puku-demo"',
     ],
   },
-  { path: "apps/desktop/package.json", requires: ['"productName": "Up.computer (Alpha)"'] },
+  { path: "apps/desktop/package.json", requires: ['"productName": "Puku"'] },
   {
     path: "apps/desktop/src/app/DesktopEnvironment.ts",
     requires: ["APP_BASE_NAME = UPCOMPUTER_PRODUCT_NAME", "UPCOMPUTER_APP_ID"],
-    // Up.computer stays Alpha (upstream moved to Beta in 81493efb71).
+    // Puku has no stage label (upstream moved to Beta in 81493efb71).
     forbids: ['"com.t3tools.t3code', '"T3 Code"', '"Nightly" : "Beta"'],
   },
   {
@@ -530,7 +520,7 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
   },
   {
     path: "apps/desktop/scripts/electron-launcher.mjs",
-    requires: ['"computer.up.upcomputer"', '["upcomputer"]', '"Up.computer (Alpha)"'],
+    requires: ['"com.zekohost.puku"', '["puku"]', '"Puku"'],
     forbids: ["com.t3tools", '["t3code"]', '"black-macos-1024.png"'],
   },
   {
@@ -538,7 +528,7 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
     requires: [
       "DESKTOP_APP_ID = UPCOMPUTER_APP_ID",
       "resolveDesktopAppId(version)",
-      '"Up.computer-${version}-${arch}.${ext}"',
+      '"Puku-${version}-${arch}.${ext}"',
       "name: resolveDesktopPackageName(",
       "executableName: UPCOMPUTER_EXECUTABLE_NAME",
       "protocols: resolveDesktopProtocols(version)",
@@ -556,13 +546,13 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
     ],
   },
   {
-    path: "apps/desktop/resources/linux/computer.up.upcomputer.metainfo.xml",
+    path: "apps/desktop/resources/linux/com.zekohost.puku.metainfo.xml",
     requires: [
-      "<id>computer.up.upcomputer</id>",
-      "<name>Up.computer</name>",
-      '<launchable type="desktop-id">upcomputer.desktop</launchable>',
-      "https://up.computer",
-      "https://github.com/krl-gr/upcomputer",
+      "<id>com.zekohost.puku</id>",
+      "<name>Puku</name>",
+      '<launchable type="desktop-id">puku.desktop</launchable>',
+      "https://github.com/Mans230/puku",
+      "https://github.com/Mans230/puku",
     ],
     forbids: ["T3 Code", "T3 Tools", "t3.codes", "pingdotgg", "t3code"],
   },
@@ -609,37 +599,37 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
   },
   {
     path: "packages/shared/src/connectAuth.ts",
-    requires: ["DEFAULT_HOSTED_APP_URL = UPCOMPUTER_SITE_URL"],
+    requires: ["DEFAULT_HOSTED_APP_URL = UPCOMPUTER_HOSTED_APP_URL"],
   },
   {
     path: "packages/shared/src/cliRelease.ts",
     requires: ["CLI_RELEASE_REPOSITORY = UPCOMPUTER_UPDATE_REPOSITORY"],
   },
-  { path: "packages/shared/src/git.ts", requires: ['WORKTREE_BRANCH_PREFIX = "upcomputer"'] },
+  { path: "packages/shared/src/git.ts", requires: ['WORKTREE_BRANCH_PREFIX = "puku"'] },
   {
     path: "packages/contracts/src/settings.ts",
     requires: [
-      'branchNamePrefix: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed("upcomputer")))',
+      'branchNamePrefix: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed("puku")))',
     ],
   },
   {
     path: "apps/server/src/telemetry/AnalyticsService.ts",
     requires: ["Config.withDefault(UPCOMPUTER_POSTHOG_PROJECT_KEY)"],
   },
-  // UPCOMPUTER_* environment aliases at the entry points.
+  // PUKU_* environment aliases at the entry points.
   { path: "apps/server/src/bin.ts", requires: ["applyUpcomputerEnvAliases(process.env)"] },
-  // The CLI's own name, which help and usage lines print; the desktop app installs it as `up`.
+  // The CLI's own name, which help and usage lines print; the desktop app installs it as `puku`.
   {
     path: "apps/server/src/binCli.ts",
     requires: [
       "applyUpcomputerEnvAliases(process.env)",
-      'Command.make("up", { ...sharedServerCommandFlags })',
+      'Command.make("puku", { ...sharedServerCommandFlags })',
     ],
     forbids: ['Command.make("t3", {', 'commandPath: ["t3"'],
   },
   {
     path: "apps/server/src/cli/invocation.ts",
-    requires: ['resolveCommandPath("up")'],
+    requires: ['resolveCommandPath("puku")'],
     forbids: ['resolveCommandPath("t3")'],
   },
   {
@@ -651,59 +641,57 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
   // Links that send users to a repository: stars, issues and help must reach ours.
   {
     path: "apps/web/src/components/GitHubStarPrompt.tsx",
-    requires: ['REPOSITORY = "krl-gr/upcomputer"'],
+    requires: ['REPOSITORY = "Mans230/puku"'],
     forbids: ["pingdotgg/t3code"],
   },
   {
     path: "apps/web/src/lib/bootError.ts",
     requires: [
-      "https://github.com/krl-gr/upcomputer/issues/new",
-      'DOWNLOAD_URL = "https://github.com/Mans230/upcomputer/releases"',
-      'FALLBACK_TRIAGE_COMMAND = "up triage"',
+      "https://github.com/Mans230/puku/issues/new",
+      'DOWNLOAD_URL = "https://github.com/Mans230/puku/releases"',
+      'FALLBACK_TRIAGE_COMMAND = "puku triage"',
     ],
     forbids: ["pingdotgg/t3code", "t3.codes", "npx t3"],
   },
   {
     path: "apps/web/src/hooks/useStartTriage.ts",
-    requires: ['TRIAGE_CLI_COMMAND = "up triage"'],
+    requires: ['TRIAGE_CLI_COMMAND = "puku triage"'],
   },
   {
     path: "docs/user/t3-connect-troubleshooting.md",
-    requires: ["https://github.com/krl-gr/upcomputer/issues"],
+    requires: ["https://github.com/Mans230/puku/issues"],
     forbids: ["pingdotgg/t3code"],
   },
   { path: "apps/server/src/policy/policyTemplates.ts", forbids: ["app.t3.codes"] },
   // Triage clones, searches and files issues in our repository at our release tags.
   {
     path: "apps/server/src/triage/TriageService.ts",
-    requires: ['"https://github.com/krl-gr/upcomputer"', "`core-v${version}`"],
+    requires: ['"https://github.com/Mans230/puku"', "`core-v${version}`"],
     forbids: ["app.t3.codes", "pingdotgg/t3code"],
   },
   ...["apps/server/src/triage/triagePrompt.ts", ".github/triage/PLAYBOOK.md"].map((path) => ({
     path,
     requires: [
-      "https://raw.githubusercontent.com/krl-gr/upcomputer/main/.github/triage/PLAYBOOK.md",
+      "https://raw.githubusercontent.com/Mans230/puku/main/.github/triage/PLAYBOOK.md",
       "core-v",
-      "repos/krl-gr/upcomputer --jq .node_id",
-      "https://github.com/krl-gr/upcomputer/issues/new?template=via-triage.yml",
+      "repos/Mans230/puku --jq .node_id",
+      "https://github.com/Mans230/puku/issues/new?template=via-triage.yml",
     ],
     forbids: ["pingdotgg/t3code", "app.t3.codes", "npx t3"],
   })),
   {
     path: ".github/ISSUE_TEMPLATE/via-triage.yml",
-    requires: ["up triage"],
+    requires: ["puku triage"],
     forbids: ["t3 triage"],
   },
   {
     path: "apps/server/src/cloud/servicePreflight.ts",
-    requires: ["update the Up.computer desktop app", "up service install"],
+    requires: ["update the Puku desktop app", "puku service install"],
     forbids: ["t3.codes/install.sh", "~/.local/bin/t3"],
   },
   {
     path: "packages/contracts/src/environmentHttp.ts",
-    requires: [
-      "https://github.com/krl-gr/upcomputer/blob/main/docs/user/t3-connect-troubleshooting.md",
-    ],
+    requires: ["https://github.com/Mans230/puku/blob/main/docs/user/t3-connect-troubleshooting.md"],
     forbids: ["github.com/pingdotgg/t3code"],
   },
   // Web shell.
@@ -712,8 +700,8 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
     requires: ["UPCOMPUTER_PRODUCT_NAME"],
     forbids: ['"Dev" : "Beta"'],
   },
-  { path: "apps/web/index.html", requires: ["<title>Up.computer (Alpha)</title>"] },
-  { path: "apps/web/public/manifest.webmanifest", requires: ['"name": "Up.computer"'] },
+  { path: "apps/web/index.html", requires: ["<title>Puku</title>"] },
+  { path: "apps/web/public/manifest.webmanifest", requires: ['"name": "Puku"'] },
   {
     path: "apps/web/src/components/T3Wordmark.tsx",
     requires: ['href="/apple-touch-icon.png"'],
@@ -721,16 +709,16 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
   { path: "apps/web/src/components/sidebar/SidebarChrome.tsx", requires: ["{APP_BASE_NAME}"] },
   {
     path: "apps/web/src/components/onboarding/WelcomePage.tsx",
-    requires: ["Use Up.computer on your phone"],
+    requires: ["Use Puku on your phone"],
   },
-  // The phone app links: our download page and TestFlight, not upstream's store listings.
+  // The phone app links: our download page, not upstream's store listings.
   {
     path: "apps/web/src/branding.ts",
     requires: ["MOBILE_APP_URL = UPCOMPUTER_RELEASES_URL"],
   },
   {
     path: "apps/web/src/components/settings/MobileAppSettingsRow.tsx",
-    requires: ["url: UPCOMPUTER_IOS_TESTFLIGHT_URL", "url: MOBILE_APP_URL"],
+    requires: ["url: MOBILE_APP_URL"],
     forbids: ["apps.apple.com/us/app/t3-code", "id6787819824"],
   },
   // An extracted AppImage gets the manual update path only from our own release feed.
@@ -757,10 +745,10 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
   // Packaging artwork and copy outside the codemod's scope.
   { path: "apps/desktop/resources/dmg/dmg-background-latest.svg", forbids: ["T3 Code"] },
   { path: "apps/desktop/resources/dmg/dmg-background-nightly.svg", forbids: ["T3 Code"] },
-  { path: ".gitignore", requires: [".upcomputer"] },
+  { path: ".gitignore", requires: [".puku"] },
   { path: ".env.example", forbids: ["relay.t3.codes", "T3CODE_CLERK_PUBLISHABLE_KEY=pk_"] },
-  { path: "apps/web/vercel.ts", requires: ['"app.up.computer"'], forbids: ["t3.codes"] },
-  // Prompt links open the Up.computer desktop app and the hosted app at app.up.computer.
+  { path: "apps/web/vercel.ts", requires: ['"app.zekohost.com"'], forbids: ["t3.codes"] },
+  // Prompt links open the Puku desktop app and the hosted app at app.zekohost.com.
   {
     path: "packages/shared/src/promptLinks.ts",
     requires: ["UPCOMPUTER_PROTOCOL_SCHEME", "UPCOMPUTER_HOSTED_APP_URL"],
@@ -793,7 +781,7 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
   { path: "apps/mobile/src/components/brandAssets.ts", forbids: ["black-ios-1024", "nightly-ios"] },
   {
     path: "apps/mobile/src/components/CompactBrandTitle.tsx",
-    requires: ['const WORDMARK_SUFFIX = "Up.computer";'],
+    requires: ['const WORDMARK_SUFFIX = "Puku";'],
   },
   { path: "apps/mobile/plugins/withWidgetLogoAsset.cjs", requires: ['"UpcomputerMark.svg"'] },
   {
@@ -816,7 +804,7 @@ export const BRANDING_REGISTRY: ReadonlyArray<BrandingRegistryEntry> = [
   },
   {
     path: ".github/workflows/deploy-relay.yml",
-    requires: ["vars.RELAY_DOMAIN != ''", "name: Deploy UpComputer Connect relay"],
+    requires: ["vars.RELAY_DOMAIN != ''", "name: Deploy Puku Connect relay"],
     forbids: ["runs-on: blacksmith-"],
   },
 ];

@@ -62,7 +62,7 @@ const TAB_TITLES = WORKSPACE_TAB_LABELS;
 // The iOS splash shows art and fades out, so it waits until Home has drawn something to fade into.
 const releaseLaunchSplash = holdLaunchSplashForHomeRows();
 
-/** The phone's Chats header leads with the Up.computer mark, as an icon only. */
+/** The phone's Chats header leads with the Puku mark, as an icon only. */
 const CHATS_BRAND_ITEM = {
   type: "custom",
   element: <UpcomputerLogo size={30} />,
@@ -93,7 +93,7 @@ function WorkspaceRootTitle(props: {
             <SharedSlotTitle tab={state.selectedTab} />
           ) : (
             <CompactBrandTitle
-              accessibilityLabel={gt`${{ product: "Up.computer" }}, ${{ title: tabTitle }}`}
+              accessibilityLabel={gt`${{ product: "Puku" }}, ${{ title: tabTitle }}`}
               fit
             />
           )

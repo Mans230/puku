@@ -736,7 +736,7 @@ export function resolveChangesTotals(
 }
 
 /**
- * UpComputer: whether the Git controls wait for their first status. Until it
+ * Puku: whether the Git controls wait for their first status. Until it
  * arrives neither the repository actions nor "Initialize Git" is known to
  * apply, and a folder without Git showed Commit before Initialize Git.
  * Upstream mounts them at once, as a repository.

@@ -14,7 +14,7 @@ import {
 } from "./ProviderStatusBanner";
 import { dismissThreadErrorBannerForSession, ThreadErrorBanner } from "./ThreadErrorBanner";
 
-// UpComputer: the conversation starts below the banners (ChatView), so they cover no message.
+// Puku: the conversation starts below the banners (ChatView), so they cover no message.
 function reserveLaneHeight(lane: HTMLDivElement | null) {
   const host = lane?.parentElement;
   if (!lane || !host) return;

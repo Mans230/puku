@@ -394,9 +394,9 @@ describe("headlessServeOutput", () => {
       expect(text).not.toContain("oken");
       expect(text).toBe(
         [
-          "Up.computer server is ready.",
+          "Puku server is ready.",
           "Connection string: http://127.0.0.1:3773",
-          "Run `up pair` on this machine to connect a device.",
+          "Run `puku pair` on this machine to connect a device.",
           "",
         ].join("\n"),
       );
@@ -406,12 +406,10 @@ describe("headlessServeOutput", () => {
     ),
   );
 
-  it.effect(
-    "names the service's Up.computer home in the pair command when it is not the default",
-    () =>
-      Effect.gen(function* () {
-        const { text } = yield* output(true, { baseDir: "/srv/t3 home" });
-        expect(text).toContain("Run `up pair --base-dir '/srv/t3 home'` on this machine");
-      }).pipe(Effect.provideService(HostProcess.HomeDirectory, "/home/tester")),
+  it.effect("names the service's Puku home in the pair command when it is not the default", () =>
+    Effect.gen(function* () {
+      const { text } = yield* output(true, { baseDir: "/srv/t3 home" });
+      expect(text).toContain("Run `puku pair --base-dir '/srv/t3 home'` on this machine");
+    }).pipe(Effect.provideService(HostProcess.HomeDirectory, "/home/tester")),
   );
 });

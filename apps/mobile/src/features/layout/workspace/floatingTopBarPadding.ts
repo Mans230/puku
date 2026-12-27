@@ -4,7 +4,7 @@ import { useResolveClassNames } from "uniwind";
 import { useFloatingTopBarInset } from "./flatScreenChrome";
 
 /**
- * Up.computer: a scroll view's content padding under an Android phone's floating top bar: the
+ * Puku: a scroll view's content padding under an Android phone's floating top bar: the
  * bar's cover on top of the padding the view's own class and style give it. Undefined elsewhere.
  */
 export function useFloatingTopBarPadding(

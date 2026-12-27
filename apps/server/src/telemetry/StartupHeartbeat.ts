@@ -65,7 +65,7 @@ const settledProviders = Effect.gen(function* () {
   return Option.getOrElse(Option.flatten(settled), () => current);
 });
 
-/** Linked to Up.computer Connect, listening beyond loopback, or shared over Tailscale. */
+/** Linked to Puku Connect, listening beyond loopback, or shared over Tailscale. */
 const remoteAccess = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   if (config.tailscaleServeEnabled || !isLoopbackHost(config.host)) return true;

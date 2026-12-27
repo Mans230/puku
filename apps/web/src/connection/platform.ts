@@ -338,7 +338,7 @@ const authenticateDesktopSshEnvironment = Effect.fn(
       return new ConnectionBlockedError({
         reason: "configuration",
         detail: m(
-          msg`${{ label: descriptor.label }} runs Up.computer ${{ serverVersion: descriptor.serverVersion }}, but this desktop is ${{ appVersion: APP_VERSION }}, and that server could not accept its pairing. Restart the Up.computer server on ${{ label: descriptor.label }} so it runs ${{ appVersion: APP_VERSION }}, then retry.`,
+          msg`${{ label: descriptor.label }} runs Puku ${{ serverVersion: descriptor.serverVersion }}, but this desktop is ${{ appVersion: APP_VERSION }}, and that server could not accept its pairing. Restart the Puku server on ${{ label: descriptor.label }} so it runs ${{ appVersion: APP_VERSION }}, then retry.`,
         ),
       });
     },
@@ -433,7 +433,7 @@ const layerCapabilities = Layer.effectContext(
         if (session === null) {
           return yield* new ConnectionBlockedError({
             reason: "authentication",
-            detail: m(msg("Sign in to UpComputer Connect to connect this environment.")),
+            detail: m(msg("Sign in to Puku Connect to connect this environment.")),
           });
         }
         const token = yield* session.readClerkToken().pipe(
@@ -448,7 +448,7 @@ const layerCapabilities = Layer.effectContext(
         if (token === null) {
           return yield* new ConnectionBlockedError({
             reason: "authentication",
-            detail: m(msg("The UpComputer Connect session is unavailable.")),
+            detail: m(msg("The Puku Connect session is unavailable.")),
           });
         }
         return token;

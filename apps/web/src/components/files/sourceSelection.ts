@@ -305,7 +305,7 @@ export class SourceSelection {
     const start = Math.min(this.#ends.anchor, this.#ends.focus);
     const end = Math.max(this.#ends.anchor, this.#ends.focus);
     if (start === end) return null;
-    // UpComputer: a selection of only line breaks or spaces has nothing to quote.
+    // Puku: a selection of only line breaks or spaces has nothing to quote.
     if (!text.slice(start, end).trim()) return null;
     const startLineIndex = this.#lineAt(start);
     let endLineIndex = this.#lineAt(end);

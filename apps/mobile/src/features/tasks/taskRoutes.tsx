@@ -15,7 +15,7 @@ import { TaskRunMessageScreen } from "./TaskRunMessageScreen";
 import { TaskTagsScreen } from "./TaskTagsScreen";
 import { WorkersScreen } from "../workers/WorkersScreen";
 
-/** Up.computer's task, artifact and bot pages on the root stack, beside the workspace's other detail pages. */
+/** Puku's task, artifact and bot pages on the root stack, beside the workspace's other detail pages. */
 export const TASK_SCREENS = {
   Task: createNativeStackScreen({
     screen: TaskRouteScreen,

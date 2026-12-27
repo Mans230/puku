@@ -111,7 +111,7 @@ const withDescriptorServer = <A, E, R>(
     (server) => Effect.sync(() => server.close()),
   );
 
-describe("up pair", () => {
+describe("puku pair", () => {
   it.effect("publishes an IPv6-only server through Tailscale Serve when pairing", () =>
     withDescriptorServer(
       (origin) =>
@@ -290,7 +290,10 @@ describe("up pair", () => {
         assert.include(output, `Pairing with pair-test (${origin})`);
         assert.include(output, `Pairing URL: ${origin}/pair#token=`);
         assert.isTrue(output.includes("█") || output.includes("▀") || output.includes("▄"));
-        const { command: upCommand } = yield* resolveHostCliCommand("up", ["--base-dir", baseDir]);
+        const { command: upCommand } = yield* resolveHostCliCommand("remote", [
+          "--base-dir",
+          baseDir,
+        ]);
         assert.include(
           output,
           `only reachable from this machine. To reach it from your other devices, run \`${upCommand}\``,
@@ -308,7 +311,7 @@ describe("up pair", () => {
           readonly scopes: ReadonlyArray<string>;
         }>;
         assert.equal(credentials.length, 1);
-        assert.equal(credentials[0]?.label, "up pair");
+        assert.equal(credentials[0]?.label, "puku pair");
         assert.deepEqual(credentials[0]?.scopes, AuthStandardClientScopes);
       }),
     ).pipe(
@@ -376,7 +379,7 @@ describe("up pair", () => {
   it.effect("ignores runtime state whose recorded pid is no longer alive", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
-        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "up pair pid test-"));
+        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "puku pair pid test-"));
         const statePath = NodePath.join(baseDir, "userdata", "server-runtime.json");
         const state = yield* makePersistedServerRuntimeState({
           config: { host: "127.0.0.1", devUrl: undefined },
@@ -394,7 +397,7 @@ describe("up pair", () => {
         const rendered = String(
           typeof error === "object" && error !== null && "cause" in error ? error.cause : error,
         );
-        assert.include(rendered, "No running Up.computer server found.");
+        assert.include(rendered, "No running Puku server found.");
         for (const subcommand of ["serve", "connect"]) {
           const { command } = yield* resolveHostCliCommand(subcommand, ["--base-dir", baseDir]);
           assert.include(rendered, `\`${command}\``);
@@ -434,7 +437,7 @@ describe("up pair", () => {
           ),
         );
 
-        assert.include(String(error), "No running Up.computer server found.");
+        assert.include(String(error), "No running Puku server found.");
         assert.notInclude(String(error), sharedHome);
         assert.deepEqual(NodeFS.readdirSync(NodePath.join(sharedHome, "userdata")), [
           "server-runtime.json",
@@ -471,7 +474,7 @@ describe("up pair", () => {
           if (Exit.isFailure(exit)) {
             assert.include(
               String(Cause.squash(exit.cause)),
-              `\`up pair --base-dir ${baseDir}\` with the up CLI from Up.computer 0.0.45`,
+              `\`puku pair --base-dir ${baseDir}\` with the up CLI from Puku 0.0.45`,
             );
           }
         }),

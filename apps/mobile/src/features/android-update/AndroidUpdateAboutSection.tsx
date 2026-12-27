@@ -82,7 +82,7 @@ export function AndroidUpdateAboutSection(props: {
         <UpdateProgressBar progress={1} label={gt`Installing update`} />
         <View className="min-h-10 justify-center">
           <Text textRole="footnote" className="text-foreground-muted">
-            {gt`${{ product: "Up.computer" }} will restart when it's done.`}
+            {gt`${{ product: "Puku" }} will restart when it's done.`}
           </Text>
         </View>
       </>
@@ -168,13 +168,13 @@ export function AndroidUpdateAboutSection(props: {
         <UpdateAppIcon size={56} />
         <Pressable
           accessibilityRole="text"
-          accessibilityLabel={gt`${{ product: "Up.computer" }}, version ${{ installed }}`}
+          accessibilityLabel={gt`${{ product: "Puku" }}, version ${{ installed }}`}
           disabled={props.onVersionPress === undefined}
           onPress={props.onVersionPress}
           className="min-w-0 flex-1"
         >
           <Text textRole="title" className="font-t3-bold tracking-[-0.3px] text-foreground">
-            Up.computer
+            Puku
           </Text>
           <Text textRole="body" className="text-foreground-muted">
             {gt`Version ${{ installed }}`}

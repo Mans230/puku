@@ -1,4 +1,4 @@
-// This file mostly exists because we want dev mode to say "Up.computer (Dev)" instead of "electron"
+// This file mostly exists because we want dev mode to say "Puku (Dev)" instead of "electron"
 
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -15,13 +15,13 @@ const repoRoot = NodePath.resolve(desktopDir, "..", "..");
 const devBundleIdSuffix = NodePath.basename(repoRoot)
   .toLowerCase()
   .replaceAll(/[^a-z0-9]+/g, "");
-// Up.computer identity; scripts/check-branding.ts keeps these equal to
+// Puku identity; scripts/check-branding.ts keeps these equal to
 // packages/shared/src/upcomputerIdentity.ts.
-const APP_DISPLAY_NAME = isDevelopment ? "Up.computer (Dev)" : "Up.computer (Alpha)";
+const APP_DISPLAY_NAME = isDevelopment ? "Puku (Dev)" : "Puku";
 const APP_BUNDLE_ID = isDevelopment
-  ? `computer.up.upcomputer.dev.${devBundleIdSuffix || "local"}`
-  : "computer.up.upcomputer";
-const APP_PROTOCOL_SCHEMES = isDevelopment ? ["upcomputer-dev"] : ["upcomputer"];
+  ? `com.zekohost.puku.dev.${devBundleIdSuffix || "local"}`
+  : "com.zekohost.puku";
+const APP_PROTOCOL_SCHEMES = isDevelopment ? ["puku-dev"] : ["puku"];
 const LAUNCHER_VERSION = 22;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
@@ -277,9 +277,8 @@ function resolveMacBundleInfoPlistStrings(executableName) {
     CFBundleExecutable: executableName,
     CFBundleIconFile: "icon.icns",
     NSScreenCaptureUsageDescription:
-      "Up.computer captures the active window when you use the snapshot shortcut.",
-    NSDocumentsFolderUsageDescription:
-      "Up.computer reads project files you open in the desktop app.",
+      "Puku captures the active window when you use the snapshot shortcut.",
+    NSDocumentsFolderUsageDescription: "Puku reads project files you open in the desktop app.",
   };
 }
 

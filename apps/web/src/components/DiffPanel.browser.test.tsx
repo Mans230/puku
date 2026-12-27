@@ -91,7 +91,7 @@ vi.mock("~/state/filesystem", () => ({
 }));
 vi.mock("~/hooks/useThreadRouteTarget", () => ({
   useThreadRouteRef: () => state.threadRef,
-  // Up.computer's DiffPanel toasts editor failures, and the toast module reads the route.
+  // Puku's DiffPanel toasts editor failures, and the toast module reads the route.
   useThreadRouteTarget: () => null,
 }));
 vi.mock("~/hooks/useSettings", () => ({

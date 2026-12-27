@@ -1,5 +1,5 @@
 import { readHashParams } from "./remote.ts";
-import { UPCOMPUTER_SITE_URL } from "./upcomputerIdentity.ts";
+import { UPCOMPUTER_HOSTED_APP_URL } from "./upcomputerIdentity.ts";
 
 const CONNECT_AUTH_STATE_PARAM = "state";
 const CONNECT_AUTH_CHALLENGE_PARAM = "challenge";
@@ -8,7 +8,7 @@ const CONNECT_LOOPBACK_CALLBACK_PATH = "/callback";
 
 const CONNECT_AUTHORIZE_PATH = "/connect";
 
-export const DEFAULT_HOSTED_APP_URL = UPCOMPUTER_SITE_URL;
+export const DEFAULT_HOSTED_APP_URL = UPCOMPUTER_HOSTED_APP_URL;
 
 export const CONNECT_OAUTH_SCOPES = ["openid", "profile", "email", "offline_access"] as const;
 

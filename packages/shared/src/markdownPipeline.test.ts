@@ -748,7 +748,7 @@ it.each([
       "/Users/me/app.ts:42",
     ]);
     expect(
-      links("Config lives in /Users/me/Library/Application Support/Up.computer/settings.json now."),
+      links("Config lives in /Users/me/Library/Application Support/Puku/settings.json now."),
     ).toEqual([]);
     expect(links(`/chat/settings and https://example.com${path}`)).toEqual([
       `https://example.com${path}`,

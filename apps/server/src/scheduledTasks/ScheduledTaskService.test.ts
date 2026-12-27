@@ -338,7 +338,7 @@ it.effect(
           row?.last_run_error ?? "",
           id === "stuck-corrupt" || id === null
             ? /saved data is damaged/
-            : /This run was cut off because Up\.computer closed/,
+            : /This run was cut off because Puku closed/,
         );
         assert.equal(row?.run_count, 1);
       }
@@ -1393,7 +1393,7 @@ it.effect("a launch that fails because the project is gone records that reason",
       const { task } = yield* service.runNow({ id });
 
       assert.equal(task.lastRunStatus, "failed");
-      // UpComputer: the reason reads as a sentence about the missed run.
+      // Puku: the reason reads as a sentence about the missed run.
       assert.equal(
         task.lastRunError,
         "It didn't run: project not found. It tries again at its next scheduled time.",
@@ -1411,7 +1411,7 @@ it.effect("a refused dispatch records its refusal, and opaque causes stay generi
         commandType: "message.dispatch",
         cause,
       });
-    // UpComputer: the run history reads as a plain sentence about the run.
+    // Puku: the run history reads as a plain sentence about the run.
     const generic =
       "It didn't run because of an internal error. It tries again at its next scheduled time.";
     const cases = [

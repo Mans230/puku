@@ -197,7 +197,7 @@ export function useDelegatedUnderParent(): ReadonlySet<string> {
   return useAtomValue(environmentThreadShells.delegatedUnderParentAtom);
 }
 
-/** UpComputer: the composer context row's previous-worktree lookup. */
+/** Puku: the composer context row's previous-worktree lookup. */
 export function useThreadShellsForProjectRefs(
   refs: ReadonlyArray<ScopedProjectRef>,
 ): ReadonlyArray<EnvironmentThreadShell> {

@@ -53,7 +53,7 @@ export function BotRoutines({
   });
   const [busy, setBusy] = useState(false);
   const unavailable = disabled || busy || !connected || !tasks.successResult || isBotArchived(bot);
-  const unsupported = gt`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`;
+  const unsupported = gt`This app needs a newer version of ${{ product: "Puku" }} on this machine.`;
   const toggle = async (task: ScheduledTask) => {
     if (unavailable || !canToggle) return;
     setBusy(true);

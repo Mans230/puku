@@ -22,7 +22,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 const MAX_HEADER_ICONS = 3;
 
 /**
- * The thread's linked projects in the chat header. With the UpComputer row
+ * The thread's linked projects in the chat header. With the Puku row
  * under the composer, that row shows and changes them instead.
  */
 export default function ThreadLinkedProjects(props: ExperimentalWebThreadAccessoryProps) {

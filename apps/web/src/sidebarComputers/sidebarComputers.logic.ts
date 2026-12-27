@@ -10,7 +10,7 @@ import type { RunCountGroup } from "../sidebarThreadRow/runCountBadge";
 import { THREAD_STATUS_LABELS } from "../sidebarThreadRow/ThreadStatusLabel";
 
 /*
- * The sidebar's Computers section (UpComputer): which computer the sidebar,
+ * The sidebar's Computers section (Puku): which computer the sidebar,
  * Bots, Tasks and Workers show. "all" lists every computer in one list.
  */
 

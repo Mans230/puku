@@ -43,7 +43,7 @@ export function withAssistantCitationComment(
 }
 
 export function formatAssistantCitationHref(citation: AssistantCitation): string {
-  // UpComputer: a task's output is cited as <environment>/task/<task id>, with the task's title.
+  // Puku: a task's output is cited as <environment>/task/<task id>, with the task's title.
   const task = isTaskOutputCitation(citation);
   const path = (
     task
@@ -182,7 +182,7 @@ export function expandAssistantCitationsForProvider(prompt: string): string {
     .replace(/</g, "\\u003c")
     .replace(/>/g, "\\u003e")
     .replace(/&/g, "\\u0026");
-  // UpComputer: a task quote names its task (taskId, taskTitle) instead of a thread message.
+  // Puku: a task quote names its task (taskId, taskTitle) instead of a thread message.
   const sources = citations.some(({ citation }) => isTaskOutputCitation(citation))
     ? "earlier assistant responses or task outputs"
     : "earlier assistant responses";

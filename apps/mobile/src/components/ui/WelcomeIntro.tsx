@@ -35,7 +35,7 @@ const sources = {
   dark: {
     horizon: require("../../../assets/welcome-motion/horizon.jpg"),
     orbits: require("../../../assets/welcome-motion/orbits.png"),
-    // UpComputer: our app icon's disc in place of upstream's mark, in both schemes.
+    // Puku: our app icon's disc in place of upstream's mark, in both schemes.
     mark: require("../../../assets/upcomputer/welcome-mark.png"),
     light: require("../../../assets/welcome-motion/light.png"),
     trail: require("../../../assets/welcome-motion/trail.png"),

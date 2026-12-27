@@ -173,7 +173,7 @@ it.effect("reads the newest version from the update feed file a mirror publishes
   }),
 );
 
-it.layer(NodeServices.layer)("up update under a managed policy", (it) => {
+it.layer(NodeServices.layer)("puku update under a managed policy", (it) => {
   const runWithPolicy = (
     updates: ManagedUpdatesPolicy,
     input: { readonly channel?: "stable" | "nightly"; readonly requestedVersion?: string } = {},
@@ -208,7 +208,7 @@ it.layer(NodeServices.layer)("up update under a managed policy", (it) => {
   it.effect("refuses to update when updates are off", () =>
     Effect.gen(function* () {
       const error = yield* runWithPolicy({ mode: "off" });
-      assert.equal(error.message, "Example Corp manages Up.computer updates.");
+      assert.equal(error.message, "Example Corp manages Puku updates.");
     }),
   );
 
@@ -225,7 +225,7 @@ it.layer(NodeServices.layer)("up update under a managed policy", (it) => {
       for (const error of [byChannel, byVersion]) {
         assert.equal(
           error.message,
-          "Example Corp manages Up.computer updates. Only stable releases can be installed.",
+          "Example Corp manages Puku updates. Only stable releases can be installed.",
         );
       }
     }),
@@ -250,10 +250,10 @@ it.layer(NodeServices.layer)("up update under a managed policy", (it) => {
   );
 });
 
-it.layer(NodeServices.layer)("up update launcher", (it) => {
+it.layer(NodeServices.layer)("puku update launcher", (it) => {
   it.effect.each([
-    { home: "the physical Up.computer home", symlinked: false },
-    { home: "a symlink to the Up.computer home", symlinked: true },
+    { home: "the physical Puku home", symlinked: false },
+    { home: "a symlink to the Puku home", symlinked: true },
   ])("updates the version a legacy symlink runs using $home", ({ symlinked }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -602,7 +602,7 @@ it.layer(NodeServices.layer)("up update launcher", (it) => {
   );
 });
 
-it.layer(NodeServices.layer)("up update checks the database before switching", (it) => {
+it.layer(NodeServices.layer)("puku update checks the database before switching", (it) => {
   const preflightOutput = (stdout: string, code = 0) => ({
     stdout,
     stderr: code === 0 ? "" : "Unknown command: __service-preflight",
@@ -613,7 +613,7 @@ it.layer(NodeServices.layer)("up update checks the database before switching", (
     stdoutInvalidUtf8: false,
     stderrInvalidUtf8: false,
   });
-  // UpComputer: an older target is older than our 0.0.x versions.
+  // Puku: an older target is older than our 0.0.x versions.
   const blockedReason = "This database has migrations that t3@0.0.1 does not know: 79_example.";
 
   it.effect.each([

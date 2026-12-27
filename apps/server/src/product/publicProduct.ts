@@ -8,8 +8,8 @@ import { USER_SURVEYS_SERVER_FEATURE } from "../userSurveys/serverFeature.ts";
 import { composeExperimentalServerFeatures } from "./ServerProduct.ts";
 
 /**
- * The public server: core plus the open-source UpComputer features, with the
- * upstream features UpComputer does not ship hidden. Import it
+ * The public server: core plus the open-source Puku features, with the
+ * upstream features Puku does not ship hidden. Import it
  * only from entry points such as `bin.ts`; feature packages import the
  * extension API, so a module they reach must not import this one.
  */

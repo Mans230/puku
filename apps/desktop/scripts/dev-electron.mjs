@@ -197,17 +197,17 @@ async function restartAfterUnexpectedExit(reason) {
   }
   const holderNote =
     holders.length > 0
-      ? `; Up.computer (Dev) pid ${holders.join(", ")} is still running and holds the single-instance lock`
+      ? `; Puku (Dev) pid ${holders.join(", ")} is still running and holds the single-instance lock`
       : "";
   if (quickExits >= maxQuickExits) {
     log(
-      `Up.computer (Dev) ${reason} ${quickExits} times within ${quickExitWindowMs / 1000}s of starting${holderNote}. ` +
+      `Puku (Dev) ${reason} ${quickExits} times within ${quickExitWindowMs / 1000}s of starting${holderNote}. ` +
         "Not relaunching until the next rebuild.",
     );
     return;
   }
   const delay = quickExitBackoffMs * 2 ** (quickExits - 1);
-  log(`Up.computer (Dev) ${reason}${holderNote}; relaunching in ${delay / 1000}s`);
+  log(`Puku (Dev) ${reason}${holderNote}; relaunching in ${delay / 1000}s`);
   scheduleRestart(delay);
 }
 

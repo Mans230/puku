@@ -116,7 +116,7 @@ it("lays its menus out like the iPhone, the first in the corner", () => {
     ),
   );
 
-  // UpComputer: upstream's ScreenHeaderButton mock renders a labelled button, not a span.
+  // Puku: upstream's ScreenHeaderButton mock renders a labelled button, not a span.
   const trailing = [...container.querySelectorAll("span, button")].map(
     (node) => node.getAttribute("aria-label") ?? node.textContent,
   );

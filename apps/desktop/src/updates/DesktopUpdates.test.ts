@@ -422,7 +422,7 @@ describe("DesktopUpdates", () => {
         assert.equal(failedState.errorContext, "download");
         assert.equal(
           failedState.message,
-          "Up.computer couldn't download the update. You're still on this version, so try again.",
+          "Puku couldn't download the update. You're still on this version, so try again.",
         );
 
         const changedState = yield* updates.setChannel("nightly");
@@ -609,7 +609,7 @@ describe("DesktopUpdates", () => {
         assert.equal(failedState.errorContext, "install");
         assert.equal(
           failedState.message,
-          "Up.computer couldn't install the update. You're still on this version, so try again.",
+          "Puku couldn't install the update. You're still on this version, so try again.",
         );
 
         const changedState = yield* updates.setChannel("nightly");
@@ -974,7 +974,7 @@ describe("describeUpdateErrorCause", () => {
 });
 
 describe("DesktopUpdates under a managed policy", () => {
-  const message = "Example Corp manages Up.computer updates.";
+  const message = "Example Corp manages Puku updates.";
   const managed = (
     policy: Partial<DesktopUpdatePolicy.UpdatePolicy>,
   ): DesktopUpdatePolicy.UpdatePolicy => ({

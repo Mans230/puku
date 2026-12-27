@@ -1,7 +1,7 @@
 # Product analytics
 
 The server owns analytics delivery, opt-out, and identity for every connected client.
-Up.computer sends events straight to its own PostHog project. Clients do not load the
+Puku sends events straight to its own PostHog project. Clients do not load the
 PostHog browser SDK. UI events go through the `server.recordClientEvent` RPC, so they
 carry the same identity and opt-out as server events. Client-use events require an
 authenticated connection, so visiting the hosted app without connecting does not
@@ -34,9 +34,9 @@ store, so a rule can change and apply to all history.
 
 Identity never comes from a provider. Do not read a provider's sign-in files or derive an id or
 owner from a user's OpenAI, Claude, or other provider account, even hashed: users did not sign in
-to those to be identified by Up.computer.
+to those to be identified by Puku.
 
-[Owner sources](../../apps/server/src/telemetry/Identify.ts), strongest first: UpComputer
+[Owner sources](../../apps/server/src/telemetry/Identify.ts), strongest first: Puku
 Connect, then the client device. The server reports the linked Connect account itself. A
 connecting client reports its signed-in Connect account and its device, which links every
 environment opened from one phone, browser, or desktop. Two Connect accounts are never the same
@@ -175,7 +175,7 @@ come from upstream's wizard (builds before the agent table): `step` is `connecti
 Welcome page, which replaced both: one step, `agents`, viewed when the page opens and
 completed by **Start** (`continued`) or **Start without an agent** (`skipped`), with
 project import on the same page; `onboarding.completed` follows once setup is saved,
-with what it imported. From 0.0.44 the optional phone sign-in step before it sends `step: "connection"` in the same flow, to the people who would see it (a signed-out desktop install with UpComputer Connect): viewed when it opens, completed by **Continue to agent setup** after a sign-in (`continued`) or **Skip for now** (`skipped`). Funnels comparing the flows should stop at `agents`.
+with what it imported. From 0.0.44 the optional phone sign-in step before it sends `step: "connection"` in the same flow, to the people who would see it (a signed-out desktop install with Puku Connect): viewed when it opens, completed by **Continue to agent setup** after a sign-in (`continued`) or **Skip for now** (`skipped`). Funnels comparing the flows should stop at `agents`.
 `flow: "first_run"` is no screen at all: the desktop app opens a new user's
 workspace directly and installs OpenCode, sending `onboarding.first_run_agent` with
 `outcome` `started`, then `ready` (followed by `onboarding.completed`) or `failed`, and

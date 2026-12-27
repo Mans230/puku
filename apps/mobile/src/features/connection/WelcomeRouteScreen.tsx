@@ -46,7 +46,7 @@ export function WelcomeRouteScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<ReactNavigation.RootParamList>>();
   const insets = useSafeAreaInsets();
   const returning = useAtomValue(composerCloudDraftsAtom, (cloud) => cloud.accountId !== null);
-  const signIn = gt`Sign in to ${{ product: "UpComputer Connect" }}`;
+  const signIn = gt`Sign in to ${{ product: "Puku Connect" }}`;
   const pair = gt`Connect locally instead`;
   const focused = useIsFocused();
   const accountPresented = useAtomValue(accountSheetPresentedAtom);
@@ -121,14 +121,14 @@ export function WelcomeRouteScreen() {
             className="text-center font-t3-bold"
             style={{ fontSize: 32, lineHeight: 39, letterSpacing: -1.25, color: colors.foreground }}
           >
-            {gt`Welcome to ${{ product: "Up.computer" }}`}
+            {gt`Welcome to ${{ product: "Puku" }}`}
           </Text>
           <Text
             className="mt-3 max-w-[246px] text-center"
             style={{ fontSize: 17, lineHeight: 24, color: colors.muted }}
           >
             {returning
-              ? gt`Your UpComputer Connect session ended. Sign in again.`
+              ? gt`Your Puku Connect session ended. Sign in again.`
               : gt`Sign in once to connect to all your computers.`}
           </Text>
           <Pressable
@@ -208,7 +208,7 @@ export function WelcomeAfterSignOut() {
         return;
       }
       // A directly paired computer keeps Welcome closed.
-      Alert.alert(gt`Your UpComputer Connect session ended. Sign in again.`, undefined, [
+      Alert.alert(gt`Your Puku Connect session ended. Sign in again.`, undefined, [
         { text: gt`Cancel`, style: "cancel" },
         { text: gt`Sign in`, onPress: openAccount },
       ]);

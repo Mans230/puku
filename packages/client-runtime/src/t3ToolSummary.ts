@@ -1178,8 +1178,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Wrote ${{ count }} Up.computer feedback report`,
-                other: part`Wrote ${{ count }} Up.computer feedback reports`,
+                one: part`Wrote ${{ count }} Puku feedback report`,
+                other: part`Wrote ${{ count }} Puku feedback reports`,
               },
             )}`,
           )
@@ -1187,8 +1187,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Tried to write ${{ count }} Up.computer feedback report`,
-                other: part`Tried to write ${{ count }} Up.computer feedback reports`,
+                one: part`Tried to write ${{ count }} Puku feedback report`,
+                other: part`Tried to write ${{ count }} Puku feedback reports`,
               },
             )}`,
           );
@@ -1201,8 +1201,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Searched Up.computer tools ${{ count }} time`,
-                other: part`Searched Up.computer tools ${{ count }} times`,
+                one: part`Searched Puku tools ${{ count }} time`,
+                other: part`Searched Puku tools ${{ count }} times`,
               },
             )}`,
           )
@@ -1210,8 +1210,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Tried to search Up.computer tools ${{ count }} time`,
-                other: part`Tried to search Up.computer tools ${{ count }} times`,
+                one: part`Tried to search Puku tools ${{ count }} time`,
+                other: part`Tried to search Puku tools ${{ count }} times`,
               },
             )}`,
           );

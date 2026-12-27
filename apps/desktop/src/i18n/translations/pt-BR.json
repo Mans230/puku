@@ -1,4 +1,20 @@
 {
+  "155ad3240e7dd987": "Não foi possível iniciar o Puku",
+  "65c24f9880e0463e": [
+    "Não foi possível iniciar o Puku",
+    ["reason"],
+    ". Reinstale a versão mais recente e, se isso não resolver, envie para nós o log que está em ",
+    ["logDir"],
+    ".\n\nEtapa: ",
+    ["stage"]
+  ],
+  "b7de47740baa1fa4": [
+    "Não foi possível iniciar o Puku",
+    ["reason"],
+    ". Reinstale a versão mais recente e, se isso não resolver, envie o log para nós.\n\nEtapa: ",
+    ["stage"]
+  ],
+  "fe4cb7922f3e0b65": "Este Puku home não está disponível",
   "a296e790f9a214aa": ["Mudar para ", ["requestedApp"], "?"],
   "0ce4afa127b42905": [
     "Ao mudar, ",
@@ -15,6 +31,7 @@
     ["requestedApp"],
     " manualmente para continuar."
   ],
+  "ec9d982754b955b5": "Digite a URL raiz de um servidor de desenvolvimento do Puku em execução neste dispositivo, na sua LAN ou na sua tailnet.",
   "be9c862bf6362cf6": "Digite o caminho completo de uma pasta de compilação com index.html.",
   "2fcf62b16083c240": "Não foi possível salvar a preferência da interface",
   "e65bbe9fcd576a10": "OK",
@@ -25,11 +42,19 @@
   "c94fd55a1205c79a": ["Baixando ", ["version"], " (", ["percent"], "%)."],
   "542df728e6d87def": "Confira se há atualizações na página de versões.",
   "c53bda742e62e95f": "Abrir versões",
+  "198441d3af0f9bb0": "A política gerenciada da sua organização impediu o Puku de iniciar. Envie os detalhes abaixo para o administrador de TI.",
   "2a1bb6d6e945a5e9": "Copiar detalhes",
   "36376190a4b2e0fa": "Sair",
   "8ac85f6f6b935f15": "O servidor não gerou saída.",
-  "1487e91b42c0be12": "Esta versão do Up.computer não é compatível com o histórico de migrações do banco de dados. Use a versão que gravou dados nele pela última vez ou instale uma atualização compatível.",
+  "2a9970fc3e328c2a": "Esta versão do Puku não é compatível com o histórico de migrações do banco de dados. Use a versão que gravou dados nele pela última vez ou instale uma atualização compatível.",
   "4b99117c06a10209": ["Versão ", ["version"], ". Logs: ", ["logDir"]],
+  "979e6cd566a6cf3e": [
+    "Versão ",
+    ["version"],
+    ". O Puku tenta novamente em segundo plano. Logs: ",
+    ["logDir"]
+  ],
+  "340b57100635ae68": "O Puku não pôde iniciar",
   "8d0e24a49eef1cd1": "Verifique o servidor de desenvolvimento e tente novamente.",
   "84da4a267b180590": "Compile o app web nesta pasta. A janela recarrega quando o index.html aparecer.",
   "248cca9d2ff58753": "Frontend personalizado indisponível",
@@ -39,12 +64,17 @@
   "bec9cd92b8557fb9": "Configurar Acessibilidade",
   "b4083a48aa3b4572": "Configurar Acesso Total ao Disco",
   "399c67c8d01fcfa7": "Fechar o assistente de permissões",
+  "f84778ec5c03a561": "↑ Arraste o Puku para a lista acima",
+  "062545e9aec8b8ce": "Arraste o Puku para os Ajustes do Sistema ou clique para mostrar no Finder",
   "8930286b4c6e67d8": "Nenhuma autoridade confiável emitiu este certificado.",
   "fafa28a9a0c86ad8": "Este certificado não é para este endereço.",
   "534feb3050ddeb82": "Este certificado expirou ou ainda não é válido.",
   "b5c3a0e2519a5be0": [["origin"], " quer usar sua câmera e seu microfone"],
   "b1ae3d5ae4066f18": [["origin"], " quer usar seu microfone"],
   "fae6dfa023d0a4a4": [["origin"], " quer usar sua câmera"],
+  "a91a2313306cede3": "O macOS impediu o Puku de usar sua câmera e seu microfone",
+  "0a70af31b725c709": "O macOS impediu o Puku de usar seu microfone",
+  "849d8c8e97ade729": "O macOS impediu o Puku de usar sua câmera",
   "c345d00924a92be1": "Abrir",
   "744985ab3a0d1e4e": "Cancelar",
   "7fbe6d61df6b59b8": ["Abrir este link ", ["protocol"], "?"],
@@ -57,6 +87,7 @@
   "b6885e2f5a4dda1a": ["Impressão digital: ", ["fingerprint"]],
   "adb80c5e0028772a": "Confie nele só se você souber que este certificado pertence ao site. Limpar os cookies deste perfil do navegador faz com que ele seja esquecido.",
   "08b5d738539b7463": ["Não foi possível confiar no certificado de ", ["host"]],
+  "73a3c3722ba58a35": "O Puku não conseguiu salvar esta aprovação, então a página continua bloqueada. Verifique se o disco não está cheio e se a pasta de dados permite gravação e tente novamente.",
   "68efd8afc5acda41": "Permitir",
   "b99b41c2bbd45a69": "Bloquear",
   "50f30c68d9047924": [["origin"], " quer saber sua localização"],
@@ -64,6 +95,7 @@
     ["origin"],
     " quer ver textos e imagens copiados para a área de transferência"
   ],
+  "14cfb64be89f9afe": "Permita o Puku em Ajustes do Sistema › Privacidade e Segurança e reinicie o Puku.",
   "3dc72d36f773ee32": "Sair",
   "21da1557b49dac2b": "Permanecer",
   "91e43e48467582a4": "Sair desta página?",
@@ -74,11 +106,19 @@
   "8cfcc2b2943aae3e": "Escolha uma chave de acesso",
   "1cf3eda3c00343a1": "Se você extraiu um AppImage, altere o atalho para abrir o AppImage original ou instale o pacote .deb no Ubuntu ou Debian. Se usou um gerenciador de pacotes, atualize por ele.",
   "401d077e95c45668": "Você está atualizado!",
+  "3f1bb7d1ee7b4379": ["O Puku ", ["version"], " é a versão mais recente disponível."],
   "bc180ba81f137d59": "Atualização disponível",
+  "d0ccd182bfc5e4b8": "Há uma nova versão do Puku disponível.",
+  "fca2f0cddf84d1a0": ["Você está usando o Puku ", ["version"], "."],
   "716c7a6c7bba40ad": "Baixar",
   "e821adbeb7085e2f": "Depois",
   "6b1b0f96f8c91702": "Baixando atualização",
+  "fa0b21a20fca2fef": "Uma nova versão do Puku já está sendo baixada.",
+  "fcf150f74b60a0a3": ["O Puku ", ["version"], " já está sendo baixado."],
   "e53efea34895f488": "Atualização pronta",
+  "0e0f790250b3c536": "Uma nova versão do Puku está pronta para instalar.",
+  "c5682a241eb09cf0": ["O Puku ", ["version"], " está pronto para instalar."],
+  "b37d6d9605b7bdc6": "O Puku será reiniciado para instalá-la. As tarefas em execução serão interrompidas.",
   "2a756fa33474e953": "Reiniciar",
   "ff98238d55935e08": "Falha ao verificar atualizações",
   "fd5639b545281ae6": "Não foi possível verificar atualizações.",
@@ -128,6 +168,7 @@
   "212f81a832f97856": "Trazer tudo para a frente",
   "b6cdad5a66a21f36": "Ajuda",
   "cfbdf75fdb0c8102": "Interface personalizada",
+  "bda0593701950ae7": "O Puku vai carregar este frontend ao iniciar. Volte quando quiser pelo menu Visualizar.",
   "8186594f19285dea": "URL do servidor de desenvolvimento ou pasta de compilação",
   "d0e24bc088b596e9": "Procurar…",
   "823f1de841139edb": "Use apenas código em que você confia.",
@@ -145,52 +186,28 @@
   "a99041bf11de0677": "Configuração do desktop",
   "4188ef53a7b02ef1": "Imagens",
   "c38ec1ad5100c82e": "Atualização manual necessária",
+  "25f06e7bf91f279e": ["O Puku ", ["version"], " está disponível."],
   "50423d47fe8e463f": "Esta cópia não pode instalar atualizações. Execute o AppImage diretamente ou instale o pacote .deb no Ubuntu ou Debian.",
   "9836bb67559ddebc": "Abrir página de downloads",
-  "387fc76d5a69dd0f": "Não foi possível iniciar o Up.computer",
-  "5f78375b944120c7": [
-    "Não foi possível iniciar o Up.computer",
-    ["reason"],
-    ". Reinstale a versão mais recente e, se isso não resolver, envie para nós o log que está em ",
-    ["logDir"],
-    ".\n\nEtapa: ",
-    ["stage"]
-  ],
-  "79071b2dcf22fd93": [
-    "Não foi possível iniciar o Up.computer",
-    ["reason"],
-    ". Reinstale a versão mais recente e, se isso não resolver, envie o log para nós.\n\nEtapa: ",
-    ["stage"]
-  ],
-  "6ef34e4975bbe3d8": "Este Up.computer home não está disponível",
-  "b229593917579f7e": "Digite a URL raiz de um servidor de desenvolvimento do Up.computer em execução neste dispositivo, na sua LAN ou na sua tailnet.",
-  "93c549f4843756b5": "A política gerenciada da sua organização impediu o Up.computer de iniciar. Envie os detalhes abaixo para o administrador de TI.",
-  "1aaa751d394564a6": "O Up.computer não pôde iniciar",
-  "8066cd5c0881cbf7": [
-    "Versão ",
-    ["version"],
-    ". O Up.computer tenta novamente em segundo plano. Logs: ",
-    ["logDir"]
-  ],
   "b3b32bfa7854fcce": "O WSL não está disponível",
-  "828925a7162b3b02": [
-    "Não foi possível iniciar o Up.computer no WSL (",
+  "bc239f54575cbd1b": [
+    "Não foi possível iniciar o Puku no WSL (",
     ["reason"],
     "), então ele está rodando no Windows nesta execução. Ele tentará o WSL de novo na próxima vez que o app iniciar."
   ],
-  "9eb32f42d444bf4e": [
-    "Não foi possível iniciar o Up.computer no WSL (",
+  "fd54602d7ec96b09": [
+    "Não foi possível iniciar o Puku no WSL (",
     ["reason"],
     "), então ele está rodando no Windows por enquanto. Corrija o WSL e ative-o de novo em Configurações > Compartilhamento e acesso."
   ],
-  "20beba5888ab1f1e": "Outro servidor do Up.computer, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `up update`. Se o inicializador mais antigo não conseguir atualizar, execute `up service uninstall` e, se quiser, reinstale com `up service install` a partir de uma CLI atual. Passe `--base-dir` com o Up.computer home do serviço em cada comando. Depois, reabra o Up.computer. Você também pode definir um UPCOMPUTER_HOME separado e parear com o servidor em execução.",
-  "ea8f25763a2870bb": [
-    "Outro servidor do Up.computer, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `up update`. Se o inicializador mais antigo não conseguir atualizar, execute `up service uninstall` e, se quiser, reinstale com `up service install` a partir de uma CLI atual. Passe `",
+  "b2e6433415d66f74": "Outro servidor do Puku, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `puku update`. Se o inicializador mais antigo não conseguir atualizar, execute `puku service uninstall` e, se quiser, reinstale com `puku service install` a partir de uma CLI atual. Passe `--base-dir` com o Puku home do serviço em cada comando. Depois, reabra o Puku. Você também pode definir um PUKU_HOME separado e parear com o servidor em execução.",
+  "e2c2554350b40284": [
+    "Outro servidor do Puku, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `puku update`. Se o inicializador mais antigo não conseguir atualizar, execute `puku service uninstall` e, se quiser, reinstale com `puku service install` a partir de uma CLI atual. Passe `",
     ["flag"],
-    "` em cada comando. Depois, reabra o Up.computer. Você também pode definir um UPCOMPUTER_HOME separado e parear com o servidor em execução."
+    "` em cada comando. Depois, reabra o Puku. Você também pode definir um PUKU_HOME separado e parear com o servidor em execução."
   ],
-  "c8dd0b5acdd26f6d": [
-    "O serviço em segundo plano do Up.computer está usando este Up.computer home (PID ",
+  "692c47475043a95a": [
+    "O serviço em segundo plano do Puku está usando este Puku home (PID ",
     ["pid"],
     ", porta ",
     ["port"],
@@ -198,55 +215,38 @@
     ["version"],
     "). Pare-o com `",
     ["command"],
-    "` e reabra o Up.computer. Você também pode definir um UPCOMPUTER_HOME separado e parear com o servidor em execução."
+    "` e reabra o Puku. Você também pode definir um PUKU_HOME separado e parear com o servidor em execução."
   ],
-  "eaaa27c08f18fcd0": [
-    "O serviço em segundo plano do Up.computer está usando este Up.computer home (PID ",
+  "7adf4333a97a1aac": [
+    "O serviço em segundo plano do Puku está usando este Puku home (PID ",
     ["pid"],
     ", porta ",
     ["port"],
     "). Pare-o com `",
     ["command"],
-    "` e reabra o Up.computer. Você também pode definir um UPCOMPUTER_HOME separado e parear com o servidor em execução."
+    "` e reabra o Puku. Você também pode definir um PUKU_HOME separado e parear com o servidor em execução."
   ],
-  "2f42d5fffb886294": [
-    "Outro servidor do Up.computer (por exemplo, `up serve` ou um iniciado por SSH) está usando este Up.computer home (PID ",
+  "e814326d84a7cc3a": [
+    "Outro servidor do Puku (por exemplo, `puku serve` ou um iniciado por SSH) está usando este Puku home (PID ",
     ["pid"],
     ", porta ",
     ["port"],
     ", versão ",
     ["version"],
-    "). Se um app do Up.computer em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o Up.computer. Você também pode definir um UPCOMPUTER_HOME separado e parear com o servidor em execução."
+    "). Se um app do Puku em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o Puku. Você também pode definir um PUKU_HOME separado e parear com o servidor em execução."
   ],
-  "4b17b19a53852eec": [
-    "Outro servidor do Up.computer (por exemplo, `up serve` ou um iniciado por SSH) está usando este Up.computer home (PID ",
+  "7492b5d6b2298059": [
+    "Outro servidor do Puku (por exemplo, `puku serve` ou um iniciado por SSH) está usando este Puku home (PID ",
     ["pid"],
     ", porta ",
     ["port"],
-    "). Se um app do Up.computer em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o Up.computer. Você também pode definir um UPCOMPUTER_HOME separado e parear com o servidor em execução."
+    "). Se um app do Puku em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o Puku. Você também pode definir um PUKU_HOME separado e parear com o servidor em execução."
   ],
-  "5aecbfaa61ca2daf": "↑ Arraste o Up.computer para a lista acima",
-  "8089c8acfc6ac411": "Arraste o Up.computer para os Ajustes do Sistema ou clique para mostrar no Finder",
-  "790b66548c56c6c9": "O macOS impediu o Up.computer de usar sua câmera e seu microfone",
-  "8c370837196f91c6": "O macOS impediu o Up.computer de usar seu microfone",
-  "ddbf31b43a3c3212": "O macOS impediu o Up.computer de usar sua câmera",
-  "722a0f64b4219e6d": "O Up.computer não conseguiu salvar esta aprovação, então a página continua bloqueada. Verifique se o disco não está cheio e se a pasta de dados permite gravação e tente novamente.",
-  "bd46c47feaca32ee": "Permita o Up.computer em Ajustes do Sistema › Privacidade e Segurança e reinicie o Up.computer.",
   "22ebda96e6e5d30b": "Canal de atualização",
   "46b970c9496d3d4c": "Nightly precisa de instalação manual.",
   "3a2003ac0bdfd97c": "Estável precisa de instalação manual.",
-  "3878a27a2b97252c": "Esta build Nightly não consegue mudar sozinha para Estável. Para usar Estável, aguarde uma versão estável mais nova que esta build, baixe-a em up.computer/download e instale-a no lugar deste app. Ou volte o canal de atualização para Nightly.",
+  "c8a9dd4793f030d1": "Esta build Nightly não consegue mudar sozinha para Estável. Para usar Estável, aguarde uma versão estável mais nova que esta build, baixe-a em github.com/Mans230/puku/releases e instale-a no lugar deste app. Ou volte o canal de atualização para Nightly.",
   "5ec09f61bc3454ee": "Esta build estável não consegue mudar sozinha para Nightly. Para usar Nightly, baixe a build Nightly mais recente no GitHub Releases e instale-a no lugar deste app. Ou volte o canal de atualização para Estável.",
   "74cf8c2910b0414f": "Baixar Nightly",
-  "f62ec45aaf2465c6": "Downloads do Estável",
-  "a291a5433e79f44e": ["O Up.computer ", ["version"], " é a versão mais recente disponível."],
-  "6ead13cf41f2f9d7": "Há uma nova versão do Up.computer disponível.",
-  "14287963b0d81c17": ["O Up.computer ", ["version"], " está disponível."],
-  "d1a9f9d5760715c5": ["Você está usando o Up.computer ", ["version"], "."],
-  "ed316aad09d85b21": "Uma nova versão do Up.computer já está sendo baixada.",
-  "0e015678aa38bde1": ["O Up.computer ", ["version"], " já está sendo baixado."],
-  "fa448100f589eef5": "Uma nova versão do Up.computer está pronta para instalar.",
-  "73dcc00b9e30bb4d": ["O Up.computer ", ["version"], " está pronto para instalar."],
-  "d675a0816a6dfc18": "O Up.computer será reiniciado para instalá-la. As tarefas em execução serão interrompidas.",
-  "865ebed30481f475": "O Up.computer vai carregar este frontend ao iniciar. Volte quando quiser pelo menu Visualizar."
+  "f62ec45aaf2465c6": "Downloads do Estável"
 }

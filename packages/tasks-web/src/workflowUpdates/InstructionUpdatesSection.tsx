@@ -180,11 +180,11 @@ function UpdateRow({
                 ? decisionNote(gt, locale, status)
                 : mode === "auto" && status.touchesEditedText
                   ? keptFrom !== undefined
-                    ? gt`Up.computer ${{ release: entry.release }} · Builds on “${{ update: instructionUpdateCopy(gt, keptFrom).title }}”, which you kept, so it waits for you`
-                    : gt`Up.computer ${{ release: entry.release }} · Changes text you edited, so it waits for you`
+                    ? gt`Puku ${{ release: entry.release }} · Builds on “${{ update: instructionUpdateCopy(gt, keptFrom).title }}”, which you kept, so it waits for you`
+                    : gt`Puku ${{ release: entry.release }} · Changes text you edited, so it waits for you`
                   : mode === "auto" && waitsFor !== undefined
-                    ? gt`Up.computer ${{ release: entry.release }} · Applies automatically once “${{ update: instructionUpdateCopy(gt, waitsFor).title }}” is applied`
-                    : gt`Up.computer ${{ release: entry.release }} · ${plural({ count: entry.changes.length }, { one: part`${{ count: entry.changes.length }} change`, other: part`${{ count: entry.changes.length }} changes` })} · Not applied`}
+                    ? gt`Puku ${{ release: entry.release }} · Applies automatically once “${{ update: instructionUpdateCopy(gt, waitsFor).title }}” is applied`
+                    : gt`Puku ${{ release: entry.release }} · ${plural({ count: entry.changes.length }, { one: part`${{ count: entry.changes.length }} change`, other: part`${{ count: entry.changes.length }} changes` })} · Not applied`}
             </span>
           </span>
         </CollapsibleTrigger>
@@ -268,8 +268,8 @@ export function InstructionUpdatesSection({
         title={gt`Instruction updates`}
         description={
           mode === "ask"
-            ? gt`A new version of Up.computer can change its default instructions and task statuses. Nothing changes until you decide.`
-            : gt`A new version of Up.computer can change its default instructions and task statuses. Text you edited is never replaced: those updates still wait for you.`
+            ? gt`A new version of Puku can change its default instructions and task statuses. Nothing changes until you decide.`
+            : gt`A new version of Puku can change its default instructions and task statuses. Text you edited is never replaced: those updates still wait for you.`
         }
         control={
           <Select

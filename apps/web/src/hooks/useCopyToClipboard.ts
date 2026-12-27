@@ -275,7 +275,7 @@ function showCopyFailedToast(gt: ReturnType<typeof useGT>) {
     toastManager.add({
       type: "error",
       title: gt`Couldn't copy`,
-      description: gt`Up.computer couldn't copy to your clipboard. Select the text and copy it yourself.`,
+      description: gt`Puku couldn't copy to your clipboard. Select the text and copy it yourself.`,
       data: { hideCopyButton: true },
     }),
   );

@@ -40,7 +40,7 @@ import {
 import { terminalOutputText } from "./terminalOutput.ts";
 
 export interface TerminalEnvironmentAtomsOptions {
-  /** Up.computer: the grid an unanswered first attach starts a new shell at. */
+  /** Puku: the grid an unanswered first attach starts a new shell at. */
   readonly firstAttachGrid?: (
     environmentId: EnvironmentId,
     input: TerminalAttachInput,

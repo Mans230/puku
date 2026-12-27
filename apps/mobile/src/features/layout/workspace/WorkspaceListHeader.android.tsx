@@ -72,9 +72,9 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
 
   return (
     <AppBar
-      title="Up.computer"
+      title="Puku"
       titleContent={
-        // The phone's Chats leads with the Up.computer mark, or the connection status.
+        // The phone's Chats leads with the Puku mark, or the connection status.
         sidebar ? (
           <WorkspaceBrandTitle
             accessibilityLabel={props.accessibilityLabel}

@@ -715,7 +715,7 @@ export function ChunkedMarkdown(props: {
               </div>
             );
           }
-          // UpComputer: where the piece sits in the file, for citing text selected in it.
+          // Puku: where the piece sits in the file, for citing text selected in it.
           const source = {
             "data-markdown-source-start": item.start,
             "data-markdown-source-end": item.start + item.chunk.text.length,

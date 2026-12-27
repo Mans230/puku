@@ -508,7 +508,7 @@ const sendKeyCommand = async (
   const current = previous
     .catch(() => {})
     .then(async () => {
-      // UpComputer: the watch takes an expression; FOCUSED_DOCUMENT is now a function on a document.
+      // Puku: the watch takes an expression; FOCUSED_DOCUMENT is now a function on a document.
       const watched = await watchKeyEffect(
         debuggee,
         `(${FOCUSED_DOCUMENT}).call(document)`,

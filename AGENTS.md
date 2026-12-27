@@ -1,6 +1,6 @@
-# Up.computer
+# Puku
 
-Up.computer is a GUI for coding agents built on upstream T3 Code (`pingdotgg/t3code`, git remote `upstream`). A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Pi, Antigravity, Kiro, fx) and serves the web and desktop clients. On top of upstream it adds tasks and task agents, bots, the planner, computer use, UpComputer Connect (our own relay deployment) and its own onboarding, look and telemetry.
+Puku is a GUI for coding agents built on upstream T3 Code (`pingdotgg/t3code`, git remote `upstream`). A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Pi, Antigravity, Kiro, fx) and serves the web and desktop clients. On top of upstream it adds tasks and task agents, bots, the planner, computer use, Puku Connect (our own relay deployment) and its own onboarding, look and telemetry.
 
 ## Living on upstream
 
@@ -8,10 +8,10 @@ Most of this repository is upstream's code, and we sync it every few days. Every
 
 - Put our features in our own packages and folders (`packages/tasks-*`, `packages/computer-use-*`, the product surface folders in `apps/web/src`), and our tests in `*.upcomputer.test.ts` files.
 - Hide upstream features instead of deleting them, and replace upstream UI through a product surface: [product flags](docs/internals/product-flags.md). A hook inside an upstream file stays a line or two.
-- Internal names stay upstream's: the `@t3tools/*` package scope, `T3CODE_*` variables, the `t3` MCP server and protocol names. Only what users see says Up.computer: [branding](docs/branding.md).
+- Internal names stay upstream's: the `@t3tools/*` package scope, `T3CODE_*` variables, the `t3` MCP server and protocol names. Only what users see says Puku: [branding](docs/branding.md).
 - Syncing: [upstream sync](docs/operations/upstream-sync.md).
 
-What upstream cares about, we keep: performance without compromise (no needless websocket payloads, GPU-spiking animations or slow lists), remote readiness (local network, Tailscale, UpComputer Connect), and features that work on web and desktop. The iPhone app (`apps/mobile`, upstream's Expo app with our identity) is in the workspace, so CI checks it too.
+What upstream cares about, we keep: performance without compromise (no needless websocket payloads, GPU-spiking animations or slow lists), remote readiness (local network, Tailscale, Puku Connect), and features that work on web and desktop. The iPhone app (`apps/mobile`, upstream's Expo app with our identity) is in the workspace, so CI checks it too.
 
 ## Principles
 
@@ -21,29 +21,29 @@ Channel both "measure twice, cut once" and "yagni". Fight scope creep. Try to ho
 
 The rest of this document is meant to help you navigate the codebase and make changes effectively. Think of these instructions less as "hard rules", more as "good defaults". The developer's preferences should be able to override anything here.
 
-Of note: most contributions come from Up.computer itself, often controlled remotely. Be careful about accessing data, killing dev servers, and anything else that may damage the Up.computer instance the developer is using.
+Of note: most contributions come from Puku itself, often controlled remotely. Be careful about accessing data, killing dev servers, and anything else that may damage the Puku instance the developer is using.
 
 ## Terminology
 
 We need to be on the same page with terminology. When communicating, use this language:
 
-- **you** means the agent reading this file and changing Up.computer.
-- **we, us, and maintainers** mean the people building Up.computer. These are who you are talking to now.
-- **user** means the person using Up.computer to direct coding agents.
-- **agent** means the coding agent a user runs inside Up.computer. Depending on context, that may also include you.
-- **provider** means the agent runtime or harness Up.computer talks to, such as Codex, Claude, Cursor, or OpenCode.
+- **you** means the agent reading this file and changing Puku.
+- **we, us, and maintainers** mean the people building Puku. These are who you are talking to now.
+- **user** means the person using Puku to direct coding agents.
+- **agent** means the coding agent a user runs inside Puku. Depending on context, that may also include you.
+- **provider** means the agent runtime or harness Puku talks to, such as Codex, Claude, Cursor, or OpenCode.
 - **client** means the web, desktop, or mobile UI.
 - **environment** means one running T3 server and the machine, filesystem, provider credentials, and state it owns.
 - **project** means an environment-local workspace record rooted at a directory.
 - **thread** means the durable conversation and work history for a project.
 - **turn** means one user-to-agent cycle, including follow-up work such as checkpointing.
-- **home** means the base data directory, `~/.upcomputer` (`T3CODE_HOME` overrides it). Runtime state normally lives below its userdata directory.
+- **home** means the base data directory, `~/.puku` (`T3CODE_HOME` overrides it). Runtime state normally lives below its userdata directory.
 - Other domain terms (checkpoint and the rest): [00_glossary.md](docs/internals/00_glossary.md).
 
 ## The three ways to hurt yourself
 
 1. **Killing by pattern.** Never `pkill -f`, `pgrep | kill`, or `kill` a PID you found by matching a name, path, or worktree string. Your own agent process has this worktree's path in its argv, and this machine runs several other dev servers at once. Kill only a PID you captured at spawn, or the owner of your port from `ss -H -ltnp` after confirming `/proc/<pid>/cwd` is your worktree.
-2. **Touching the live install.** `~/.upcomputer/userdata` is the developer's real Up.computer database, in use while you work (`~/.upcomputer-local-test` and `~/.upcomputer-demo` belong to test builds). Never start a server against it, never open it read-write, never clean it up, and do not copy from it unless the developer asks.
+2. **Touching the live install.** `~/.puku/userdata` is the developer's real Puku database, in use while you work (`~/.puku-local-test` and `~/.puku-demo` belong to test builds; other `~/.up*` and `~/.t3` folders belong to other apps). Never start a server against it, never open it read-write, never clean it up, and do not copy from it unless the developer asks.
 3. **Baking in origins.** Never set `VITE_HTTP_URL` or `VITE_WS_URL` for dev. Dev is single-origin and Vite proxies `/api`, `/ws`, `/oauth`, and `/.well-known`. Setting them bakes localhost into the bundle and silently breaks every remote browser.
 
 ## Hit every surface
@@ -64,7 +64,7 @@ The most common defect in this repo is a change that works on the path you teste
 
 - `vp i` installs. Worktrees get this from the t3.json setup script; if module resolution looks broken, it probably did not run.
 - Setup runs in the background. While `.t3/setup-running` names a live PID, wait for it and do not run `vp i`. It ends with `.t3/setup-done` or `.t3/setup-failed` (with the error tail). With no marker at all, setup never ran here, so run `vp i` yourself.
-- `vp run dev` starts server and web. In a worktree, state defaults to that worktree's gitignored `.upcomputer`, which deliberately outranks an ambient `T3CODE_HOME` so you cannot land on shared state by accident. An explicit `--home-dir` still wins. A plain `git clone` is not a worktree: it shares `~/.upcomputer/dev` with the main checkout and is not seeded. To isolate one, run `vp run migrate-dev-db --base-dir <clone>/.upcomputer`, then `vp run dev --home-dir <clone>/.upcomputer`.
+- `vp run dev` starts server and web. In a worktree, state defaults to that worktree's gitignored `.puku`, which deliberately outranks an ambient `T3CODE_HOME` so you cannot land on shared state by accident. An explicit `--home-dir` still wins. A plain `git clone` is not a worktree: it shares `~/.puku/dev` with the main checkout and is not seeded. To isolate one, run `vp run migrate-dev-db --base-dir <clone>/.puku`, then `vp run dev --home-dir <clone>/.puku`.
 - Ports derive from the worktree path and are stable across restarts, but read the real ones from the `[dev-runner]` line since occupied ports shift.
 - Sharing over the tailnet is three steps: run `vp run dev --share` in the background, wait for the `pairingUrl:` line in its output, then give that full URL to an unpaired browser. Do not wire up `tailscale serve` by hand, open the URL yourself, or consume the user's pairing link. A browser with the reusable dev cookie can use the bare origin. If a normal one-time token was consumed, mint a fresh one with `node apps/server/src/bin.ts pair`. It carries standard scopes, while the startup URL carries admin scopes needed for Connections settings.
 - To reuse web dev auth across worktrees, configure one fixed `T3CODE_DEV_AUTH_TOKEN` in the main checkout's gitignored `.env`. The `t3.json` setup links that file into worktrees. Never commit or publish the token or a startup URL. See [Reusable dev credential](docs/operations/00_development.md#reusable-dev-credential).
@@ -74,7 +74,7 @@ The most common defect in this repo is a change that works on the path you teste
 
 ## Test data
 
-The dev runner seeds a worktree's empty database from upstream's `~/.t3/userdata`, which an Up.computer machine does not have, so dev starts empty; pass `--no-seed` (or `T3CODE_DEV_SEED=0`) to say so. For realistic data, build it in your own home with `--home-dir`, or ask the developer for a copy. Never point a dev server at `~/.upcomputer`.
+The dev runner seeds a worktree's empty database from upstream's `~/.t3/userdata`, which a Puku machine does not have, so dev starts empty; pass `--no-seed` (or `T3CODE_DEV_SEED=0`) to say so. For realistic data, build it in your own home with `--home-dir`, or ask the developer for a copy. Never point a dev server at `~/.puku`.
 
 ## Verifying
 
@@ -107,7 +107,7 @@ Most code changes do not need an internal documentation change. Agents can read 
 - When a documented decision or constraint changes, rewrite or remove the affected text. Do not append another account of the new behavior. A new internal page needs a distinct, durable reason to exist.
 - `docs/user/` helps users accomplish tasks. Give each major feature a concise section explaining what it does, how to start, and anything unintuitive. A settings path is useful; descriptions of visible buttons, icons, layouts, animations, or every UI state are not. Before adding text, ask what task or decision it helps the user with.
 - Keep user docs in the shipped product's voice, without implementation details or contributor tooling. Update the relevant feature section when how to use it changes. A UI tweak does not need a documentation entry, and a new control does not need its own page.
-- `docs/operations/` holds maintainer setup, release, and debugging procedures. Keep instructions for operating an installed Up.computer server in the user guides.
+- `docs/operations/` holds maintainer setup, release, and debugging procedures. Keep instructions for operating an installed Puku server in the user guides.
 - No em dashes in UI copy, docs or commit messages; use a period, comma or colon.
 
 ## Plans and work artifacts
@@ -119,7 +119,7 @@ Most code changes do not need an internal documentation change. Agents can read 
 
 - `apps/server` - WebSocket, event-sourced orchestration (`Orchestrator` → `EventSink` → `EffectWorker`), providers, checkpointing. Read [02_effect-services.md](docs/internals/02_effect-services.md) and `.repos/effect/LLMS.md`.
 - `apps/web` - React/Vite UI. `apps/desktop` wraps it, `apps/marketing` is the site. `apps/mobile` is upstream's React Native app, rebranded. `apps/mobile-nitro` is upstream's trial Nitro UI port, not shipped by us; `apps/docs` is upstream's user guide site, never deployed here.
-- `packages/tasks-*` - tasks, task agents, bots and the planner. `packages/computer-use-*` - computer use. `infra/relay` - UpComputer Connect.
+- `packages/tasks-*` - tasks, task agents, bots and the planner. `packages/computer-use-*` - computer use. `infra/relay` - Puku Connect.
 - `packages/contracts` - Effect/Schema wire contracts plus small derived helpers. No heavy runtime logic.
 - `packages/shared` - shared runtime utils, subpath exports, no barrel.
 - `packages/client-runtime` - client connection and domain state shared by web and mobile.
@@ -136,9 +136,9 @@ Read the matching doc before changing code in that area; code review enforces th
 | Providers & ACP                            | [03_providers.md](docs/internals/03_providers.md)                                                                                                                                                 |
 | Auth, MCP, guest links, assets, security   | [04_environment-auth.md](docs/internals/04_environment-auth.md), [SECURITY.md](SECURITY.md)                                                                                                       |
 | Remote routes, peer links, previews        | [05_remote.md](docs/internals/05_remote.md)                                                                                                                                                       |
-| UpComputer Connect & relay                 | [06_t3-connect.md](docs/internals/06_t3-connect.md)                                                                                                                                               |
+| Puku Connect & relay                       | [06_t3-connect.md](docs/internals/06_t3-connect.md)                                                                                                                                               |
 | Server updates & crash recovery            | [07_server-updates.md](docs/internals/07_server-updates.md)                                                                                                                                       |
-| Telemetry & analytics                      | [08_product-analytics.md](docs/internals/08_product-analytics.md), [product-analytics.md](docs/internals/product-analytics.md) (Up.computer's events)                                             |
+| Telemetry & analytics                      | [08_product-analytics.md](docs/internals/08_product-analytics.md), [product-analytics.md](docs/internals/product-analytics.md) (Puku's events)                                                    |
 | Client connection & sync runtime           | [09_connection-runtime.md](docs/internals/09_connection-runtime.md)                                                                                                                               |
 | Web UI primitives, styles & React Compiler | [10_web-ui.md](docs/internals/10_web-ui.md)                                                                                                                                                       |
 | Mobile layout, navigation & dev lifecycle  | [11_mobile-layout.md](docs/internals/11_mobile-layout.md), [12_mobile-navigation.md](docs/internals/12_mobile-navigation.md), [13_mobile-development.md](docs/internals/13_mobile-development.md) |

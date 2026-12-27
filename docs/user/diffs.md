@@ -35,4 +35,4 @@ Configure defaults in **Settings → Diffs** (**Diffs & pull requests** once you
 - **Hide whitespace changes**: Ignore whitespace-only edits.
 - **Default diff file state**: Expanded or collapsed by default.
 - **Open the changes panel proactively** (**Open the subagents and changes panels proactively** with Subagents turned on): Open Changes when a turn edits at least 3 files or 50 lines. With Subagents turned on, active subagents open first.
-- **Open pull requests in Up.computer** (with Pull requests turned on): Open PR and local commit links inside Up.computer instead of an external browser (`Cmd/Ctrl+Click` always opens in your external browser).
+- **Open pull requests in Puku** (with Pull requests turned on): Open PR and local commit links inside Puku instead of an external browser (`Cmd/Ctrl+Click` always opens in your external browser).

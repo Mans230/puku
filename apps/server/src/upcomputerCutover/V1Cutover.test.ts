@@ -86,7 +86,7 @@ const restrictedComputerUse = {
   allowedApps: ["Notes"],
 };
 
-/** An UpComputer V1 home: its schema, a few threads, one in-flight task run. */
+/** A Puku V1 home: its schema, a few threads, one in-flight task run. */
 const seedV1 = (sessionFile: string, otherHomeSessionFile: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -386,7 +386,7 @@ it.effect("refuses while the app is running", () => {
       now: DateTime.makeUnsafe("2026-10-06T08:00:00.000Z"),
       log: () => Effect.void,
     }).pipe(Effect.flip);
-    assert.include(error.message, "Up.computer is running");
+    assert.include(error.message, "Puku is running");
     assert.deepStrictEqual(NodeFS.readdirSync(userdata).toSorted(), [
       "server-runtime.json",
       "state.sqlite",
@@ -547,7 +547,7 @@ it.effect("a cutover cut short starts over on the next start", () => {
   );
 });
 
-it.effect("leaves homes without UpComputer V1 data to the server", () => {
+it.effect("leaves homes without Puku V1 data to the server", () => {
   const home = makeV1Home("upcomputer-cutover-skip-");
   return Effect.gen(function* () {
     // No V1 database at all.

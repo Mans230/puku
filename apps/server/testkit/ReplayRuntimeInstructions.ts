@@ -292,7 +292,7 @@ export function materializeReplayTranscriptRuntimeInstructions(
           return entry;
         }
         const recordedText = promptPartText(prompt.at(-1));
-        // UpComputer: recordings carry upstream's product name in their notes.
+        // Puku: recordings carry upstream's product name in their notes.
         const lastText =
           recordedText?.startsWith("<runtime_info>") === true
             ? recordedText.replaceAll("T3 Code", UPCOMPUTER_PRODUCT_NAME)
@@ -344,7 +344,7 @@ export function materializeReplayTranscriptRuntimeInstructions(
 
 /**
  * Upstream recorded the Muse fixtures with its own product name in each turn's
- * runtime instructions; Up.computer's instructions name Up.computer.
+ * runtime instructions; Puku's instructions name Puku.
  */
 function rebrandMuseRuntimeInstructions(
   transcript: ProviderReplayTranscript,

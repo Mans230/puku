@@ -123,20 +123,20 @@ describe("Pi orchestration prompt section", () => {
       assert.isTrue(result!.systemPrompt.startsWith(`${event.systemPrompt}\n\n`));
       assert.include(result!.systemPrompt, "orchestrator_capabilities");
       assert.include(result!.systemPrompt, PULL_REQUEST_LINKING_INSTRUCTIONS);
-      assert.include(result!.systemPrompt, "## Up.computer browser");
+      assert.include(result!.systemPrompt, "## Puku browser");
       const withoutBrowser = await loadMcpBridge();
       assert.notInclude(
         (await withoutBrowser.handlers.get("before_agent_start")!(event, {
           ui: { notify: assert.fail },
         }))!.systemPrompt,
-        "## Up.computer browser",
+        "## Puku browser",
       );
       const sections = {};
       await hook(
         { systemPrompt: "base", systemPromptOptions: { sections } },
         { ui: { notify: assert.fail } },
       );
-      assert.include(JSON.stringify(sections), "## Up.computer browser");
+      assert.include(JSON.stringify(sections), "## Puku browser");
     }
   });
 
@@ -1092,7 +1092,7 @@ describe("Pi orchestration guidance", () => {
   };
 
   it("appends the orchestration block unless the session omits it", async () => {
-    assert.include(await (await startHook({}))(), "Up.computer orchestration");
+    assert.include(await (await startHook({}))(), "Puku orchestration");
     await withInstructionsFile(async (path) => {
       await NodeFSP.writeFile(path, "# User instructions\n");
       const systemPrompt = await startHook({
@@ -1135,7 +1135,7 @@ describe("Pi orchestration guidance", () => {
     await withInstructionsFile(async (userPath) => {
       const turnPath = NodePath.join(NodePath.dirname(userPath), "pi-t3-turn-instructions-a.md");
       await NodeFSP.writeFile(userPath, "# User instructions");
-      await NodeFSP.writeFile(turnPath, "[UpComputer onboarding note: once]");
+      await NodeFSP.writeFile(turnPath, "[Puku onboarding note: once]");
 
       const systemPrompt = await startHook({
         [T3_PI_ORCHESTRATION_INSTRUCTIONS_ENV]: "omit",
@@ -1144,12 +1144,12 @@ describe("Pi orchestration guidance", () => {
       });
       assert.equal(
         await systemPrompt(),
-        "base\n\n# User instructions\n\n[UpComputer onboarding note: once]",
+        "base\n\n# User instructions\n\n[Puku onboarding note: once]",
       );
       // Consumed once: a second prompt sees only the persistent user instructions.
       assert.equal(await systemPrompt(), "base\n\n# User instructions");
 
-      await NodeFSP.writeFile(turnPath, "[UpComputer onboarding note: sections]");
+      await NodeFSP.writeFile(turnPath, "[Puku onboarding note: sections]");
       const bridge = await loadMcpBridge({
         modern: true,
         env: {
@@ -1166,7 +1166,7 @@ describe("Pi orchestration guidance", () => {
         { ui: { notify: () => undefined } },
       );
       assert.equal(sections.t3_code_user_instructions, "# User instructions");
-      assert.equal(sections.t3_code_turn_instructions, "[UpComputer onboarding note: sections]");
+      assert.equal(sections.t3_code_turn_instructions, "[Puku onboarding note: sections]");
 
       await start!(
         { systemPrompt: "base", systemPromptOptions: { sections } },

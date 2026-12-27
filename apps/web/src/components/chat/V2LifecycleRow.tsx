@@ -100,7 +100,7 @@ export function V2LifecycleRow(props: {
   const gt = useGT();
   const m = useMessages();
   if (item.type === "run_interrupt_result") {
-    // UpComputer: our divider tells a stopped run from one that finished or failed.
+    // Puku: our divider tells a stopped run from one that finished or failed.
     return (
       <>
         <RunInterruptResultDivider

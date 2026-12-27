@@ -7421,7 +7421,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             // The row shows one truncated line, so the names come first.
             title: `MCP servers skipped: ${names.join(", ")}`,
             description:
-              "This agent does not accept MCP servers that connect over HTTP, so Up.computer left them out of this session. Local command servers and signed-in servers routed through the Labs MCP gateway still work.",
+              "This agent does not accept MCP servers that connect over HTTP, so Puku left them out of this session. Local command servers and signed-in servers routed through the Labs MCP gateway still work.",
           });
         });
 
@@ -9743,8 +9743,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               Effect.fail(
                 EffectAcpErrors.AcpRequestError.internalError(
                   disposition === "ask"
-                    ? `The active Up.computer runtime policy requires approval for ${operation}. Request permission with session/request_permission before retrying.`
-                    : `The active Up.computer runtime policy does not allow ${operation}.`,
+                    ? `The active Puku runtime policy requires approval for ${operation}. Request permission with session/request_permission before retrying.`
+                    : `The active Puku runtime policy does not allow ${operation}.`,
                 ),
               ),
             ),
@@ -12038,7 +12038,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 failed?.failure ??
                   makeProviderFailure({
                     class: "provider_error",
-                    message: `${flavor.runtimeHarness ?? driver} sent nothing for ${minutes} ${minutes === 1 ? "minute" : "minutes"}, so Up.computer stopped the turn and restarted the agent. Send a message to continue.`,
+                    message: `${flavor.runtimeHarness ?? driver} sent nothing for ${minutes} ${minutes === 1 ? "minute" : "minutes"}, so Puku stopped the turn and restarted the agent. Send a message to continue.`,
                   }),
                 failed === undefined ? undefined : { threadDisposition: failed.threadDisposition },
               );

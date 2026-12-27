@@ -9,7 +9,7 @@ import { getClientSettings, updateClientSettings } from "../../hooks/useSettings
 import { setPullRequestsOptedIn } from "../../pullRequestsSetting/pullRequestsOptIn";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
 
-// Up.computer's flags: pull requests, Issues and Subagents stay off until the user turns them on.
+// Puku's flags: pull requests, Issues and Subagents stay off until the user turns them on.
 vi.mock(import("../../product/productEntry"), async () => {
   const { composeExperimentalWebFeatures } = await import("../../product/WebProduct");
   const { UPCOMPUTER_PRODUCT_FLAGS, UPCOMPUTER_PRODUCT_SURFACES } =

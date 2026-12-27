@@ -47,7 +47,7 @@ export function HostedEmptyState() {
               ) : cloudEnabled ? (
                 <T>Your agents run on your computer.</T>
               ) : (
-                <T>Your agents run on your computer. Start Up.computer there first.</T>
+                <T>Your agents run on your computer. Start Puku there first.</T>
               )}
             </EmptyDescription>
           </EmptyHeader>
@@ -94,7 +94,7 @@ function T3ConnectSteps() {
         )}
       </SetupStep>
       <SetupStep number={2}>
-        <RunOnComputer command="up connect" />
+        <RunOnComputer command="puku connect" />
         {isSignedIn ? (
           <div className="mt-4 space-y-1.5">
             <CloudEnvironmentConnectRows
@@ -128,7 +128,7 @@ function PairingSteps() {
   return (
     <>
       <SetupStep number={1}>
-        <RunOnComputer command="up pair" />
+        <RunOnComputer command="puku pair" />
       </SetupStep>
       <SetupStep number={2}>
         <Button render={<Link to="/settings/connections" />} size="sm">
@@ -160,7 +160,7 @@ function RunOnComputer({ command }: { readonly command: string }) {
       <p>
         <T>Run on your computer:</T>
       </p>
-      {/* UpComputer: the desktop app installs `up`, so only the download link below sets it up. */}
+      {/* Puku: the desktop app installs `puku`, so only the download link below sets it up. */}
       {isProductFeatureShown("standaloneCli") ? (
         <InstallT3Commands command={command} className="mt-2" />
       ) : (

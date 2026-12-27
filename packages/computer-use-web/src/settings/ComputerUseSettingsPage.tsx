@@ -191,7 +191,7 @@ function ComputerUseSettingsPage() {
         ) : null}
         {toolsMissing ? (
           <span className="text-orange-600 dark:text-orange-300">
-            {gt`This Open Computer Use version lacks ${plural({ count: computerUse.missingRequiredTools.length }, { one: part`${gtN} required tool`, other: part`${gtN} required tools` })}. Update Up.computer.`}
+            {gt`This Open Computer Use version lacks ${plural({ count: computerUse.missingRequiredTools.length }, { one: part`${gtN} required tool`, other: part`${gtN} required tools` })}. Update Puku.`}
           </span>
         ) : null}
         {computerUse.settings.enabled ? (

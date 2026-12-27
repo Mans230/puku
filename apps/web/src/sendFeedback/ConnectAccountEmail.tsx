@@ -5,7 +5,7 @@ import { hasCloudPublicConfig } from "../cloud/publicConfig";
 
 type WithEmail = (accountEmail: string | null) => ReactNode;
 
-/** The signed-in UpComputer Connect account's email, null when signed out or Connect is absent. */
+/** The signed-in Puku Connect account's email, null when signed out or Connect is absent. */
 export function WithConnectAccountEmail({ children }: { readonly children: WithEmail }) {
   if (!hasCloudPublicConfig()) return children(null);
   return <SignedInEmail>{children}</SignedInEmail>;

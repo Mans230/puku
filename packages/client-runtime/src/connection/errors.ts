@@ -54,7 +54,7 @@ export function environmentMismatchError(input: {
   return new ConnectionBlockedError({
     reason: "configuration",
     ...translatableDetail(
-      msg`This address now runs a different Up.computer install (${{ actual: input.actual }}, not ${{ expected: input.expected }}). Remove this connection and add it again.`,
+      msg`This address now runs a different Puku install (${{ actual: input.actual }}, not ${{ expected: input.expected }}). Remove this connection and add it again.`,
     ),
   });
 }
@@ -365,7 +365,7 @@ export function mapRemoteEnvironmentError(
         reason: "configuration",
         ...translatableDetail(
           msg(
-            "nothing is answering at that address. Check the address, and that Up.computer is running there",
+            "nothing is answering at that address. Check the address, and that Puku is running there",
           ),
         ),
         traceId: error.traceId,

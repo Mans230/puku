@@ -325,7 +325,7 @@ export function createSidebarSortingStrategy(input: {
         item.kind === "marker" &&
         (item.marker === "pinned-header" || item.marker === "pinned-divider")
       ) {
-        // UpComputer: our Pinned and Threads headers have no negative margin. The next row shows which.
+        // Puku: our Pinned and Threads headers have no negative margin. The next row shows which.
         const next = index === undefined ? undefined : rects[index + 1];
         if (rect && next) return Math.min(rect.height, next.top - rect.top - 1);
         // Each boundary cancels the list's 1px gap with a negative margin.
@@ -340,7 +340,7 @@ export function createSidebarSortingStrategy(input: {
           ? fallback
           : (rect?.height ?? fallback);
     });
-    // Rows outside the sortable list (UpComputer's drafts) can follow the divider.
+    // Rows outside the sortable list (Puku's drafts) can follow the divider.
     const dividerIndex = indices.get(sidebarMarkerId("pinned-divider"));
     const dividerRect = dividerIndex === undefined ? undefined : rects[dividerIndex];
     const afterDividerRect = dividerIndex === undefined ? undefined : rects[dividerIndex + 1];

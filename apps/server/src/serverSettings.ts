@@ -1115,7 +1115,7 @@ const make = Effect.gen(function* () {
             area: "settings",
             severity: "error",
             title: "Settings file has an error",
-            message: `Up.computer couldn't read ${settingsPath} and is using default settings for now. Fix the file and restart Up.computer.`,
+            message: `Puku couldn't read ${settingsPath} and is using default settings for now. Fix the file and restart Puku.`,
             detail: Cause.pretty(file.failure),
           });
         }

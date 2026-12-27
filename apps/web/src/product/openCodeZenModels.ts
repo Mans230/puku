@@ -1,7 +1,7 @@
 import type { ProviderDriverKind, ServerProviderModel } from "@t3tools/contracts";
 
 /**
- * UpComputer: a free Zen model the loaded catalog no longer lists is never sent; the server
+ * Puku: a free Zen model the loaded catalog no longer lists is never sent; the server
  * swaps it for Zen's automatic choice (`servedZenModel` in provider-opencode). The composer
  * drops it too, so it shows and sends Automatic's model instead of an "Unavailable" one.
  */

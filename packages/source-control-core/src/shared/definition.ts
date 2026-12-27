@@ -187,7 +187,7 @@ export interface SourceControlIconPath {
 
 /**
  * Whether the mark is drawn in the text colour alone, so a client may tint it.
- * @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace.
+ * @public Used by apps/mobile, which Puku keeps outside the pnpm workspace.
  */
 export function isMonochromeSourceControlIcon(icon: SourceControlIcon): boolean {
   return icon.paths.every(

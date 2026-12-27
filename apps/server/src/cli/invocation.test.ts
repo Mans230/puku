@@ -30,7 +30,7 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const bin = yield* fs.makeTempDirectoryScoped();
-    yield* fs.writeFileString(path.join(bin, "up"), "#!/bin/sh\n", { mode: 0o755 });
+    yield* fs.writeFileString(path.join(bin, "puku"), "#!/bin/sh\n", { mode: 0o755 });
     return bin;
   });
 
@@ -49,7 +49,7 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
           entry: "/home/theo/.local/lib/node_modules/t3/dist/bin.mjs",
           path: yield* pathWithUp,
         }),
-      ).toBe('sudo env "PATH=$PATH" up browser setup');
+      ).toBe('sudo env "PATH=$PATH" puku browser setup');
     }),
   );
 
@@ -69,16 +69,16 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
 
       expect(yield* rootCommand(desktop)).toBe(`sudo '${shim}' browser setup`);
 
-      // An unrelated `up` on PATH is another install's CLI.
+      // An unrelated `puku` on PATH is another install's CLI.
       expect(yield* rootCommand({ ...desktop, path: yield* pathWithUp })).toBe(
         `sudo '${shim}' browser setup`,
       );
 
-      // The link the app installs onto PATH leads to its own launcher, so plain `up` is right.
+      // The link the app installs onto PATH leads to its own launcher, so plain `puku` is right.
       const linked = yield* fs.makeTempDirectoryScoped();
-      yield* fs.symlink(shim, path.join(linked, "up"));
+      yield* fs.symlink(shim, path.join(linked, "puku"));
       expect(yield* rootCommand({ ...desktop, path: linked })).toBe(
-        'sudo env "PATH=$PATH" up browser setup',
+        'sudo env "PATH=$PATH" puku browser setup',
       );
 
       expect(
@@ -118,12 +118,12 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
           path: path.join(prefix, "bin"),
           env: { T3CODE_NPM_LAUNCHER_PATH: npmLauncher },
         }),
-        // Up.computer looks for `up` on PATH, so upstream's npm `t3` launcher is not it.
+        // Puku looks for `puku` on PATH, so upstream's npm `t3` launcher is not it.
       ).toBe("sudo /home/theo/.t3/runtime/versions/1.0.0/t3 browser setup");
 
       expect(
         yield* rootCommand({ ...desktop, env: { T3CODE_CLI_PATH: path.join(home, "gone") } }),
-      ).toBe('sudo env "PATH=$PATH" up browser setup');
+      ).toBe('sudo env "PATH=$PATH" puku browser setup');
     }),
   );
 });

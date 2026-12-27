@@ -13,7 +13,7 @@ export function isSubagentsSettingShown(): boolean {
   return !UPCOMPUTER_PRODUCT_FLAGS.subagents;
 }
 
-/** Up.computer: whether this phone shows upstream's Agents sheet, rows and badges. */
+/** Puku: whether this phone shows upstream's Agents sheet, rows and badges. */
 export function useSubagentsShown(): boolean {
   const optedIn = useSyncExternalStore(
     subagentsSwitch.subscribe,

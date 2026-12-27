@@ -9,7 +9,7 @@ import { relayResourceNameForStage } from "./deploymentConfig.ts";
 import { RelayDeploymentConfig } from "./zone.ts";
 
 const RUNBOOK_URL =
-  "https://github.com/krl-gr/upcomputer/blob/main/docs/operations/05_relay-observability.md#alerts";
+  "https://github.com/Mans230/puku/blob/main/docs/operations/05_relay-observability.md#alerts";
 
 const LINK_ROUTE = `"/v1/client/environment-links"`;
 const TUNNEL_ROUTES = `"/v1/environments/:environmentId/tunnel", "/v1/environments/:environmentId/tunnel/recovery"`;

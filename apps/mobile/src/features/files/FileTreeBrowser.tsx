@@ -237,7 +237,7 @@ export function FileTreeBrowser(props: {
       recycleItems
       maintainVisibleContentPosition
       extraData={extraData}
-      // Up.computer: Android has no content inset; these are 0 there unless under floating controls.
+      // Puku: Android has no content inset; these are 0 there unless under floating controls.
       contentContainerStyle={{
         paddingTop: 8 + (Platform.OS === "android" ? headerInset : 0),
         paddingBottom:

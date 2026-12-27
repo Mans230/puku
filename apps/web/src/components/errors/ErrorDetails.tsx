@@ -63,7 +63,7 @@ function ErrorDescription({
   message,
 }: {
   readonly error: unknown;
-  /** Reads after "Up.computer couldn't", e.g. "rename this thread". */
+  /** Reads after "Puku couldn't", e.g. "rename this thread". */
   readonly action?: string | undefined;
   /** Replaces the generated sentence when the caller knows better words. */
   readonly message?: string | undefined;

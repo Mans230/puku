@@ -96,7 +96,7 @@ export function ChatTerminalDrawers(props: ChatTerminalDrawersProps) {
   ) {
     setMountedTerminalThreadKeys(reconciledMountedTerminalThreadKeys);
   }
-  // The drawers to render. Up.computer: none in a product without the drawer, whatever opened one.
+  // The drawers to render. Puku: none in a product without the drawer, whatever opened one.
   const mountedTerminalThreadRefs = (
     isProductFeatureShown("terminal") ? mountedTerminalThreadKeys : []
   ).flatMap((mountedThreadKey) => {

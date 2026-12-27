@@ -59,7 +59,7 @@ const result = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
           : reply(
               isTaskError(cause)
                 ? cause.message
-                : "Up.computer couldn't read or save this artifact. Try again.",
+                : "Puku couldn't read or save this artifact. Try again.",
               true,
             ),
       onSuccess: (value) => reply(value),
@@ -100,7 +100,7 @@ const handlers = McpToolAccess.toLayer(
     const writer = Effect.fn("ArtifactMcpTools.writer")(function* () {
       const { thread: caller } = yield* McpInvocationContext;
       if (caller === undefined)
-        return yield* fail("Artifacts can only be changed from an Up.computer chat.");
+        return yield* fail("Artifacts can only be changed from a Puku chat.");
       const { threadId } = caller;
       const records = yield* threads.getThreadRecords(threadId, ["runs"]);
       if (records.thread.interactionMode === "plan")

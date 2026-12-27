@@ -161,7 +161,7 @@ const unauthorized = (input: {
   return HttpServerResponse.jsonUnsafe(
     {
       error: "invalid_mcp_credential",
-      message: "A valid Up.computer MCP credential is required.",
+      message: "A valid Puku MCP credential is required.",
     },
     {
       status: 401,
@@ -1837,7 +1837,7 @@ export const layerInProcessMcpServer = McpServer.middleware<{
 
 export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE, RR>) =>
   McpServer.layerHttp({
-    name: "Up.computer",
+    name: "Puku",
     version: packageJson.version,
     path: MCP_HTTP_PATH,
     protocols: mcpProtocols,
@@ -1897,7 +1897,7 @@ const layerToolExposure = Layer.effect(
           name: tool.name,
           description: tool.description ?? "",
           inputSchema: tool.inputSchema,
-          // UpComputer: checked against the calling request, with the feature search filters.
+          // Puku: checked against the calling request, with the feature search filters.
           enabledWhen: Context.getOrUndefined(annotations, McpSchema.EnabledWhen),
         })),
       () => server.notifications["notifications/tools/list_changed"]({}),
@@ -1937,8 +1937,7 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
   yield* server.addTool({
     tool: new McpSchema.Tool({
       name: McpToolExposure.TOOL_CALL,
-      description:
-        "Invoke any Up.computer MCP tool by exact name (find schemas with tool_search first).",
+      description: "Invoke any Puku MCP tool by exact name (find schemas with tool_search first).",
       inputSchema: {
         type: "object",
         properties: {
@@ -1962,7 +1961,7 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
         if (invocation?.thread === undefined) {
           return Effect.fail(
             new McpSchema.InvalidParams({
-              message: "tool_call requires an active Up.computer thread session.",
+              message: "tool_call requires an active Puku thread session.",
             }),
           );
         }
@@ -2057,7 +2056,7 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
 /**
  * A provider session sending `MCP_TOOL_EXPOSURE_HEADER` (`deferred` or `deferred-proxy`)
  * lists only its core set (plus any tools its thread's `tool_search` calls loaded in `deferred`
- * mode). UpComputer's `core` lists all but the search-only groups. Calls are never gated, and
+ * mode). Puku's `core` lists all but the search-only groups. Calls are never gated, and
  * every other client lists everything except `tool_search`/`tool_call`.
  */
 const layerDeferredListing = McpServer.visibility(

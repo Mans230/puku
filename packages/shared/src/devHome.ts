@@ -1,8 +1,8 @@
 /**
  * Where development state lives, and how to keep it away from the shared
- * `~/.upcomputer` that a user's installed Up.computer runs against.
+ * `~/.puku` that a user's installed Puku runs against.
  *
- * A linked git worktree gets its own (gitignored) `.upcomputer`: feature work in a
+ * A linked git worktree gets its own (gitignored) `.puku`: feature work in a
  * throwaway branch must not share a database with the real app, and an ambient
  * `T3CODE_HOME` counts as an explicit base dir — flipping the state directory
  * from `<base>/dev` to `<base>/userdata`, the live production database.

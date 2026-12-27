@@ -8,7 +8,7 @@ import { render } from "../../../test/render";
 import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import * as atomCommands from "../../state/use-atom-command";
 
-// Upstream's cases use the terminal shortcuts, which the UpComputer product hides.
+// Upstream's cases use the terminal shortcuts, which the Puku product hides.
 vi.mock(import("../../product/productEntry"), async () => ({
   WEB_PRODUCT: (await import("../../product/WebProduct")).composeExperimentalWebFeatures([]),
 }));

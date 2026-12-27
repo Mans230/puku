@@ -36,7 +36,7 @@ export function relayRequestError(cause: unknown): RelayRequestError {
     ? cause
     : new RelayRequestError({
         rejection: "unavailable",
-        description: `Could not complete the UpComputer Connect relay request. ${relayFailureReason(cause)} Check this machine's network connection and relay availability, then retry.`,
+        description: `Could not complete the Puku Connect relay request. ${relayFailureReason(cause)} Check this machine's network connection and relay availability, then retry.`,
       });
 }
 
@@ -76,18 +76,18 @@ export function relayRetryAfterMillis(error: unknown): number | undefined {
 function recoveryHint(error: RelayProtectedError): string {
   switch (error._tag) {
     case "RelayEnvironmentLinkLimitExceededError":
-      return "Unlink an unused environment in UpComputer Connect, then restart Up.computer on this machine.";
+      return "Unlink an unused environment in Puku Connect, then restart Puku on this machine.";
     case "RelayAuthInvalidError":
-      return "Run `up connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `up connect logout`, then run `up connect` again. Restart Up.computer after signing in.";
+      return "Run `puku connect login` to check this machine's authorization. If the stored credential was revoked, sign out with `puku connect logout`, then run `puku connect` again. Restart Puku after signing in.";
     case "RelayEnvironmentLinkProofInvalidError":
       if (error.reason === "environment_key_mismatch") {
-        return "UpComputer Connect already has this environment linked with a different key. Unlink it in UpComputer Connect, then restart Up.computer on this machine.";
+        return "Puku Connect already has this environment linked with a different key. Unlink it in Puku Connect, then restart Puku on this machine.";
       }
-      return "Check this machine's date and time, update Up.computer, then restart it.";
+      return "Check this machine's date and time, update Puku, then restart it.";
     case "RelayEnvironmentLinkProofExpiredError":
-      return "Check this machine's date and time, update Up.computer, then restart it.";
+      return "Check this machine's date and time, update Puku, then restart it.";
     case "RelayEnvironmentKeyMismatchError":
-      return "Link this machine again: turn UpComputer Connect off and on in Settings, Sharing & access, or run `up connect`.";
+      return "Link this machine again: turn Puku Connect off and on in Settings, Sharing & access, or run `puku connect`.";
     default:
       return "Retry when the relay is available. If this continues, include the trace ID when reporting it.";
   }
@@ -103,8 +103,8 @@ export const filterRelayResponse = Effect.fn("cloud.filter_relay_response")(func
   const ray = response.headers["cf-ray"];
   const requestId = ray && /^[a-zA-Z0-9-]{1,128}$/.test(ray) ? ` Cloudflare Ray ID: ${ray}.` : "";
   const description = Option.isSome(decoded)
-    ? `UpComputer Connect: ${decoded.value.message}. ${recoveryHint(decoded.value)} Trace ID: ${decoded.value.traceId}.`
-    : `UpComputer Connect relay returned HTTP ${response.status} without a recognized error response. Check relay access and any proxy or firewall restrictions, then restart Up.computer.${requestId}`;
+    ? `Puku Connect: ${decoded.value.message}. ${recoveryHint(decoded.value)} Trace ID: ${decoded.value.traceId}.`
+    : `Puku Connect relay returned HTTP ${response.status} without a recognized error response. Check relay access and any proxy or firewall restrictions, then restart Puku.${requestId}`;
 
   // Only a schema-decoded expired-proof 401 is retryable for clock skew; every other 401 is permanent.
   if (

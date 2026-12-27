@@ -124,9 +124,7 @@ export function connectionStatusText(
         return error ?? resolve(msg("Waiting for approval on the host"));
       }
       return reason
-        ? resolve(
-            msg`Up.computer can't reach this computer right now (${{ reason }}). It keeps trying.`,
-          )
+        ? resolve(msg`Puku can't reach this computer right now (${{ reason }}). It keeps trying.`)
         : resolve(msg("Reconnecting..."));
     case "connected":
       return resolve(msg({ context: "connection status" })`Connected`);

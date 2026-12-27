@@ -153,7 +153,7 @@ function NewConnectDeviceToast({ hosts }: { readonly hosts: ReadonlyArray<Manage
       description:
         notice.devices.length === 1
           ? m(
-              msg`${{ device }} connected through ${{ product: "UpComputer Connect" }}. Not you? Review it.`,
+              msg`${{ device }} connected through ${{ product: "Puku Connect" }}. Not you? Review it.`,
             )
           : m(
               msg`${plural(
@@ -162,7 +162,7 @@ function NewConnectDeviceToast({ hosts }: { readonly hosts: ReadonlyArray<Manage
                   one: part`${{ count: notice.devices.length }} device`,
                   other: part`${{ count: notice.devices.length }} devices`,
                 },
-              )} connected through ${{ product: "UpComputer Connect" }}. Not you? Review them.`,
+              )} connected through ${{ product: "Puku Connect" }}. Not you? Review them.`,
             ),
       timeout: 0,
       actionProps: {

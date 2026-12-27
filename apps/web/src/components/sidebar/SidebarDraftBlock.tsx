@@ -382,7 +382,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
       ),
     ),
   );
-  // UpComputer: the compact list draws drafts as its rows, with no divider.
+  // Puku: the compact list draws drafts as its rows, with no divider.
   const compact = useSidebarThreadRowSurface() === "upcomputer";
   const drafts = props.draftIds.flatMap((draftId) => {
     const session = draftThreadsByThreadKey[draftId];

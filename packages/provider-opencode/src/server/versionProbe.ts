@@ -21,7 +21,7 @@ export interface ProbedOpenCode {
 }
 
 // Meant to stop a hung `--version`; wrapped installs can take several seconds to start cold.
-// UpComputer: a freshly installed OpenCode waits out macOS's first-launch scan (snapshotProbe).
+// Puku: a freshly installed OpenCode waits out macOS's first-launch scan (snapshotProbe).
 const OPENCODE_VERSION_PROBE_TIMEOUT_MS = VERSION_PROBE_TIMEOUT_MS;
 const OPENCODE_SERVER_PROBE_TIMEOUT_MS = 5_000;
 // 2.x's own CLI decodes `{version, pid}` from `/api/info`; requiring both keeps unrelated JSON out.

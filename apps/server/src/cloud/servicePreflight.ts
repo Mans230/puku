@@ -47,12 +47,12 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      // A stale `up` earlier on PATH makes `up service install` reinstall the old
+      // A stale `puku` earlier on PATH makes `puku service install` reinstall the old
       // launcher and report success, so name the version and the path check.
       reason: [
-        `The installed service launcher speaks protocol ${launcherProtocol}, but Up.computer ${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
-        `On the server machine, update the Up.computer desktop app to ${version} or newer (https://github.com/Mans230/upcomputer/releases); its \`up\` command updates with it.`,
-        `Check that \`up --version\` prints ${version} and that \`which -a up\` lists no older up first, then run \`up service install\`.`,
+        `The installed service launcher speaks protocol ${launcherProtocol}, but Puku ${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
+        `On the server machine, update the Puku desktop app to ${version} or newer (https://github.com/Mans230/puku/releases); its \`puku\` command updates with it.`,
+        `Check that \`puku --version\` prints ${version} and that \`which -a puku\` lists no older puku first, then run \`puku service install\`.`,
       ].join(" "),
     };
   }

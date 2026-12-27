@@ -1259,7 +1259,7 @@ function EditableFileSurface({
     const selections = editor.getViewState().selections;
     if (!hasNonCollapsedEditorSelection(selections)) return null;
     const text = currentContents();
-    // UpComputer: a selection of only a line break has nothing to quote.
+    // Puku: a selection of only a line break has nothing to quote.
     if (!hasQuotableEditorSelection(text, selections ?? [])) return null;
     const lineCount = countLineBreaks(text) + 1;
     const range = resolveEditorSelectedLineRange(selections, lineCount);
@@ -1541,7 +1541,7 @@ function FilePreviewPanelContent({
   const draft = threadRef === undefined || typeof composerDraftTarget === "string";
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const quoteReadOnlySelection = (filePath: string, selection: ReadOnlySourceQuoteSelection) => {
-    // UpComputer: a task's output file has no composer to quote into.
+    // Puku: a task's output file has no composer to quote into.
     if (composerDraftTarget === undefined) return;
     addReviewComment(
       composerDraftTarget,
@@ -2359,7 +2359,7 @@ function FilePreviewPanelContent({
 }
 
 // A draft has no thread yet, so its download is scoped to the draft's workspace instead.
-// UpComputer: so is a file opened without a thread (the Tasks page's file window).
+// Puku: so is a file opened without a thread (the Tasks page's file window).
 function largeFileResource(
   threadRef: ScopedThreadRef | undefined,
   absolutePath: string,

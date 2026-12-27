@@ -1,61 +1,60 @@
-# Install Up.computer
+# Install Puku
 
-Up.computer runs coding agents on your computer and lets you control them from its
+Puku runs coding agents on your computer and lets you control them from its
 desktop, web or phone app. Set up the machine where the agents will work first.
 
 ## Requirements
 
 You need at least one installed, authenticated coding agent (provider) before starting a thread.
-You can launch Up.computer first and set up providers from **Settings → Providers**.
+You can launch Puku first and set up providers from **Settings → Providers**.
 
 ## Command line
 
-The `up` command comes with the desktop app (see [below](#the-up-command)); a
+The `puku` command comes with the desktop app (see [below](#the-puku-command)); a
 standalone download is not published yet.
 
-| Task                                  | Command                                                                 |
-| ------------------------------------- | ----------------------------------------------------------------------- |
-| Start the server and open the web app | `up` (or `up ./my-project`)                                             |
-| Start the server without a browser    | `up serve`                                                              |
-| Use it from your other devices        | `up remote` ([Remote access](./remote-access.md))                       |
-| Keep it running in the background     | `up service install` ([Background service](./background-service.md))    |
-| Reclaim database space                | `up doctor` ([Details](./background-service.md#reclaim-database-space)) |
+| Task                                  | Command                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------- |
+| Start the server and open the web app | `puku` (or `puku ./my-project`)                                           |
+| Start the server without a browser    | `puku serve`                                                              |
+| Use it from your other devices        | `puku remote` ([Remote access](./remote-access.md))                       |
+| Keep it running in the background     | `puku service install` ([Background service](./background-service.md))    |
+| Reclaim database space                | `puku doctor` ([Details](./background-service.md#reclaim-database-space)) |
 
-If `up` reports a server is already running, connect with `up pair` or pass a separate
-`--base-dir`. Run `up --help` for all commands.
+If `puku` reports a server is already running, connect with `puku pair` or pass a separate
+`--base-dir`. Run `puku --help` for all commands.
 
 ## Desktop app
 
-Download Up.computer for macOS, Windows or Linux from
-[up.computer](https://up.computer/download) or from
-[GitHub Releases](https://github.com/krl-gr/upcomputer/releases). On Debian and
-Ubuntu, install the `.deb` with `sudo apt install ./Up.computer-*.deb`.
+Download Puku for macOS, Windows or Linux from
+[GitHub Releases](https://github.com/Mans230/puku/releases). On Debian and
+Ubuntu, install the `.deb` with `sudo apt install ./Puku-*.deb`.
 
 The desktop app updates itself. The `.deb` asks for your password to install
 each update. If your desktop has no password prompt, the update fails. Download
 the new `.deb` and install it the same way.
 
-### The `up` command
+### The `puku` command
 
-The desktop app includes the `up` command-line tool. To run it from any
+The desktop app includes the `puku` command-line tool. To run it from any
 terminal, open **Settings → About** and choose **Install** next to
-**up command**. On macOS and Linux it adds an `up` link to a folder on your
+**puku command**. On macOS and Linux it adds a `puku` link to a folder on your
 `PATH`; on Windows it adds the app's command folder to your `PATH`. Open a new
 terminal afterwards. **Remove** takes it off again.
 
-- **Open a folder in the running desktop app**: Run `up app` (or `up app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar. Browsers do not share folder paths, so in the web app use **Add project** instead.
+- **Open a folder in the running desktop app**: Run `puku app` (or `puku app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar. Browsers do not share folder paths, so in the web app use **Add project** instead.
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). Up.computer manages its own server runtime inside WSL automatically.
+Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). Puku manages its own server runtime inside WSL automatically.
 
 ## Mobile app
 
-Up.computer for iPhone (TestFlight) and Android (APK) is in beta. Get both from
-[up.computer/download](https://up.computer/download/). Android asks you to allow installs from
+Puku for Android (APK) is in beta. Get it from
+[github.com/Mans230/puku/releases](https://github.com/Mans230/puku/releases/). Android asks you to allow installs from
 your browser.
 
-Your agents keep running on your computer. The phone connects to it with UpComputer Connect, your
+Your agents keep running on your computer. The phone connects to it with Puku Connect, your
 local network or Tailscale. See [Remote access](./remote-access.md).
 
 ## Providers
@@ -81,10 +80,10 @@ Open **Settings → Providers** (web or desktop), select the environment, and en
 
 ### Provider check timeouts
 
-If a working CLI times out during Up.computer's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
+If a working CLI times out during Puku's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
 
 ```bash
-T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 up serve
+T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 puku serve
 ```
 
 | Provider     | Environment variable                   |
@@ -103,10 +102,10 @@ T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 up serv
 ## Next steps
 
 - [Getting started](./getting-started.md): your first chat, task and worker.
-- [User guide index](./README.md): overview of how Up.computer works.
+- [User guide index](./README.md): overview of how Puku works.
 - [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
 - [Permission modes](./permission-modes.md): control when agents ask before acting.
 - [Remote access](./remote-access.md): connect from another device.
 - [Running in the background](./background-service.md): keep a host available.
-- [Updating Up.computer](./updating.md): keep apps, servers, and providers up to date.
-- [Managed policy](./managed-policy.md): configure Up.computer for everyone on a machine.
+- [Updating Puku](./updating.md): keep apps, servers, and providers up to date.
+- [Managed policy](./managed-policy.md): configure Puku for everyone on a machine.

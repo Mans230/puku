@@ -301,7 +301,7 @@ it.effect("keeps both settings unchanged when the relay refuses the hold change"
   ),
 );
 
-it.effect("mints an UpComputer Connect credential under the host's device approval setting", () =>
+it.effect("mints a Puku Connect credential under the host's device approval setting", () =>
   withService({}, ({ mintCredential, connectCredentialRequests, listSecretNames }) =>
     Effect.gen(function* () {
       const before = new Set(yield* listSecretNames());
@@ -400,7 +400,7 @@ it.effect("unlinks on startup and refuses to link when the policy turns Connect 
         })
         .pipe(Effect.flip);
       const mintError = yield* link.mintCredential({ proof: "unused-proof" }).pipe(Effect.flip);
-      assert.equal(applyError.message, "Example Corp's policy does not allow UpComputer Connect.");
+      assert.equal(applyError.message, "Example Corp's policy does not allow Puku Connect.");
       assert.equal(mintError._tag, "ManagedPolicyRefusedError");
     }).pipe(
       Effect.provide(

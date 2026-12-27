@@ -23,7 +23,7 @@ export interface AndroidApkRelease {
   readonly sizeBytes: number;
 }
 
-export const ANDROID_APK_ASSET_NAME = "Up.computer-android.apk";
+export const ANDROID_APK_ASSET_NAME = "Puku-android.apk";
 
 // .github/scripts/mobile-build-version.cjs: versionCode is minutes since this instant at build time.
 const BUILD_NUMBER_EPOCH_MS = Date.UTC(2026, 0, 1);

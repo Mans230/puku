@@ -11,9 +11,9 @@ the task system, not a second system: one `tasks` table, one RPC group, one
 change stream, one MCP tool family.
 
 Decisions the user already made are inputs here and are not reopened:
-build on `next/v2`; one `tasks` table; projects are UpComputer projects with
+build on `next/v2`; one `tasks` table; projects are Puku projects with
 an auto-created Inbox; the wande layout becomes the main `/tasks` view with
-the table as a second mode; wande control placement with UpComputer styling;
+the table as a second mode; wande control placement with Puku styling;
 Boards, the z.ai assistant, the bot API/CLI, billing, auth, landing and blog
 are out of scope.
 
@@ -21,7 +21,7 @@ Paths below are relative to the core repo unless they start with `wande:`.
 
 ## 1. What exists today
 
-### UpComputer (`next/v2`)
+### Puku (`next/v2`)
 
 - `Task` (`packages/tasks-contracts/src/v1/tasks.ts`): `id`, `rank` (16 hex
   digits, one global order per environment, new tasks prepend), required
@@ -118,11 +118,11 @@ Paths below are relative to the core repo unless they start with `wande:`.
 
 ## 2. Model overview
 
-| wande                                | UpComputer                                                                  |
+| wande                                | Puku                                                                        |
 | ------------------------------------ | --------------------------------------------------------------------------- |
 | `tasks` row                          | `tasks` row with `audience = 'person'`, `kind = 'task'`                     |
 | `routines` row                       | `tasks` row with `audience = 'person'`, `kind = 'routine'` (phase 4)        |
-| `projects` row                       | an UpComputer project; no project means the Inbox project                   |
+| `projects` row                       | a Puku project; no project means the Inbox project                          |
 | `dayQueues` + `queueInstances`       | `task_schedule_entries` rows only                                           |
 | instance title/description copies    | none: joined from `tasks` at read time                                      |
 | task `order` (float)                 | task `rank` (existing global order)                                         |
@@ -544,7 +544,7 @@ appear there unless asked for.
   (`title`, `workspaceRoot`) built on `ProjectService.bootstrap`, plus the home
   directory from `ServerEnvironment` (already exported).
 - Wande's Projects tab (folders/columns views, project detail) is dropped:
-  UpComputer projects are managed in the sidebar (open question 12).
+  Puku projects are managed in the sidebar (open question 12).
 
 ## 8. Web architecture
 
@@ -665,7 +665,7 @@ queue add/move/copy/schedule, timing drag and resize, entry status.
 
 ### 8.5 Component mapping
 
-| wande                                                                                 | UpComputer                                                                 |
+| wande                                                                                 | Puku                                                                       |
 | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | shadcn `Dialog`, `custom-dialog`                                                      | `ui/dialog`                                                                |
 | confirm dialogs (delete)                                                              | `ui/alert-dialog`                                                          |

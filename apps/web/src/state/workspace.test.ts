@@ -101,7 +101,7 @@ function makeHarness(expectsPrimary = true) {
   const settled = () => registry.get(atoms.workspaceSettledAtom);
   const settledEnvironments = () => registry.get(atoms.settledEnvironmentIdsAtom);
   const delivery = () => registry.get(atoms.workspaceDeliveryAtom);
-  // What the UpComputer sidebar and home show with no thread and no project.
+  // What the Puku sidebar and home show with no thread and no project.
   const emptyStates = () => ({
     sidebar: resolveSidebarListVisibility({
       surface: "upcomputer",

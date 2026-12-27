@@ -1,5 +1,5 @@
 // Adapted from nuphos/nuphos apps/desktop/src/lib/botAvatars.ts and botAvatarMotion.ts
-// (Apache-2.0, Copyright 2026 Zeabur Inc.). Changed for Up.computer: hand-written labels,
+// (Apache-2.0, Copyright 2026 Zeabur Inc.). Changed for Puku: hand-written labels,
 // and the artwork loads as markup to draw inline instead of as image URLs. See art/NOTICE.
 import { useEffect, useSyncExternalStore } from "react";
 import { botPortraitIds, type BotPortraitId } from "@t3tools/tasks-contracts/v1";

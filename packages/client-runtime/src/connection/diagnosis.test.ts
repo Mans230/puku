@@ -55,9 +55,9 @@ const results = (state: SupervisorConnectionState, via?: "relay" | "direct") =>
   diagnose(state, via)?.hops.map((hop) => `${hop.hop}:${hop.result}`);
 
 describe("presentConnectionDiagnosis", () => {
-  it("tells a working tunnel apart from Up.computer not answering", () => {
+  it("tells a working tunnel apart from Puku not answering", () => {
     expect(diagnose(backoff(unavailable("origin_unreachable")))?.headline).toBe(
-      "Tunnel works, but Up.computer on Mac mini did not answer",
+      "Tunnel works, but Puku on Mac mini did not answer",
     );
     expect(results(backoff(unavailable("origin_unreachable")), "direct")).toEqual([
       "device:ok",
@@ -79,17 +79,15 @@ describe("presentConnectionDiagnosis", () => {
       );
 
     expect(diagnose(backoff(invalidAnswer()))?.headline).toBe(
-      "Up.computer on Mac mini sent an unexpected answer",
+      "Puku on Mac mini sent an unexpected answer",
     );
 
     const staleKey = invalidAnswer("key_mismatch");
     // The host can re-link itself, so the client keeps retrying.
     expect(staleKey._tag).toBe("ConnectionTransientError");
     const diagnosis = diagnose(backoff(staleKey));
-    expect(diagnosis?.headline).toBe("Mac mini needs to reconnect to UpComputer Connect");
-    expect(diagnosis?.steps.join(" ")).toContain(
-      "on Mac mini and turn UpComputer Connect off and on",
-    );
+    expect(diagnosis?.headline).toBe("Mac mini needs to reconnect to Puku Connect");
+    expect(diagnosis?.steps.join(" ")).toContain("on Mac mini and turn Puku Connect off and on");
     expect(results(backoff(staleKey))).toEqual([
       "device:ok",
       "relay:ok",
@@ -102,7 +100,7 @@ describe("presentConnectionDiagnosis", () => {
     );
   });
 
-  it("stops at UpComputer Connect when this device cannot reach the relay", () => {
+  it("stops at Puku Connect when this device cannot reach the relay", () => {
     const failure = mapManagedRelayError(
       new ManagedRelayRequestFailedError({
         action: "connect relay environment",
@@ -111,7 +109,7 @@ describe("presentConnectionDiagnosis", () => {
       }),
     );
     const state = backoff(failure);
-    expect(diagnose(state)?.headline).toBe("This device can't reach UpComputer Connect");
+    expect(diagnose(state)?.headline).toBe("This device can't reach Puku Connect");
     expect(diagnose(state)?.retryAttempt).toBe(3);
     expect(
       diagnose({ ...state, phase: "connecting", attempt: 4, retryAt: null })?.retryAttempt,
@@ -199,7 +197,7 @@ describe("presentConnectionDiagnosis", () => {
       ),
       "direct",
     );
-    expect(missing?.headline).toBe("Up.computer on Mac mini did not receive this device's sign-in");
+    expect(missing?.headline).toBe("Puku on Mac mini did not receive this device's sign-in");
     expect(missing?.steps.join(" ")).toContain("Authorization header");
     expect(missing?.steps.join(" ")).toContain("pair this device again");
 
@@ -217,10 +215,10 @@ describe("presentConnectionDiagnosis", () => {
       "relay",
     );
     expect(missingViaRelay?.headline).toBe(
-      "Up.computer on Mac mini did not receive this device's sign-in",
+      "Puku on Mac mini did not receive this device's sign-in",
     );
     expect(missingViaRelay?.steps.join(" ")).toContain(
-      "sign out of UpComputer Connect and sign in again",
+      "sign out of Puku Connect and sign in again",
     );
     expect(missingViaRelay?.steps.join(" ")).not.toContain("pair");
 
@@ -238,9 +236,7 @@ describe("presentConnectionDiagnosis", () => {
       ),
       "direct",
     );
-    expect(proofRejected?.headline).toBe(
-      "Up.computer on Mac mini rejected this device's sign-in proof",
-    );
+    expect(proofRejected?.headline).toBe("Puku on Mac mini rejected this device's sign-in proof");
     expect(proofRejected?.steps.join(" ")).not.toContain("expired or was revoked");
     expect(proofRejected?.steps.join(" ")).toContain("pair this device again");
 
@@ -259,10 +255,10 @@ describe("presentConnectionDiagnosis", () => {
       "relay",
     );
     expect(proofRejectedViaRelay?.headline).toBe(
-      "Up.computer on Mac mini rejected this device's sign-in proof",
+      "Puku on Mac mini rejected this device's sign-in proof",
     );
     expect(proofRejectedViaRelay?.steps.join(" ")).toContain(
-      "sign out of UpComputer Connect and sign in again",
+      "sign out of Puku Connect and sign in again",
     );
     expect(proofRejectedViaRelay?.steps.join(" ")).not.toContain("pair");
 
@@ -280,7 +276,7 @@ describe("presentConnectionDiagnosis", () => {
       "direct",
     );
     expect(forbidden?.headline).toBe("This device does not have permission to access Mac mini");
-    expect(forbidden?.steps.join(" ")).not.toContain("Make sure Up.computer is running");
+    expect(forbidden?.steps.join(" ")).not.toContain("Make sure Puku is running");
     expect(forbidden?.steps.join(" ")).toContain("permissions");
 
     const legacy = diagnose(
@@ -296,7 +292,7 @@ describe("presentConnectionDiagnosis", () => {
       ),
       "direct",
     );
-    expect(legacy?.headline).toBe("Up.computer on Mac mini did not accept this device");
+    expect(legacy?.headline).toBe("Puku on Mac mini did not accept this device");
     expect(legacy?.steps.join(" ")).toContain("expired or was revoked");
   });
 });

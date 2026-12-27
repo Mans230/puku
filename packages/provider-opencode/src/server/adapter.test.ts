@@ -801,7 +801,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
   );
 
   it.effect.each([
-    // Up.computer wraps OpenCode's sanitized reason in a plain sentence.
+    // Puku wraps OpenCode's sanitized reason in a plain sentence.
     [
       { message: "provider says no", statusCode: 503, responseBody: "<title>Unavailable</title>" },
       "OpenCode reported an error: provider says no. Send the message again.",
@@ -3163,7 +3163,7 @@ it.live.each([true, false])("opens an authenticated OpenCode session (external=%
   }).pipe(Effect.scoped, Effect.provide(testLayer)),
 );
 
-// Up.computer cases still run on the runtime harness that predates AdapterHarness.
+// Puku cases still run on the runtime harness that predates AdapterHarness.
 const OPEN_CODE_TEST_SETTINGS = Schema.decodeSync(OpenCodeSettings)({
   serverUrl: "http://test.invalid",
 });
@@ -3346,7 +3346,7 @@ const makeOpenCodeRuntimeHarness = Effect.fn("makeOpenCodeRuntimeHarness")(funct
   };
 });
 
-it.layer(NodeCrypto.layer)("OpenCodeAdapter (Up.computer)", (it) => {
+it.layer(NodeCrypto.layer)("OpenCodeAdapter (Puku)", (it) => {
   const zenModel = (id: string, cost = 0, status?: "deprecated") => ({
     id,
     variants: {},
@@ -3509,7 +3509,7 @@ it.layer(NodeCrypto.layer)("OpenCodeAdapter (Up.computer)", (it) => {
       const events = yield* Fiber.join(received);
       const session = events.findLast((event) => event.type === "provider_session.updated");
       const terminal = events.findLast((event) => event.type === "turn.terminal");
-      // Up.computer wraps the provider's words in its plain-language sentence.
+      // Puku wraps the provider's words in its plain-language sentence.
       const expected = `OpenCode reported an error: ${sample.expected.replace(/^./u, (first) => first.toLowerCase()).replace(/\.$/u, "")}. Send the message again.`;
       assert.strictEqual(session?.providerSession.lastError, expected);
       assert.strictEqual(terminal?.failure?.message, expected);
@@ -4144,8 +4144,8 @@ it.layer(NodeCrypto.layer)("OpenCodeAdapter (Up.computer)", (it) => {
 
         assert.isTrue(mcpAdded);
         assert.include(system ?? "", "<runtime_info>");
-        if (orchestrationInstructions) assert.include(system ?? "", "Up.computer orchestration");
-        else assert.notInclude(system ?? "", "Up.computer orchestration");
+        if (orchestrationInstructions) assert.include(system ?? "", "Puku orchestration");
+        else assert.notInclude(system ?? "", "Puku orchestration");
       }).pipe(
         Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer)),
         Effect.scoped,

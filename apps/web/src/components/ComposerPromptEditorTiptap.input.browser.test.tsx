@@ -501,8 +501,8 @@ it("keeps a pasted web link beside an imported thread chip", async () => {
   const editor = editorIn(screen.container);
   await act(async () => {
     const clipboardData = new DataTransfer();
-    // UpComputer: thread links are parsed from our hosted app, app.up.computer.
-    const thread = "https://app.up.computer/threads/env-1/thread-1";
+    // Puku: thread links are parsed from our hosted app, app.zekohost.com.
+    const thread = "https://app.zekohost.com/threads/env-1/thread-1";
     clipboardData.setData("text/plain", `${thread} and Setup guide`);
     clipboardData.setData(
       "text/html",

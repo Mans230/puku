@@ -200,7 +200,7 @@ export function useWorktreeSetup(input: {
   // Failed bootstrap deletes threads and terminals; expose terminals only for active threads.
   const setupThreadRef =
     worktreeSetup && threadRef && worktreeSetup.threadId === threadRef.threadId ? threadRef : null;
-  // Up.computer: no drawer terminal to open in a product without one.
+  // Puku: no drawer terminal to open in a product without one.
   const openSetupTerminal =
     setupThreadRef && isProductFeatureShown("terminal")
       ? (terminalId: string) => {

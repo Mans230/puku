@@ -142,7 +142,7 @@ test("an environment that answered shows its agents while another is still probe
 });
 
 test("a disconnected computer does not turn the Tasks list into an error", () => {
-  // The user's sleeping PC put "Up.computer couldn't load your tasks. DESKTOP is
+  // The user's sleeping PC put "Puku couldn't load your tasks. DESKTOP is
   // not connected. Retry" over the Mac's tasks, and Retry could not clear it.
   const PC = "pc" as EnvironmentId;
   const lane = (

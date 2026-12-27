@@ -62,7 +62,7 @@ function ConfiguredT3ConnectSidebarSignIn() {
           <SidebarMenuButton onClick={retryClerkLoad}>
             <RotateCwIcon />
             <span className="max-md:sr-only">
-              <T>Retry UpComputer Connect</T>
+              <T>Retry Puku Connect</T>
             </span>
           </SidebarMenuButton>
         </SidebarMenuItem>
@@ -74,11 +74,11 @@ function ConfiguredT3ConnectSidebarSignIn() {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        {/* UpComputer: the product name does not fit one line of the narrow sidebar, so it wraps. */}
+        {/* Puku: the product name does not fit one line of the narrow sidebar, so it wraps. */}
         <SidebarMenuButton className="h-auto min-h-8" onClick={openAuthPrompt}>
           <LogInIcon />
           <div className="min-w-0 leading-snug max-md:sr-only">
-            <T>Sign in to UpComputer Connect</T>
+            <T>Sign in to Puku Connect</T>
           </div>
         </SidebarMenuButton>
       </SidebarMenuItem>

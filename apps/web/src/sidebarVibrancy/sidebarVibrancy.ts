@@ -5,7 +5,7 @@ import { productSurface } from "../product/productFlags";
  * The `sidebarVibrancy` surface. The macOS desktop window is created with
  * native vibrancy (`apps/desktop/src/window/UpcomputerWindowVibrancy.ts`), and
  * this marks the document so `theme.upcomputer.css` can let it show through the
- * sidebar. The stylesheet also requires the Up.computer theme, so switching to
+ * sidebar. The stylesheet also requires the Puku theme, so switching to
  * another theme at runtime paints the page opaque again without a reload.
  */
 

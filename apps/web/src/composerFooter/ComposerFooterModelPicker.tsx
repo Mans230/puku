@@ -8,7 +8,7 @@ import { composerModelPickerLabel } from "./composerFooterSurface";
 import { COMPOSER_MODEL_PICKER_TRIGGER_CLASS } from "./composerLookStyles";
 
 /**
- * Upstream's model picker for the composer. With the UpComputer footer its
+ * Upstream's model picker for the composer. With the Puku footer its
  * trigger reads "Provider · Model" in V1's text style, as V1's did; a
  * multi-model selection keeps upstream's label. Upstream's composer pulls the
  * picker to its row's edge (`-ms-2.5`); in our row a separator comes first,

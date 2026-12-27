@@ -7,7 +7,7 @@ import { ContentUnderBarsContext } from "../../bots/chat/contentUnderBars";
 import { FloatingTopBarInsetContext, useFloatingTopBarInset } from "./flatScreenChrome";
 
 /**
- * Up.computer: on an Android phone's main tabs and Settings pages the bar floats over the content,
+ * Puku: on an Android phone's main tabs and Settings pages the bar floats over the content,
  * which starts below it and scrolls under it into the bot chat's light fade. Elsewhere the bar
  * stays in flow above the content. The content keeps its place in the tree either way, so a
  * switch between the two keeps its state.

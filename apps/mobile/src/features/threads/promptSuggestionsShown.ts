@@ -2,7 +2,7 @@ import * as SecureStore from "expo-secure-store";
 
 import { createPhoneSwitch } from "../../lib/phoneSwitch";
 
-// Up.computer: the phone's own switch over the computer's prompt suggestions, on by default.
+// Puku: the phone's own switch over the computer's prompt suggestions, on by default.
 const promptSuggestions = createPhoneSwitch(
   SecureStore,
   "upcomputer.prompt-suggestions-shown.v1",

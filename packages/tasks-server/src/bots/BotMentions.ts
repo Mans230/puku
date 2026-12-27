@@ -56,14 +56,14 @@ const shortHash = (value: string) => digest(value).slice(0, 24);
 // The label says the cut is the excerpt's, so a bot never reads the message as truncated.
 const clip = (text: string, length: number) =>
   text.length > length
-    ? `${text.slice(0, length)}\n[Up.computer shortened this message for the excerpt: ${text.length - length} more characters not shown. The original message is complete.]`
+    ? `${text.slice(0, length)}\n[Puku shortened this message for the excerpt: ${text.length - length} more characters not shown. The original message is complete.]`
     : text;
 const isTaskError = Schema.is(TaskError);
 
 const asError = (cause: unknown) =>
   isTaskError(cause)
     ? cause
-    : new TaskError({ message: "Up.computer couldn't send the message to the bot.", cause });
+    : new TaskError({ message: "Puku couldn't send the message to the bot.", cause });
 
 /** Why a bot's answer has no way back to the chat it was asked from. */
 const LOST = {

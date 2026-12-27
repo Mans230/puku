@@ -14,8 +14,7 @@ const T3_CHAT =
   "T3 Chat account linking: another product, named as is. The t3Chat product flag hides it and our relay has no link secret.";
 const STATE_KEY =
   "Upstream's AWS KMS key for its relay's Alchemy state; our relay keeps plain Cloudflare state and never deploys this stack.";
-const NITRO =
-  "Upstream's trial Nitro port of the mobile app; Up.computer neither builds nor ships it.";
+const NITRO = "Upstream's trial Nitro port of the mobile app; Puku neither builds nor ships it.";
 const MAINTAINER_DOC =
   "Maintainer docs, which name upstream's code, services and folders as upstream does.";
 const UPSTREAM_GUARD = "Guards that run upstream's own jobs only in pingdotgg/t3code.";
@@ -25,29 +24,29 @@ const SCHEMA_URL =
   "The t3.json JSON Schema id that editors fetch; upstream hosts it, up.computer serves only the older upcomputer.json.";
 const MOBILE_TOOLING = "Maintainer mobile tooling that drives upstream's dev builds; not shipped.";
 const CLI_INSTALLER =
-  "Upstream's CLI installer and npm launcher; Up.computer publishes neither yet (cliRelease fails closed).";
+  "Upstream's CLI installer and npm launcher; Puku publishes neither yet (cliRelease fails closed).";
 const AUDIO_CPP =
   "Voice runtime and voice downloads from upstream's audio.cpp releases, accepted in audit M1: no user data.";
 const RELAY_STACK =
-  "Alert, dashboard and dataset names of upstream's relay stack, which Up.computer deploys as is (audit M8).";
+  "Alert, dashboard and dataset names of upstream's relay stack, which Puku deploys as is (audit M8).";
 const AGENT_TOOLS =
   "Names the `t3_*` tools of the `t3-code` MCP server to agents. This wording steers tool use, so change it only with the mcp-tool-use eval.";
 const POWERSHELL_TYPE = "The namespace of a type that a PowerShell script compiles for itself.";
 const TRIAGE_COMMAND = "Triage on the phone, which the `triage` product flag hides.";
 const CLI_INSTALL =
-  "The unlisted `install` command, which links upstream's npm `t3`; the desktop app installs `up`.";
+  "The unlisted `install` command, which links upstream's npm `t3`; the desktop app installs `puku`.";
 
 export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
   {
     path: "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml",
     reason:
-      "Upstream's AppStream listing, kept for cheap syncs and never installed: the .deb maps computer.up.upcomputer.metainfo.xml (BRANDING_REGISTRY).",
+      "Upstream's AppStream listing, kept for cheap syncs and never installed: the .deb maps com.zekohost.puku.metainfo.xml (BRANDING_REGISTRY).",
   },
 
   // Protocol identity and internal ids.
   {
     path: "packages/contracts/src/relay.ts",
-    reason: "The relay contract follows upstream's relay, which Up.computer runs as is.",
+    reason: "The relay contract follows upstream's relay, which Puku runs as is.",
   },
   {
     path: "apps/mobile-nitro/src/features/settings/licenses.ts",
@@ -87,7 +86,7 @@ export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
   {
     path: "apps/desktop/src/wsl/DesktopWslBackend.ts",
     line: /npx t3@latest/,
-    reason: "A WSL distro has no `up` launcher; the hint names upstream's npm `t3` there.",
+    reason: "A WSL distro has no `puku` launcher; the hint names upstream's npm `t3` there.",
   },
   {
     path: "packages/ssh/src/tunnel.ts",
@@ -96,7 +95,7 @@ export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
   },
   {
     path: "apps/server/src/mcp/OrchestratorMcpToolkit.integration.test.ts",
-    line: /^\s*"\[T3 Code: the agent in T3 thread ",$/,
+    line: /\.replaceAll\("\[T3 Code: the agent in T3 thread ",/,
     reason: "The upstream recording's sender note, which the replay test rewrites to ours.",
   },
   {
@@ -227,7 +226,7 @@ export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
     path: "apps/web/public/manifest.webmanifest",
     line: /^ {2}"(short_)?name": "T3 Code",$/,
     reason:
-      "Upstream's duplicate keys; the Up.computer pair after them wins and is pinned in the registry.",
+      "Upstream's duplicate keys; the Puku pair after them wins and is pinned in the registry.",
   },
   {
     path: "apps/desktop/resources/installer.nsh",
@@ -238,7 +237,7 @@ export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
   {
     path: "apps/server/package.json",
     line: /"url": "https:\/\/github\.com\/pingdotgg\/t3code"/,
-    reason: "The npm repository field of a package Up.computer does not publish.",
+    reason: "The npm repository field of a package Puku does not publish.",
   },
   {
     path: "oxlint-plugin-t3code/rules/no-untranslated-copy.ts",
@@ -336,7 +335,7 @@ export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
       "Upstream's installer; the standaloneCli product flag shows the desktop download instead.",
   },
 
-  // Material Up.computer does not ship: contributor tooling, maintainer docs, upstream's own jobs.
+  // Material Puku does not ship: contributor tooling, maintainer docs, upstream's own jobs.
   {
     path: "scripts/lib/branding.ts",
     reason: "The branding rules name what they rewrite and forbid.",
@@ -362,7 +361,7 @@ export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
   {
     path: "docs/user/faq.md",
     line: /pingdotgg\/t3code/,
-    reason: "Names the project Up.computer is a fork of.",
+    reason: "Names the project Puku is a fork of.",
   },
   { path: "docs/internals/", reason: MAINTAINER_DOC },
   { path: "docs/operations/", reason: MAINTAINER_DOC },
@@ -430,7 +429,7 @@ export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
   },
   {
     path: "packaging/aur/",
-    reason: "Upstream's AUR packages; Up.computer publishes none (publish-aur.yml is guarded).",
+    reason: "Upstream's AUR packages; Puku publishes none (publish-aur.yml is guarded).",
   },
   { path: ".github/actions/build-nitro-android/", reason: NITRO },
   { path: "infra/state-key/alchemy.run.ts", reason: STATE_KEY },
@@ -518,7 +517,7 @@ export const BRANDING_EXCEPTIONS: ReadonlyArray<BrandingException> = [
   {
     path: "apps/marketing/src/components/home/HeroCopy.astro",
     line: /Regularly synced T3 Code fork/,
-    reason: "The home page says that Up.computer is a fork of T3 Code (the user's decision).",
+    reason: "The home page says that Puku is a fork of T3 Code (the user's decision).",
   },
   {
     path: "apps/marketing/src/pages/index.astro",

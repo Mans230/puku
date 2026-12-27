@@ -6,7 +6,7 @@ import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.t
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 import { mobileDepsInstalled } from "./scripts/lib/mobile-app.ts";
 
-// Up.computer tests written for jsdom and react-test-renderer before upstream
+// Puku tests written for jsdom and react-test-renderer before upstream
 // moved web DOM tests to the browser project. Move each to
 // *.browser.test.{ts,tsx} and drop it here.
 const UPCOMPUTER_LEGACY_DOM_TESTS: Array<string> = [
@@ -35,7 +35,7 @@ const UPCOMPUTER_LEGACY_DOM_TESTS: Array<string> = [
   "packages/tasks-web/src/markdown/markdownEditorSession.test.ts",
 ];
 
-// Up.computer tests from before upstream banned vi.mock, Layer.mock and stub bags
+// Puku tests from before upstream banned vi.mock, Layer.mock and stub bags
 // (t3code/no-mock-soup-in-tests). Move each to a fake or a story and drop it here.
 const UPCOMPUTER_LEGACY_MOCK_SOUP_TESTS: Array<string> = [
   "apps/mobile/app.config.upcomputer.test.ts",
@@ -679,7 +679,7 @@ export default defineConfig({
           "apps/web/**",
           "apps/mobile/**",
           "apps/mobile-nitro/**",
-          // Up.computer's client packages, rendered inside apps/web and apps/mobile.
+          // Puku's client packages, rendered inside apps/web and apps/mobile.
           "packages/tasks-web/**",
           "packages/tasks-client/**",
           "packages/computer-use-web/**",
@@ -726,7 +726,7 @@ export default defineConfig({
         rules: { "t3code/no-frame-waits-in-browser-tests": "error" },
       },
       {
-        // UpComputer burn-down list: our code written before upstream moved the Effect
+        // Puku burn-down list: our code written before upstream moved the Effect
         // rules into Oxlint and made them errors in the 2026-12-17 sync. They stay at
         // "warn" until converted; remove a file when it passes. Do not add new files.
         files: [
@@ -786,7 +786,7 @@ export default defineConfig({
         },
       },
       {
-        // UpComputer burn-down list: our code written before upstream's comment-length
+        // Puku burn-down list: our code written before upstream's comment-length
         // and React Compiler rules arrived in the 2026-10 sync. They stay at "warn" until
         // converted; remove a file when it passes. Do not add new files to this list.
         files: [
@@ -907,7 +907,7 @@ export default defineConfig({
         },
       },
       {
-        // UpComputer burn-down list: our tests written before upstream's test-timing
+        // Puku burn-down list: our tests written before upstream's test-timing
         // rules arrived in the 2026-10 sync. They stay at "warn" until converted;
         // remove a file when it passes. Do not add new files to this list.
         files: [
@@ -1210,7 +1210,7 @@ export default defineConfig({
           "**/{test-fixtures,*TestFixtures}.ts",
           "apps/mobile/src/features/development/**",
           "packages/client-runtime/src/rpc/**",
-          // UpComputer: fixture states for UI captures and browser tests.
+          // Puku: fixture states for UI captures and browser tests.
           "apps/web/src/uiStates/**",
         ],
         rules: { "t3code/no-untranslated-copy": "error" },
@@ -1260,7 +1260,7 @@ export default defineConfig({
         rules: { "t3code/no-unreasoned-state-sync": "error" },
       },
       {
-        // UpComputer burn-down list: our effects from before upstream replaced the effect
+        // Puku burn-down list: our effects from before upstream replaced the effect
         // budget with a reason at each call site. They stay at "warn" until each
         // effect states its reason; remove a file when it passes. Do not add new files.
         files: [

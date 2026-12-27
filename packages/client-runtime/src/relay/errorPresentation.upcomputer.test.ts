@@ -59,7 +59,7 @@ describe("environmentLinkFailureDetail", () => {
 
   it("still points at the clock for an expired proof when the offset is unknown", () => {
     expect(environmentLinkFailureDetail({ relayError: expired }, linkSignedAt(0))).toBe(
-      "UpComputer Connect rejected that computer's link because its clock is probably wrong. Sync the date and time in system settings, then try again.",
+      "Puku Connect rejected that computer's link because its clock is probably wrong. Sync the date and time in system settings, then try again.",
     );
   });
 
@@ -67,7 +67,7 @@ describe("environmentLinkFailureDetail", () => {
     expect(
       environmentLinkFailureDetail({ relayError: invalid("replayed_nonce") }, linkSignedAt(600)),
     ).toBe(
-      "UpComputer Connect couldn't confirm that computer's link. Turn UpComputer Connect off and on again on that computer.",
+      "Puku Connect couldn't confirm that computer's link. Turn Puku Connect off and on again on that computer.",
     );
     expect(
       environmentLinkFailureDetail(
@@ -75,7 +75,7 @@ describe("environmentLinkFailureDetail", () => {
         linkSignedAt(0),
       ),
     ).toBe(
-      "UpComputer Connect couldn't confirm that computer's link. Turn UpComputer Connect off and on again on that computer.",
+      "Puku Connect couldn't confirm that computer's link. Turn Puku Connect off and on again on that computer.",
     );
   });
 });

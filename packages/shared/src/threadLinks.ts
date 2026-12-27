@@ -15,7 +15,7 @@ import { parseUrl } from "./url.ts";
 export const THREAD_LINK_PROTOCOL = "t3-thread";
 const V1_PREFIX = `${THREAD_LINK_PROTOCOL}://v1/`;
 const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;
-// Up.computer's hosted app; its default hosted URL in connectAuth is the site.
+// Puku's hosted app; its default hosted URL in connectAuth is the site.
 const HOSTED_ORIGINS = new Set([UPCOMPUTER_HOSTED_APP_URL]);
 if (hostedAppOrigin) HOSTED_ORIGINS.add(hostedAppOrigin);
 const HOSTED_PREFIXES = Array.from(HOSTED_ORIGINS, (origin) => `${origin}/threads/`);
@@ -391,7 +391,7 @@ export function formatHostedThreadLink(
   return cleaned ? `[${cleaned}](${href})` : href;
 }
 
-/** @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace. */
+/** @public Used by apps/mobile, which Puku keeps outside the pnpm workspace. */
 export function hasThreadLinks(markdown: string): boolean {
   return (
     markdown.includes(`${THREAD_LINK_PROTOCOL}://v`) ||

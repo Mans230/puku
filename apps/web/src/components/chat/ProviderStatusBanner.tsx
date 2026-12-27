@@ -34,7 +34,7 @@ function getIncompatibleVersion(status: ServerProvider) {
 }
 
 export function getProviderStatusBannerKey(status: ServerProvider | null): string | null {
-  // UpComputer: the placeholder before a provider's first check is not a result.
+  // Puku: the placeholder before a provider's first check is not a result.
   if (!status || status.status === "disabled" || status.statusPending === true) return null;
   const incompatible = getIncompatibleVersion(status);
   if (incompatible) {
@@ -300,7 +300,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
                   <T>Open provider setup</T>
                 </InlineButton>
               ) : onOpenProviderSetup && isUnauthenticated ? (
-                // UpComputer: the sign-in the message names is in Settings, Providers.
+                // Puku: the sign-in the message names is in Settings, Providers.
                 <InlineButton onClick={() => onOpenProviderSetup(status.instanceId)}>
                   {gt`Open settings`}
                 </InlineButton>

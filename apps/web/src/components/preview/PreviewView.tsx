@@ -691,7 +691,7 @@ export function PreviewView({
       status = description === undefined ? { type, title } : { type, title, description };
       renderCaptureToast();
     };
-    // UpComputer: copy failures read as one plain sentence.
+    // Puku: copy failures read as one plain sentence.
     const failureDescription = (error: unknown) => plainErrorSentence(error, undefined, messages);
 
     function attachToChat() {
@@ -1141,7 +1141,7 @@ export function PreviewView({
           ) : (
             <div className="flex h-full items-center justify-center p-8 text-center">
               <p className="max-w-sm text-sm text-muted-foreground">
-                <T>This tab is open in the Up.computer desktop app.</T>
+                <T>This tab is open in the Puku desktop app.</T>
               </p>
             </div>
           )

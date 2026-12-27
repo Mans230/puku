@@ -167,7 +167,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
             PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE,
             Buffer.byteLength(attached.message) <= 123
               ? attached.message
-              : "Up.computer's headless browser is not available.",
+              : "Puku's headless browser is not available.",
           ),
         );
         return HttpServerResponse.empty();
@@ -340,7 +340,7 @@ const closeReason = (setup: PreviewStreamHostSetup) => {
   const reason = encodeHostSetup(setup);
   return Buffer.byteLength(reason) <= 123
     ? reason
-    : encodeHostSetup({ need: setup.need, command: "sudo up browser setup" });
+    : encodeHostSetup({ need: setup.need, command: "sudo puku browser setup" });
 };
 
 // The request span already covers this download route.

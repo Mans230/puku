@@ -200,7 +200,7 @@
   "f5d52ecc6e4e824d": ["Melde dich bei ", ["product"], " an, um Agenten zu sehen"],
   "48e19f09d546191b": [["product"], " nicht erreichbar"],
   "46031a631d8ffd36": "Agenten werden geladen…",
-  "32eb3b0e27bf49c9": "Bitte einen Agenten in Up.computer, ein Widget zu erstellen",
+  "5b62eb0429dd0829": "Bitte einen Agenten in Puku, ein Widget zu erstellen",
   "715f10c75e69c6df": "Konto",
   "018f9e5edf0f7b0a": ["Öffne ", ["app"], " zum Aktualisieren"],
   "b41df0905d0e909e": "Kein Sitzungslimit gemeldet",
@@ -289,8 +289,14 @@
     ["reason"],
     " Für diesen Tab kannst du weiterhin den gestreamten Browser verwenden."
   ],
+  "cd64d2c8fecb3a96": ["Puku auf ", ["environment"], " aktualisieren"],
   "75468727bc97f171": ["Keine Verbindung zu ", ["environment"]],
   "ef0966762e0bc8a2": [["host"], " nicht erreichbar"],
+  "37bd2ec1b1bc7126": [
+    "Auf ",
+    ["environment"],
+    " läuft eine Puku-Version, die ihre localhost-Seiten nicht auf diesem Gerät öffnen kann. Aktualisiere sie dort und versuche es dann erneut."
+  ],
   "e0024a2eaf9b5531": [
     "Seiten auf dem localhost von ",
     ["environment"],
@@ -346,6 +352,44 @@
       }
     ],
     " angemeldet"
+  ],
+  "ab52da112c16ac0a": [
+    ["device"],
+    " hat sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne es in Puku auf diesem Computer unter Einstellungen → Zugriff."
+  ],
+  "61929386b1d418f2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Gerät hat"],
+        "other": [["count"], " Geräte haben"]
+      }
+    ],
+    " sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne sie in Puku auf diesem Computer unter Einstellungen → Zugriff."
+  ],
+  "fcf5955d8d1eb8e1": [
+    ["device"],
+    " wurde über ",
+    ["product"],
+    " verbunden. Wenn du das nicht warst, entferne es auf jedem Computer in Puku unter Einstellungen → Zugriff."
+  ],
+  "e3d7e025967c67c9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Gerät wurde"],
+        "other": [["count"], " Geräte wurden"]
+      }
+    ],
+    " über ",
+    ["product"],
+    " verbunden. Wenn du das nicht warst, entferne sie auf jedem Computer in Puku unter Einstellungen → Zugriff."
   ],
   "1b724aa461039271": "Ablehnen",
   "24cb27df6ff1c9fc": "Genehmigen",
@@ -422,6 +466,7 @@
   "803b8be95bc84f86": ["In ", ["folder"], " gespeichert"],
   "adf5b34fa8c2558e": "Video konnte nicht gespeichert werden",
   "5d9ec13a4496fad2": "Bild konnte nicht gespeichert werden",
+  "d8ecce8f18ca9203": "Erlaube Puku in den Einstellungen, Fotos hinzuzufügen.",
   "02a856cd05be1a3a": "Teilen",
   "a2abf7c762846f68": "Bild",
   "0b303b3ba7026e1f": "Dateien",
@@ -606,6 +651,11 @@
   "20de429f218cecde": [["name"], " ist überlastet"],
   "cc68f10e6c5a1150": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
   "86bfd4007360f1b2": "Agents schlagen fehl, sobald die Festplatte voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
+  "65f70b7e04f2ad6a": [
+    "Noch ",
+    ["free"],
+    " frei, wo Puku seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
+  ],
   "79c1175191d93fb9": "Die Arbeit wartet die meiste Zeit auf eine freie CPU, daher laufen Agents und Builds langsam.",
   "a6932d527b6e3772": "Die Arbeit wartet die meiste Zeit auf Lese- und Schreibzugriffe der Festplatte, daher laufen Agents langsam.",
   "8331636ba4228be0": [["agent"], " (geteilt)"],
@@ -785,7 +835,7 @@
   "a8fc51f0b2663813": "Zurückgestellter Thread",
   "01d4c303ea0528cd": "Losgelöster Thread",
   "c9d86f68f5e2e61f": "Rückgängig",
-  "f3598f066adfffaf": "Das hat zu lange gedauert, daher hat Up.computer es nicht ausgeführt. Versuch es noch einmal.",
+  "eba1e5a18f2189b8": "Das hat zu lange gedauert, daher hat Puku es nicht ausgeführt. Versuch es noch einmal.",
   "dd633616606eb095": "Labels durchsuchen",
   "fc859072a76ba3d6": "Personen suchen",
   "07c70cd83e3aa30c": "Labels konnten nicht geladen werden",
@@ -863,6 +913,7 @@
   "06f372b474ad4cc7": "Umgebung offline",
   "d499607681259951": "Verbinde dich erneut, um Issues zu laden.",
   "9d4dd7d1d3c2c1bf": "Issues nicht verfügbar",
+  "c43d8bbab7ea1fd8": "Aktualisiere den Puku-Server der Umgebung, um Issues zu durchsuchen.",
   "a20baba0c6f9c47f": "Umgebung verbinden",
   "6302509a41c43566": "Füge in den Einstellungen eine Umgebung hinzu, um ihre Issues zu durchsuchen.",
   "ee07a37a7d4fa36f": "Die nächste Seite konnte nicht geladen werden.",
@@ -2348,14 +2399,17 @@
   "8a8ff278f0e01f14": "Cloud-Umgebungen aktualisieren",
   "27c4ea0622dd8d08": "Noch keine Umgebungen verbunden.",
   "20fb17df3ae85930": "Tippe auf +, um eine hinzuzufügen.",
-  "4976e029d837ebcc": "Bitte einen Agenten um ein Widget, etwa „ein Widget mit meinen offenen PRs“. Füge dann das Up.computer-Widget zu deinem Home-Bildschirm hinzu und wähle es aus.",
   "30744965b7824336": "Aus",
+  "e20716278a6a068c": "Agenten senden kein Feedback an das Puku-Team.",
   "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "0c642bfe7530bfda": "Wenn du darum bittest, siehst du einen kurzen Bericht und sendest ihn, wenn du zustimmst.",
   "7649181bd2173f19": "Automatisch",
+  "abd5f030c5a38ce5": "Agenten melden auch selbstständig Probleme mit Puku, auf die sie stoßen.",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
+  "4d87832f2ae44dde": "Auf einem Mac neue Worktrees aus einem im Puku-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "bfe8496c33b2169d": "Komprimierung im Hintergrund",
+  "5a88dcbcd9ceefa2": "Berichte gehen an das Puku-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "e16a9dad2a2b646f": "Verbinde eine Umgebung, um ihre Betas auszuprobieren.",
   "115808deb6cce3ae": "Beta: Agenten-Feedback",
   "0679c5c182b11ff5": ["Beta: Agenten-Feedback · ", ["label"]],
@@ -3264,6 +3318,7 @@
   ],
   "5b811fe10c8da6b8": "Noch nicht verfügbar",
   "fc230b458d2e6847": ["Kein ", ["channel"], "-Release gefunden."],
+  "498ae64c3c1c936b": "Bitte einen Agenten um ein Widget, etwa „ein Widget mit meinen offenen PRs“. Füge dann das Puku-Widget zu deinem Home-Bildschirm hinzu und wähle es aus.",
   "eef2e73fa6620cea": "vom Markdown-Fork festgelegt",
   "5da8957fc626070a": ["in ", ["module"], " eingebunden"],
   "eb98e651a49c646d": "mitgelieferte native Bibliothek",
@@ -3422,6 +3477,8 @@
   "334d39ccc4da3883": "Werte sicher eingeben",
   "60bdf5a1798475b3": "Sicher eingeben",
   "11635de46626cc0f": "Ablehnen",
+  "32be30ec56053d21": "Feedback für das Puku-Team",
+  "8acf7315270e6147": "Diesen Bericht an das Puku-Team senden?",
   "b8cf226928423636": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden tippst, wird etwas gesendet.",
   "840a2c62208b6191": "Unterhaltung mitsenden",
   "3edaf4f782a485b3": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
@@ -3608,6 +3665,7 @@
   "6d49600afc9dede2": "Keine wartenden Nachrichten in dieser Warteschlange.",
   "509a461bc24d0107": "Anhänge",
   "7ac271fd763812bc": "Eingereihte Nachricht",
+  "4da04eb4cc210175": "Von Puku gesendet",
   "79dc8f0e03d92a29": "Wird bearbeitet",
   "a4a5a4c55a65e00d": ["Aktionen für eingereihte Nachricht ", ["number"]],
   "30acc752519ca54c": "Jetzt senden",
@@ -4438,6 +4496,11 @@
   "ece7c59acc26a52f": "Deltas werden aufgelöst",
   "72ff7998c0bc5796": "Dateien werden ausgecheckt",
   "f999afca00c8768e": "Stockt",
+  "725a15964976c0f7": [["organization"], " verwaltet die Updates von Puku."],
+  "351efcd90fb75cfc": [
+    ["organization"],
+    " verwaltet die Updates von Puku. Nur stabile Versionen können installiert werden."
+  ],
   "78f24f0bffc911e5": [["organization"], " beschränkt Threads auf „Beaufsichtigt“."],
   "3d01047596ba4f86": [
     ["organization"],
@@ -4454,6 +4517,7 @@
     ["organization"],
     " erlaubt keine Verbindungen von anderen Geräten."
   ],
+  "a8ebe4f14061c6c0": ["Die Richtlinie von ", ["organization"], " erlaubt Puku Connect nicht."],
   "ce3cd163937e0408": ["Die Richtlinie von ", ["organization"], " erlaubt keine Webhook-Aufgaben."],
   "dd55ffa14363ed2b": [
     "Die Richtlinie von ",
@@ -4470,12 +4534,12 @@
     ["organization"],
     " erlaubt keine Worktree-Layout-Befehle von Projekten."
   ],
-  "4432a966d5102c0a": [
+  "2cdda4bffbcb8d17": [
     "Kontext vorbereiten, während der Agent mit ",
     ["providers"],
     " arbeitet. Für ",
     ["openCode"],
-    " werden Änderungen beim nächsten Start des Servers durch Up.computer wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
+    " werden Änderungen beim nächsten Start des Servers durch Puku wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
   ],
   "5d32a2f2dc3fa825": "Standard verwenden",
   "9166fb07e13f1ba7": "Wenn du zurückkommst",
@@ -4484,6 +4548,7 @@
   "173fdc5b4643db9d": "Auf diesem Rechner nicht installiert.",
   "844111bf06abda7b": "Benötigt Zugriff auf den Schlüsselbund, um die Cookies zu lesen.",
   "5200d1e06ba2b6af": "Kein Verschlüsselungsschlüssel in deinem Schlüsselbund. Melde dich einmal in diesem Browser an und versuche es dann erneut.",
+  "291e4728b7da1bf0": "Gib Puku in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
   "0014fd338f658c7e": "Beende zuerst den Browser, damit seine Cookie-Datenbank gelesen werden kann.",
   "a9c9b92f663fa340": "Der Import aus diesem Browser ist auf dieser Plattform nicht möglich.",
   "d8429a8868b599d8": "Auf den System-Schlüsselbund konnte nicht zugegriffen werden. Stelle sicher, dass der Schlüsselbund deines Desktops läuft und entsperrt ist, und versuche es dann erneut.",
@@ -4635,11 +4700,11 @@
   "883d489d2c10e9c0": ["Für ", ["machine"], " angenommen"],
   "9438f05ee269d191": "Abgelehnt",
   "d507ee6caf81d7fd": "Geschlossen",
-  "67b0fb6c616790c8": "macOS kann lokale Agenten und ihre Tools zum Speicherverbrauch von Up.computer zählen.",
-  "283149bcc5f205c0": [
+  "d071d2b768ca5796": "macOS kann lokale Agenten und ihre Tools zum Speicherverbrauch von Puku zählen.",
+  "159c27c62e2c8eed": [
     "Lokale Agenten und ihre Tools nutzen etwa ",
     ["usage"],
-    ". macOS kann diesen Speicher zu Up.computer zählen."
+    ". macOS kann diesen Speicher zu Puku zählen."
   ],
   "cd1f04ec5213bc69": ["hat dies als ", ["reason"], " geschlossen"],
   "37e7b53aa3d58048": "hat dies geschlossen",
@@ -7086,6 +7151,9 @@
   "01072a167f10eb08": "Wird komprimiert…",
   "cd7b04b6cf312a8e": "Vor Ablauf des Caches automatisch komprimiert",
   "29996e99c60908c9": "Kontext vor dem Senden komprimiert",
+  "04f6a85041f62a36": "Verknüpfe diese Umgebung mit Puku Connect, um eine öffentliche URL zu erhalten.",
+  "b9817cfaf5874ff6": "Nur dieser Computer kann diese Adresse aufrufen. Verknüpfe Puku Connect für eine öffentliche URL.",
+  "9fa34d4eedc37ece": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy. Verknüpfe Puku Connect für eine öffentliche URL.",
   "50bf2c8a1914d74d": "Auf diesem Server nicht mehr registriert",
   "ff740b9a85183f7a": "Läuft als Teil anderer Workflows",
   "3a22d6e521b377c5": "Wird von Hand gestartet",
@@ -7130,6 +7198,7 @@
   ],
   "f2364cf2e915fb11": "Der Autorisierungsnachweis für die WebSocket-Verbindung konnte nicht erstellt werden.",
   "fa218ed09d743bea": "Deine Cloud-Anmeldung hat sich geändert. Melde dich erneut an, um die Umgebung zu autorisieren.",
+  "f39ff056f2e775d1": "Warte, bis die Anmeldung bei Puku Connect geladen ist.",
   "84d2e00915e85ac4": "Der Autorisierungsnachweis für die Umgebung konnte nicht erstellt werden.",
   "bb92b468263bf828": "Der Autorisierungsschlüssel der Umgebung konnte nicht geladen werden.",
   "10a08bee0ec77b65": "Zeitüberschreitung beim Erneuern der Zugangsdaten der Umgebung.",
@@ -7138,17 +7207,35 @@
     ["host"],
     " zu verbinden."
   ],
+  "7a27118c0dda3951": [
+    "Dieser Client benötigt einen neueren Server. Aktualisiere Puku auf ",
+    ["host"],
+    ", um dich zu verbinden."
+  ],
   "061db4286660c980": "Dieses Gerät ist offline",
+  "ee6f1353163b100b": "Dieses Gerät lädt noch seine Puku-Connect-Anmeldung",
   "bc1e9f13486ec3a5": [["host"], " wartet darauf, dass jemand dieses Gerät genehmigt"],
+  "a853c50ab926ddbe": [["host"], " verwendet eine ältere Puku-Version"],
   "1264a8595d7f54c0": "Die Uhr dieses Geräts geht falsch",
+  "c4d6866135d1e034": [["host"], " muss sich neu mit Puku Connect verbinden"],
   "9cb566bb725d2984": ["Der Tunnel von ", ["host"], " wird noch eingerichtet"],
+  "a673c8cd17d12ef6": ["Puku Connect ist für ", ["host"], " nicht aktiviert"],
   "ec84381209552a7a": ["Der Tunnel von ", ["host"], " ist offline"],
+  "a0bfe90f4eab9f09": [
+    "Der Tunnel funktioniert, aber Puku auf ",
+    ["host"],
+    " hat nicht geantwortet"
+  ],
+  "f6ba6bb84f2984f4": ["Puku auf ", ["host"], " hat eine unerwartete Antwort gesendet"],
   "1eaee247ae41504e": ["Die Tunneladresse von ", ["host"], " konnte nicht aufgelöst werden"],
   "e10f24b8aaffb6cc": ["Sichere Verbindung zum Tunnel von ", ["host"], " fehlgeschlagen"],
   "89afd6fd3f7e1da0": ["Der Tunnel von ", ["host"], " hat die Verbindung abgelehnt"],
   "b55a208cde6310e5": [["host"], " hat nicht rechtzeitig geantwortet"],
   "0e7c41f9168ff3d4": "Dieses Gerät konnte die Verbindung nicht vorbereiten",
+  "cdc1b557c0bdfb31": "Puku Connect hat die Anmeldung dieses Geräts nicht akzeptiert",
+  "cbab7250911b532d": "Dieses Gerät kann Puku Connect nicht erreichen",
   "8f820ec6dbabefd2": ["Dieses Gerät kann den Tunnel von ", ["host"], " nicht erreichen"],
+  "4b6cb96dba51532f": ["Puku Connect konnte den Tunnel von ", ["host"], " nicht erreichen"],
   "d8acbd125d2486c5": [
     "Öffne auf einem Gerät, das bereits mit ",
     ["host"],
@@ -7161,30 +7248,58 @@
     ["host"],
     " verbunden ist, Einstellungen > Freigabe & Zugriff und genehmige dieses Gerät."
   ],
+  "b936c4615bccb2de": [
+    "Oder führe `puku auth connect-device approve ",
+    ["code"],
+    "` auf ",
+    ["host"],
+    " aus."
+  ],
+  "7b7901274163297a": ["Aktualisiere Puku auf ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Aktiviere automatisches Datum und Uhrzeit auf diesem Gerät und auf ",
     ["host"],
     " und versuche es dann erneut."
   ],
+  "d00248940676b407": [
+    "Öffne Puku auf ",
+    ["host"],
+    ". Wenn es bei Puku Connect angemeldet ist, verbindet es sich von selbst neu."
+  ],
+  "e31bb8dad0fc1823": [
+    "Wenn es weiterhin fehlschlägt, öffne auf ",
+    ["host"],
+    " Einstellungen > Freigabe & Zugriff und schalte Puku Connect aus und wieder ein."
+  ],
+  "3252f66a1678745b": [
+    "Die Sitzung dieses Geräts auf ",
+    ["host"],
+    " ist abgelaufen. Versuche es erneut oder melde dich bei Puku Connect ab und wieder an."
+  ],
   "e3f82d69d5f4af68": "Wenn es weiter fehlschlägt, kopiere die Diagnosedaten und melde den Fehler.",
+  "39b87b9eab9c175d": ["Stelle sicher, dass ", ["host"], " wach ist und Puku darauf läuft."],
   "39eb7a38b5f05efa": [
     "Ein VPN oder Tailscale-Exit-Node auf ",
     ["host"],
     " kann den Tunnel blockieren (Port 7844). Deaktiviere ihn oder lass den Tunnel zu."
   ],
+  "019821280bed774a": ["Öffne Puku auf ", ["host"], " oder starte es neu."],
   "9bf7e48e6694d2cf": ["Stelle sicher, dass ", ["host"], " wach und online ist."],
+  "b050da1ffb620d72": "Starte Puku auf diesem Gerät neu.",
   "a06bdd94d9a766d7": [
     "Wenn es weiter fehlschlägt, entferne ",
     ["host"],
     " von diesem Gerät und füge es erneut hinzu."
   ],
+  "2eb8034890f80074": "Melde dich bei Puku Connect ab und wieder an.",
   "e074b845dd506894": "Prüfe die Internetverbindung dieses Geräts.",
+  "3bb75b0b65de26ac": "Ein VPN, eine Firewall oder ein Werbeblocker auf diesem Gerät kann Puku Connect blockieren.",
   "78e71c35396e1200": "Ein VPN, eine Firewall oder ein DNS-Filter auf diesem Gerät kann den Tunnel blockieren.",
   "1a91e028fcc66d25": "Versuche ein anderes Netzwerk oder füge eine direkte Route hinzu, etwa eine Tailscale-Adresse.",
-  "46ea7ac2ff844cb9": [
+  "87b06f4808c7a0fd": [
     "Die Anmeldung dieses Geräts bei ",
     ["host"],
-    " gewährt nicht den erforderlichen Zugriff. Versuche es erneut oder melde dich bei UpComputer Connect ab und wieder an."
+    " gewährt nicht den erforderlichen Zugriff. Versuche es erneut oder melde dich bei Puku Connect ab und wieder an."
   ],
   "a13e24621d73dee1": [
     "Die Anmeldung dieses Geräts bei ",
@@ -7193,8 +7308,10 @@
     ["host"],
     "."
   ],
+  "626fdeb46f75caa7": ["Stelle sicher, dass Puku auf ", ["host"], " läuft."],
   "908211dc25baaa25": "Versuche es erneut. Wenn es weiter fehlschlägt, kopiere die Diagnosedaten.",
   "febd60fc49e52e52": ["Tunnel von ", ["host"]],
+  "dac26c9fc6dfa529": ["Puku auf ", ["host"]],
   "19525502f7f9d83d": "Ursache",
   "142615b813f083e3": "HTTP-Status",
   "5097e97ca9105f0b": "Versuche",
@@ -7208,6 +7325,13 @@
   "1a0b465bc6ae14a6": [["host"], " hat auf keiner gespeicherten Route geantwortet."],
   "f5ab5f07f6647836": ["Verbindungsprofil ", ["connectionId"], " ist nicht verfügbar."],
   "1b71a62f4551088c": ["Zugangsdaten der Verbindung ", ["connectionId"], " sind nicht verfügbar."],
+  "a7e2b30c0b6b37d1": [
+    "Unter dieser Adresse läuft jetzt eine andere Puku-Installation (",
+    ["actual"],
+    ", nicht ",
+    ["expected"],
+    "). Entferne diese Verbindung und füge sie erneut hinzu."
+  ],
   "4ae4eca99dafb0dc": "Dieses Gerät wartet auf die Genehmigung auf dem Host.",
   "306dc7a7b3d1ea18": [["host"], " war ", ["seconds"], " s lang eingefroren"],
   "3fefb8cc98706b0e": [
@@ -7224,18 +7348,31 @@
     ],
     ")."
   ],
+  "4a76153e7b3e5a3c": ["Puku auf ", ["host"], " war zu beschäftigt, um zu antworten."],
   "8abbb805af80b2a5": "Die Kopplungsdaten sind ungültig.",
   "f0d1a3ad1f6a872f": [
     "Diese Adresse führt zu ",
     ["host"],
     ", einem anderen Rechner. Füge sie stattdessen als eigene Umgebung hinzu."
   ],
+  "22808b47e5f9694e": "Nur eine Adresse, die Puku Connect gefunden hat, kann direkt gekoppelt werden.",
   "9e0bfb0117e752dd": "Die URL der Umgebung ist ungültig.",
   "78b74c9039fcde9a": "Nur gespeicherte Bearer-Umgebungen können bearbeitet werden.",
   "3aebd53b885b54da": "Die gespeicherten Bearer-Zugangsdaten sind nicht verfügbar.",
+  "c496ac47e29d2d1c": [
+    "Aktualisiere Puku auf ",
+    ["host"],
+    " manuell; es kann sich nicht selbst aktualisieren."
+  ],
+  "0ee5722b633d4540": [["host"], " ist nicht mit einer kompatiblen Puku-Version zurückgekommen."],
   "967e098b5f1cd486": "Verfügbar",
   "e5178e2feb17b236": "Verbinde...",
   "fc6c336587b4276a": "Wartet auf Genehmigung durch den Host",
+  "6c7a3d4cb76c7670": [
+    "Puku erreicht diesen Computer gerade nicht (",
+    ["reason"],
+    "). Es versucht es weiter."
+  ],
   "41fc7348cf720a15": "Verbinde neu...",
   "3f7a4f552eb9ee75": "Verbunden",
   "9dbe8b76006179c9": "Verbindung fehlgeschlagen",
@@ -7293,6 +7430,7 @@
   "4f334daae8d6f5fd": "Dieser Browser kann den WebRTC-Stream des Geräts nicht empfangen.",
   "f1b60a28c714227b": "Dieser Browser kann den Android-Stream nicht decodieren (WebCodecs nicht verfügbar).",
   "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
+  "d65b9abc6d9819d8": "Dein DNS oder deine Firewall blockiert möglicherweise Puku Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
   "94bf1f38fc8b649e": [["host"], " hat die Nachricht nicht innerhalb von 60 Sekunden bestätigt."],
   "43f8b64a91308514": "Git-URL",
@@ -7372,6 +7510,15 @@
   "732a89aba392f0e2": "Das Relay hat unerwartete Berechtigungen für das DPoP-Zugriffstoken gewährt.",
   "5f452876d6f22e93": "Der DPoP-Nachweis für das Relay-Token konnte nicht erstellt werden.",
   "5ccb5d6ac62fb4c4": "Der DPoP-Nachweis für die Relay-Anfrage konnte nicht erstellt werden.",
+  "259a4d552430ff97": "Das Sitzungstoken für Puku Connect konnte nicht abgerufen werden.",
+  "2e4da78790e1f010": "Zeitüberschreitung beim Abrufen des Sitzungstokens für Puku Connect.",
+  "3e9ead4e1ddb72c2": "Das Sitzungstoken für Puku Connect ist nicht verfügbar.",
+  "6bab6073680e62ac": "Melde dich bei Puku Connect an, bevor du eine Umgebung abmeldest.",
+  "16f894628a5d2b08": "Melde dich bei Puku Connect an, bevor du T3 Chat verknüpfst.",
+  "78c966f9394264f6": "Melde dich bei Puku Connect an, bevor du T3 Chat trennst.",
+  "a277c240f6c7be5e": "Melde dich bei Puku Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
+  "c58f0e88b727baac": "Melde dich bei Puku Connect an, bevor du Relay-Daten lädst.",
+  "9bae21315703c790": "Puku-Connect-Daten konnten nicht geladen werden.",
   "3d04fa76db44a4c8": ["Diese Verbindung erfordert ", ["scope"], "."],
   "849d98121b8e81c5": [["host"], " ist nicht verbunden."],
   "0521142bfed308ba": [
@@ -7410,6 +7557,7 @@
   "0c2ec130fcde3ee4": [["host"], " hat eine inkompatible Serverkonfiguration gesendet."],
   "e64a058cde21bcdc": "Aktualisiere Client und Server auf kompatible Versionen.",
   "2682ac8c9cb59733": "Upload fehlgeschlagen. Zum Wiederholen tippen.",
+  "707161054751be48": "Diese Umgebung war mit diesem Konto über Puku Connect nicht erreichbar.",
   "e8e07f50232cd188": "0 Byte",
   "355422b3b11276a5": [["size"], " KB"],
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -7451,6 +7599,7 @@
   "805d4132c9755233": "Die Versionen wurden nicht geprüft. Verbinde den Host neu und prüfe die Versionen.",
   "ee8f10f9673d9aa2": "Update ausstehend. Die erforderlichen Tools werden bei der nächsten Verwendung automatisch installiert. Der Host braucht Netzwerkzugriff; eine ältere Installation wird nicht als Ersatz verwendet.",
   "97ecf466ac79272d": "Erforderliche Tools werden bei Bedarf automatisch installiert. Das Prüfen der Versionen installiert oder startet nichts.",
+  "ba16c1590dc050ba": "Der Puku-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
   "eb6ece736b73c30b": "Kein DPoP-Signierer verfügbar, um die Anfrage an die Umgebung zu autorisieren.",
   "1cc3606699b32265": "Der Autorisierungsnachweis für die Anfrage an die Umgebung konnte nicht erstellt werden.",
   "b99d23b1147d1483": "Kein Relay-Autorisierungsdienst für die Anfrage an die Umgebung verfügbar.",
@@ -7704,6 +7853,8 @@
   "94e485621988ab44": ["Pfad: ", ["path"]],
   "ff56417bdb195448": ["Umgebung: ", ["environment"]],
   "d4c2ae84e841347e": ["Dadurch werden ", ["count"], " gruppierte Projekteinträge entfernt."],
+  "80a97d60592c7f29": "Diese Threads und alle archivierten Threads werden aus Puku gelöscht. Anbietersitzungen bleiben erhalten.",
+  "712af843d2149140": "Alle archivierten Threads werden aus Puku gelöscht. Anbietersitzungen bleiben erhalten.",
   "bebcd316dae945d9": "Dadurch werden nur die Projekteinträge entfernt, nicht die Dateien auf der Festplatte.",
   "35dbd4fa0d95b57e": "Andere Einträge in diesem gruppierten Projekt sind nicht betroffen.",
   "0e54bead1984a4c7": "Diese Aktion kann nicht rückgängig gemacht werden.",
@@ -7729,7 +7880,7 @@
   "b0e78051d0f50f7d": ["Das Update auf t3@", ["version"], " ist fehlgeschlagen."],
   "271334d88b8554f9": "Server-Update fehlgeschlagen.",
   "bea831d808c58a30": "Server-Update fehlgeschlagen:",
-  "bccbfbd8aa1dd5bc": "Up.computer-Tools",
+  "9c68d346e543ff9c": "Puku-Tools",
   "4794fd5ae2302a97": [["count"], " immer erlaubt"],
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
   "1f18ce565b54190e": [
@@ -7911,6 +8062,7 @@
   "86fd5e56fce46f08": "Konfigurierter Hook",
   "983f531acc51c3c2": "Warum werde ich das gefragt?",
   "2f74dfe54d8347e3": "Vollzugriff überspringt Genehmigungen, aber eine Nachfrageregel in den Einstellungen des Agenten trifft auf diese Aktion zu, daher fragt er trotzdem. Entferne diese Regel oder schränke sie ein, um diese Nachfragen zu beenden.",
+  "84908387b323d7c9": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. Puku kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
   "1c7d050a23500052": [
     [
       "count",
@@ -8055,6 +8207,7 @@
       }
     ]
   ],
+  "c8a9dd4793f030d1": "Dieser Nightly-Build kann nicht selbst zu Stabil wechseln. Für Stabil warte auf ein stabiles Release, das neuer als dieser Build ist, lade es von github.com/Mans230/puku/releases herunter und installiere es anstelle dieser App. Oder stelle den Update-Kanal wieder auf Nightly.",
   "45fefda8ed839d5d": "Der Thread konnte nicht synchronisiert werden.",
   "da591440b6b0d949": "Frühere Aktivitäten konnten nicht geladen werden.",
   "716d2957c562c136": "Der Arbeitsverlauf hat sich geändert. Lade ihn erneut.",
@@ -8721,6 +8874,90 @@
       }
     ]
   ],
+  "a14cb4d32e90650e": [
+    [
+      "status",
+      "select",
+      {
+        "inProgress": "Puku-Threads werden erstellt",
+        "completed": "Puku-Threads erstellt",
+        "failed": "Puku-Threads konnten nicht erstellt werden",
+        "declined": "Erstellen von Puku-Threads abgelehnt",
+        "stopped": "Erstellen von Puku-Threads abgebrochen",
+        "other": "Puku-Threads werden erstellt"
+      }
+    ]
+  ],
+  "0d5f7852778fc423": [
+    [
+      "status",
+      "select",
+      {
+        "inProgress": "Puku-Thread wird gestartet",
+        "completed": "Puku-Thread gestartet",
+        "failed": "Puku-Thread konnte nicht gestartet werden",
+        "declined": "Starten eines Puku-Threads abgelehnt",
+        "stopped": "Starten eines Puku-Threads abgebrochen",
+        "other": "Puku-Thread wird gestartet"
+      }
+    ]
+  ],
+  "1b687aa8df839d40": [
+    [
+      "status",
+      "select",
+      {
+        "inProgress": "Puku-Threads werden aufgelistet",
+        "completed": "Puku-Threads aufgelistet",
+        "failed": "Puku-Threads konnten nicht aufgelistet werden",
+        "declined": "Auflisten von Puku-Threads abgelehnt",
+        "stopped": "Auflisten von Puku-Threads abgebrochen",
+        "other": "Puku-Threads werden aufgelistet"
+      }
+    ]
+  ],
+  "6fa4a1e11482f818": [
+    [
+      "status",
+      "select",
+      {
+        "inProgress": "Puku-Thread wird gelesen",
+        "completed": "Puku-Thread gelesen",
+        "failed": "Puku-Thread konnte nicht gelesen werden",
+        "declined": "Lesen eines Puku-Threads abgelehnt",
+        "stopped": "Lesen eines Puku-Threads abgebrochen",
+        "other": "Puku-Thread wird gelesen"
+      }
+    ]
+  ],
+  "4aa78622df4a900c": [
+    [
+      "status",
+      "select",
+      {
+        "inProgress": "Wird an einen Puku-Thread gesendet",
+        "completed": "An einen Puku-Thread gesendet",
+        "failed": "Senden an einen Puku-Thread fehlgeschlagen",
+        "declined": "Senden an einen Puku-Thread abgelehnt",
+        "stopped": "Senden an einen Puku-Thread abgebrochen",
+        "other": "Wird an einen Puku-Thread gesendet"
+      }
+    ]
+  ],
+  "93f16b6a3ca39c18": [
+    [
+      "status",
+      "select",
+      {
+        "inProgress": "Wartet auf einen Puku-Thread",
+        "completed": "Auf einen Puku-Thread gewartet",
+        "failed": "Warten auf einen Puku-Thread fehlgeschlagen",
+        "declined": "Warten auf einen Puku-Thread abgelehnt",
+        "stopped": "Warten auf einen Puku-Thread abgebrochen",
+        "other": "Wartet auf einen Puku-Thread"
+      }
+    ]
+  ],
   "f4dc2a76137673b2": [
     [
       "status",
@@ -8746,6 +8983,20 @@
         "inProgress": "Hintergrund-Wartevorgänge werden aktualisiert",
         "other": "Hintergrund-Wartevorgänge werden aktualisiert",
         "stopped": "Aktualisieren der Hintergrund-Wartevorgänge abgebrochen"
+      }
+    ]
+  ],
+  "360e991329dca8e3": [
+    [
+      "status",
+      "select",
+      {
+        "inProgress": "Puku-Thread wird unterbrochen",
+        "completed": "Unterbrechung eines Puku-Threads angefordert",
+        "failed": "Puku-Thread konnte nicht unterbrochen werden",
+        "declined": "Unterbrechen eines Puku-Threads abgelehnt",
+        "stopped": "Unterbrechen eines Puku-Threads abgebrochen",
+        "other": "Puku-Thread wird unterbrochen"
       }
     ]
   ],
@@ -9393,6 +9644,20 @@
       }
     ]
   ],
+  "5ed767fcd21d7ff5": [
+    [
+      "status",
+      "select",
+      {
+        "inProgress": "Metadaten des Puku-Threads werden aktualisiert",
+        "completed": "Metadaten des Puku-Threads aktualisiert",
+        "failed": "Metadaten des Puku-Threads konnten nicht aktualisiert werden",
+        "declined": "Aktualisieren der Metadaten des Puku-Threads abgelehnt",
+        "stopped": "Aktualisieren der Metadaten des Puku-Threads abgebrochen",
+        "other": "Metadaten des Puku-Threads werden aktualisiert"
+      }
+    ]
+  ],
   "4324218013bcca9f": [
     [
       "status",
@@ -9757,31 +10022,31 @@
       }
     ]
   ],
-  "00292e5432d04211": [
+  "249af943ee71a21c": [
     [
       "status",
       "select",
       {
-        "completed": "Up.computer-Feedback verfasst",
-        "declined": "Verfassen von Up.computer-Feedback abgelehnt",
-        "failed": "Up.computer-Feedback konnte nicht verfasst werden",
-        "inProgress": "Up.computer-Feedback wird verfasst",
-        "other": "Up.computer-Feedback wird verfasst",
-        "stopped": "Verfassen von Up.computer-Feedback abgebrochen"
+        "completed": "Puku-Feedback verfasst",
+        "declined": "Verfassen von Puku-Feedback abgelehnt",
+        "failed": "Puku-Feedback konnte nicht verfasst werden",
+        "inProgress": "Puku-Feedback wird verfasst",
+        "other": "Puku-Feedback wird verfasst",
+        "stopped": "Verfassen von Puku-Feedback abgebrochen"
       }
     ]
   ],
-  "04394e86586e11f5": [
+  "ff7d83a7c4474522": [
     [
       "status",
       "select",
       {
-        "completed": "Up.computer-Tools durchsucht",
-        "declined": "Durchsuchen von Up.computer-Tools abgelehnt",
-        "failed": "Up.computer-Tools konnten nicht durchsucht werden",
-        "inProgress": "Up.computer-Tools werden durchsucht",
-        "other": "Up.computer-Tools werden durchsucht",
-        "stopped": "Durchsuchen von Up.computer-Tools abgebrochen"
+        "completed": "Puku-Tools durchsucht",
+        "declined": "Durchsuchen von Puku-Tools abgelehnt",
+        "failed": "Puku-Tools konnten nicht durchsucht werden",
+        "inProgress": "Puku-Tools werden durchsucht",
+        "other": "Puku-Tools werden durchsucht",
+        "stopped": "Durchsuchen von Puku-Tools abgebrochen"
       }
     ]
   ],
@@ -9864,7 +10129,9 @@
   "db5c97ba37b447fc": "Relay ansehen",
   "ab1791be94df42b5": "Die Konnektivität des verwalteten Relays prüfen.",
   "c4753af3e09f2b90": "Relay verwalten",
+  "6b6701e45138afaa": "Relay-Einstellungen ändern oder Puku Connect trennen.",
   "131302c65dab486f": "Relay konfigurieren (Admin)",
+  "9886771f401b039f": "Puku Connect einrichten oder ersetzen, einschließlich der vertrauenswürdigen Stelle, die Kopplungsdaten ausstellt.",
   "b71c623f6b725126": "Verbinde dich mit dieser Umgebung, um die Berechtigungen dieser Sitzung zu sehen.",
   "e15223b5e89cdd51": "Diese Umgebung hat deine Sitzung nicht akzeptiert. Verbinde dich erneut, um es noch einmal zu versuchen.",
   "599f8a0035749616": "Deine Berechtigungen konnten nicht überprüft werden. Wird automatisch erneut versucht.",
@@ -9889,7 +10156,20 @@
   "b6696b946a92478c": [["name"], " (Setup, beim Erledigen)"],
   "28876a1af0f91aaf": [["name"], " (Setup)"],
   "88cabe9d3d76aa3c": [["name"], " (beim Erledigen)"],
+  "66618c737e28cb5e": [
+    "Dieser Prompt ist länger als ",
+    ["maxLength"],
+    " Zeichen, daher hat Puku ihn nicht geöffnet."
+  ],
+  "6f7263807d54824d": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. Puku hat ihn nicht geöffnet.",
+  "1df5ac1707b06b47": "Dieser Link verweist auf einen Pull Request, den Puku nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
+  "ce2fa34de8efc43c": "Dieser Link verweist auf ein Repository, das Puku nicht lesen kann.",
+  "fd68f7020bfcee64": [
+    "Wenn du stoppst, sendet ",
+    ["environment"],
+    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. Puku fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
+  ],
   "3dddfb8a85fbfab9": [
     "Wenn du stoppst, sendet ",
     ["environment"],
@@ -9933,8 +10213,15 @@
   "40c8e225eed10ca7": "Geplante Aufgabe aktualisieren",
   "0e50139ae52e8574": "Geplante Aufgabe löschen",
   "426e688beafeafb5": "Nach einem Geheimnis fragen",
+  "97c190c4b4915406": "Puku-Threads erstellen",
+  "02b4fec3ebf7adef": "Puku-Thread starten",
+  "982eb4a0331e433f": "Puku-Threads auflisten",
+  "6e455ba122bb7faa": "Puku-Thread lesen",
+  "701e440aab82e290": "An einen Puku-Thread senden",
+  "2de8ad0cf7520d9d": "Auf einen Puku-Thread warten",
   "6c0f36e93d8e8707": "Workflow stoppen",
   "ad9eee7524568002": "Hintergrund-Wartevorgänge aktualisieren",
+  "30d9390c4cffa16b": "Puku-Thread unterbrechen",
   "c2df5bdda884d8bc": "Thread an einen Git-Worktree übergeben",
   "d27ed5407327d529": "Worktree-Status des Threads abrufen",
   "fc504215ae399b8d": "Status des Vorschaubrowsers abrufen",
@@ -9981,6 +10268,7 @@
   "b8f026420851a65e": "Thread-Inhalte durchsuchen",
   "5f92fd5ae0997594": "Thread-Übertragungen lesen",
   "51dba0dc3fafe4af": "Thread organisieren",
+  "4466154848b1089d": "Metadaten des Puku-Threads aktualisieren",
   "bfe15d7f26aa7012": "Branches des Arbeitsbereichs auflisten",
   "509b376752a0aaac": "Vorschau-Tabs auflisten",
   "289a225a6b746ff3": "Vorschau-Tab schließen",
@@ -10132,6 +10420,7 @@
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Vorschau",
   "72204cfcf2944f48": "Mobile Steuerung für deine laufenden Coding-Umgebungen",
+  "ad8120421174343b": "Puku, Threads",
   "fef8fba3d31d6e90": ["Hochladen von ", ["name"], " wiederholen"],
   "c487d01b5d9e8bf4": [["name"], " wird hochgeladen, ", ["percent"], " %"],
   "b7fc3c8b11777d62": [["name"], " öffnen"],
@@ -10852,6 +11141,8 @@
       }
     ]
   ],
+  "6e0c5363bc020996": ["Melde dich bei deinem Puku-Konto an, um ", ["product"], " einzurichten."],
+  "71f05d388157a09c": "Hilft dem Puku-Team, Verbindungsprobleme zu beheben. Traces enthalten Zeiten, Fehlertypen, eine ID für diese App-Sitzung und die App-Version, nie deine Threads, Prompts oder deinen Code. Du kannst das unter Einstellungen > Über Puku > Diagnose ändern.",
   "8895876176426e1e": "DPoP-Schlüsselkoordinate besteht nicht aus 32 kanonischen Bytes.",
   "f45d8b49e274c62e": "Der generierte öffentliche DPoP-Schlüssel ist kein unkomprimierter P-256-Punkt.",
   "ca1fe70966326619": "Das DPoP-Schlüsselpaar konnte nicht generiert werden.",
@@ -10881,6 +11172,11 @@
   "ce40c21be0818962": "Kopiert die Trace-ID",
   "c084c4ddc415080e": ["Trace-ID ", ["traceId"], " kopieren"],
   "5cfe84c84ebab779": ["Mit ", ["environment"], " verbinden"],
+  "367b480503939ef0": [
+    "Erstelle auf ",
+    ["environment"],
+    " einen Kopplungscode, in dessen Einstellungen → Freigabe & Zugriff oder mit `puku auth pairing create`, und gib ihn hier ein."
+  ],
   "7faad0b047fe4aa9": "QR-Code scannen",
   "5aecefdf7630f733": "Zum Scannen tippen",
   "230a7de3117292db": "Oder das verwaltete Relay verwenden",
@@ -10957,7 +11253,7 @@
   "db1e3734340dd332": "Berechtigung für Pull-Request-Routing konnte nicht gespeichert werden",
   "f7b7925a1f069786": "Versuch es erneut, bevor du diese Ansicht verlässt.",
   "126e9cbfa92cec84": "Wähle Umgebungen, denen du vertraust, um PR-Daten zu teilen und den Versionskontrollzugriff der jeweils anderen zu nutzen. Aktiviere es in beiden Umgebungen. Gilt nur für diesen Client.",
-  "38132ed9e78a79ca": "Deine Sitzung bei UpComputer Connect ist beendet. Melde dich erneut an.",
+  "b49ec5d0d60ca575": "Deine Sitzung bei Puku Connect ist beendet. Melde dich erneut an.",
   "98ea6718b81be04d": ["Die Berechtigungen für ", ["environment"], " haben sich geändert"],
   "84e3d9146dd3e79f": "Diese Verbindung verwendet noch die alten Berechtigungen, daher sind einige Aktionen möglicherweise nicht mehr verfügbar. Kopple erneut über einen neuen Link mit den benötigten Berechtigungen.",
   "c3aeaa45820bf6e8": "Verstanden",
@@ -10989,8 +11285,14 @@
   "7464b878a45eda77": "Aufzeichnungen über Abstürze beim Start werden nur in Store- und TestFlight-Builds gespeichert.",
   "b769ecfb64585798": "Absturzberichte",
   "dc7bb245682702c3": "Absturzberichte senden",
+  "beec524a6010176e": [
+    "Wenn die App über ",
+    ["product"],
+    " eine Verbindung zu einem Computer herstellt, sendet sie dem Puku-Team, wie lange jeder Schritt gedauert hat, den Fehlertyp, eine ID für diese App-Sitzung und die App-Version. Traces enthalten nie deine Threads, Prompts oder deinen Code."
+  ],
   "93eb8ae0bf209025": "Absturzprotokoll wird gelesen…",
   "4429ccae147b2b2f": "Füge den Bericht in ein GitHub-Issue ein. Er enthält die App-Version, die JavaScript-Fehlermeldung und den Komponenten-Stack. Fehlermeldungen können Werte aus der App zitieren, also lies ihn vor dem Teilen durch.",
+  "dbd5944916f06659": "Wenn die App abstürzt oder auf einen Fehler stößt, sendet sie die Fehlermeldung, den Stacktrace, die App-Version sowie Gerätemodell und Betriebssystemversion an das Puku-Team. Jeder Start sendet außerdem Startzeiten. Berichte tragen eine zufällige ID für diese Installation.",
   "1dd993097b000338": "Diff konnte nicht angezeigt werden",
   "9f5803fbf9c4c9f2": "Versuch, die Diff-Ansicht erneut zu laden.",
   "6303d25312581389": "Diff erneut laden",
@@ -11852,6 +12154,7 @@
     " auf der Anmeldeseite ein."
   ],
   "b10ae6065e6c2f3f": "Auf dieser Plattform nicht verfügbar",
+  "5a00ccd596fdf75d": "Puku-Konto",
   "2c4a1f91841daf05": "Ein Thread, gleiche Unterhaltung",
   "f6073c3a3b8a7b7a": "Ein Thread, neue Sitzung",
   "767c5d67fe1a1da5": [["label"], ", ", ["value"]],
@@ -11973,6 +12276,7 @@
   "c8c52fccfab3ed12": "Inaktive Tage",
   "bd1801b4c1402c9f": "Standards für automatisches Erledigen unterscheiden sich",
   "a39859173ceced06": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken in der Liste wieder nach oben, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden.",
+  "3d6fc7c10f9de431": "Berichte gehen an das Puku-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "dd96626316161779": [["model"], " herunterladen?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -12016,9 +12320,9 @@
   "fd5639b545281ae6": "Es konnte nicht nach Updates gesucht werden.",
   "caa740edef55246a": "Zeitüberschreitung bei der Suche nach Updates. Versuch es erneut.",
   "8ff171e5aaff7018": "Webhooks offline zurückhalten",
-  "7bf0ea2a7aed3c9e": "Webhook-Anfragen bis zu 24 Stunden zurückhalten, solange diese Umgebung offline ist, und sie dann zustellen. Aus: UpComputer Connect leitet Anfragen nur weiter und speichert nichts.",
-  "256d83aae24ec6d2": "Der Zugriff auf UpComputer Connect konnte nicht aktualisiert werden.",
-  "54db0f39eecd38d3": "Deine Sitzung hat keine Berechtigung, den UpComputer-Connect-Zugriff zu verwalten.",
+  "785a7b61bc8d08f8": "Webhook-Anfragen bis zu 24 Stunden zurückhalten, solange diese Umgebung offline ist, und sie dann zustellen. Aus: Puku Connect leitet Anfragen nur weiter und speichert nichts.",
+  "134b817a3a4972e1": "Der Zugriff auf Puku Connect konnte nicht aktualisiert werden.",
+  "daf482a5ad6d4e34": "Deine Sitzung hat keine Berechtigung, den Puku-Connect-Zugriff zu verwalten.",
   "286fdd2dd3d73246": "Anfragen an eine Offline-Umgebung schlagen jetzt fehl. Bereits zurückgehaltene Anfragen werden trotzdem zugestellt.",
   "843add799b088347": "schriftgröße",
   "96cc94129a2d07b1": "code",
@@ -12149,6 +12453,7 @@
   ],
   "cd33167e7c49cac0": "Diese Aktion braucht einen gespeicherten Thread.",
   "bd011a70a5d3a000": "Pullen fehlgeschlagen",
+  "873d54a6c1bbebc8": "Diesen Bericht an das Puku-Team senden?",
   "bddfc683c21e1362": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden tippst, wird etwas gesendet.",
   "bf19826f81484328": "Unterhaltung mitsenden",
   "ddb7e6f8ce99e657": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
@@ -12295,7 +12600,7 @@
     " kann nicht geladen werden"
   ],
   "22061afc7cad5f74": "Adresse der Seite, die dein Browser geöffnet hat",
-  "599e997aff1f5453": [["server"], " für Agenten in Up.computer deaktivieren"],
+  "6583ac8ea290fb1d": [["server"], " für Agenten in Puku deaktivieren"],
   "8aecbd38f1facf71": "Erlaube den Zugriff in deinem Browser. Danach öffnet er eine Seite, die vielleicht nicht lädt: Kopiere die Adresse dieser Seite und füge sie hier ein.",
   "4740c38b2edd194d": "Nur lesen. Diese Subagenten können keine Nachrichten annehmen.",
   "5a0125dd9241cdec": "Wird geladen…",
@@ -12903,6 +13208,7 @@
   ],
   "1f8486f9b5a75976": "Nutzungszugriff konnte nicht gespeichert werden",
   "411d9136c9e0dae3": "Agenten-Nutzung anzeigen?",
+  "3a3e6c1648354857": "Puku liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
   "16d1331d666983ae": "Du kannst das für jeden Agenten in den Web- oder Desktop-Einstellungen unter Anbieter ändern.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Erlauben",
@@ -13056,6 +13362,7 @@
   "7b24d6356be51736": "Diktieren starten",
   "6cd19936ba9f9f89": "Diktieren wiederholen",
   "136e886dfbe5951a": "Die Sprachaufnahme ist nicht bereit. Versuch es erneut.",
+  "7eb54ac6998da31b": "Aktualisiere Puku, um in einer Umgebung zu transkribieren.",
   "60fbd9ca94b40a70": ["Begründung für ", ["title"]],
   "5609160185fd6322": [
     "gefragt",
@@ -13330,6 +13637,9 @@
   "2bd26446508bc312": "Diese Rechneranfrage existiert nicht mehr.",
   "c68e969fff89a16e": "Diese Rechneranfrage wurde bereits bearbeitet.",
   "6fc38d4f0413a5d5": "Für diese Adresse warten zu viele Rechner.",
+  "8fd1fe19ee6b68a0": "Benachrichtigungen für dieses Gerät sind bei einem anderen Puku-Connect-Konto registriert. Melde dich mit diesem Konto an oder entferne das Gerät dort.",
+  "c218bfeb69bed3c4": "Puku Connect hat zu lange für eine Antwort gebraucht. Versuch es in ein paar Minuten erneut. Wenn es weiter fehlschlägt, kopiere die Trace-ID und kontaktiere uns.",
+  "a3ee53c6cfb70bda": "Eine Weile offline, daher wurde der Puku-Connect-Tunnel entfernt. Starte Puku auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
   "ee5ae0984a30bebf": "Zeitüberschreitung beim Laden der Rechneranfragen.",
   "d9496b9763a7f3b3": "Zeitüberschreitung beim Hinzufügen des Rechners.",
   "54466884913fc9fd": "Zeitüberschreitung beim Ablehnen des Rechners.",
@@ -13406,18 +13716,22 @@
   "d026e4c5624bd14c": [["title"], " anheften"],
   "4b3c32488aeb6888": ["Die Sitzung dieses Geräts auf ", ["host"], " ist abgelaufen"],
   "4f999b756625e3c9": ["Der Zugriff dieses Geräts auf ", ["host"], " wurde widerrufen"],
-  "20bc574fcd83ed65": [
-    "Up.computer auf ",
-    ["host"],
-    " hat die Anmeldung dieses Geräts nicht erhalten"
-  ],
-  "cfec9c9c75fa42a3": "UpComputer Connect hat den Anmeldenachweis dieses Geräts abgelehnt",
-  "fc45b892f8fe4ba1": [
-    "Up.computer auf ",
-    ["host"],
-    " hat den Anmeldenachweis dieses Geräts abgelehnt"
-  ],
+  "856cbcb99ff621e8": ["Puku auf ", ["host"], " hat die Anmeldung dieses Geräts nicht erhalten"],
+  "9a9742b00f36f6ed": "Puku Connect hat den Anmeldenachweis dieses Geräts abgelehnt",
+  "ec923df61bf46aaf": ["Puku auf ", ["host"], " hat den Anmeldenachweis dieses Geräts abgelehnt"],
+  "776dc7158b160683": [["host"], " ist nicht mit deinem Puku-Connect-Konto verknüpft"],
+  "e6c13492cc9c1709": "Puku Connect hat einen Fehler zurückgegeben",
   "99764ff16fb386f2": ["Dieses Gerät hat keine Berechtigung für den Zugriff auf ", ["host"]],
+  "2ac7cadf3e40bc1f": ["Puku auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
+  "d2f0f53029fdbd27": ["Puku auf ", ["host"], " hat nicht geantwortet"],
+  "5ff5c8a1fc9d7a7b": [
+    "Prüfe auf ",
+    ["host"],
+    " Einstellungen > Freigabe & Zugriff oder führe `puku connect status` aus."
+  ],
+  "265b880fe5c23b4e": "Verbinde dieses Gerät mit dem Internet. Puku verbindet sich von selbst neu.",
+  "593174b1a31b15bb": "Warte einen Moment. Puku versucht es von selbst erneut.",
+  "f36d182d7f665d23": "Wenn es weiter wartet, lade Puku auf diesem Gerät neu oder starte es neu.",
   "296de0abdaad2844": [
     "Die Sitzung dieses Geräts auf ",
     ["host"],
@@ -13439,7 +13753,7 @@
     ["host"],
     "."
   ],
-  "e726c28542d2b7d2": "Versuche es erneut. Wenn es weiterhin fehlschlägt, melde dich bei UpComputer Connect ab und wieder an.",
+  "976b670c6b63a0fa": "Versuche es erneut. Wenn es weiterhin fehlschlägt, melde dich bei Puku Connect ab und wieder an.",
   "16c7db717f07a9cc": [
     "Prüfe, ob ein Reverse-Proxy vor ",
     ["host"],
@@ -13452,6 +13766,14 @@
     ["host"],
     " oder kopple dieses Gerät erneut."
   ],
+  "bfdb62254048749b": "Prüfe, ob dieses Gerät beim selben Puku-Connect-Konto angemeldet ist wie der Host.",
+  "3f5dc113d89120b7": [
+    "Öffne auf ",
+    ["host"],
+    " Einstellungen > Freigabe & Zugriff und aktiviere Puku Connect."
+  ],
+  "d2b537b6fe996941": "Warte eine Minute. Puku versucht es von selbst erneut.",
+  "26392bbde1525a2b": "Warte ein paar Minuten. Puku versucht es von selbst erneut.",
   "be9c037310085460": [
     "Die Anmeldung dieses Geräts bei ",
     ["host"],
@@ -13459,16 +13781,17 @@
     ["host"],
     ", der die benötigten Berechtigungen enthält."
   ],
-  "fce310688a33cb2c": [
-    "Up.computer auf ",
+  "fda9cd2468956ccb": [
+    "Puku auf ",
     ["host"],
-    " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei UpComputer Connect ab und wieder an."
+    " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei Puku Connect ab und wieder an."
   ],
   "57b997ea239b01eb": "Die Umgebung hat keine Zugangsdaten für diese Anfrage erhalten.",
   "4e35f20768655e8d": "Die Umgebungssitzung ist abgelaufen.",
   "3db2fe8775c0c11c": "Die Umgebungssitzung wurde widerrufen.",
   "dfed99393c514126": "Diese Umgebungssitzung ist abgelaufen. Lade die Seite neu oder kopple dieses Gerät erneut.",
   "e86e515f1ecc08b7": "Diese Umgebungssitzung wurde widerrufen. Kopple dieses Gerät erneut, um den Zugriff wiederherzustellen.",
+  "1630f5f48388157e": "Diese Umgebungssitzung ist nicht mehr gültig (invalid_credential). Lade die Seite neu oder beende Puku und öffne es erneut.",
   "efe351f7ec99eea8": "Diese Antwort konnte nicht vorgelesen werden.",
   "15dd6ee655517763": "Wiedergabe konnte nicht fortgesetzt werden.",
   "a64fc1719e73c34e": "Ab hier vorlesen",
@@ -13538,6 +13861,7 @@
   "06159fe223ae0433": "Codeblöcke überspringen",
   "95be9183d2878d55": "Vorschau beenden",
   "92d17671e6a4dff8": "Vorschau abspielen",
+  "b4088810af2d8709": "Hier ist Puku. Die Antwort deines Agenten kann vorgelesen werden.",
   "8ed56457c94b3078": "Läuft in der ausgewählten Umgebung, sodass Antworten vorgelesen werden, ohne sie zu verlassen.",
   "635dac88b4f0e978": ["Download von ", ["name"], " abbrechen"],
   "f3df412f1662e110": [["percent"], " % heruntergeladen"],
@@ -13799,14 +14123,18 @@
   "9cbfb8fc9be6b579": ["Pull Requests ", ["references"], " werden beobachtet"],
   "8aa9ad39cfb09049": "Das Relay begrenzt Agentenaktivitäts-Updates von dieser Umgebung.",
   "3706b4712aa54731": "Verbinde dich mit dieser Umgebung, bevor du direkt koppelst.",
+  "6027343c4271ea94": "Verbinde dich über Puku Connect mit dieser Umgebung, bevor du direkt koppelst.",
+  "d33f89ac941e270e": "Aktualisiere Puku in dieser Umgebung, um direkt zu koppeln.",
   "2f27f3ecb9bf8c15": ["Die Umgebung konnte keinen Kopplungscode ausstellen: ", ["cause"]],
   "fdf05ae83a79abfe": "Diese Umgebung ist nicht mehr gespeichert.",
   "515cd49a93147b17": "Dieses Gerät konnte die Kopplungsanfrage nicht signieren.",
+  "651b0a1077696f8d": "Du hast dich beim Koppeln von Puku Connect abgemeldet.",
   "e0714695efb14842": "automatisch gefunden",
   "ef47854ab3206640": "Wird gekoppelt…",
   "38d7dab5d4d934bd": "Direkt koppeln",
   "7277ba8fdbec9bf4": "direkt gekoppelt",
   "e5b172ccc7d67441": "Direkt gekoppelt",
+  "681460957e89cfc7": "Wird entfernt, wenn du dich von Puku Connect abmeldest oder das Konto wechselst.",
   "5a6ecd53c23f1ef1": [["address"], " · direkt gekoppelt"],
   "d26940b4c84bc412": "Direkte Kopplung fehlgeschlagen",
   "cf60d69dc03bf548": "Diese Route wurde während der Kopplung geändert oder entfernt.",
@@ -13932,8 +14260,8 @@
   "36f90da0385c22bf": ["Verbindung zu ", ["target"], " wird hergestellt…"],
   "a225a064cdcfc41a": [["target"], " hat dieses Gerät noch nicht genehmigt."],
   "9a0dec0467a9d35e": ["Verbindung zu ", ["target"], " konnte nicht hergestellt werden."],
-  "8ef031817c635afb": [["target"], " ist in Up.computer nicht online."],
-  "83cc9b98909e52b2": "Starte Up.computer dort und verbinde dich neu, um ohne Kopplungscode zu verknüpfen.",
+  "bfd2b7ed8aea430c": [["target"], " ist in Puku nicht online."],
+  "f6d21e6c33763cbc": "Starte Puku dort und verbinde dich neu, um ohne Kopplungscode zu verknüpfen.",
   "652e3e4292197762": "Nur wenn ein Thread dich braucht",
   "c484a6192b725afd": "Genehmigungen, Fragen und Fehler. Fertige Durchläufe bleiben still.",
   "733b1f24386eec96": "Benachrichtigungen konnten nicht aktualisiert werden",
@@ -14061,7 +14389,7 @@
   "25bccb6a4e3571f5": "Dieser Thread wurde nicht geladen. Prüfe, ob seine Umgebung verbunden ist.",
   "159da61a487ae4d0": ["An ", ["title"], " gesendet."],
   "200b4b8a0e780bff": "Dieses Projekt wurde nicht geladen. Prüfe, ob seine Umgebung verbunden ist.",
-  "a923fde00724d88b": "Up.computer konnte die Branches des Projekts nicht lesen. Versuch es noch einmal.",
+  "b9850ea178f5d6ed": "Puku konnte die Branches des Projekts nicht lesen. Versuch es noch einmal.",
   "bde35a67a94a3e42": [
     "Chat in ",
     ["project"],
@@ -14069,20 +14397,20 @@
   ],
   "6310de4b0aa9e385": ["Chat in ", ["project"], " gestartet."],
   "af14d98ea14638ce": [["title"], " gestartet."],
-  "193524b01b0c7bbf": "Up.computer konnte das nicht ausführen.",
+  "0b27e38556c7b79b": "Puku konnte das nicht ausführen.",
   "f4b11cba3f95acdb": "Home-Bildschirm-Widget",
   "3de27c47288a73e8": "Widget wird geladen…",
   "79660b93d914e497": "Dieses Widget wurde gelöscht.",
   "c9dfe145a351c5d0": "Home-Bildschirm-Widget",
   "2c8c9a369371dbc7": "Home-Bildschirm-Widgets werden in dieser App nicht unterstützt.",
   "6759f4c70136add9": "Zum Home-Bildschirm",
-  "4b5d07dec9816aa7": [
-    "Halte eine freie Stelle auf deinem Startbildschirm gedrückt, tippe auf „Widgets“ und füge „Custom Widget“ von Up.computer hinzu. Wähle dann „",
+  "8e943d8b863c9254": [
+    "Halte eine freie Stelle auf deinem Startbildschirm gedrückt, tippe auf „Widgets“ und füge „Custom Widget“ von Puku hinzu. Wähle dann „",
     ["title"],
     "“."
   ],
-  "0a41986c5d86e51d": [
-    "Halte eine freie Stelle auf deinem Home-Bildschirm gedrückt, tippe auf „Bearbeiten“ und dann auf „Widget hinzufügen“. Suche nach Up.computer und füge „Custom Widget“ hinzu. Halte es dann gedrückt, tippe auf „Widget bearbeiten“ und wähle „",
+  "ba9508df20bc23bb": [
+    "Halte eine freie Stelle auf deinem Home-Bildschirm gedrückt, tippe auf „Bearbeiten“ und dann auf „Widget hinzufügen“. Suche nach Puku und füge „Custom Widget“ hinzu. Halte es dann gedrückt, tippe auf „Widget bearbeiten“ und wähle „",
     ["title"],
     "“."
   ],
@@ -14094,75 +14422,6 @@
   "35191466396e93e0": ["+", ["percent"], " % jetzt"],
   "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
   "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
-  "638fe355a6f038bf": "Erlaube Up.computer in den Einstellungen, Fotos hinzuzufügen.",
-  "0244ca82d4e47681": ["Up.computer auf ", ["environment"], " aktualisieren"],
-  "a3971e755879097b": [
-    "Auf ",
-    ["environment"],
-    " läuft eine Up.computer-Version, die ihre localhost-Seiten nicht auf diesem Gerät öffnen kann. Aktualisiere sie dort und versuche es dann erneut."
-  ],
-  "90acea9cc8de974a": [
-    ["device"],
-    " hat sich über ",
-    ["product"],
-    " verbunden. Warst du das nicht, entferne es in Up.computer auf diesem Computer unter Einstellungen → Zugriff."
-  ],
-  "c04576259900560b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Gerät hat"],
-        "other": [["count"], " Geräte haben"]
-      }
-    ],
-    " sich über ",
-    ["product"],
-    " verbunden. Warst du das nicht, entferne sie in Up.computer auf diesem Computer unter Einstellungen → Zugriff."
-  ],
-  "b01b6625d1900048": [
-    ["device"],
-    " wurde über ",
-    ["product"],
-    " verbunden. Wenn du das nicht warst, entferne es auf jedem Computer in Up.computer unter Einstellungen → Zugriff."
-  ],
-  "70ca80291f55c345": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Gerät wurde"],
-        "other": [["count"], " Geräte wurden"]
-      }
-    ],
-    " über ",
-    ["product"],
-    " verbunden. Wenn du das nicht warst, entferne sie auf jedem Computer in Up.computer unter Einstellungen → Zugriff."
-  ],
-  "a669fa1a2cf5151a": [
-    "Noch ",
-    ["free"],
-    " frei, wo Up.computer seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
-  ],
-  "6c578f6e63384904": "Aktualisiere den Up.computer-Server der Umgebung, um Issues zu durchsuchen.",
-  "a9205f1cb8617daf": "Agenten senden kein Feedback an das Up.computer-Team.",
-  "7ef31325af08e8e9": "Agenten melden auch selbstständig Probleme mit Up.computer, auf die sie stoßen.",
-  "f65f59d8e9cfb2b2": "Auf einem Mac neue Worktrees aus einem im Up.computer-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
-  "65a6dba8fe56bc61": "Berichte gehen an das Up.computer-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
-  "afb868ed586df57d": "Feedback für das Up.computer-Team",
-  "970f1f0e740e1262": "Diesen Bericht an das Up.computer-Team senden?",
-  "8fd5066226fe3934": "Von Up.computer gesendet",
-  "509dd405025c92fa": [["organization"], " verwaltet die Updates von Up.computer."],
-  "1474abba6aa0288e": [
-    ["organization"],
-    " verwaltet die Updates von Up.computer. Nur stabile Versionen können installiert werden."
-  ],
-  "18075f7bbe8fa1d3": [
-    "Die Richtlinie von ",
-    ["organization"],
-    " erlaubt UpComputer Connect nicht."
-  ],
-  "6c56838979dc1838": "Gib Up.computer in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
   "209371b67b71a45f": [
     [
       "count",
@@ -14183,156 +14442,57 @@
       }
     ]
   ],
-  "6dffb39fc5ceb1d0": [
+  "e94b2a6d5f134e42": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " Up.computer-Feedbackbericht verfasst"],
-        "other": [["count"], " Up.computer-Feedbackberichte verfasst"]
+        "one": [["count"], " Puku-Feedbackbericht verfasst"],
+        "other": [["count"], " Puku-Feedbackberichte verfasst"]
       }
     ]
   ],
-  "aba8fea333c5766a": [
+  "9e0dec7f9d727df4": [
     [
       "count",
       "plural",
       {
-        "one": ["Versucht, ", ["count"], " Up.computer-Feedbackbericht zu verfassen"],
-        "other": ["Versucht, ", ["count"], " Up.computer-Feedbackberichte zu verfassen"]
+        "one": ["Versucht, ", ["count"], " Puku-Feedbackbericht zu verfassen"],
+        "other": ["Versucht, ", ["count"], " Puku-Feedbackberichte zu verfassen"]
       }
     ]
   ],
-  "4b8817bc30c9d4dd": [
+  "9b1154fc6c782a6f": [
     [
       "count",
       "plural",
       {
-        "one": ["Up.computer-Tools ", ["count"], "-mal durchsucht"],
-        "other": ["Up.computer-Tools ", ["count"], "-mal durchsucht"]
+        "one": ["Puku-Tools ", ["count"], "-mal durchsucht"],
+        "other": ["Puku-Tools ", ["count"], "-mal durchsucht"]
       }
     ]
   ],
-  "1c2c487616ce4066": [
+  "2f76eda1197d672a": [
     [
       "count",
       "plural",
       {
-        "one": ["Versucht, Up.computer-Tools ", ["count"], "-mal zu durchsuchen"],
-        "other": ["Versucht, Up.computer-Tools ", ["count"], "-mal zu durchsuchen"]
+        "one": ["Versucht, Puku-Tools ", ["count"], "-mal zu durchsuchen"],
+        "other": ["Versucht, Puku-Tools ", ["count"], "-mal zu durchsuchen"]
       }
     ]
   ],
-  "54b313d490bb5ef8": "Verknüpfe diese Umgebung mit UpComputer Connect, um eine öffentliche URL zu erhalten.",
-  "fdf217e0cb067874": "Nur dieser Computer kann diese Adresse aufrufen. Verknüpfe UpComputer Connect für eine öffentliche URL.",
-  "59b083b5606ddafb": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy. Verknüpfe UpComputer Connect für eine öffentliche URL.",
-  "bc998209cc31735a": "Warte, bis die Anmeldung bei UpComputer Connect geladen ist.",
-  "9b27f440162cfff4": [
-    "Dieser Client benötigt einen neueren Server. Aktualisiere Up.computer auf ",
-    ["host"],
-    ", um dich zu verbinden."
-  ],
-  "25bcdd32864f3bd3": "Dieses Gerät lädt noch seine UpComputer-Connect-Anmeldung",
-  "16e6da7ff23c6f81": [["host"], " verwendet eine ältere Up.computer-Version"],
   "1f13acc2fbc68ab3": ["Die Uhr von ", ["host"], " geht falsch"],
-  "1b75fcb4bac43491": [["host"], " muss sich neu mit UpComputer Connect verbinden"],
-  "61e7501d47ce2c90": [["host"], " ist nicht mit deinem UpComputer-Connect-Konto verknüpft"],
-  "f1d8b8dfad6ee14b": "UpComputer Connect hat einen Fehler zurückgegeben",
-  "5a5abf027955a4f3": ["UpComputer Connect ist für ", ["host"], " nicht aktiviert"],
-  "f1b59f175a516abe": [
-    "Der Tunnel funktioniert, aber Up.computer auf ",
-    ["host"],
-    " hat nicht geantwortet"
-  ],
-  "3cda64aa3a58c242": ["Up.computer auf ", ["host"], " hat eine unerwartete Antwort gesendet"],
-  "4e11eb2b4b8e3daa": "UpComputer Connect hat die Anmeldung dieses Geräts nicht akzeptiert",
-  "361d2a4c1520ad03": "Dieses Gerät kann UpComputer Connect nicht erreichen",
-  "0c5b59efa14e6370": ["UpComputer Connect konnte den Tunnel von ", ["host"], " nicht erreichen"],
-  "2931e3cd3aea972d": ["Up.computer auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
-  "2549c1c7ba3e95db": ["Up.computer auf ", ["host"], " hat nicht geantwortet"],
-  "83e782f891d674d2": [
-    "Prüfe auf ",
-    ["host"],
-    " Einstellungen > Freigabe & Zugriff oder führe `up connect status` aus."
-  ],
-  "1c472158b9086ca1": "Verbinde dieses Gerät mit dem Internet. Up.computer verbindet sich von selbst neu.",
-  "b2f6ab6a427b6a08": "Warte einen Moment. Up.computer versucht es von selbst erneut.",
-  "6973ea36dfed3e30": "Wenn es weiter wartet, lade Up.computer auf diesem Gerät neu oder starte es neu.",
-  "c943248a2e9abe6c": [
-    "Oder führe `up auth connect-device approve ",
-    ["code"],
-    "` auf ",
-    ["host"],
-    " aus."
-  ],
-  "7da915a882ca542b": ["Aktualisiere Up.computer auf ", ["host"], "."],
-  "4fcf13d71de7520b": [
-    "Öffne Up.computer auf ",
-    ["host"],
-    ". Wenn es bei UpComputer Connect angemeldet ist, verbindet es sich von selbst neu."
-  ],
-  "7f42bca6dba2f59c": [
-    "Wenn es weiterhin fehlschlägt, öffne auf ",
-    ["host"],
-    " Einstellungen > Freigabe & Zugriff und schalte UpComputer Connect aus und wieder ein."
-  ],
-  "15f0756b1490cf27": [
-    "Die Sitzung dieses Geräts auf ",
-    ["host"],
-    " ist abgelaufen. Versuche es erneut oder melde dich bei UpComputer Connect ab und wieder an."
-  ],
-  "6294536e92aaf393": "Prüfe, ob dieses Gerät beim selben UpComputer-Connect-Konto angemeldet ist wie der Host.",
-  "f8d2e7daf324b2e1": [
-    "Öffne auf ",
-    ["host"],
-    " Einstellungen > Freigabe & Zugriff und aktiviere UpComputer Connect."
-  ],
-  "1958b1499ba01e0b": "Warte eine Minute. Up.computer versucht es von selbst erneut.",
-  "2039d280706a50d5": "Warte ein paar Minuten. Up.computer versucht es von selbst erneut.",
-  "72f738c0fea778f4": ["Stelle sicher, dass ", ["host"], " wach ist und Up.computer darauf läuft."],
-  "7e5a22a9344ee581": ["Öffne Up.computer auf ", ["host"], " oder starte es neu."],
-  "b5bd00336ed112e8": "Starte Up.computer auf diesem Gerät neu.",
-  "9ff32371dbf28ca0": "Melde dich bei UpComputer Connect ab und wieder an.",
-  "598cf14e9ad77fb7": "Ein VPN, eine Firewall oder ein Werbeblocker auf diesem Gerät kann UpComputer Connect blockieren.",
-  "2f005f4e11a604ce": ["Stelle sicher, dass Up.computer auf ", ["host"], " läuft."],
-  "9791d508548dc2ef": ["Up.computer auf ", ["host"]],
-  "ca660bdb6e4bffe2": [
-    "Unter dieser Adresse läuft jetzt eine andere Up.computer-Installation (",
-    ["actual"],
-    ", nicht ",
-    ["expected"],
-    "). Entferne diese Verbindung und füge sie erneut hinzu."
-  ],
   "017b6ca44f6379f3": "der Zugriff dieses Geräts wurde entfernt oder ist abgelaufen. Kopple dieses Gerät unter Einstellungen, Verbindungen erneut",
   "3e2008f4ae35461c": "dieses Gerät hat nur Lesezugriff. Kopple es unter Einstellungen, Verbindungen erneut mit vollem Zugriff",
   "a5e719ed5d2fcc91": "die Anmeldung dieses Geräts wurde abgelehnt. Kopple dieses Gerät unter Einstellungen, Verbindungen erneut",
-  "b7ac657f79300b19": "unter dieser Adresse antwortet nichts. Prüfe die Adresse und ob Up.computer dort läuft",
+  "2f53b50339ebf596": "unter dieser Adresse antwortet nichts. Prüfe die Adresse und ob Puku dort läuft",
   "6f5d5ac76c07f9ca": "beim Prüfen des Zugriffs dieses Geräts ist ein Problem aufgetreten. Versuch es gleich noch einmal",
   "23744c5a2a003e3d": "Dieser Computer hat die Anmeldung dieses Geräts nicht akzeptiert.",
-  "f22bbafb8611cef2": ["Up.computer auf ", ["host"], " war zu beschäftigt, um zu antworten."],
-  "c1d6a98125c577bf": "Nur eine Adresse, die UpComputer Connect gefunden hat, kann direkt gekoppelt werden.",
-  "0bdad9694da5d98a": "Verbinde dich über UpComputer Connect mit dieser Umgebung, bevor du direkt koppelst.",
-  "88a0e08eb2ac0f1d": "Aktualisiere Up.computer in dieser Umgebung, um direkt zu koppeln.",
-  "b8a4c0b0ac05538b": "Du hast dich beim Koppeln von UpComputer Connect abgemeldet.",
-  "d069e5bd201fbce6": [
-    "Aktualisiere Up.computer auf ",
-    ["host"],
-    " manuell; es kann sich nicht selbst aktualisieren."
-  ],
-  "1126c8f579525d19": [
-    ["host"],
-    " ist nicht mit einer kompatiblen Up.computer-Version zurückgekommen."
-  ],
-  "681175e2de6fe276": [
-    "Up.computer erreicht diesen Computer gerade nicht (",
-    ["reason"],
-    "). Es versucht es weiter."
-  ],
   "e30216308218f01e": "Update erforderlich",
   "d387faadb8d2766e": ["Keine Verbindung zu diesem Computer möglich: ", ["reason"], "."],
   "b80359d3d48ebe13": "Keine Verbindung zu diesem Computer möglich",
   "563855bef3ea56a4": "Dieser Computer ist nicht erreichbar. Verbindung wird wiederhergestellt...",
-  "a215393b67030da0": "Dein DNS oder deine Firewall blockiert möglicherweise UpComputer Connect. Versuche ein anderes Netzwerk, etwa ein anderes WLAN oder mobile Daten.",
   "57b57c6ee42c0ad1": [["lead"], ". Verbinde dich neu und versuch es dann erneut."],
   "199f90c095a15ab6": [
     ["lead"],
@@ -14349,9 +14509,9 @@
     ". Versuch es erneut. Wenn es weiter fehlschlägt, prüfe, ob dein Computer verbunden ist."
   ],
   "255244c8b3465fd5": "Synchronisiere Datum und Uhrzeit in den Systemeinstellungen und versuch es dann erneut.",
-  "b9bb8b426f1ec6b7": "Dieser Computer muss sich neu mit UpComputer Connect verbinden. Schalte UpComputer Connect auf diesem Computer unter Einstellungen, Freigabe & Zugriff aus und wieder ein.",
-  "f597cbdca9b70119": "UpComputer Connect hat die Verknüpfung dieses Computers abgelehnt, weil seine Uhr wahrscheinlich falsch geht.",
-  "226a73a6c39648fe": "Bei UpComputer Connect ist auf unserer Seite ein Problem aufgetreten. Versuch es in ein paar Minuten erneut. Wenn es weiter fehlschlägt, kopiere die Trace-ID und kontaktiere uns.",
+  "1686591bd85ecaad": "Dieser Computer muss sich neu mit Puku Connect verbinden. Schalte Puku Connect auf diesem Computer unter Einstellungen, Freigabe & Zugriff aus und wieder ein.",
+  "c7e7287a591172ef": "Puku Connect hat die Verknüpfung dieses Computers abgelehnt, weil seine Uhr wahrscheinlich falsch geht.",
+  "c5db242d56aedec2": "Bei Puku Connect ist auf unserer Seite ein Problem aufgetreten. Versuch es in ein paar Minuten erneut. Wenn es weiter fehlschlägt, kopiere die Trace-ID und kontaktiere uns.",
   "f632af52795668c0": [
     "Das Relay hat den Verknüpfungsnachweis der Umgebung abgelehnt, weil die Uhr des Computers etwa ",
     [
@@ -14376,163 +14536,32 @@
     ],
     " vorgeht."
   ],
-  "04421002a96f2a3d": "Deine Anmeldung bei UpComputer Connect ist nicht mehr gültig. Melde dich erneut an und verbinde dich dann neu.",
-  "5b6d527f54c6fd59": "UpComputer Connect hat die Anmeldung dieses Geräts nicht akzeptiert.",
-  "9096f7b8e8112c50": "UpComputer Connect hat diese Anfrage nicht akzeptiert. Melde dich erneut an und verbinde dich dann neu.",
-  "61e896f3f461a9aa": "UpComputer Connect konnte die Verknüpfung dieses Computers nicht bestätigen. Schalte UpComputer Connect auf diesem Computer aus und wieder ein.",
-  "82326439ca011f87": "Dieser Computer ist nicht mehr mit UpComputer Connect verknüpft. Öffne auf diesem Computer Einstellungen, Verbindungen und schalte UpComputer Connect wieder ein.",
-  "1f880927dd303f9f": "Der UpComputer-Connect-Zugriff dieses Computers wird noch eingerichtet. Versuch es in einer Minute erneut.",
-  "a9fbebff95e1da49": "Diese Umgebung ist nur zum Veröffentlichen von Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Öffne auf diesem Computer Einstellungen > Freigabe & Zugriff und aktiviere UpComputer Connect.",
-  "52baa8042a07152d": "UpComputer Connect hat keine Verbindung zu diesem Computer zugelassen. Prüfe, ob du auf beiden Geräten mit demselben Konto angemeldet bist.",
-  "ad07770b696b07b0": "UpComputer Connect hat die Antwort dieses Computers abgelehnt, weil seine Uhr wahrscheinlich falsch geht.",
-  "3eb942c67b8e4cdc": "UpComputer Connect konnte diesen Computer nicht erreichen. Stell sicher, dass er eingeschaltet und wach ist und Up.computer ausführt, und versuch es dann erneut.",
-  "5cbb8b41696761a1": "Dieser Computer hat nicht rechtzeitig geantwortet. Stell sicher, dass er eingeschaltet und wach ist und Up.computer ausführt, und versuch es dann erneut.",
-  "0ed9475e5bbc68f6": "UpComputer Connect konnte diesen Computer nicht verknüpfen. Versuch es in ein paar Minuten erneut.",
-  "3609e8c19122b9e3": [
-    "UpComputer Connect konnte den Zugriff für diesen Computer gerade nicht einrichten (Fehler bei ",
+  "52f7a2fd401675af": "Deine Anmeldung bei Puku Connect ist nicht mehr gültig. Melde dich erneut an und verbinde dich dann neu.",
+  "09c75ef105e9f1b9": "Puku Connect hat die Anmeldung dieses Geräts nicht akzeptiert.",
+  "f53cbe736f454b22": "Puku Connect hat diese Anfrage nicht akzeptiert. Melde dich erneut an und verbinde dich dann neu.",
+  "649483a30bb8eaa5": "Puku Connect konnte die Verknüpfung dieses Computers nicht bestätigen. Schalte Puku Connect auf diesem Computer aus und wieder ein.",
+  "9a9e2157c1d3b1e1": "Dieser Computer ist nicht mehr mit Puku Connect verknüpft. Öffne auf diesem Computer Einstellungen, Verbindungen und schalte Puku Connect wieder ein.",
+  "54ea780c452acd38": "Der Puku-Connect-Zugriff dieses Computers wird noch eingerichtet. Versuch es in einer Minute erneut.",
+  "a1b016dc8e36cd06": "Diese Umgebung ist nur zum Veröffentlichen von Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Öffne auf diesem Computer Einstellungen > Freigabe & Zugriff und aktiviere Puku Connect.",
+  "2e033064f0a707a8": "Puku Connect hat keine Verbindung zu diesem Computer zugelassen. Prüfe, ob du auf beiden Geräten mit demselben Konto angemeldet bist.",
+  "9f99ad57427d21f5": "Puku Connect hat die Antwort dieses Computers abgelehnt, weil seine Uhr wahrscheinlich falsch geht.",
+  "547f4cf15f139fa0": "Puku Connect konnte diesen Computer nicht erreichen. Stell sicher, dass er eingeschaltet und wach ist und Puku ausführt, und versuch es dann erneut.",
+  "289eec47814e9fc4": "Dieser Computer hat nicht rechtzeitig geantwortet. Stell sicher, dass er eingeschaltet und wach ist und Puku ausführt, und versuch es dann erneut.",
+  "0a7ee1b2136fc483": "Puku Connect konnte diesen Computer nicht verknüpfen. Versuch es in ein paar Minuten erneut.",
+  "6addcaeb21471bd4": [
+    "Puku Connect konnte den Zugriff für diesen Computer gerade nicht einrichten (Fehler bei ",
     ["stage"],
     "). Versuch es in ein paar Minuten erneut."
   ],
-  "afe78fe428339fb9": "UpComputer Connect konnte den Zugriff für diesen Computer gerade nicht einrichten. Versuch es in ein paar Minuten erneut.",
-  "1070ed34556fe952": [
+  "417f480b2444d21e": "Puku Connect konnte den Zugriff für diesen Computer gerade nicht einrichten. Versuch es in ein paar Minuten erneut.",
+  "6327f1bb1be7338c": [
     "Dein Konto hat bereits die maximale Anzahl von ",
     ["maxTunnels"],
-    " Computern in UpComputer Connect. Entferne einen, den du nicht nutzt, und versuch es dann erneut."
+    " Computern in Puku Connect. Entferne einen, den du nicht nutzt, und versuch es dann erneut."
   ],
-  "efb991b5c06c8049": "UpComputer Connect hat die Aktivitätsupdates dieses Computers abgelehnt, weil seine Uhr wahrscheinlich falsch geht.",
-  "0bb5633182543a9f": "UpComputer Connect hat die Aktivitätsupdates dieses Computers abgelehnt. Schalte UpComputer Connect aus und wieder ein.",
-  "747063a0aaeddef7": "Benachrichtigungen für dieses Gerät sind bei einem anderen UpComputer-Connect-Konto registriert. Melde dich mit diesem Konto an oder entferne das Gerät dort.",
-  "57cf5f570c07eba1": "UpComputer Connect hat zu lange für eine Antwort gebraucht. Versuch es in ein paar Minuten erneut. Wenn es weiter fehlschlägt, kopiere die Trace-ID und kontaktiere uns.",
-  "781164b7227405f5": "Eine Weile offline, daher wurde der UpComputer-Connect-Tunnel entfernt. Starte Up.computer auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
-  "2371d93a6e2582c5": "Das Sitzungstoken für UpComputer Connect konnte nicht abgerufen werden.",
-  "c98394b3f739e42a": "Zeitüberschreitung beim Abrufen des Sitzungstokens für UpComputer Connect.",
-  "ffab78e896039acf": "Das Sitzungstoken für UpComputer Connect ist nicht verfügbar.",
-  "255258e24fbfbe1e": "Melde dich bei UpComputer Connect an, bevor du eine Umgebung abmeldest.",
-  "8a137638bdac48e9": "Melde dich bei UpComputer Connect an, bevor du T3 Chat verknüpfst.",
-  "03a83e90d314e28a": "Melde dich bei UpComputer Connect an, bevor du T3 Chat trennst.",
-  "84586072234bec64": "Melde dich bei UpComputer Connect an, bevor du einen Rechner hinzufügst oder ablehnst.",
-  "e9e8d8f8802bd345": "Melde dich bei UpComputer Connect an, bevor du Relay-Daten lädst.",
-  "86b2a4f0402a7809": "UpComputer-Connect-Daten konnten nicht geladen werden.",
-  "d04136ed6bb950bc": "Diese Umgebung war mit diesem Konto über UpComputer Connect nicht erreichbar.",
-  "1bf04511a9854d3f": "Der Up.computer-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
-  "0eaef762776f47f0": "Diese Threads und alle archivierten Threads werden aus Up.computer gelöscht. Anbietersitzungen bleiben erhalten.",
-  "e834e17013d730d8": "Alle archivierten Threads werden aus Up.computer gelöscht. Anbietersitzungen bleiben erhalten.",
-  "4ba4940cbdbc6193": "Diese Umgebungssitzung ist nicht mehr gültig (invalid_credential). Lade die Seite neu oder beende Up.computer und öffne es erneut.",
-  "091ea741d15772dc": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. Up.computer kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
-  "3878a27a2b97252c": "Dieser Nightly-Build kann nicht selbst zu Stabil wechseln. Für Stabil warte auf ein stabiles Release, das neuer als dieser Build ist, lade es von up.computer/download herunter und installiere es anstelle dieser App. Oder stelle den Update-Kanal wieder auf Nightly.",
+  "a996cfcdbe66ae21": "Puku Connect hat die Aktivitätsupdates dieses Computers abgelehnt, weil seine Uhr wahrscheinlich falsch geht.",
+  "988e31f3f92bb724": "Puku Connect hat die Aktivitätsupdates dieses Computers abgelehnt. Schalte Puku Connect aus und wieder ein.",
   "5ec09f61bc3454ee": "Dieser stabile Build kann nicht selbst zu Nightly wechseln. Für Nightly lade den neuesten Nightly-Build von GitHub Releases herunter und installiere ihn anstelle dieser App. Oder stelle den Update-Kanal wieder auf Stabil.",
-  "2167ccedad9ce970": [
-    [
-      "status",
-      "select",
-      {
-        "inProgress": "Up.computer-Threads werden erstellt",
-        "completed": "Up.computer-Threads erstellt",
-        "failed": "Up.computer-Threads konnten nicht erstellt werden",
-        "declined": "Erstellen von Up.computer-Threads abgelehnt",
-        "stopped": "Erstellen von Up.computer-Threads abgebrochen",
-        "other": "Up.computer-Threads werden erstellt"
-      }
-    ]
-  ],
-  "3a4a0841f256c900": [
-    [
-      "status",
-      "select",
-      {
-        "inProgress": "Up.computer-Thread wird gestartet",
-        "completed": "Up.computer-Thread gestartet",
-        "failed": "Up.computer-Thread konnte nicht gestartet werden",
-        "declined": "Starten eines Up.computer-Threads abgelehnt",
-        "stopped": "Starten eines Up.computer-Threads abgebrochen",
-        "other": "Up.computer-Thread wird gestartet"
-      }
-    ]
-  ],
-  "7948951a95f61ab0": [
-    [
-      "status",
-      "select",
-      {
-        "inProgress": "Up.computer-Threads werden aufgelistet",
-        "completed": "Up.computer-Threads aufgelistet",
-        "failed": "Up.computer-Threads konnten nicht aufgelistet werden",
-        "declined": "Auflisten von Up.computer-Threads abgelehnt",
-        "stopped": "Auflisten von Up.computer-Threads abgebrochen",
-        "other": "Up.computer-Threads werden aufgelistet"
-      }
-    ]
-  ],
-  "793a09eebc1b38a9": [
-    [
-      "status",
-      "select",
-      {
-        "inProgress": "Up.computer-Thread wird gelesen",
-        "completed": "Up.computer-Thread gelesen",
-        "failed": "Up.computer-Thread konnte nicht gelesen werden",
-        "declined": "Lesen eines Up.computer-Threads abgelehnt",
-        "stopped": "Lesen eines Up.computer-Threads abgebrochen",
-        "other": "Up.computer-Thread wird gelesen"
-      }
-    ]
-  ],
-  "096cec5c63683079": [
-    [
-      "status",
-      "select",
-      {
-        "inProgress": "Wird an einen Up.computer-Thread gesendet",
-        "completed": "An einen Up.computer-Thread gesendet",
-        "failed": "Senden an einen Up.computer-Thread fehlgeschlagen",
-        "declined": "Senden an einen Up.computer-Thread abgelehnt",
-        "stopped": "Senden an einen Up.computer-Thread abgebrochen",
-        "other": "Wird an einen Up.computer-Thread gesendet"
-      }
-    ]
-  ],
-  "d42069556eafee81": [
-    [
-      "status",
-      "select",
-      {
-        "inProgress": "Wartet auf einen Up.computer-Thread",
-        "completed": "Auf einen Up.computer-Thread gewartet",
-        "failed": "Warten auf einen Up.computer-Thread fehlgeschlagen",
-        "declined": "Warten auf einen Up.computer-Thread abgelehnt",
-        "stopped": "Warten auf einen Up.computer-Thread abgebrochen",
-        "other": "Wartet auf einen Up.computer-Thread"
-      }
-    ]
-  ],
-  "c8fd5793a555967a": [
-    [
-      "status",
-      "select",
-      {
-        "inProgress": "Up.computer-Thread wird unterbrochen",
-        "completed": "Unterbrechung eines Up.computer-Threads angefordert",
-        "failed": "Up.computer-Thread konnte nicht unterbrochen werden",
-        "declined": "Unterbrechen eines Up.computer-Threads abgelehnt",
-        "stopped": "Unterbrechen eines Up.computer-Threads abgebrochen",
-        "other": "Up.computer-Thread wird unterbrochen"
-      }
-    ]
-  ],
-  "668dd824b84852da": [
-    [
-      "status",
-      "select",
-      {
-        "inProgress": "Metadaten des Up.computer-Threads werden aktualisiert",
-        "completed": "Metadaten des Up.computer-Threads aktualisiert",
-        "failed": "Metadaten des Up.computer-Threads konnten nicht aktualisiert werden",
-        "declined": "Aktualisieren der Metadaten des Up.computer-Threads abgelehnt",
-        "stopped": "Aktualisieren der Metadaten des Up.computer-Threads abgebrochen",
-        "other": "Metadaten des Up.computer-Threads werden aktualisiert"
-      }
-    ]
-  ],
   "e20015d39b73d90a": [
     [
       "status",
@@ -14547,30 +14576,6 @@
       }
     ]
   ],
-  "1c06e6d44ea83849": "Relay-Einstellungen ändern oder UpComputer Connect trennen.",
-  "d192ae44fa6d4dcc": "UpComputer Connect einrichten oder ersetzen, einschließlich der vertrauenswürdigen Stelle, die Kopplungsdaten ausstellt.",
-  "b658d127088b101c": [
-    "Dieser Prompt ist länger als ",
-    ["maxLength"],
-    " Zeichen, daher hat Up.computer ihn nicht geöffnet."
-  ],
-  "2cd16c0e1851198b": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. Up.computer hat ihn nicht geöffnet.",
-  "fa8a7f67192f1cdd": "Dieser Link verweist auf einen Pull Request, den Up.computer nicht lesen kann.",
-  "3efb4aed6bd9c92f": "Dieser Link verweist auf ein Repository, das Up.computer nicht lesen kann.",
-  "03136b0b3e540d0c": [
-    "Wenn du stoppst, sendet ",
-    ["environment"],
-    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. Up.computer fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
-  ],
-  "e449f4f02ffc13d1": "Up.computer-Threads erstellen",
-  "d12a9ccbfc2e15f6": "Up.computer-Thread starten",
-  "08d8e58cc58c14b4": "Up.computer-Threads auflisten",
-  "d7a42697beea8344": "Up.computer-Thread lesen",
-  "180b79b9da4aa06e": "An einen Up.computer-Thread senden",
-  "08abb5e060ad88e0": "Auf einen Up.computer-Thread warten",
-  "c0731cbe49f59e5d": "Up.computer-Thread unterbrechen",
-  "85c32b1bc970c445": "Metadaten des Up.computer-Threads aktualisieren",
-  "c4e5778e77a757a8": "Up.computer, Threads",
   "02e1dc929e434bfc": ["Version ", ["version"], " ist verfügbar"],
   "6248ad30286c375d": [["version"], " wird heruntergeladen"],
   "da40b3b52a1803dc": [["percent"], " %"],
@@ -14614,7 +14619,7 @@
   "56f63d134dba17f3": "Computer offline",
   "0e70c0653d42252d": "Verbinde dich erneut, um die Artefakte zu laden.",
   "52f26f004b9a1f5b": "Artefakte nicht verfügbar",
-  "59708c56e3b1672d": "Aktualisiere Up.computer auf diesem Computer, um seine Artefakte hier zu sehen.",
+  "672feadeac742d32": "Aktualisiere Puku auf diesem Computer, um seine Artefakte hier zu sehen.",
   "a6c90f4f54891a88": "Keine Artefakte passen zu den aktuellen Filtern",
   "1631557ef38381a9": "Noch keine Artefakte",
   "7c62eb849ef2ad18": "Bitte einen Bot um eine Tabelle, einen Vergleich oder eine Karte. Das Ergebnis erscheint hier und bleibt aktuell.",
@@ -14656,10 +14661,10 @@
     ],
     " gelöscht, und sein Chat wird zu einem normalen Chat."
   ],
-  "53317e0c3a95f657": "Up.computer-Gedächtnis",
-  "721b0d2602e3393a": "Up.computer speichert Fakten und gibt sie dem Bot in jedem Chat mit.",
+  "4c607d2b4007adc2": "Puku-Gedächtnis",
+  "b8c0dfbbd1f7c445": "Puku speichert Fakten und gibt sie dem Bot in jedem Chat mit.",
   "22b0329560df6443": "Vom Agenten verwaltet",
-  "fcdf4def1d574c01": "Für Agenten mit eigenem Gedächtnis. Up.computer speichert und sendet keine Fakten.",
+  "05bb6eee57257d19": "Für Agenten mit eigenem Gedächtnis. Puku speichert und sendet keine Fakten.",
   "7ae7628f353590f5": "In Bot umwandeln",
   "8866d9e772241d4d": "Bot erstellen",
   "bccdf22bdb40394c": "Diesen Bot gibt es nicht mehr.",
@@ -14814,23 +14819,6 @@
   "e9ebc158cc687006": "Eine Aufgabe aus diesem Chat hat eine Frage",
   "bfa64ed740083133": "Routinen",
   "5f31a714d8881f2f": "Noch keine Routinen. Eine Routine sendet diesem Bot nach Zeitplan einen Prompt.",
-  "d02a888f4c0b76b1": [
-    "Melde dich bei deinem Up.computer-Konto an, um ",
-    ["product"],
-    " einzurichten."
-  ],
-  "da44a5a721b1d84d": "Hilft dem Up.computer-Team, Verbindungsprobleme zu beheben. Traces enthalten Zeiten, Fehlertypen, eine ID für diese App-Sitzung und die App-Version, nie deine Threads, Prompts oder deinen Code. Du kannst das unter Einstellungen > Über Up.computer > Diagnose ändern.",
-  "9542e53a21f82a83": [
-    "Erstelle auf ",
-    ["environment"],
-    " einen Kopplungscode, in dessen Einstellungen → Freigabe & Zugriff oder mit `up auth pairing create`, und gib ihn hier ein."
-  ],
-  "f228966de0c85579": [
-    "Wenn die App über ",
-    ["product"],
-    " eine Verbindung zu einem Computer herstellt, sendet sie dem Up.computer-Team, wie lange jeder Schritt gedauert hat, den Fehlertyp, eine ID für diese App-Sitzung und die App-Version. Traces enthalten nie deine Threads, Prompts oder deinen Code."
-  ],
-  "e76d78db83664f9d": "Wenn die App abstürzt oder auf einen Fehler stößt, sendet sie die Fehlermeldung, den Stacktrace, die App-Version sowie Gerätemodell und Betriebssystemversion an das Up.computer-Team. Jeder Start sendet außerdem Startzeiten. Berichte tragen eine zufällige ID für diese Installation.",
   "5694e597fac64f05": "Neu",
   "ec8fa98337dcdecd": "Verbinde dich erneut, um die Chats zu laden.",
   "699225b94f8e4227": "Du bist auf dem neuesten Stand",
@@ -14851,10 +14839,6 @@
   "d01480e4dbeeba9e": ["Du hast ", ["version"]],
   "c47139011d99f0e2": "Wird aktualisiert",
   "7c16da895b8f6c2a": "Aktualisieren",
-  "f0784e17492d2d65": "Wird entfernt, wenn du dich von UpComputer Connect abmeldest oder das Konto wechselst.",
-  "73200f610bf5812c": "Hier ist Up.computer. Die Antwort deines Agenten kann vorgelesen werden.",
-  "09321a8ddb83df1d": "Up.computer-Konto",
-  "89fadf38ce4f2bbd": "Berichte gehen an das Up.computer-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "9469d7f91b572ef5": "Ansicht öffnen",
   "30184b29d168166a": "Ansicht hinzufügen",
   "fb8d5772d739c218": "Ansicht schließen",
@@ -14898,7 +14882,7 @@
   "c9c0a6878bb89509": "Person",
   "066726a3bfa943ab": "Worker-Lauf",
   "4b2fa21d207a9119": "Chat-Agent",
-  "713090d7acb1644f": "Server",
+  "ea211020d440b03f": "Server",
   "d2ec3b19d9f44de7": "Aufgabe konnte nicht gespeichert werden",
   "3447924bc917a3b6": "Aufgabe konnte nicht archiviert werden",
   "762b6f54d7170253": "Aufgabe konnte nicht wiederhergestellt werden",
@@ -14938,7 +14922,7 @@
   "7840f710cfff9dcb": "Bot-Gruppen und Nachrichten",
   "8e13d7c081a05ceb": "Gruppe bearbeiten",
   "65f06df934a08a52": "Zusammenarbeiten",
-  "4c3fc56d8d419075": "Auf diesem Computer läuft eine ältere Version von Up.computer, die den Gruppenchat nicht anzeigen kann. Aktualisiere sie oder lies die Antworten im Chat des Präsidenten-Bots.",
+  "12764a8dde9fad0c": "Auf diesem Computer läuft eine ältere Version von Puku, die den Gruppenchat nicht anzeigen kann. Aktualisiere sie oder lies die Antworten im Chat des Präsidenten-Bots.",
   "b26f9d95316389b4": ["Hier ist noch nichts. Sag ", ["bot"], ", was die Gruppe tun soll."],
   "adc1efe467ce2269": "Noch keine Gruppennachrichten.",
   "5f6eb55fb8561ce9": "Nachrichten werden geladen",
@@ -15015,7 +14999,7 @@
   "846191f1aaa12d81": "Füge in den Einstellungen eine Umgebung hinzu, um ihre Aufgaben zu sehen.",
   "58301da220c158b4": "Verbinde dich erneut, um die Aufgaben zu laden.",
   "99567e9b3fbe68e2": "Aufgaben nicht verfügbar",
-  "edf8d999167eb4d6": "Aktualisiere Up.computer auf diesem Computer, um seine Aufgaben hier zu sehen.",
+  "b10531d71eb5c0de": "Aktualisiere Puku auf diesem Computer, um seine Aufgaben hier zu sehen.",
   "913c908aa5d48572": "Aufgaben konnten nicht geladen werden",
   "f3e50fa1426276e9": "Keine Aufgaben entsprechen den aktuellen Filtern",
   "fcd9df5ef50dccf0": "Noch keine Aufgaben",
@@ -15034,11 +15018,8 @@
   "1c6e88023222c1e1": "Gestoppt",
   "b68dc1e921c4fc3d": "Blockiert",
   "0bc458d62a706b63": "Abgeschlossen",
-  "17c06b1e96362482": "Diesen Bericht an das Up.computer-Team senden?",
   "b2ee4206eda4da66": "Rechtes Panel umschalten",
-  "91bfaf0f99f48898": "Up.computer liest das systemweit von jedem Agenten. Wähle, welche Agenten du erlaubst.",
   "35c35f6c40364eb0": "Füge in den Einstellungen eine Umgebung hinzu, um ihre Nutzung und Limits zu sehen.",
-  "b15bf3c04eddb6da": "Aktualisiere Up.computer, um in einer Umgebung zu transkribieren.",
   "166143eed9a80ac8": "Worker konnte nicht aktualisiert werden",
   "5a42afbd6757501c": "Worker",
   "bc6d7c6f8a892c2c": "Computer",
@@ -15292,7 +15273,7 @@
   "7df61755b9c998f2": "Höhe der Kalenderzeilen",
   "08eca949f4c5f089": "Zeitplanzähler anzeigen",
   "030272abffe8c67c": "Erinnerungseinstellungen konnten nicht geändert werden",
-  "3b6625df810bdc22": "Up.computer konnte deine Erinnerungseinstellungen nicht von diesem Computer laden.",
+  "a0249ba99d4b127c": "Puku konnte deine Erinnerungseinstellungen nicht von diesem Computer laden.",
   "a3b89044cfc3c4a7": "Erinnerungseinstellungen werden geladen…",
   "8f59e33515c26f17": "Zu Beginn",
   "a9d2ca81a215c654": ["Server (", ["zone"], ")"],
@@ -15371,7 +15352,7 @@
   "489d8418e8de89f9": "Füge in den Einstellungen eine Umgebung hinzu, um deine Aufgaben zu sehen.",
   "4424c0b548c265c6": "Der Computer mit deinen Aufgaben ist gerade nicht erreichbar. Der Planer öffnet sich, sobald er sich verbindet.",
   "dfabbc8beadffe47": "Planer nicht verfügbar",
-  "f274922a7dff207f": "Auf diesem Computer läuft eine ältere Version von Up.computer ohne Planer. Aktualisiere sie, um deine Woche hier zu planen.",
+  "d97429459029fefe": "Auf diesem Computer läuft eine ältere Version von Puku ohne Planer. Aktualisiere sie, um deine Woche hier zu planen.",
   "bb8a46128d8fe8ce": [["minutes"], " Min."],
   "86b052243da32752": [["hours"], " Std."],
   "3e234f9461309435": [["hours"], " Std. ", ["minutes"], " Min."],

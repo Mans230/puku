@@ -123,7 +123,7 @@ function LabsSettings() {
         <ThreadGroupsRow />
         <ThreadGroupTintRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
-        {/* Clerk is only mounted when this build has UpComputer Connect. */}
+        {/* Clerk is only mounted when this build has Puku Connect. */}
         {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
@@ -268,7 +268,7 @@ function GuestLinksRowWithSignIn() {
   return (
     <SettingsRow
       {...searchableSetting("guest-links")}
-      description={gt`Share a thread with a guest who watches it live in a browser and sends messages you approve. Sign in to UpComputer Connect to use guest links.`}
+      description={gt`Share a thread with a guest who watches it live in a browser and sends messages you approve. Sign in to Puku Connect to use guest links.`}
       control={
         <Button size="sm" variant="outline" onClick={openAuthPrompt}>
           <T>Sign in</T>
@@ -303,7 +303,7 @@ function GuestLinksRow() {
       description={
         <T>
           Share a thread with a guest who watches it live in a browser and sends messages you
-          approve. Needs UpComputer Connect: link this machine in{" "}
+          approve. Needs Puku Connect: link this machine in{" "}
           <Link to="/settings/access" className="underline underline-offset-2">
             Sharing & access
           </Link>
@@ -332,7 +332,7 @@ function WorkflowsRow() {
       serverScoped
       {...searchableSetting("workflows-beta")}
       settingKeys={["workflowsEnabled"]}
-      description={gt`Run multi-step workflows from files in the workflows folder of this server's Up.computer home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.`}
+      description={gt`Run multi-step workflows from files in the workflows folder of this server's Puku home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.`}
       control={
         <ScopedSwitch
           settingKeys={["workflowsEnabled"]}
@@ -434,7 +434,7 @@ function McpGatewayRow() {
       serverScoped
       {...searchableSetting("mcp-gateway-beta")}
       settingKeys={["mcpGatewayEnabled"]}
-      description={gt`Agents reach HTTP MCP servers through Up.computer, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.`}
+      description={gt`Agents reach HTTP MCP servers through Puku, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.`}
       control={
         <ScopedSwitch
           settingKeys={["mcpGatewayEnabled"]}
@@ -472,7 +472,7 @@ function SimlockHostsRow() {
           <Link to="/settings/devices" className="underline underline-offset-2">
             Devices
           </Link>
-          . An alpha that may change or break. Up.computer never installs Simlock.
+          . An alpha that may change or break. Puku never installs Simlock.
         </T>
       }
       control={
@@ -511,7 +511,7 @@ function FastWorktreeCheckoutRow() {
       serverScoped
       {...searchableSetting("worktree-fast-checkout")}
       settingKeys={["fastWorktreeCheckout"]}
-      description={gt`On a Mac, clone new worktrees from a checkout cached in the Up.computer home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
+      description={gt`On a Mac, clone new worktrees from a checkout cached in the Puku home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
       control={
         <ScopedSwitch
           settingKeys={["fastWorktreeCheckout"]}
@@ -532,12 +532,12 @@ const AGENT_FEEDBACK_MODE_LABELS: Record<AgentFeedbackMode, string> = {
   auto: msg("Automatic"),
 };
 const AGENT_FEEDBACK_MODE_DESCRIPTIONS: Record<AgentFeedbackMode, string> = {
-  off: msg("Agents send no feedback to the Up.computer team."),
+  off: msg("Agents send no feedback to the Puku team."),
   "on-request": msg(
-    "When you ask, agents show you a short report about Up.computer and send it to the Up.computer team if you approve.",
+    "When you ask, agents show you a short report about Puku and send it to the Puku team if you approve.",
   ),
   auto: msg(
-    "Agents also report Up.computer problems they hit on their own, such as an Up.computer tool that failed.",
+    "Agents also report Puku problems they hit on their own, such as a Puku tool that failed.",
   ),
 };
 

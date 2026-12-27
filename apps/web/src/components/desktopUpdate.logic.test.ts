@@ -106,13 +106,13 @@ describe("desktop update button state", () => {
 
 describe("desktop update UI helpers", () => {
   it.each(["owner/repo/extra", "owner#notes/repo", "owner/repo?tab=notes"])(
-    "falls back to Up.computer releases for an invalid configured repository: %s",
+    "falls back to Puku releases for an invalid configured repository: %s",
     (repository) => {
       expect(getDesktopUpdateReleaseHistoryUrl(repository)).toBe(
-        "https://github.com/Mans230/upcomputer/releases",
+        "https://github.com/Mans230/puku/releases",
       );
       expect(getDesktopUpdateReleaseUrl("1.2.3", repository)).toBe(
-        "https://github.com/Mans230/upcomputer/releases/tag/core-v1.2.3",
+        "https://github.com/Mans230/puku/releases/tag/core-v1.2.3",
       );
     },
   );

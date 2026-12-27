@@ -126,7 +126,7 @@ function capitalize(text: string): string {
 
 /**
  * One sentence for a failed action: the reason when it is known, then what to
- * do. `action` reads after "Up.computer couldn't", e.g. "rename this thread".
+ * do. `action` reads after "Puku couldn't", e.g. "rename this thread".
  */
 export function plainErrorSentence(error: unknown, action?: string, resolve: M = mSource): string {
   const { reason, kind } = describeError(error);
@@ -135,7 +135,7 @@ export function plainErrorSentence(error: unknown, action?: string, resolve: M =
       ? reason === undefined
         ? "Something went wrong"
         : capitalize(reason)
-      : `Up.computer couldn't ${action}${reason === undefined ? "" : `: ${reason}`}`;
+      : `Puku couldn't ${action}${reason === undefined ? "" : `: ${reason}`}`;
   switch (kind) {
     case "disconnected":
       return resolve(msg`${{ lead }}. Reconnect, then try again.`);

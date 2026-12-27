@@ -21,12 +21,12 @@ it.layer(NodeServices.layer)("DesktopPreReadyFileSystem", (it) => {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-pre-ready-fs-" });
-      yield* fileSystem.makeDirectory(path.join(root, "Up.computer"));
-      yield* fileSystem.writeFileString(path.join(root, "Up.computer", "Local State"), "keys");
+      yield* fileSystem.makeDirectory(path.join(root, "Puku"));
+      yield* fileSystem.writeFileString(path.join(root, "Puku", "Local State"), "keys");
 
       const userData = yield* resolveWindowsUserData(root);
 
-      assert.equal(userData, path.join(root, "Up.computer"));
+      assert.equal(userData, path.join(root, "Puku"));
       assert.equal(yield* fileSystem.readFileString(path.join(userData, "Local State")), "keys");
     }),
   );

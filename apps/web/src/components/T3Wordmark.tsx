@@ -1,7 +1,7 @@
 import type { SVGProps } from "react";
 
 /**
- * Up.computer: the app icon stands in for upstream's T3 wordmark. The file and
+ * Puku: the app icon stands in for upstream's T3 wordmark. The file and
  * component keep upstream's name so merges stay cheap. The build swaps the
  * icon per channel (dev, nightly, production).
  */

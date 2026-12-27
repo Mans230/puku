@@ -75,7 +75,7 @@ export const hydrateCachedProvider = (input: {
     return input.fallbackProvider;
   }
 
-  // UpComputer: the cached status comes from an earlier finished check.
+  // Puku: the cached status comes from an earlier finished check.
   const {
     message: _fallbackMessage,
     statusPending: _fallbackStatusPending,

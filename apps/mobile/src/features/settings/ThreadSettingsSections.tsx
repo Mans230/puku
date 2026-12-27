@@ -134,7 +134,7 @@ export function SettingsLabsRouteScreen() {
           icon="bolt.circle"
           capability="fastWorktreeCheckout"
           setting="fastWorktreeCheckout"
-          description={gt`On a Mac, clone new worktrees from a checkout cached in the Up.computer home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
+          description={gt`On a Mac, clone new worktrees from a checkout cached in the Puku home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
         />
         <MachineBetaSection
           title={gt`Background compaction`}
@@ -226,7 +226,7 @@ export function AutoSettleSettingsRows(props: {
   const disabledFor = (...keys: string[]) =>
     disabled || managedSettingReason(displayTargets, keys, m) !== undefined;
   const afterDays = referenceSettings.sidebarAutoSettleAfterDays;
-  // A server that does not settle threads (Up.computer's) drops this capability, so its switches would do nothing.
+  // A server that does not settle threads (Puku's) drops this capability, so its switches would do nothing.
   const showsAutoSettle = displayTargets.some(
     (target) =>
       target.environment.serverConfig.environment.capabilities.threadAutoSettlement === true,
@@ -375,7 +375,7 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   {
     mode: "off",
     label: msg("Off"),
-    description: msg("Agents send no feedback to the Up.computer team."),
+    description: msg("Agents send no feedback to the Puku team."),
   },
   {
     mode: "on-request",
@@ -385,7 +385,7 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   {
     mode: "auto",
     label: msg("Automatic"),
-    description: msg("Agents also report Up.computer problems they hit on their own."),
+    description: msg("Agents also report Puku problems they hit on their own."),
   },
 ];
 
@@ -444,9 +444,9 @@ function AgentFeedbackSection() {
       })}
       <Text className="px-2 text-sm text-foreground-muted">
         <T>
-          Reports go to the Up.computer team. A report you ask for is shown to you first in a card,
-          with an outline of recent turns. Turn on Include the conversation there to add the
-          messages of the turns the report is about.
+          Reports go to the Puku team. A report you ask for is shown to you first in a card, with an
+          outline of recent turns. Turn on Include the conversation there to add the messages of the
+          turns the report is about.
         </T>
       </Text>
     </View>

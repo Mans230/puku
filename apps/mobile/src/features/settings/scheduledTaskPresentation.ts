@@ -8,7 +8,7 @@ export function scheduledTaskQueryError(
   resolve: MessageResolver,
 ) {
   return query.error && isUnknownMethodError(query.failure)
-    ? resolve(msg`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`)
+    ? resolve(msg`This app needs a newer version of ${{ product: "Puku" }} on this machine.`)
     : query.error;
 }
 

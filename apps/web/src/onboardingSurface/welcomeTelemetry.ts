@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 import { useRecordClientEvent } from "../hooks/useRecordClientEvent";
 
 /*
- * Up.computer's onboarding events from upstream's Welcome page, sent with
+ * Puku's onboarding events from upstream's Welcome page, sent with
  * `flow: "welcome"`. The page is one step, `agents`, with project import on
  * the same page: see docs/internals/product-analytics.md.
  */

@@ -362,7 +362,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
-          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "krl-gr/upcomputer" } }),
+          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "Mans230/puku" } }),
         ),
       ),
     ),
@@ -910,7 +910,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     });
 
     assert.deepStrictEqual(configuration, {
-      appId: "computer.up.upcomputer",
+      appId: "com.zekohost.puku",
       teamId: "ABC1234567",
       rpDomains: ["example.clerk.accounts.dev"],
       provisioningProfilePath: "/tmp/t3code.provisionprofile",
@@ -933,7 +933,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       "clerk.example.com",
       "example.clerk.accounts.dev",
     ]);
-    assert.include(entitlements, "<string>ABC1234567.computer.up.upcomputer</string>");
+    assert.include(entitlements, "<string>ABC1234567.com.zekohost.puku</string>");
     assert.include(entitlements, "<string>webcredentials:clerk.example.com</string>");
     assert.include(entitlements, "<string>webcredentials:example.clerk.accounts.dev</string>");
     assert.include(entitlements, "<key>com.apple.security.cs.allow-jit</key>");
@@ -1042,7 +1042,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         "Example Dev (ABCDE12345)",
       );
       const localTestMac = localTest.mac as Record<string, unknown>;
-      assert.equal(localTest.appId, "computer.up.upcomputer.localtest");
+      assert.equal(localTest.appId, "com.zekohost.puku.localtest");
       assert.match(String(localTestMac.sign), /[\\/]scripts[\\/]sign-macos\.ts$/);
       assert.equal(localTestMac.identity, "Example Dev (ABCDE12345)");
       assert.isFalse(localTestMac.notarize);

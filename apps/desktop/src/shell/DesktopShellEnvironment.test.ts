@@ -642,7 +642,7 @@ describe("DesktopShellEnvironment", () => {
           }),
       });
 
-      // The server reads T3CODE_TELEMETRY_ENABLED, and the Up.computer name wins.
+      // The server reads T3CODE_TELEMETRY_ENABLED, and the Puku name wins.
       assert.equal(env.T3CODE_TELEMETRY_ENABLED, "false");
     }),
   );
@@ -787,7 +787,7 @@ describe("DesktopShellEnvironment", () => {
     ({ platform, brewBin }) =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
-        // UpComputer: agent installers' own folders always come last.
+        // Puku: agent installers' own folders always come last.
         const agentDirs = (home: string) => `:${home}/.opencode/bin:${home}/.grok/bin`;
         const cases = [
           {

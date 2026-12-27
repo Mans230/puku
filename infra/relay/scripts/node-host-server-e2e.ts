@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-console, effecttsgo/global-fetch, effecttsgo/global-timers, t3code/no-global-process-runtime -- A local proof run that drives real relay and server processes over loopback in wall-clock time.
-// Run from `infra/relay` with `node scripts/node-host-server-e2e.ts`. A real Up.computer server
+// Run from `infra/relay` with `node scripts/node-host-server-e2e.ts`. A real Puku server
 // links to the real relay process and the shared client code connects to it and opens a session.
 // Clerk, Cloudflare and the tunnel connector are stand-ins on loopback. Nothing leaves this machine.
 import * as NodeChildProcess from "node:child_process";

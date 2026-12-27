@@ -779,13 +779,13 @@ export function withMessageSenderNote(
   const agent = message.createdBy === "agent";
   const note =
     agent && message.linkedSender !== undefined
-      ? `[Up.computer: the agent in Up.computer thread ${JSON.stringify(message.linkedSender.threadId)} on linked environment ${JSON.stringify(message.linkedSender.environmentId)} sent this message, not the user.]`
+      ? `[Puku: the agent in Puku thread ${JSON.stringify(message.linkedSender.threadId)} on linked environment ${JSON.stringify(message.linkedSender.environmentId)} sent this message, not the user.]`
       : agent && message.senderThreadId !== undefined
-        ? `[Up.computer: the agent in Up.computer thread ${JSON.stringify(message.senderThreadId)} sent this message, not the user.]`
+        ? `[Puku: the agent in Puku thread ${JSON.stringify(message.senderThreadId)} sent this message, not the user.]`
         : message.scheduledTaskId !== undefined
-          ? `[Up.computer: scheduled task ${JSON.stringify(message.scheduledTaskId)} sent this prompt, not the user typing in this chat.]`
+          ? `[Puku: scheduled task ${JSON.stringify(message.scheduledTaskId)} sent this prompt, not the user typing in this chat.]`
           : agent && message.creationSource === "mcp"
-            ? "[Up.computer: this message came through Up.computer's tools, not from the user typing in this chat.]"
+            ? "[Puku: this message came through Puku's tools, not from the user typing in this chat.]"
             : undefined;
   if (note === undefined || LEADING_COMMAND.test(text)) return text;
   return text === "" ? note : `${note}\n\n${text}`;
@@ -1739,7 +1739,7 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
       otherPullRequests: Schema.optional(Schema.Array(MonitorPullRequestStamp)),
     }),
     Schema.Struct({ kind: Schema.Literal("background_task") }),
-    // UpComputer task-agent runs that finished for tasks created in this thread.
+    // Puku task-agent runs that finished for tasks created in this thread.
     Schema.Struct({
       kind: Schema.Literal("task_agent_run"),
       tasks: Schema.Array(

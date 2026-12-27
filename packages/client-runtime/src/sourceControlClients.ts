@@ -20,7 +20,7 @@ import { mSource, msg, type M } from "gt-i18n";
 import { sourceControlInstallHintText } from "./contractLabels.ts";
 
 export {
-  /** @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace. */
+  /** @public Used by apps/mobile, which Puku keeps outside the pnpm workspace. */
   isMonochromeSourceControlIcon,
   UNKNOWN_SOURCE_CONTROL_CLIENT,
   type ChangeRequestLink,

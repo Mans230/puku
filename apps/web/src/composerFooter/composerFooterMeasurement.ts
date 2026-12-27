@@ -1,7 +1,7 @@
 import type { RestingComposerControlsMeasurement } from "../components/composerFooterLayout";
 
 /*
- * Reads the UpComputer footer row's natural widths from the DOM, as V1's
+ * Reads the Puku footer row's natural widths from the DOM, as V1's
  * `composerControlsMeasurement` did. Upstream's measurement assumes the model
  * picker leads the row; here fixed controls (attach, separators, the picker)
  * sit anywhere between the blocks, so every direct child that is neither a

@@ -108,20 +108,20 @@ export function OfflineWebhookSetting({
     <>
       <SettingsSwitchRow
         label={gt`Hold webhooks while offline`}
-        subtitle={gt`Keep webhook requests for up to 24 hours while this environment is offline, then deliver them. Off: UpComputer Connect only forwards requests and stores nothing.`}
+        subtitle={gt`Keep webhook requests for up to 24 hours while this environment is offline, then deliver them. Off: Puku Connect only forwards requests and stores nothing.`}
         value={link.holdWebhooksWhileOffline ?? false}
         disabled={disabled}
         onValueChange={(enabled) => void change(enabled)}
       />
       {failed || query.error ? (
         <Text accessibilityRole="alert" className="px-4 pb-3 text-sm text-danger-foreground">
-          {gt`Could not update UpComputer Connect access.`}
+          {gt`Could not update Puku Connect access.`}
         </Text>
       ) : denial || !canWrite || disabledNotice ? (
         <Text accessibilityLiveRegion="polite" className="px-4 pb-3 text-sm text-foreground-muted">
           {denial ??
             (!canWrite
-              ? gt`Your session does not have permission to manage UpComputer Connect access.`
+              ? gt`Your session does not have permission to manage Puku Connect access.`
               : gt`Requests to an offline environment now fail. Anything already held is still delivered.`)}
         </Text>
       ) : null}

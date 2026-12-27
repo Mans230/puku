@@ -55,7 +55,7 @@ export const buildInitialCursorProviderSnapshot = Effect.fn(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Grok Build is disabled in Up.computer settings.",
+        message: "Grok Build is disabled in Puku settings.",
       },
     });
   }
@@ -272,7 +272,7 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Grok Build is disabled in Up.computer settings.",
+        message: "Grok Build is disabled in Puku settings.",
       },
     });
   }
@@ -324,8 +324,8 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
     } else if (failure.planRequired) {
       message =
         authenticationType === "browser"
-          ? "Grok Build needs a paid plan to run in Up.computer. Upgrade this account or sign in with a different one."
-          : "Grok Build needs a paid plan to run in Up.computer. Upgrade the account that owns the Grok Build API key, or use a key from a paid account.";
+          ? "Grok Build needs a paid plan to run in Puku. Upgrade this account or sign in with a different one."
+          : "Grok Build needs a paid plan to run in Puku. Upgrade the account that owns the Grok Build API key, or use a key from a paid account.";
     }
     return buildServerProvider({
       presentation: CURSOR_PRESENTATION,

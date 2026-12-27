@@ -15,8 +15,8 @@ describe("provider auth return destinations", () => {
   );
   it.each([
     "t3code://app/welcome",
-    "upcomputer://attacker/welcome",
-    "upcomputer://app/welcome/../evil",
+    "puku://attacker/welcome",
+    "puku://app/welcome/../evil",
     "https://attacker.example/welcome",
   ])("rejects %s", (url) => expect(providerAuthReturnUrl(url)).toBeUndefined());
 });

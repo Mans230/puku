@@ -17,7 +17,7 @@ import { linkedThreadRouteParams } from "./linkedThreadRoute";
 import { LinkedThreadView } from "./LinkedThreadSheet";
 import type { ThreadInspectorPresentation } from "./thread-inspector-header";
 import { ThreadPreviewRoute } from "./thread-preview-route";
-import { useInBotChatPanel } from "../bots/chat/botChatPanelContext"; // Up.computer
+import { useInBotChatPanel } from "../bots/chat/botChatPanelContext"; // Puku
 
 /** A thread shown beside or over the workspace does not take the workspace's content width. */
 export function InspectorContentScope({ children }: { readonly children: ReactNode }) {
@@ -43,7 +43,7 @@ export function ThreadInspectorPreview(props: {
 }) {
   const navigation = useNavigation();
   const focused = useIsFocused();
-  const inBotChatPanel = useInBotChatPanel(); // Up.computer: kept mounted while the panel is closed.
+  const inBotChatPanel = useInBotChatPanel(); // Puku: kept mounted while the panel is closed.
   const { target } = props;
   const maximizeDevice = (deviceKey: string | null) => {
     props.onOpen({ ...target, deviceKey: deviceKey ?? undefined });

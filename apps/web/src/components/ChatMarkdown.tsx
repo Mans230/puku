@@ -1227,7 +1227,7 @@ function useChatMarkdownState(
       return;
     }
     // Anything the user opens in this panel meanwhile, such as a file from the picker, wins.
-    // UpComputer: the file window has no panel, so its lookup always opens.
+    // Puku: the file window has no panel, so its lookup always opens.
     const hostRef = panelRef ? rightPanelHostRef(panelRef) : null;
     const hostKey = hostRef ? scopedThreadKey(hostRef) : null;
     const userActionRevision = hostRef

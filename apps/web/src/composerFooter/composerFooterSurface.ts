@@ -29,7 +29,7 @@ export const NEW_THREAD_COMPOSER_PLACEHOLDER = msg(
 );
 export const FOLLOW_UP_COMPOSER_PLACEHOLDER = msg("Ask for follow-up changes or attach images");
 
-/** Whether the composer renders the UpComputer footer row. */
+/** Whether the composer renders the Puku footer row. */
 export function showsUpComputerComposerFooter(): boolean {
   return productSurface("composerFooter") === "upcomputer";
 }

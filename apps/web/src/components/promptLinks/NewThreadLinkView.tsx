@@ -150,7 +150,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     }).catch(() => null);
     if (opened === null) {
       openedLinkKeys.delete(locationKey);
-      setState({ status: "failed", message: gt`Up.computer could not open a new thread.` });
+      setState({ status: "failed", message: gt`Puku could not open a new thread.` });
       return;
     }
     setState({ status: "opened" });
@@ -227,7 +227,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     if (environmentId === null || serverConfig === null || newProjectsRoot === null) {
       setState({
         status: "failed",
-        message: gt`This machine cannot clone from a link. Update Up.computer on it, or clone the repository from the command palette.`,
+        message: gt`This machine cannot clone from a link. Update Puku on it, or clone the repository from the command palette.`,
       });
       return;
     }
@@ -318,7 +318,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
         ? undefined
         : findPromptLinkProjects(recentProjects(decisionThreads), repository)[0];
     if (link.kind === "pull-request" && !isProductFeatureShown("pullRequests")) {
-      setState({ status: "failed", message: gt`Up.computer does not open pull request links.` });
+      setState({ status: "failed", message: gt`Puku does not open pull request links.` });
     } else if (pullRequestThread !== undefined) {
       setState({ status: "opened" });
       setLaunch({ kind: "thread", thread: pullRequestThread });

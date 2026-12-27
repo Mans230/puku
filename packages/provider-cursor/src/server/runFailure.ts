@@ -78,7 +78,7 @@ export function cursorRunFailure(input: {
       detail: raw,
     });
   }
-  // UpComputer: users know this driver as Grok Build, as PROVIDER_DISPLAY_NAMES shows it.
+  // Puku: users know this driver as Grok Build, as PROVIDER_DISPLAY_NAMES shows it.
   const reason = detail?.replace(/[.\s]+$/u, "");
   if (input.class === "transport_error") {
     return makeProviderFailure({

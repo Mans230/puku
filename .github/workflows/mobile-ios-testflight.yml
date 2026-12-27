@@ -50,13 +50,13 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BUNDLE_ID: computer.up.upcomputer.mobile
-  # Up.computer's Apple Developer team (the desktop app's signing team).
+  BUNDLE_ID: com.zekohost.puku.mobile
+  # Puku's Apple Developer team (the desktop app's signing team).
   T3CODE_IOS_TEAM_ID: 8Q58W69QT4
 
 jobs:
   config:
-    name: Resolve UpComputer Connect public config
+    name: Resolve Puku Connect public config
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -74,7 +74,7 @@ jobs:
       CLERK_JWT_TEMPLATE: ${{ vars.CLERK_JWT_TEMPLATE }}
     steps:
       # The release workflow's relay_public_config reads the same values. Without
-      # them the app has no UpComputer Connect sign-in.
+      # them the app has no Puku Connect sign-in.
       - id: config
         name: Resolve config
         run: |
@@ -184,7 +184,7 @@ jobs:
           (umask 077 && printf '%s\n' "$IOS_DISTRIBUTION_PRIVATE_KEY" > "$signing/key.pem")
           # LibreSSL writes a .p12 that `security import` reads; OpenSSL 3's default does not.
           ssl=/usr/bin/openssl
-          "$ssl" req -new -key "$signing/key.pem" -subj "/CN=Up.computer/O=Up.computer/C=US" -out "$signing/request.csr"
+          "$ssl" req -new -key "$signing/key.pem" -subj "/CN=Puku/O=Puku/C=US" -out "$signing/request.csr"
           certificate_id="$(node .github/scripts/app-store-connect.cjs certificate "$signing/key.pem" "$signing/request.csr" "$signing/certificate.cer")"
           "$ssl" x509 -inform DER -in "$signing/certificate.cer" -out "$signing/certificate.pem"
           p12_password="$("$ssl" rand -hex 16)"

@@ -90,7 +90,7 @@ const {
 const { resolveShortcutCommand } = await import("../keybindings");
 
 // Unit tests see core with upstream's flags; this file switches to the
-// UpComputer product's per test.
+// Puku product's per test.
 const product = vi.hoisted(() => ({ hidden: false }));
 vi.mock("./productEntry", async () => {
   const { composeExperimentalWebFeatures } = await import("./WebProduct");
@@ -196,7 +196,7 @@ function pressKey(target: EventTarget, key: string) {
   });
 }
 
-describe("the terminal surface in the UpComputer product", () => {
+describe("the terminal surface in the Puku product", () => {
   it("lists Terminal in the launcher next to Browser, Files, Diff and Device, and T opens it", () => {
     product.hidden = true;
     const onAddTerminal = vi.fn();

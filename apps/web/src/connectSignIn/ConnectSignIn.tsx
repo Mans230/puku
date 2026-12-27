@@ -98,15 +98,15 @@ function DesktopConnectSignIn() {
     }
     toastManager.add({
       type: "success",
-      title: gt`UpComputer Connect is on`,
+      title: gt`Puku Connect is on`,
       description: gt`Your other devices can reach this computer. Turn it off in Settings, Sharing & access.`,
     });
   });
   const reportOtherAccount = useEffectEvent(() => {
     toastManager.add({
       type: "warning",
-      title: gt`This computer is on another UpComputer Connect account`,
-      description: gt`To move it to this account, turn UpComputer Connect off and on again in Settings, Sharing & access.`,
+      title: gt`This computer is on another Puku Connect account`,
+      description: gt`To move it to this account, turn Puku Connect off and on again in Settings, Sharing & access.`,
       timeout: 0,
       actionProps: {
         children: gt`Open Sharing & access`,
@@ -144,7 +144,7 @@ function DesktopConnectSignIn() {
     if (!ok) return;
     toastManager.add({
       type: "success",
-      title: gt`UpComputer Connect reconnected this computer`,
+      title: gt`Puku Connect reconnected this computer`,
       description: gt`Your other devices can reach it again.`,
     });
   });
@@ -162,8 +162,8 @@ function DesktopConnectSignIn() {
     setPublishFailedFor(null);
     toastManager.add({
       type: "warning",
-      title: gt`This computer is not on UpComputer Connect`,
-      description: gt`Your account already has ${plural({ limit }, { one: part`${n} computer`, other: part`${n} computers` })} on UpComputer Connect, its limit. Remove one you no longer use, then turn it on in Settings, Sharing & access.`,
+      title: gt`This computer is not on Puku Connect`,
+      description: gt`Your account already has ${plural({ limit }, { one: part`${n} computer`, other: part`${n} computers` })} on Puku Connect, its limit. Remove one you no longer use, then turn it on in Settings, Sharing & access.`,
       timeout: 0,
       actionProps: {
         children: gt`Open Sharing & access`,

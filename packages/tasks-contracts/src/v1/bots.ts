@@ -134,7 +134,7 @@ export const defaultBotAppearance = (id: string): BotAppearance => ({
 
 /**
  * Who keeps the bot's memory. "agent": an agent with a memory of its own keeps it, and
- * Up.computer neither captures, sends nor offers memory tools; saved facts stay for a switch back.
+ * Puku neither captures, sends nor offers memory tools; saved facts stay for a switch back.
  */
 export const BotMemoryMode = Schema.Literals(["upcomputer", "agent"]);
 export type BotMemoryMode = typeof BotMemoryMode.Type;
@@ -154,7 +154,7 @@ export const BotIntro = Schema.Struct({
 export type BotIntro = typeof BotIntro.Type;
 
 /**
- * Whether Up.computer reviews the chat in the background and saves durable facts the bot missed.
+ * Whether Puku reviews the chat in the background and saves durable facts the bot missed.
  * It spends the bot's provider usage, so bots from before the setting stay "off".
  */
 export const BotMemoryReview = Schema.Literals(["on", "off"]);

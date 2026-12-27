@@ -29,9 +29,9 @@ import { connectPairingUrl as connectPairingUrlCommand } from "../connection/onb
 import { openAccount as openAccountSheet } from "../features/layout/account-presentation";
 
 const RELAY_REMOVAL_ACCOUNT_NOTE: Record<Discovery.RelayEnvironmentRegistration, string | Msg> = {
-  registered: msg`It stays on your ${{ connect: "UpComputer Connect" }} account and keeps its host space. Deregister it under ${{ account: "Up.computer Account" }} → ${{ connect: "UpComputer Connect" }} to free it.`,
-  unregistered: msg`It's no longer on your ${{ connect: "UpComputer Connect" }} account.`,
-  unknown: msg`This doesn't change your ${{ connect: "UpComputer Connect" }} account. To deregister it there, use ${{ account: "Up.computer Account" }} → ${{ connect: "UpComputer Connect" }}.`,
+  registered: msg`It stays on your ${{ connect: "Puku Connect" }} account and keeps its host space. Deregister it under ${{ account: "Puku Account" }} → ${{ connect: "Puku Connect" }} to free it.`,
+  unregistered: msg`It's no longer on your ${{ connect: "Puku Connect" }} account.`,
+  unknown: msg`This doesn't change your ${{ connect: "Puku Connect" }} account. To deregister it there, use ${{ account: "Puku Account" }} → ${{ connect: "Puku Connect" }}.`,
 };
 
 const connectionPairingUrlAtom = Atom.make("").pipe(
@@ -213,7 +213,7 @@ export function useRemoteConnections() {
         environmentId,
       );
       const openAccount = {
-        text: m(msg`Open ${{ account: "Up.computer Account" }}`),
+        text: m(msg`Open ${{ account: "Puku Account" }}`),
         onPress: openAccountSheet,
       };
       const cancel = { text: m(msg("Cancel")), style: "cancel" } as const;

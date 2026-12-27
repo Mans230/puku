@@ -60,7 +60,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   if (Option.isNone(runtime)) {
     return yield* new CliInstallError({
       reason:
-        "Only the standalone up can install itself. Install up from Settings in the Up.computer desktop app.",
+        "Only the standalone up can install itself. Install up from Settings in the Puku desktop app.",
     });
   }
   const { executable, versionsDir, runtimeDir } = runtime.value;
@@ -218,7 +218,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
 const reportInstalled = Effect.fn("cli.install.report")(function* (
   installed: Effect.Success<ReturnType<typeof installCli>>,
 ) {
-  yield* Console.log(`Installed up ${packageJson.version} at ${installed.link}.`);
+  yield* Console.log(`Installed puku ${packageJson.version} at ${installed.link}.`);
   if (installed.shadowedBy !== undefined) {
     const platform = yield* HostProcess.Platform;
     // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
@@ -230,7 +230,7 @@ const reportInstalled = Effect.fn("cli.install.report")(function* (
   }
   if (installed.onPath) return yield* Console.log("Run `t3` to get started.");
   if (installed.pathCommand === undefined) {
-    return yield* Console.log(`Add ${installed.binDir} to your PATH, then run \`up\`.`);
+    return yield* Console.log(`Add ${installed.binDir} to your PATH, then run \`puku\`.`);
   }
   if ((yield* HostProcess.Platform) === "win32") {
     yield* Console.log(
@@ -400,7 +400,7 @@ export const offerCliInstall = Effect.fn("cli.install.offer")(function* <E, R, E
 
 export const confirmCliInstall = Prompt.run(
   Prompt.Confirm({
-    message: "Install the up command? Then you can run `t3` directly.",
+    message: "Install the puku command? Then you can run `puku` directly.",
     initial: true,
   }),
 ).pipe(Effect.catchTags({ QuitError: () => Effect.void }));

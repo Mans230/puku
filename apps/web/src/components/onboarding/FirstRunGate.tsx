@@ -157,7 +157,7 @@ export function FirstRunGate({
   const threadCount = useAtomValue(settled ? SETTLED_ZERO_ATOM : threadCountAtom);
   const soleThread = useAtomValue(settled ? SETTLED_NULL_ATOM : soleThreadAtom);
   const serverConfig = useAtomValue(settled ? SETTLED_NULL_ATOM : primaryServerConfigAtom);
-  // UpComputer: the scratch project home opens for a new user is not their workspace.
+  // Puku: the scratch project home opens for a new user is not their workspace.
   const projects = firstRunWorkspaceProjects(allProjects, {
     environmentId: serverConfig?.environment.environmentId ?? null,
     scratchWorkspaceRoot: serverConfig?.scratchWorkspaceRoot,
@@ -221,11 +221,11 @@ export function FirstRunGate({
     toastManager.add({
       type: "warning",
       title: gt`Setup wasn't saved`,
-      description: gt`Up.computer couldn't save that setup is finished, so you might see it again. Your projects are not affected.`,
+      description: gt`Puku couldn't save that setup is finished, so you might see it again. Your projects are not affected.`,
     }),
   );
 
-  // UpComputer: a new user lands in the app while it sets up OpenCode, or on
+  // Puku: a new user lands in the app while it sets up OpenCode, or on
   // the no-agent screen, which also comes back on a launch after the user left
   // it without a working agent. The Welcome page stays at /welcome.
   const [noAgentScreen] = useState(readNoAgentScreenRecord);
@@ -241,7 +241,7 @@ export function FirstRunGate({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persists onboarding completion to settings once the gate settles on skipping the wizard
   useEffect(() => {
-    // UpComputer: a running first-agent setup completes onboarding itself, with its events.
+    // Puku: a running first-agent setup completes onboarding itself, with its events.
     if (decision === "wizard" || !hydrated || firstAgentEnvironmentId !== null) return;
     if (persistCompletion && onboardingCompletedAt === null) {
       void completeOnboarding().catch(() => warnSetupNotSaved());
@@ -265,7 +265,7 @@ export function FirstRunGate({
     }
   }, [decision, installsFirstAgent, navigate, wizardOwnsRoute]);
 
-  // UpComputer: the first message after the no-agent screen, on whichever launch it comes.
+  // Puku: the first message after the no-agent screen, on whichever launch it comes.
   const firstMessageReporter =
     primaryEnvironmentId !== null && productSurface("onboarding") === "upcomputer" ? (
       <NoAgentFirstMessageReporter environmentId={primaryEnvironmentId} />
@@ -315,12 +315,12 @@ function FirstRunRecovery({
         <h1 className="text-lg font-semibold">
           {settingsReadFailed
             ? gt`Couldn't read your settings`
-            : gt`Up.computer is taking too long to start`}
+            : gt`Puku is taking too long to start`}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {settingsReadFailed
             ? gt`Your saved settings couldn't be loaded. Try again, and restart the app if it keeps happening.`
-            : gt`Up.computer on this computer hasn't answered yet. Reload, and if it keeps happening, restart the app.`}
+            : gt`Puku on this computer hasn't answered yet. Reload, and if it keeps happening, restart the app.`}
         </p>
         <Button
           className="mt-5"

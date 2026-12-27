@@ -238,7 +238,7 @@ export function WorkflowsScreen() {
   if (isReady && environments.length === 0) {
     return (
       <>
-        {/* Up.computer: below an Android phone's floating top bar. */}
+        {/* Puku: below an Android phone's floating top bar. */}
         <FloatingTopBarSpacer />
         <EmptyState
           variant="plain"

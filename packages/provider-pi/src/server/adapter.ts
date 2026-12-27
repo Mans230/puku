@@ -125,7 +125,7 @@ const MAX_EXTENSION_STATUSES = 32;
 const MAX_EXTENSION_STATUS_KEY_LENGTH = 256;
 const MAX_EXTENSION_STATUS_TEXT_LENGTH = 4096;
 const PI_UNSOLICITED_ACTIVITY_ERROR =
-  "Pi started agent work outside an active Up.computer turn. The session was stopped to prevent invisible tool execution.";
+  "Pi started agent work outside an active Puku turn. The session was stopped to prevent invisible tool execution.";
 const SETTLE_PROBE_MAX_ATTEMPTS = 3;
 import { PiProviderCapabilities } from "./capabilities.ts";
 /** pi-subagents batches an idle parent's completion wake for up to 1 s by default. */
@@ -3268,7 +3268,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             const disposition = recordString(result, "disposition");
             if (disposition !== undefined && disposition !== "handled") {
               return yield* protocolError(
-                "Up.computer's Pi extension did not take the prepared compaction",
+                "Puku's Pi extension did not take the prepared compaction",
               );
             }
             if (payload === undefined) preparedMayBeInstalled = false;
@@ -4051,9 +4051,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           // Pi before 0.99 acknowledges a handled extension command without a disposition.
           const disposition = recordString(result, "disposition");
           if (disposition !== undefined && disposition !== "handled") {
-            return yield* protocolError(
-              "Up.computer's Pi extension did not apply the service tier",
-            );
+            return yield* protocolError("Puku's Pi extension did not apply the service tier");
           }
           serviceTierMayBeSet = serviceTier !== null;
         }

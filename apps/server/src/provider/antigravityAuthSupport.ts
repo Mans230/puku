@@ -495,7 +495,7 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
     helperExecutable.includes("%s")
   ) {
     return yield* authSupportError(
-      "The Up.computer runtime path cannot be used to suppress Antigravity browser launches.",
+      "The Puku runtime path cannot be used to suppress Antigravity browser launches.",
     );
   }
 

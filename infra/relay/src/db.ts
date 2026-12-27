@@ -44,7 +44,7 @@ export const PlanetscaleDatabase = Effect.gen(function* () {
   });
 
   const mode = relayDatabaseMode(stage);
-  // Up.computer: one PS_5 node on AWS ARM (SKU PS_5_AWS_ARM, $5/month), sized
+  // Puku: one PS_5 node on AWS ARM (SKU PS_5_AWS_ARM, $5/month), sized
   // for about 100 users. `eu-central` is PlanetScale's slug for AWS
   // eu-central-1 (Frankfurt). Region, arch and replicas are create-only:
   // changing them replaces the database.

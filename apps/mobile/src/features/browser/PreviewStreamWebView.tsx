@@ -36,7 +36,7 @@ import { removeDocumentPickerCacheFiles } from "../../lib/composerImages";
 import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { usePreviewStreamAccess } from "../../state/preview";
 import { previewPromptText } from "./previewPromptText";
-import { BotChatInsetEdges } from "../bots/chat/BotChatEdgeFade"; // Up.computer
+import { BotChatInsetEdges } from "../bots/chat/BotChatEdgeFade"; // Puku
 
 import {
   previewStreamDocument,
@@ -493,7 +493,7 @@ function PreviewStreamDocumentView({
             <PdfPreview key={pdfUri} uri={pdfUri} />
           </View>
         ) : null}
-        <BotChatInsetEdges /* Up.computer: soft ends between a bot chat panel's controls. */ />
+        <BotChatInsetEdges /* Puku: soft ends between a bot chat panel's controls. */ />
       </View>
       {!compact && fileChooser && control?.controller === "you" ? (
         <View className="absolute inset-x-3 top-16 gap-3 rounded-xl border border-secondary-border bg-secondary p-4">

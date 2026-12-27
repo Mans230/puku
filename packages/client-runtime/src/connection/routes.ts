@@ -250,7 +250,7 @@ function routeAddressKey(route: ConnectionRoute): string | null {
   }
 }
 
-const T3_CONNECT_NAME = "UpComputer Connect";
+const T3_CONNECT_NAME = "Puku Connect";
 
 /** @public */
 export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mSource): string {

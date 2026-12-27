@@ -119,7 +119,7 @@ export function AutoAddAccountComputers({
       toastManager.add({
         type: "success",
         title: gt`Environment added`,
-        description: gt`Connecting to ${{ label }} through UpComputer Connect.`,
+        description: gt`Connecting to ${{ label }} through Puku Connect.`,
       });
       return;
     }
@@ -130,7 +130,7 @@ export function AutoAddAccountComputers({
       type: "error",
       title: gt`Could not add ${{ label }}`,
       description:
-        cause instanceof Error ? cause.message : gt`Could not connect through UpComputer Connect.`,
+        cause instanceof Error ? cause.message : gt`Could not connect through Puku Connect.`,
     });
   });
   const addNewComputers = useEffectEvent(

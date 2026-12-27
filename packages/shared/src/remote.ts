@@ -7,8 +7,8 @@ const PAIRING_TOKEN_PARAM = "token";
 const HOSTED_PAIRING_HOST_PARAM = "host";
 const HOSTED_PAIRING_LABEL_PARAM = "label";
 const PAIRING_APP_LINK_PARAM = "pairingUrl";
-// UpComputer: the desktop app registers `upcomputer`; upstream's `t3code` links still read.
-const APP_LINK_PROTOCOL = /^(?:upcomputer|t3code)(?:-[a-z]+)?:$/;
+// Puku: the desktop app registers `upcomputer`; upstream's `t3code` links still read.
+const APP_LINK_PROTOCOL = /^(?:puku|t3code)(?:-[a-z]+)?:$/;
 const SUPPORTED_REMOTE_BACKEND_PROTOCOLS = new Set(["http:", "https:", "ws:", "wss:"]);
 
 export const readHashParams = (url: URL): URLSearchParams =>
@@ -175,7 +175,7 @@ export const setPairingTokenOnUrl = (url: URL, credential: string): URL => {
   return next;
 };
 
-/** @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace. */
+/** @public Used by apps/mobile, which Puku keeps outside the pnpm workspace. */
 export const readHostedPairingRequest = (url: URL): HostedPairingRequest | null => {
   const host = url.searchParams.get(HOSTED_PAIRING_HOST_PARAM)?.trim() ?? "";
   const token = getPairingTokenFromUrl(url)?.trim() ?? "";
@@ -192,7 +192,7 @@ export const readHostedPairingRequest = (url: URL): HostedPairingRequest | null 
   };
 };
 
-/** Wraps a pairing URL in the `upcomputer://pair` link that the desktop app opens. */
+/** Wraps a pairing URL in the `puku://pair` link that the desktop app opens. */
 export const buildPairingAppLink = (pairingUrl: string): string =>
   `${UPCOMPUTER_PROTOCOL_SCHEME}://pair?${new URLSearchParams([[PAIRING_APP_LINK_PARAM, pairingUrl]])}`;
 

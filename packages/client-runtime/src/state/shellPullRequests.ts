@@ -31,7 +31,7 @@ const DECODE_SLICE_NS = 4_000_000n;
  * Removes each parsed thread row's pull request links from `snapshot` in place and returns
  * them in row order, for `deferPullRequests` once the rows are decoded.
  *
- * @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace.
+ * @public Used by apps/mobile, which Puku keeps outside the pnpm workspace.
  */
 function detachPullRequests(snapshot: unknown): ReadonlyArray<unknown> {
   if (!Predicate.isObject(snapshot)) return [];

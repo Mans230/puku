@@ -32,29 +32,22 @@ async function loadConfig(variant: string | undefined) {
   return (await import("./app.config.ts")).default;
 }
 
-// iOS and Android both carry Up.computer's identity; the Android package matches the iOS bundle id.
-// Dev and preview builds are a coloured send button with a white arrow, so they stand apart on a phone.
+// iOS and Android both carry Puku's identity; the Android package matches the iOS bundle id.
+// Dev and preview builds have a blue or violet icon with a white face, so they stand apart on a phone.
 it.each([
-  [undefined, "computer.up.upcomputer.mobile", "upcomputer", "Up.computer", "", ""],
-  [
-    "development",
-    "computer.up.upcomputer.mobile.dev",
-    "upcomputer-dev",
-    "Up.computer Dev",
-    "-dev",
-    "-white",
-  ],
+  [undefined, "com.zekohost.puku.mobile", "puku", "Puku", "", ""],
+  ["development", "com.zekohost.puku.mobile.dev", "puku-dev", "Puku Dev", "-dev", "-white"],
   [
     "preview",
-    "computer.up.upcomputer.mobile.preview",
-    "upcomputer-preview",
-    "Up.computer Preview",
+    "com.zekohost.puku.mobile.preview",
+    "puku-preview",
+    "Puku Preview",
     "-preview",
     "-white",
   ],
-  ["production", "computer.up.upcomputer.mobile", "upcomputer", "Up.computer", "", ""],
+  ["production", "com.zekohost.puku.mobile", "puku", "Puku", "", ""],
 ])(
-  "uses the Up.computer identity for APP_VARIANT=%j",
+  "uses the Puku identity for APP_VARIANT=%j",
   async (value, identifier, scheme, name, art, arrow) => {
     const config = await loadConfig(value);
     expect(config.ios?.bundleIdentifier).toBe(identifier);
@@ -79,11 +72,11 @@ it.each([
       appGroupId: `group.${identifier}`,
     });
     expect(pluginOptions("@clerk/expo")).toMatchObject({ appleSignIn: false });
-    expect(pluginOptions("expo-secure-store")?.faceIDPermission).toMatch(/^Allow Up\.computer /);
+    expect(pluginOptions("expo-secure-store")?.faceIDPermission).toMatch(/^Allow Puku /);
     // Universal links and passkeys wait for our domains' association files.
     expect(config.ios?.associatedDomains).toBeUndefined();
     expect(config.updates).toEqual({ enabled: false });
-    // UpComputer Connect delivers APNs pushes and Live Activities.
+    // Puku Connect delivers APNs pushes and Live Activities.
     expect(config.extra?.agentAwarenessPushEnabled).toBeUndefined();
     expect(config.extra?.eas?.projectId).toBeUndefined();
     expect(config.android?.package).toBe(identifier);

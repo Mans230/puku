@@ -951,7 +951,7 @@ export function isBranchMismatchDismissedForSession(key: string | null): boolean
 }
 
 // Remember non-Git checkouts to avoid flashing the branch strip before delayed Git status arrives.
-// UpComputer: the memory outlives the session, so a relaunch paints the strip
+// Puku: the memory outlives the session, so a relaunch paints the strip
 // as it was instead of mounting and dropping it. Upstream keeps it per session.
 const sessionCheckoutIsRepo = new Map<string, boolean>();
 const CHECKOUT_IS_REPO_STORAGE_KEY = "upcomputer:checkout-is-repo:v1";
@@ -1390,7 +1390,7 @@ export type LocalThreadErrorEntry = {
   readonly at: number;
 };
 
-/** UpComputer: a plain sentence in the active language. */
+/** Puku: a plain sentence in the active language. */
 export function chatActionErrorMessage(error: unknown, resolve: MessageResolver = mSource): string {
   return plainErrorSentence(error, undefined, resolve);
 }
@@ -1407,8 +1407,8 @@ export function threadActionErrorText(
   const { reason, detail } = describeError(error);
   if (detail !== undefined) console.warn(`Couldn't ${action}:`, detail);
   return reason === undefined
-    ? resolve(msg`Up.computer couldn't ${{ action }}. ${{ tail }}`)
-    : resolve(msg`Up.computer couldn't ${{ action }}: ${{ reason }}. ${{ tail }}`);
+    ? resolve(msg`Puku couldn't ${{ action }}. ${{ tail }}`)
+    : resolve(msg`Puku couldn't ${{ action }}: ${{ reason }}. ${{ tail }}`);
 }
 
 /** A local copy of the runtime's error shares the runtime's key, so one dismissal covers both. */
@@ -1423,7 +1423,7 @@ function threadErrorIsServerRuntime(input: {
   );
 }
 
-/** UpComputer: a run's failure has its own card in the timeline, so a banner would only repeat it. */
+/** Puku: a run's failure has its own card in the timeline, so a banner would only repeat it. */
 export function threadErrorBannerRepeatsFailureCard(input: {
   readonly error: string | null;
   readonly runtimeError: string | null;

@@ -142,13 +142,9 @@ it("shows compatibility in the version popover even when the installed version i
 
 describe("isManagedOpenCodeBinaryPath", () => {
   it("recognizes only the OpenCode the app installed", () => {
-    expect(isManagedOpenCodeBinaryPath("/Users/a/.upcomputer/tools/opencode/1.19.3/opencode")).toBe(
-      true,
-    );
+    expect(isManagedOpenCodeBinaryPath("/Users/a/.puku/tools/opencode/1.19.3/opencode")).toBe(true);
     expect(
-      isManagedOpenCodeBinaryPath(
-        "C:\\Users\\a\\.upcomputer\\tools\\opencode\\1.19.3\\opencode.exe",
-      ),
+      isManagedOpenCodeBinaryPath("C:\\Users\\a\\.puku\\tools\\opencode\\1.19.3\\opencode.exe"),
     ).toBe(true);
     expect(isManagedOpenCodeBinaryPath("/Users/a/.opencode/bin/opencode")).toBe(false);
     expect(isManagedOpenCodeBinaryPath("opencode")).toBe(false);
@@ -163,13 +159,12 @@ describe("withoutManagedOpenCodeNote", () => {
     version: "1.19.3",
     compatibilityAdvisory: {
       status: "graceful",
-      message: "This provider version has limited compatibility with this Up.computer release.",
+      message: "This provider version has limited compatibility with this Puku release.",
       recommendedVersion: null,
       recommendedRange: null,
     },
   };
-  const managed =
-    "/Users/me/Library/Application Support/Up.computer/tools/opencode/1.19.3/opencode";
+  const managed = "/Users/me/Library/Application Support/Puku/tools/opencode/1.19.3/opencode";
 
   it("drops the 1.x note for the OpenCode the app pinned and installed", () => {
     expect(withoutManagedOpenCodeNote(openCode, managed)?.compatibilityAdvisory).toBeUndefined();

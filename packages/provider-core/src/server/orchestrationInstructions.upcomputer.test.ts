@@ -91,9 +91,9 @@ describe("T3 orchestration provider instructions", () => {
       },
     });
 
-    assert.include(injected, "Up.computer interaction mode: Default");
-    assert.include(injected, "Up.computer browser");
-    assert.include(injected, "Up.computer orchestration");
+    assert.include(injected, "Puku interaction mode: Default");
+    assert.include(injected, "Puku browser");
+    assert.include(injected, "Puku orchestration");
     assert.include(injected, "<user_request>\nInspect the repository.\n</user_request>");
   });
 
@@ -116,7 +116,7 @@ describe("T3 orchestration provider instructions", () => {
         state: { ...defaultState, interactionMode: "plan" },
         previousState: defaultState,
       }),
-      "Up.computer interaction mode: Plan",
+      "Puku interaction mode: Plan",
     );
     const withoutMcp = t3AcpPromptWithInstructions({
       prompt,
@@ -127,9 +127,9 @@ describe("T3 orchestration provider instructions", () => {
         hasBrowserTools: true,
       },
     });
-    assert.include(withoutMcp, "Up.computer interaction mode: Default");
-    assert.notInclude(withoutMcp, "Up.computer browser");
-    assert.notInclude(withoutMcp, "Up.computer orchestration");
+    assert.include(withoutMcp, "Puku interaction mode: Default");
+    assert.notInclude(withoutMcp, "Puku browser");
+    assert.notInclude(withoutMcp, "Puku orchestration");
   });
 
   it("keeps the ACP browser guidance when the session's agent does not get orchestration", () => {
@@ -143,15 +143,15 @@ describe("T3 orchestration provider instructions", () => {
     const withoutBlock = { ...withBlock, orchestrationInstructions: false } as const;
 
     const injected = t3AcpPromptWithInstructions({ prompt, state: withoutBlock });
-    assert.include(injected, "Up.computer browser");
-    assert.notInclude(injected, "Up.computer orchestration");
+    assert.include(injected, "Puku browser");
+    assert.notInclude(injected, "Puku orchestration");
     assert.equal(
       t3AcpPromptWithInstructions({ prompt, state: withoutBlock, previousState: withoutBlock }),
       prompt,
     );
     assert.include(
       t3AcpPromptWithInstructions({ prompt, state: withBlock, previousState: withoutBlock }),
-      "Up.computer orchestration",
+      "Puku orchestration",
     );
   });
 

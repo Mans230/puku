@@ -8,11 +8,11 @@ describe("mcpStatusNotices", () => {
     expect(
       mcpStatusNotices(
         { t3: { outcome: "attached" }, userServerCount: 2, failedUserServers: [] },
-        "Up.computer",
+        "Puku",
         gtFallback,
       ),
     ).toEqual({ t3: null, userServers: null });
-    expect(mcpStatusNotices(null, "Up.computer", gtFallback)).toEqual({
+    expect(mcpStatusNotices(null, "Puku", gtFallback)).toEqual({
       t3: null,
       userServers: null,
     });
@@ -25,12 +25,10 @@ describe("mcpStatusNotices", () => {
         userServerCount: 3,
         failedUserServers: ["notes", "crm"],
       },
-      "Up.computer",
+      "Puku",
       gtFallback,
     );
-    expect(notices.t3?.title).toBe(
-      "This agent can't use Up.computer tools right now (tasks, delegation)",
-    );
+    expect(notices.t3?.title).toBe("This agent can't use Puku tools right now (tasks, delegation)");
     expect(notices.t3?.description).toContain("The connection dropped during this session.");
     expect(notices.userServers?.title).toBe('MCP servers "notes", "crm" are not available');
   });

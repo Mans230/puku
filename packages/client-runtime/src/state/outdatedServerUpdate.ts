@@ -20,7 +20,7 @@ export interface OutdatedServerUpdateTarget {
   readonly fromVersion?: string;
 }
 
-/** @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace. */
+/** @public Used by apps/mobile, which Puku keeps outside the pnpm workspace. */
 export function createOutdatedServerDescriptionCommand<E>(
   runtime: Atom.AtomRuntime<
     EnvironmentRegistry.EnvironmentRegistry | ConnectionResolver.ConnectionResolver,

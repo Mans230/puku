@@ -145,13 +145,13 @@ export function AddEnvironmentScreen() {
   const light = theme.appearance === "light";
   const overlay = light ? "rgba(0, 0, 0, 0.7)" : "rgba(255, 255, 255, 0.8)";
 
-  const scanHint = m(msg`On desktop, open Sharing & access or run ${{ command: "up pair" }}.`);
+  const scanHint = m(msg`On desktop, open Sharing & access or run ${{ command: "puku pair" }}.`);
   const signIn = showSignIn ? (
     <View key="sign-in" layout={{ gap: 8 }}>
       <Button
         fullWidth
         tone="primary"
-        label={m(msg`Sign in to ${{ product: "UpComputer Connect" }}`)}
+        label={m(msg`Sign in to ${{ product: "Puku Connect" }}`)}
         disabled={!loaded}
         onPress={openAccount}
       />

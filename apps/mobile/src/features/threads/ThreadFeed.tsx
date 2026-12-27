@@ -473,7 +473,7 @@ export interface ThreadFeedHistoryControls {
 export interface ThreadFeedProps {
   readonly childThreadInputs?: ThreadFeedDisplay["childThreadInputs"];
   readonly onOpenAgents?: (() => void) | undefined;
-  /** Up.computer: the Subagents UI is off, so the feed leaves subagent cards out. */
+  /** Puku: the Subagents UI is off, so the feed leaves subagent cards out. */
   readonly subagentsHidden?: boolean;
   /** The cached messages can be out of date while the thread checks in; they dim until it is current. */
   readonly syncing?: boolean;
@@ -2812,7 +2812,7 @@ function renderFeedEntry(
         >
           {presentation.attribution === "t3code" ? (
             <Text className="mb-1 pr-1 font-t3-medium text-2xs text-foreground-muted opacity-60">
-              {m(msg("Sent by Up.computer"))}
+              {m(msg("Sent by Puku"))}
             </Text>
           ) : null}
           {presentation.guestName !== undefined ? (

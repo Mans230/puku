@@ -330,7 +330,7 @@ interface ComposerSendInput {
   }) => Promise<AtomCommandResult<void, unknown>>;
   /** Links a checked-out pull request to its thread; best effort, failures only logged. */
   readonly linkCheckoutPullRequest: (threadRef: ScopedThreadRef, url: string) => void;
-  /** UpComputer: a fixed title for the thread this send creates, kept over a generated one. */
+  /** Puku: a fixed title for the thread this send creates, kept over a generated one. */
   readonly newThreadTitle?: string | null;
 }
 
@@ -1291,7 +1291,7 @@ export function useComposerSend(input: ComposerSendInput) {
       // Awaiting only a real transition keeps an inline dock in the same render as the send.
       if (docking) {
         await docking;
-        // UpComputer: the sent message then lands in the docked composer's next frame.
+        // Puku: the sent message then lands in the docked composer's next frame.
         draftHeroDocked = true;
       }
     }
@@ -1560,7 +1560,7 @@ export function useComposerSend(input: ComposerSendInput) {
     } else {
       optimisticBlobPreviews.release(optimisticMessage);
     }
-    // UpComputer: when the draft hero docked, the docked composer is already on
+    // Puku: when the draft hero docked, the docked composer is already on
     // screen and the composer clears synchronously below; a slow machine painted
     // the empty thread in between until the message rendered.
     const showSentMessage = () => {

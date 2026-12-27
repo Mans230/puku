@@ -14,7 +14,7 @@ import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSetti
 import { ThreadDetailsIssueRows } from "./ThreadDetailsIssueRows";
 
 it("lays a right-to-left linked issue title out right to left", async () => {
-  // UpComputer: Issues is opt-in, and the rows render only once it is on.
+  // Puku: Issues is opt-in, and the rows render only once it is on.
   const previousSettings = getClientSettings();
   __setClientSettingsForTests({ ...previousSettings, issuesEnabled: true });
   using _issues = { [Symbol.dispose]: () => __setClientSettingsForTests(previousSettings) };

@@ -72,7 +72,7 @@ function IndexDraftLanding() {
   const startsWithoutProject = newThreadStartsWithoutProject(
     useClientSettings((settings) => settings.boringSidebarEnabled),
   );
-  // UpComputer: the scratch project is not known before its environment's
+  // Puku: the scratch project is not known before its environment's
   // server config, so choosing between the most recent project and a chat
   // without a project waits for it. Cached shells are enough for that choice,
   // and the wait ends at the first-load deadline.
@@ -125,7 +125,7 @@ function IndexDraftLanding() {
       (starting && project.environmentId === primary?.environmentId),
   );
   const mostRecentProject = primaryPending ? null : (availableProject ?? recentProjects[0] ?? null);
-  // UpComputer: with no projects yet, home is a chat without a project, the
+  // Puku: with no projects yet, home is a chat without a project, the
   // draft New thread opens, instead of upstream's "add a project" hero.
   const scratchTarget =
     projectsKnown &&
@@ -213,7 +213,7 @@ function IndexDraftLanding() {
   if (scratchTarget !== null) {
     return <BlankWorkspacePage />;
   }
-  // UpComputer: the scratch environment offers a chat once it connects.
+  // Puku: the scratch environment offers a chat once it connects.
   switch (
     resolveHomeWithoutDraft({
       startsWithoutProject,

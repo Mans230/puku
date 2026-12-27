@@ -18,7 +18,7 @@ import {
 
 /*
  * Desktop hosts on another track whose own update feed had nothing newer
- * (UpComputer). Asking again cannot succeed until the host's version or the
+ * (Puku). Asking again cannot succeed until the host's version or the
  * version this app offers changes, so the update is not offered until then.
  */
 

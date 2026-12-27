@@ -43,7 +43,7 @@ const { default: liveActivity } = await import("./AgentActivity");
 const { AgentActivityWidget } = await import("./AgentActivityWidget");
 
 const props: AgentActivityProps = {
-  title: "Up.computer",
+  title: "Puku",
   subtitle: "",
   activeCount: 1,
   updatedAt: "2026-12-16T00:00:00.000Z",

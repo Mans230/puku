@@ -423,7 +423,7 @@ export function IssuesScreen(
           initialScrollOffset > 0 ? initialScrollOffset - contentTopInset : undefined
         }
         contentContainerStyle={{
-          paddingTop: Platform.OS === "android" ? contentTopInset : 0, // Up.computer
+          paddingTop: Platform.OS === "android" ? contentTopInset : 0, // Puku
           paddingBottom: Math.max(bottomSafeArea, workspace.bottomClearance),
         }}
         onScroll={(event) => {
@@ -637,7 +637,7 @@ export function IssuesScreen(
                         : capable.length > 0
                           ? gt`Reconnect to load issues.`
                           : environments.length > 0
-                            ? gt`Update the environment's Up.computer server to browse issues.`
+                            ? gt`Update the environment's Puku server to browse issues.`
                             : gt`Add an environment in Settings to browse its issues.`)
                 }
                 variant="plain"

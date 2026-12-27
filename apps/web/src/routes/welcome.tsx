@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 
 import { BlankWorkspacePage } from "../components/BlankWorkspacePage";
 import { NoProjectsHero } from "../components/NoProjectsHero";
-import { WelcomeSignInStep as DesktopSignInStep } from "../phoneSignIn/PhoneSignInGate"; // UpComputer: the phone sign-in step
+import { WelcomeSignInStep as DesktopSignInStep } from "../phoneSignIn/PhoneSignInGate"; // Puku: the phone sign-in step
 import { WelcomePage } from "../components/onboarding/WelcomePage";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useClientSettings } from "../hooks/useSettings";

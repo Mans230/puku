@@ -2033,7 +2033,7 @@ it.layer(
         type: "snapshot",
         snapshot: {
           status: "error",
-          // UpComputer: PtySpawnError words the failure in plain language.
+          // Puku: PtySpawnError words the failure in plain language.
           error: expect.stringContaining("couldn't start a terminal"),
         },
       };
@@ -2204,7 +2204,7 @@ it.layer(
     }),
   );
 
-  it.effect("opens pages in Up.computer's browser unless BROWSER is already set", () =>
+  it.effect("opens pages in Puku's browser unless BROWSER is already set", () =>
     Effect.gen(function* () {
       const browserCommand = "/home/me/.t3/userdata/bin/t3-browser";
       const parentEnv = { BROWSER: "firefox" };

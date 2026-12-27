@@ -117,7 +117,7 @@ interface ProjectItem {
 }
 
 /**
- * The sidebar's Projects section (UpComputer surface `sidebarProjects`). Every row
+ * The sidebar's Projects section (Puku surface `sidebarProjects`). Every row
  * sets upstream's project scope, so the thread list filters as the header's scope
  * menu does; the header hides that menu while this surface is on.
  */

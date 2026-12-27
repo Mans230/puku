@@ -162,10 +162,10 @@ describe("nextTurnDetailAnnouncement", () => {
 
   it.each<{ level: ScreenReaderAnnouncements; spoken: ReadonlyArray<string> }>([
     { level: "status", spoken: [] },
-    { level: "messages", spoken: ["Up.computer: first", "Up.computer: second"] },
+    { level: "messages", spoken: ["Puku: first", "Puku: second"] },
     {
       level: "everything",
-      spoken: ["Running git", "Up.computer: first", "Reading a.ts", "Up.computer: second"],
+      spoken: ["Running git", "Puku: first", "Reading a.ts", "Puku: second"],
     },
   ])("says each message and step once at the $level level", ({ level, spoken }) => {
     expect(speak(level, turn)).toEqual(spoken);
@@ -178,6 +178,6 @@ describe("nextTurnDetailAnnouncement", () => {
         frame("Running git", [said("first")]),
         frame("Reading a.ts", [said("first"), said("second", true, true)]),
       ]),
-    ).toEqual(["Up.computer: second", "Reading a.ts"]);
+    ).toEqual(["Puku: second", "Reading a.ts"]);
   });
 });

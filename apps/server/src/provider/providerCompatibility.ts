@@ -71,7 +71,7 @@ export const ProviderCompatibilityPolicy = Policy.pipe(
 export type ProviderCompatibilityPolicy = typeof ProviderCompatibilityPolicy.Type;
 
 // Manifest policies are keyed to T3 Code releases, so they are matched against the T3 Code
-// version this core tracks (`t3codeVersion`), not Up.computer's own release version.
+// version this core tracks (`t3codeVersion`), not Puku's own release version.
 export function resolveProviderCompatibility(
   policies: ReadonlyArray<ProviderCompatibilityPolicy> | undefined,
   driver: ProviderDriverKind,
@@ -93,11 +93,11 @@ export function resolveProviderCompatibility(
       : "unknown";
   const message =
     status === "broken"
-      ? "This provider version is known to be incompatible with this Up.computer release."
+      ? "This provider version is known to be incompatible with this Puku release."
       : status === "unsupported"
-        ? "This provider version is outside the supported range for this Up.computer release."
+        ? "This provider version is outside the supported range for this Puku release."
         : status === "graceful"
-          ? "This provider version has limited compatibility with this Up.computer release."
+          ? "This provider version has limited compatibility with this Puku release."
           : null;
   const recommendedVersion = policy.recommendedVersion ?? null;
   const recommendedRange = policy.recommendedRange ?? null;

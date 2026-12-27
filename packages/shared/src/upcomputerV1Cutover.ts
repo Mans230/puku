@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 
 /**
- * The state of the one-time move of an UpComputer V1 home onto v2, kept in
+ * The state of the one-time move of a Puku V1 home onto v2, kept in
  * the userdata folder next to the databases. The server writes it while it
  * runs the cutover; the desktop reads it to show the upgrade and its failure.
  */

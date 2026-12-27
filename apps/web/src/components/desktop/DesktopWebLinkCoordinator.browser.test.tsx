@@ -42,7 +42,7 @@ vi.mock(import("../../state/environments"), async (original) => ({
           serverConfig: {},
         }) as never,
 }));
-// Upstream's world shows pull requests; Up.computer hides them, which one case covers.
+// Upstream's world shows pull requests; Puku hides them, which one case covers.
 vi.mock(import("../../product/productFlags"), async (original) => {
   const actual = await original();
   return {

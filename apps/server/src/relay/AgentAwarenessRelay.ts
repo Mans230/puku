@@ -587,12 +587,9 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
     const now = yield* Clock.currentTimeMillis;
     if (now < publishPausedUntilMs) return;
     publishPausedUntilMs = now + retryAfterSeconds * 1_000;
-    yield* Effect.logWarning(
-      "UpComputer Connect is rate limiting agent activity; pausing publishes",
-      {
-        retryAfterSeconds,
-      },
-    );
+    yield* Effect.logWarning("Puku Connect is rate limiting agent activity; pausing publishes", {
+      retryAfterSeconds,
+    });
     yield* Effect.sleep(retryAfterSeconds * 1_000).pipe(
       Effect.andThen(
         Effect.suspend(() => {
@@ -978,7 +975,7 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
         ) {
           rejectedEnvironmentCredential = rejectedCredential;
           return Effect.logWarning(
-            "UpComputer Connect rejected this environment's link; agent activity publishing stops until it is linked again",
+            "Puku Connect rejected this environment's link; agent activity publishing stops until it is linked again",
           ).pipe(Effect.andThen(cancelPublishRetries));
         }
         if (Option.isSome(error) && isRelayPublishRateLimitedError(error.value)) {
@@ -1146,13 +1143,11 @@ export const makeWithSource = Effect.fn("AgentAwarenessRelay.makeWithSource")(fu
       switch (startupState) {
         case "waiting-for-link":
           yield* Effect.logInfo(
-            "agent activity publishing standby; waiting for UpComputer Connect link reconciliation",
+            "agent activity publishing standby; waiting for Puku Connect link reconciliation",
           );
           break;
         case "disabled":
-          yield* Effect.logInfo(
-            "agent activity publishing disabled by UpComputer Connect configuration",
-          );
+          yield* Effect.logInfo("agent activity publishing disabled by Puku Connect configuration");
           break;
         case "enabled":
           yield* Effect.logInfo("agent activity publishing enabled", {

@@ -116,7 +116,7 @@ describe("connection routes", () => {
     ).toBe("Tailscale");
   });
 
-  it("places a new route after faster kinds and ahead of UpComputer Connect", () => {
+  it("places a new route after faster kinds and ahead of Puku Connect", () => {
     expect(insertRoute([RELAY], LAN)).toEqual([LAN, RELAY]);
     expect(insertRoute([LAN, RELAY], TAILNET)).toEqual([LAN, TAILNET, RELAY]);
     expect(insertRoute([TAILNET], LAN)).toEqual([LAN, TAILNET]);
@@ -141,7 +141,7 @@ describe("learned routes", () => {
     routes?.map((route) => connectionRouteId(route.target)) ?? null;
   const profileOf = (route: ConnectionRoute) => Option.getOrThrow(route.profile);
 
-  it("learns a LAN address over UpComputer Connect, ahead of it, using the UpComputer Connect credential", () => {
+  it("learns a LAN address over Puku Connect, ahead of it, using the Puku Connect credential", () => {
     const routes = mergeLearnedRoutes({
       entry: relayOnly,
       activeRoute: RELAY,
@@ -324,7 +324,7 @@ describe("learned routes", () => {
     );
   });
 
-  it("keeps the UpComputer Connect credential when learning over a learned UpComputer Connect route", () => {
+  it("keeps the Puku Connect credential when learning over a learned Puku Connect route", () => {
     const first = mergeLearnedRoutes({
       entry: relayOnly,
       activeRoute: RELAY,

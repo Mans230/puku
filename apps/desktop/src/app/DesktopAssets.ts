@@ -62,7 +62,7 @@ const resolveResourcePath = Effect.fn("desktop.assets.resolveResourcePath")(func
 });
 
 const sourceTreeIconFileNames = {
-  // Up.computer artwork; see scripts/lib/brand-assets.ts.
+  // Puku artwork; see scripts/lib/brand-assets.ts.
   dev: {
     ico: "upcomputer-blueprint-windows.ico",
     macPng: "upcomputer-blueprint-macos-1024.png",

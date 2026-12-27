@@ -60,7 +60,7 @@ it("a model picked for an existing thread reaches the server before any message 
   const modelSets = () =>
     dispatchedCommands().filter((command) => command.type === "thread.model-selection.set");
 
-  // UpComputer's trigger also names the provider: "Codex · GPT-5.4".
+  // Puku's trigger also names the provider: "Codex · GPT-5.4".
   await page.getByRole("button", { name: /^(Codex · )?GPT-5\.4$/ }).click();
   await page.getByRole("option", { name: /GPT-5\.5/ }).click();
   await vi.waitFor(() =>

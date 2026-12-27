@@ -45,7 +45,7 @@ const fakeAppImage = (canMount = true, app = REPORTER) => {
   const root = tempRoot();
   const image = NodePath.join(root, "image");
   writeExecutable(NodePath.join(image, "t3code"), app);
-  const appImage = NodePath.join(root, "Up.computer.AppImage");
+  const appImage = NodePath.join(root, "Puku.AppImage");
   writeExecutable(
     appImage,
     [
@@ -108,7 +108,7 @@ describe("renderCliShim", () => {
         "",
       ].join("\n"),
     );
-    const appImage = NodePath.join(root, "Up.computer.AppImage");
+    const appImage = NodePath.join(root, "Puku.AppImage");
     writeExecutable(
       appImage,
       [
@@ -139,7 +139,7 @@ describe("renderCliShim", () => {
     }
   });
 
-  it("keeps the install's Up.computer home under sudo, unless one is set", () => {
+  it("keeps the install's Puku home under sudo, unless one is set", () => {
     const root = tempRoot();
     writeExecutable(NodePath.join(root, "app"), REPORTER);
     const shim = writeShim(root, {
@@ -155,7 +155,7 @@ describe("renderCliShim", () => {
 
   it("runs an installed app's server directly", () => {
     const root = tempRoot();
-    const executable = NodePath.join(root, "opt", "Up.computer", "t3code");
+    const executable = NodePath.join(root, "opt", "Puku", "t3code");
     writeExecutable(executable, REPORTER);
     const shim = writeShim(root, {
       kind: "direct",
@@ -171,7 +171,7 @@ describe("renderCliShim", () => {
   });
 
   it("writes a Windows launcher that keeps cmd from reinterpreting paths", () => {
-    const executable = "C:\\Apps\\R&whoami&X 100%\\!CHANNEL!\\Up.computer.exe";
+    const executable = "C:\\Apps\\R&whoami&X 100%\\!CHANNEL!\\Puku.exe";
     const script = renderCliShim({
       target: { kind: "windows", executable, entry: "C:\\Apps\\server.asar\\bin.mjs" },
       shimPath: "C:\\Users\\José\\.t3\\bin\\t3.cmd",
@@ -180,9 +180,7 @@ describe("renderCliShim", () => {
     const lines = script.split("\r\n");
     expect(lines).toContain("setlocal EnableExtensions DisableDelayedExpansion");
     expect(lines).toContain("chcp 65001 >nul");
-    expect(lines).toContain(
-      'if exist "C:\\Apps\\R&whoami&X 100%%\\!CHANNEL!\\Up.computer.exe" goto run',
-    );
+    expect(lines).toContain('if exist "C:\\Apps\\R&whoami&X 100%%\\!CHANNEL!\\Puku.exe" goto run');
     const bare = lines.filter(
       (line) => line.includes("whoami") && !/"[^"]*whoami[^"]*"/.test(line),
     );

@@ -1,4 +1,20 @@
 {
+  "155ad3240e7dd987": "Nie udało się uruchomić Puku",
+  "65c24f9880e0463e": [
+    "Nie udało się uruchomić Puku",
+    ["reason"],
+    ". Zainstaluj ponownie najnowszą wersję, a jeśli to nie pomoże, wyślij nam dziennik z folderu ",
+    ["logDir"],
+    ".\n\nKrok: ",
+    ["stage"]
+  ],
+  "b7de47740baa1fa4": [
+    "Nie udało się uruchomić Puku",
+    ["reason"],
+    ". Zainstaluj ponownie najnowszą wersję, a jeśli to nie pomoże, wyślij nam dziennik.\n\nKrok: ",
+    ["stage"]
+  ],
+  "fe4cb7922f3e0b65": "Ten katalog domowy Puku jest niedostępny",
   "a296e790f9a214aa": ["Przełączyć na ", ["requestedApp"], "?"],
   "0ce4afa127b42905": [
     "Przełączenie zamknie ",
@@ -15,6 +31,7 @@
     ["requestedApp"],
     " samodzielnie."
   ],
+  "ec9d982754b955b5": "Wpisz główny URL działającego serwera deweloperskiego Puku na tym urządzeniu, w sieci LAN lub w twoim tailnecie.",
   "be9c862bf6362cf6": "Podaj pełną ścieżkę do folderu kompilacji z plikiem index.html.",
   "2fcf62b16083c240": "Nie udało się zapisać wyboru interfejsu",
   "e65bbe9fcd576a10": "OK",
@@ -25,11 +42,19 @@
   "c94fd55a1205c79a": ["Pobieranie wersji ", ["version"], " (", ["percent"], "%)."],
   "542df728e6d87def": "Sprawdź dostępne aktualizacje na stronie wydań.",
   "c53bda742e62e95f": "Otwórz stronę wydań",
+  "198441d3af0f9bb0": "Zarządzana zasada Twojej organizacji zablokowała uruchomienie Puku. Przekaż poniższe szczegóły administratorowi IT.",
   "2a1bb6d6e945a5e9": "Skopiuj szczegóły",
   "36376190a4b2e0fa": "Zakończ",
   "8ac85f6f6b935f15": "Serwer nie zwrócił żadnych komunikatów.",
-  "1487e91b42c0be12": "Ta wersja Up.computer nie obsługuje historii migracji bazy danych. Użyj wersji, która ostatnio zapisała dane w tej bazie, lub zainstaluj zgodną aktualizację.",
+  "2a9970fc3e328c2a": "Ta wersja Puku nie obsługuje historii migracji bazy danych. Użyj wersji, która ostatnio zapisała dane w tej bazie, lub zainstaluj zgodną aktualizację.",
   "4b99117c06a10209": ["Wersja ", ["version"], ". Dzienniki: ", ["logDir"]],
+  "979e6cd566a6cf3e": [
+    "Wersja ",
+    ["version"],
+    ". Puku spróbuje ponownie w tle. Dzienniki: ",
+    ["logDir"]
+  ],
+  "340b57100635ae68": "Nie udało się uruchomić Puku",
   "8d0e24a49eef1cd1": "Sprawdź serwer deweloperski i spróbuj ponownie.",
   "84da4a267b180590": "Zbuduj aplikację webową do tego folderu. Okno przeładuje się, gdy pojawi się index.html.",
   "248cca9d2ff58753": "Własny frontend jest niedostępny",
@@ -39,12 +64,17 @@
   "bec9cd92b8557fb9": "Skonfiguruj dostępność",
   "b4083a48aa3b4572": "Skonfiguruj pełny dostęp do dysku",
   "399c67c8d01fcfa7": "Zamknij pomocnika uprawnień",
+  "f84778ec5c03a561": "↑ Przeciągnij Puku na powyższą listę",
+  "062545e9aec8b8ce": "Przeciągnij Puku do Ustawień systemowych albo kliknij, aby pokazać go w Finderze",
   "8930286b4c6e67d8": "Tego certyfikatu nie wydał żaden zaufany urząd.",
   "fafa28a9a0c86ad8": "Ten certyfikat nie jest przeznaczony dla tego adresu.",
   "534feb3050ddeb82": "Ten certyfikat wygasł albo jeszcze nie obowiązuje.",
   "b5c3a0e2519a5be0": [["origin"], " chce korzystać z Twojej kamery i mikrofonu"],
   "b1ae3d5ae4066f18": [["origin"], " chce korzystać z Twojego mikrofonu"],
   "fae6dfa023d0a4a4": [["origin"], " chce korzystać z Twojej kamery"],
+  "a91a2313306cede3": "macOS zablokował Puku możliwość korzystania z kamery i mikrofonu",
+  "0a70af31b725c709": "macOS zablokował Puku możliwość korzystania z mikrofonu",
+  "849d8c8e97ade729": "macOS zablokował Puku możliwość korzystania z kamery",
   "c345d00924a92be1": "Otwórz",
   "744985ab3a0d1e4e": "Anuluj",
   "7fbe6d61df6b59b8": ["Otworzyć ten link ", ["protocol"], "?"],
@@ -57,10 +87,12 @@
   "b6885e2f5a4dda1a": ["Odcisk: ", ["fingerprint"]],
   "adb80c5e0028772a": "Zaufaj, tylko jeśli wiesz, że ten certyfikat należy do tej witryny. Wyczyszczenie plików cookie tego profilu przeglądarki spowoduje utratę zaufania.",
   "08b5d738539b7463": ["Nie udało się oznaczyć certyfikatu dla ", ["host"], " jako zaufanego"],
+  "73a3c3722ba58a35": "Puku nie mógł zapisać tej zgody, więc strona pozostaje zablokowana. Sprawdź, czy dysk nie jest pełny i czy folder danych umożliwia zapis, a następnie spróbuj ponownie.",
   "68efd8afc5acda41": "Zezwól",
   "b99b41c2bbd45a69": "Zablokuj",
   "50f30c68d9047924": [["origin"], " chce poznać Twoją lokalizację"],
   "d2531b5fc19c58b3": [["origin"], " chce zobaczyć tekst i obrazy skopiowane do schowka"],
+  "14cfb64be89f9afe": "Zezwól Puku w Ustawieniach systemowych › Prywatność i ochrona, a następnie uruchom Puku ponownie.",
   "3dc72d36f773ee32": "Opuść",
   "21da1557b49dac2b": "Zostań",
   "91e43e48467582a4": "Opuścić tę stronę?",
@@ -71,11 +103,19 @@
   "8cfcc2b2943aae3e": "Wybierz klucz dostępu",
   "1cf3eda3c00343a1": "Jeśli plik AppImage został rozpakowany, zmień cel skrótu na oryginalny plik AppImage lub zainstaluj pakiet .deb w Ubuntu lub Debianie. Jeśli do instalacji użyto menedżera pakietów, użyj go też do aktualizacji.",
   "401d077e95c45668": "Masz najnowszą wersję!",
+  "3f1bb7d1ee7b4379": ["Puku ", ["version"], " to obecnie najnowsza dostępna wersja."],
   "bc180ba81f137d59": "Dostępna aktualizacja",
+  "d0ccd182bfc5e4b8": "Dostępna jest nowa wersja Puku.",
+  "fca2f0cddf84d1a0": ["Korzystasz z Puku ", ["version"], "."],
   "716c7a6c7bba40ad": "Pobierz",
   "e821adbeb7085e2f": "Później",
   "6b1b0f96f8c91702": "Pobieranie aktualizacji",
+  "fa0b21a20fca2fef": "Nowa wersja Puku już się pobiera.",
+  "fcf150f74b60a0a3": ["Puku ", ["version"], " już się pobiera."],
   "e53efea34895f488": "Aktualizacja gotowa",
+  "0e0f790250b3c536": "Nowa wersja Puku jest gotowa do instalacji.",
+  "c5682a241eb09cf0": ["Puku ", ["version"], " jest gotowy do instalacji."],
+  "b37d6d9605b7bdc6": "Puku uruchomi się ponownie, aby ją zainstalować. Wszystkie uruchomione zadania zostaną przerwane.",
   "2a756fa33474e953": "Uruchom ponownie",
   "ff98238d55935e08": "Nie udało się sprawdzić aktualizacji",
   "fd5639b545281ae6": "Nie można sprawdzić aktualizacji.",
@@ -125,6 +165,7 @@
   "212f81a832f97856": "Umieść wszystkie na wierzchu",
   "b6cdad5a66a21f36": "Pomoc",
   "cfbdf75fdb0c8102": "Własny interfejs",
+  "bda0593701950ae7": "Puku wczyta ten frontend przy uruchomieniu. W każdej chwili możesz wrócić z menu Widok.",
   "8186594f19285dea": "Adres URL serwera deweloperskiego lub folder kompilacji",
   "d0e24bc088b596e9": "Przeglądaj…",
   "823f1de841139edb": "Używaj tylko zaufanego kodu.",
@@ -142,52 +183,28 @@
   "a99041bf11de0677": "Konfiguracja pulpitu",
   "4188ef53a7b02ef1": "Obrazy",
   "c38ec1ad5100c82e": "Wymagana ręczna aktualizacja",
+  "25f06e7bf91f279e": ["Dostępny jest Puku ", ["version"], "."],
   "50423d47fe8e463f": "Ta kopia nie może instalować aktualizacji. Uruchom plik AppImage bezpośrednio lub zainstaluj pakiet .deb w Ubuntu lub Debianie.",
   "9836bb67559ddebc": "Otwórz stronę pobierania",
-  "387fc76d5a69dd0f": "Nie udało się uruchomić Up.computer",
-  "5f78375b944120c7": [
-    "Nie udało się uruchomić Up.computer",
-    ["reason"],
-    ". Zainstaluj ponownie najnowszą wersję, a jeśli to nie pomoże, wyślij nam dziennik z folderu ",
-    ["logDir"],
-    ".\n\nKrok: ",
-    ["stage"]
-  ],
-  "79071b2dcf22fd93": [
-    "Nie udało się uruchomić Up.computer",
-    ["reason"],
-    ". Zainstaluj ponownie najnowszą wersję, a jeśli to nie pomoże, wyślij nam dziennik.\n\nKrok: ",
-    ["stage"]
-  ],
-  "6ef34e4975bbe3d8": "Ten katalog domowy Up.computer jest niedostępny",
-  "b229593917579f7e": "Wpisz główny URL działającego serwera deweloperskiego Up.computer na tym urządzeniu, w sieci LAN lub w twoim tailnecie.",
-  "93c549f4843756b5": "Zarządzana zasada Twojej organizacji zablokowała uruchomienie Up.computer. Przekaż poniższe szczegóły administratorowi IT.",
-  "1aaa751d394564a6": "Nie udało się uruchomić Up.computer",
-  "8066cd5c0881cbf7": [
-    "Wersja ",
-    ["version"],
-    ". Up.computer spróbuje ponownie w tle. Dzienniki: ",
-    ["logDir"]
-  ],
   "b3b32bfa7854fcce": "WSL jest niedostępny",
-  "828925a7162b3b02": [
-    "Nie udało się uruchomić Up.computer w WSL (",
+  "bc239f54575cbd1b": [
+    "Nie udało się uruchomić Puku w WSL (",
     ["reason"],
     "), więc przy tym uruchomieniu działa w systemie Windows. Przy następnym starcie aplikacji ponownie spróbuje użyć WSL."
   ],
-  "9eb32f42d444bf4e": [
-    "Nie udało się uruchomić Up.computer w WSL (",
+  "fd54602d7ec96b09": [
+    "Nie udało się uruchomić Puku w WSL (",
     ["reason"],
     "), więc na razie działa w systemie Windows. Napraw WSL, a potem włącz go ponownie w Ustawienia > Udostępnianie i dostęp."
   ],
-  "20beba5888ab1f1e": "Inny serwer Up.computer, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `up update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `up service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `up service install` z aktualnego interfejsu CLI. Do każdego polecenia przekaż `--base-dir` z katalogiem domowym Up.computer usługi. Następnie otwórz Up.computer ponownie. Możesz też ustawić oddzielne UPCOMPUTER_HOME i sparować się z uruchomionym serwerem.",
-  "ea8f25763a2870bb": [
-    "Inny serwer Up.computer, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `up update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `up service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `up service install` z aktualnego interfejsu CLI. Do każdego polecenia przekaż `",
+  "b2e6433415d66f74": "Inny serwer Puku, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `puku update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `puku service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `puku service install` z aktualnego interfejsu CLI. Do każdego polecenia przekaż `--base-dir` z katalogiem domowym Puku usługi. Następnie otwórz Puku ponownie. Możesz też ustawić oddzielne PUKU_HOME i sparować się z uruchomionym serwerem.",
+  "e2c2554350b40284": [
+    "Inny serwer Puku, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `puku update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `puku service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `puku service install` z aktualnego interfejsu CLI. Do każdego polecenia przekaż `",
     ["flag"],
-    "`. Następnie otwórz Up.computer ponownie. Możesz też ustawić oddzielne UPCOMPUTER_HOME i sparować się z uruchomionym serwerem."
+    "`. Następnie otwórz Puku ponownie. Możesz też ustawić oddzielne PUKU_HOME i sparować się z uruchomionym serwerem."
   ],
-  "c8dd0b5acdd26f6d": [
-    "Usługa w tle Up.computer korzysta z tego katalogu domowego Up.computer (PID ",
+  "692c47475043a95a": [
+    "Usługa w tle Puku korzysta z tego katalogu domowego Puku (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -195,55 +212,38 @@
     ["version"],
     "). Zatrzymaj ją poleceniem `",
     ["command"],
-    "`, a następnie otwórz Up.computer ponownie. Możesz też ustawić oddzielne UPCOMPUTER_HOME i sparować się z uruchomionym serwerem."
+    "`, a następnie otwórz Puku ponownie. Możesz też ustawić oddzielne PUKU_HOME i sparować się z uruchomionym serwerem."
   ],
-  "eaaa27c08f18fcd0": [
-    "Usługa w tle Up.computer korzysta z tego katalogu domowego Up.computer (PID ",
+  "7adf4333a97a1aac": [
+    "Usługa w tle Puku korzysta z tego katalogu domowego Puku (PID ",
     ["pid"],
     ", port ",
     ["port"],
     "). Zatrzymaj ją poleceniem `",
     ["command"],
-    "`, a następnie otwórz Up.computer ponownie. Możesz też ustawić oddzielne UPCOMPUTER_HOME i sparować się z uruchomionym serwerem."
+    "`, a następnie otwórz Puku ponownie. Możesz też ustawić oddzielne PUKU_HOME i sparować się z uruchomionym serwerem."
   ],
-  "2f42d5fffb886294": [
-    "Inny serwer Up.computer (na przykład `up serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego Up.computer (PID ",
+  "e814326d84a7cc3a": [
+    "Inny serwer Puku (na przykład `puku serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego Puku (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", wersja ",
     ["version"],
-    "). Jeśli aplikacja Up.computer na innym komputerze uruchomiła go przez SSH, ta aplikacja zrestartuje go ponownie: usuń lub rozłącz tam to środowisko SSH albo zamknij tę aplikację. Następnie zatrzymaj serwer i otwórz Up.computer ponownie. Możesz też ustawić oddzielne UPCOMPUTER_HOME i sparować się z uruchomionym serwerem."
+    "). Jeśli aplikacja Puku na innym komputerze uruchomiła go przez SSH, ta aplikacja zrestartuje go ponownie: usuń lub rozłącz tam to środowisko SSH albo zamknij tę aplikację. Następnie zatrzymaj serwer i otwórz Puku ponownie. Możesz też ustawić oddzielne PUKU_HOME i sparować się z uruchomionym serwerem."
   ],
-  "4b17b19a53852eec": [
-    "Inny serwer Up.computer (na przykład `up serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego Up.computer (PID ",
+  "7492b5d6b2298059": [
+    "Inny serwer Puku (na przykład `puku serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego Puku (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Jeśli aplikacja Up.computer na innym komputerze uruchomiła go przez SSH, ta aplikacja zrestartuje go ponownie: usuń lub rozłącz tam to środowisko SSH albo zamknij tę aplikację. Następnie zatrzymaj serwer i otwórz Up.computer ponownie. Możesz też ustawić oddzielne UPCOMPUTER_HOME i sparować się z uruchomionym serwerem."
+    "). Jeśli aplikacja Puku na innym komputerze uruchomiła go przez SSH, ta aplikacja zrestartuje go ponownie: usuń lub rozłącz tam to środowisko SSH albo zamknij tę aplikację. Następnie zatrzymaj serwer i otwórz Puku ponownie. Możesz też ustawić oddzielne PUKU_HOME i sparować się z uruchomionym serwerem."
   ],
-  "5aecbfaa61ca2daf": "↑ Przeciągnij Up.computer na powyższą listę",
-  "8089c8acfc6ac411": "Przeciągnij Up.computer do Ustawień systemowych albo kliknij, aby pokazać go w Finderze",
-  "790b66548c56c6c9": "macOS zablokował Up.computer możliwość korzystania z kamery i mikrofonu",
-  "8c370837196f91c6": "macOS zablokował Up.computer możliwość korzystania z mikrofonu",
-  "ddbf31b43a3c3212": "macOS zablokował Up.computer możliwość korzystania z kamery",
-  "722a0f64b4219e6d": "Up.computer nie mógł zapisać tej zgody, więc strona pozostaje zablokowana. Sprawdź, czy dysk nie jest pełny i czy folder danych umożliwia zapis, a następnie spróbuj ponownie.",
-  "bd46c47feaca32ee": "Zezwól Up.computer w Ustawieniach systemowych › Prywatność i ochrona, a następnie uruchom Up.computer ponownie.",
   "22ebda96e6e5d30b": "Kanał aktualizacji",
   "46b970c9496d3d4c": "Wersję nocną trzeba zainstalować ręcznie.",
   "3a2003ac0bdfd97c": "Wersję stabilną trzeba zainstalować ręcznie.",
-  "3878a27a2b97252c": "Ta nocna kompilacja nie może sama przejść na kanał stabilny. Aby korzystać z wersji stabilnej, poczekaj na stabilne wydanie nowsze niż ta kompilacja, pobierz je z up.computer/download i zainstaluj zamiast tej aplikacji. Możesz też przełączyć kanał aktualizacji z powrotem na Nocna.",
+  "c8a9dd4793f030d1": "Ta nocna kompilacja nie może sama przejść na kanał stabilny. Aby korzystać z wersji stabilnej, poczekaj na stabilne wydanie nowsze niż ta kompilacja, pobierz je z github.com/Mans230/puku/releases i zainstaluj zamiast tej aplikacji. Możesz też przełączyć kanał aktualizacji z powrotem na Nocna.",
   "5ec09f61bc3454ee": "Ta stabilna kompilacja nie może sama przejść na kanał nocny. Aby korzystać z wersji nocnej, pobierz najnowszą kompilację nocną z GitHub Releases i zainstaluj ją zamiast tej aplikacji. Możesz też przełączyć kanał aktualizacji z powrotem na Stabilna.",
   "74cf8c2910b0414f": "Pobierz wersję nocną",
-  "f62ec45aaf2465c6": "Pobieranie wersji stabilnej",
-  "a291a5433e79f44e": ["Up.computer ", ["version"], " to obecnie najnowsza dostępna wersja."],
-  "6ead13cf41f2f9d7": "Dostępna jest nowa wersja Up.computer.",
-  "14287963b0d81c17": ["Dostępny jest Up.computer ", ["version"], "."],
-  "d1a9f9d5760715c5": ["Korzystasz z Up.computer ", ["version"], "."],
-  "ed316aad09d85b21": "Nowa wersja Up.computer już się pobiera.",
-  "0e015678aa38bde1": ["Up.computer ", ["version"], " już się pobiera."],
-  "fa448100f589eef5": "Nowa wersja Up.computer jest gotowa do instalacji.",
-  "73dcc00b9e30bb4d": ["Up.computer ", ["version"], " jest gotowy do instalacji."],
-  "d675a0816a6dfc18": "Up.computer uruchomi się ponownie, aby ją zainstalować. Wszystkie uruchomione zadania zostaną przerwane.",
-  "865ebed30481f475": "Up.computer wczyta ten frontend przy uruchomieniu. W każdej chwili możesz wrócić z menu Widok."
+  "f62ec45aaf2465c6": "Pobieranie wersji stabilnej"
 }

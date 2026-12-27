@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { BRAND_ASSET_PATHS } from "./brand-assets.ts";
 
 describe("brand-assets", () => {
-  it("points every channel at the Up.computer icon families", () => {
+  it("points every channel at the Puku icon families", () => {
     expect([
       BRAND_ASSET_PATHS.developmentIconComposerProject,
       BRAND_ASSET_PATHS.nightlyIconComposerProject,

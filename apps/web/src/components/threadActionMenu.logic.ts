@@ -522,7 +522,7 @@ export function buildSidebarThreadMenuItems(
         children: copyChildren(state.branch, resolve).map(({ icon: _icon, ...child }) => child),
       },
     ],
-    // UpComputer: product features' entries, such as turning a chat into a bot.
+    // Puku: product features' entries, such as turning a chat into a bot.
     (state.featureActions ?? []).map(({ icon: _icon, ...action }) => action),
     [
       {

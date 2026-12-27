@@ -76,7 +76,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } =
 const { useProductPanelSurfacePaletteItems } = await import("./useProductPanelSurfacePaletteItems");
 const { SidebarProvider } = await import("../components/ui/sidebar");
 
-// The UpComputer product, with or without the Tasks feature composed in.
+// The Puku product, with or without the Tasks feature composed in.
 const product = vi.hoisted(() => ({ tasks: true }));
 vi.mock("./productEntry", async () => {
   const { composeExperimentalWebFeatures } = await import("./WebProduct");

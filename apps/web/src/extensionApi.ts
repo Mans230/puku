@@ -1,5 +1,5 @@
 /**
- * Build-time web extension API for UpComputer product features. Features
+ * Build-time web extension API for Puku product features. Features
  * define themselves with `defineExperimentalWebFeature`; the build's
  * `product/productEntry.ts` composes them.
  */

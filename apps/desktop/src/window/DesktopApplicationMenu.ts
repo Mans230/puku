@@ -89,11 +89,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       title: m(msg("Update ready")),
       message:
         version === null
-          ? m(msg("A new version of Up.computer is ready to install."))
-          : m(msg`Up.computer ${{ version }} is ready to install.`),
-      detail: m(
-        msg("Up.computer will restart to install it. Any running tasks will be interrupted."),
-      ),
+          ? m(msg("A new version of Puku is ready to install."))
+          : m(msg`Puku ${{ version }} is ready to install.`),
+      detail: m(msg("Puku will restart to install it. Any running tasks will be interrupted.")),
       buttons: [m(msg({ context: "button, restarts the app" })`Restart`), m(msg("Later"))],
       defaultId: 0,
       cancelId: 1,
@@ -110,7 +108,7 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       type: "info",
       title: m(msg("You're up to date!")),
       message: m(
-        msg`Up.computer ${{ version: updateState.currentVersion }} is currently the newest version available.`,
+        msg`Puku ${{ version: updateState.currentVersion }} is currently the newest version available.`,
       ),
       buttons: [m(msg("OK"))],
     });
@@ -118,7 +116,7 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
     const { response } = yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("Manual update required")),
-      message: m(msg`Up.computer ${{ version: updateState.availableVersion }} is available.`),
+      message: m(msg`Puku ${{ version: updateState.availableVersion }} is available.`),
       detail: m(
         msg(
           "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
@@ -138,9 +136,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       title: m(msg("Update available")),
       message:
         updateState.availableVersion === null
-          ? m(msg("A new version of Up.computer is available."))
-          : m(msg`Up.computer ${{ version: updateState.availableVersion }} is available.`),
-      detail: m(msg`You're running Up.computer ${{ version: updateState.currentVersion }}.`),
+          ? m(msg("A new version of Puku is available."))
+          : m(msg`Puku ${{ version: updateState.availableVersion }} is available.`),
+      detail: m(msg`You're running Puku ${{ version: updateState.currentVersion }}.`),
       buttons: [m(msg({ context: "button, downloads an app update" })`Download`), m(msg("Later"))],
       defaultId: 0,
       cancelId: 1,
@@ -152,10 +150,8 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       title: m(msg("Update downloading")),
       message:
         updateState.availableVersion === null
-          ? m(msg("A new version of Up.computer is already downloading."))
-          : m(
-              msg`Up.computer ${{ version: updateState.availableVersion }} is already downloading.`,
-            ),
+          ? m(msg("A new version of Puku is already downloading."))
+          : m(msg`Puku ${{ version: updateState.availableVersion }} is already downloading.`),
       buttons: [m(msg("OK"))],
     });
   } else if (updateState.status === "error" && updateState.trackMismatch !== undefined) {

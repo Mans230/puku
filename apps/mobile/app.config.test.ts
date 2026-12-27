@@ -21,4 +21,4 @@ it.each(["prod"])("rejects APP_VARIANT=%j before selecting production IDs", asyn
   );
 });
 
-// Up.computer: the app identity cases live in app.config.upcomputer.test.ts.
+// Puku: the app identity cases live in app.config.upcomputer.test.ts.

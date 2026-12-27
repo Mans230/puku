@@ -905,7 +905,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  // UpComputer: runFailure.ts's plain sentences; OpenCode's own text moves to the detail.
+  // Puku: runFailure.ts's plain sentences; OpenCode's own text moves to the detail.
   const openCodeFailureMessage = (failureClass: string, text: string) =>
     failureClass === "usage_limit"
       ? usageLimitMessage("OpenCode", text)
@@ -1789,7 +1789,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       assert.equal(ended.status, "failed");
       assert.equal(
         ended.failure?.message,
-        "OpenCode is waiting on a request Up.computer couldn't answer.",
+        "OpenCode is waiting on a request Puku couldn't answer.",
       );
       assert.equal(response._tag, s.outcome);
     }),

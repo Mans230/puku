@@ -1,5 +1,5 @@
 /**
- * Events go straight to the Up.computer PostHog project. Each event carries a
+ * Events go straight to the Puku PostHog project. Each event carries a
  * uuid, so PostHog can tell a retried copy from a new event.
  */
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -101,7 +101,7 @@ const ANONYMOUS_EVENT_PROPERTIES = {
   $geoip_disable: true,
 } as const;
 
-/** Empty in this fork: V1's key would report our users to Up.computer's own project. */
+/** Empty in this fork: V1's key would report our users to Puku's own project. */
 const UPCOMPUTER_POSTHOG_PROJECT_KEY = "";
 
 const DesktopBuildKindConfig = Config.Literals(

@@ -129,7 +129,7 @@ export function goalNowItem(
     /** The driver of the thread's provider; it decides which controls the server accepts. */
     readonly driver: ProviderDriverKind | null;
     readonly isWorking: boolean;
-    /** `action` completes "Up.computer couldn't ..." in the thread's error line. */
+    /** `action` completes "Puku couldn't ..." in the thread's error line. */
     readonly onSendCommand: (text: string, action: string) => Promise<void>;
   },
   resolve: MessageResolver = mSource,

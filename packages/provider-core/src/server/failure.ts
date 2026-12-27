@@ -87,7 +87,7 @@ interface DescribedCause {
   readonly code: string | undefined;
   readonly retryable: boolean | undefined;
   readonly detail: string | undefined;
-  /** Set when the message comes from a domain error Up.computer raised itself. */
+  /** Set when the message comes from a domain error Puku raised itself. */
   readonly known?: true;
 }
 
@@ -147,7 +147,7 @@ const PERMISSION_DENIED_OUTPUT = /\bEPERM\b|Operation not permitted/u;
  */
 export function providerProcessExitGuidance(output: unknown): string {
   return typeof output === "string" && PERMISSION_DENIED_OUTPUT.test(output)
-    ? "It was denied access to a file or folder (EPERM). On macOS, allow Up.computer under System Settings > Privacy & Security > Files and Folders, or move the project out of Desktop, Documents, or Downloads, then retry the turn."
+    ? "It was denied access to a file or folder (EPERM). On macOS, allow Puku under System Settings > Privacy & Security > Files and Folders, or move the project out of Desktop, Documents, or Downloads, then retry the turn."
     : "Check the server logs for the provider's output, then retry the turn.";
 }
 
@@ -382,7 +382,7 @@ function describeCause(cause: unknown, provider: string): DescribedCause | undef
         }
         case "ContextHandoffDeliveryUncertainError":
           return {
-            message: `Up.computer couldn't confirm that ${midSentence(provider)} received the earlier conversation. Send the message again to resend it.`,
+            message: `Puku couldn't confirm that ${midSentence(provider)} received the earlier conversation. Send the message again to resend it.`,
             code: ProviderFailureCode.handoffUncertain,
             retryable: true,
             detail: undefined,
@@ -508,7 +508,7 @@ function unexplained(provider: string, detail: string | undefined): DescribedCau
 }
 
 /**
- * The message of a domain error Up.computer raised itself in a failure's cause
+ * The message of a domain error Puku raised itself in a failure's cause
  * chain, if any. Callers that pass their own `message` to `makeProviderFailure`
  * check it first, so a known reason is not hidden behind a wrapper's text.
  */

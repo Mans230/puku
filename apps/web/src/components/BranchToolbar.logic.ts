@@ -19,7 +19,7 @@ export { deriveLocalBranchNameFromRemoteRef, sanitizeNewRefName } from "@t3tools
 // A toast clamps to a few lines, so Git failures show their sanitized detail
 // rather than the message's operation and cwd prefix.
 export function toBranchActionErrorMessage(error: unknown, m?: M): string {
-  // UpComputer: keeps the reconnect and pairing guidance for other failures.
+  // Puku: keeps the reconnect and pairing guidance for other failures.
   return gitCommandErrorDetail(error) ?? plainErrorSentence(error, undefined, m);
 }
 

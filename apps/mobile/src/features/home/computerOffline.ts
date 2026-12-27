@@ -29,7 +29,7 @@ export interface ComputerOffline {
 }
 
 /**
- * Up.computer: once the workspace has waited a while for its computer, it is offline until a
+ * Puku: once the workspace has waited a while for its computer, it is offline until a
  * computer connects. One timer for the whole workspace, so every header and the empty Chats list
  * switch together, and Retry from any of them restarts it for all.
  */

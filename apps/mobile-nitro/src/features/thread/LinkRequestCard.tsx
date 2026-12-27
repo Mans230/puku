@@ -713,7 +713,7 @@ function MachineRow(props: {
     : machine.connected
       ? undefined
       : machine.connectOnly
-        ? "UpComputer Connect"
+        ? "Puku Connect"
         : m(msg("Not connected"));
   return (
     <ChoiceRow

@@ -1,5 +1,5 @@
 /**
- * The task system's part of the one-time UpComputer V1 to v2 data cutover.
+ * The task system's part of the one-time Puku V1 to v2 data cutover.
  * The task tables carry over as they are; this interrupts the runs V1 left in
  * flight and moves stored instructions off the V1 tool names. Core's cutover
  * command runs it once, on the copied database, before the server starts.
@@ -61,7 +61,7 @@ export function rewriteV1ToolNames(text: string): V1ToolNameRewrite {
 }
 
 export const V1_CUTOVER_INTERRUPT_REASON =
-  "Up.computer moved to the new engine while this run was in flight. Its V1 provider session cannot continue there.";
+  "Puku moved to the new engine while this run was in flight. Its V1 provider session cannot continue there.";
 
 export interface TaskV1CutoverReport {
   readonly interruptedRuns: ReadonlyArray<{

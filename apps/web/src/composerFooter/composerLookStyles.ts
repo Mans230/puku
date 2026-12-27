@@ -1,7 +1,7 @@
 /*
  * V1's composer look, ported from V1's `components/chat/composerControlStyles.ts`,
  * `ComposerPrimaryActions.tsx` and the composer card in `ChatComposer.tsx`.
- * The UpComputer composer surface applies these over upstream's controls; the
+ * The Puku composer surface applies these over upstream's controls; the
  * controls and their logic stay upstream's.
  */
 

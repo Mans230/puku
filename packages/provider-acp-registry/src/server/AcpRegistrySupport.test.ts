@@ -433,7 +433,7 @@ describe("AcpRegistrySupport", () => {
     });
   });
 
-  it.effect("installs into Up.computer home a package and launches its exposed command", () => {
+  it.effect("installs into Puku home a package and launches its exposed command", () => {
     const agent = makeAgent({
       npx: { package: "@example/acp@V1.2.3", args: ["--stdio"] },
     });

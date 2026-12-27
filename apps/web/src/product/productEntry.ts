@@ -13,7 +13,7 @@ import { composeExperimentalWebFeatures } from "./WebProduct";
 
 /**
  * The web product this build ships: core plus its web features, with the
- * upstream features UpComputer does not ship hidden and its own versions of
+ * upstream features Puku does not ship hidden and its own versions of
  * the replaceable surfaces. Another product build replaces this module with
  * its own composition.
  */

@@ -109,15 +109,15 @@ export const hostedAppUrlConfig = makePublicValueConfig(
   buildTimeHostedAppUrl || DEFAULT_HOSTED_APP_URL,
 ).pipe(Config.mapEffect(validateHostedAppUrl));
 
-// UpComputer: thread links default to the hosted app; the default above is the site, which serves no threads.
+// Puku: thread links default to the hosted app; the default above is the site, which serves no threads.
 export const threadLinkAppUrlConfig = makePublicValueConfig(
   "T3CODE_HOSTED_APP_URL",
   buildTimeHostedAppUrl || UPCOMPUTER_HOSTED_APP_URL,
 ).pipe(Config.mapEffect(validateHostedAppUrl));
 
 /**
- * Where agent sign-ins on the UpComputer Connect address are approved.
- * UpComputer: our hosted app serves the approval page on every channel (there is no nightly
+ * Where agent sign-ins on the Puku Connect address are approved.
+ * Puku: our hosted app serves the approval page on every channel (there is no nightly
  * hosted app); the site default above serves no approval page.
  */
 export const agentApprovalAppUrlConfig = makePublicValueConfig(

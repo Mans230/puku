@@ -19,9 +19,9 @@ const makeEnvironment = (appVersion: string, env: Record<string, string | undefi
         platform: "darwin",
         processArch: "arm64",
         appVersion,
-        appPath: "/Applications/Up.computer (Alpha).app/Contents/Resources/app.asar",
+        appPath: "/Applications/Puku.app/Contents/Resources/app.asar",
         isPackaged: true,
-        resourcesPath: "/Applications/Up.computer (Alpha).app/Contents/Resources",
+        resourcesPath: "/Applications/Puku.app/Contents/Resources",
         runningUnderArm64Translation: false,
       }).pipe(
         Layer.provide(
@@ -31,8 +31,8 @@ const makeEnvironment = (appVersion: string, env: Record<string, string | undefi
     ),
   );
 
-describe("Up.computer desktop identity", () => {
-  it.effect("keeps V1's home directory, app id and window name", () =>
+describe("Puku desktop identity", () => {
+  it.effect("keeps the home directory, app id and window name", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = {};
       applyUpcomputerStartupEnvironment({
@@ -44,18 +44,18 @@ describe("Up.computer desktop identity", () => {
       assert.deepStrictEqual(env, {});
 
       const environment = yield* makeEnvironment("0.0.46", env);
-      assert.equal(environment.baseDir, "/Users/alice/.upcomputer");
-      assert.equal(environment.stateDir, "/Users/alice/.upcomputer/userdata");
-      assert.equal(environment.appUserModelId, "computer.up.upcomputer");
-      assert.equal(environment.displayName, "Up.computer (Alpha)");
-      assert.equal(environment.menuBarName, "Up.computer (Alpha)");
+      assert.equal(environment.baseDir, "/Users/alice/.puku");
+      assert.equal(environment.stateDir, "/Users/alice/.puku/userdata");
+      assert.equal(environment.appUserModelId, "com.zekohost.puku");
+      assert.equal(environment.displayName, "Puku");
+      assert.equal(environment.menuBarName, "Puku");
     }),
   );
 
   it.effect("maps UPCOMPUTER_ variables before the desktop reads its config", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = {
-        UPCOMPUTER_HOME: "/Volumes/work/.upcomputer",
+        UPCOMPUTER_HOME: "/Volumes/work/.puku",
         T3CODE_HOME: "/Users/alice/.t3",
       };
       applyUpcomputerStartupEnvironment({
@@ -66,14 +66,14 @@ describe("Up.computer desktop identity", () => {
       });
 
       const environment = yield* makeEnvironment("0.0.46", env);
-      assert.equal(environment.baseDir, "/Volumes/work/.upcomputer");
+      assert.equal(environment.baseDir, "/Volumes/work/.puku");
     }),
   );
 
   it.effect("isolates a local test build from the Alpha app", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = {
-        T3CODE_HOME: "/Users/alice/.upcomputer",
+        T3CODE_HOME: "/Users/alice/.puku",
         T3CODE_PORT: "3773",
         VITE_DEV_SERVER_URL: "http://localhost:5173",
       };
@@ -84,23 +84,23 @@ describe("Up.computer desktop identity", () => {
         joinPath: posixJoin,
       });
       assert.deepStrictEqual(env, {
-        T3CODE_HOME: "/Users/alice/.upcomputer-local-test",
+        T3CODE_HOME: "/Users/alice/.puku-local-test",
         T3CODE_DISABLE_AUTO_UPDATE: "true",
       });
 
       const environment = yield* makeEnvironment("0.0.46-localtest.1", env);
-      assert.equal(environment.baseDir, "/Users/alice/.upcomputer-local-test");
-      assert.equal(environment.stateDir, "/Users/alice/.upcomputer-local-test/userdata");
-      assert.equal(environment.appUserModelId, "computer.up.upcomputer.localtest");
-      assert.equal(environment.displayName, "UpComputer Local Test");
-      assert.equal(environment.menuBarName, "UpComputer Local Test");
+      assert.equal(environment.baseDir, "/Users/alice/.puku-local-test");
+      assert.equal(environment.stateDir, "/Users/alice/.puku-local-test/userdata");
+      assert.equal(environment.appUserModelId, "com.zekohost.puku.localtest");
+      assert.equal(environment.displayName, "Puku Local Test");
+      assert.equal(environment.menuBarName, "Puku Local Test");
     }),
   );
 
   it.effect("isolates a demo build from the Alpha and local test apps", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = {
-        T3CODE_HOME: "/Users/alice/.upcomputer-local-test",
+        T3CODE_HOME: "/Users/alice/.puku-local-test",
         T3CODE_PORT: "3773",
       };
       applyUpcomputerStartupEnvironment({
@@ -110,15 +110,15 @@ describe("Up.computer desktop identity", () => {
         joinPath: posixJoin,
       });
       assert.deepStrictEqual(env, {
-        T3CODE_HOME: "/Users/alice/.upcomputer-demo",
+        T3CODE_HOME: "/Users/alice/.puku-demo",
         T3CODE_DISABLE_AUTO_UPDATE: "true",
       });
 
       const environment = yield* makeEnvironment("0.0.46-demo.1", env);
-      assert.equal(environment.stateDir, "/Users/alice/.upcomputer-demo/userdata");
-      assert.equal(environment.appUserModelId, "computer.up.upcomputer.demo");
-      assert.equal(environment.displayName, "Up.computer Demo");
-      assert.equal(environment.menuBarName, "Up.computer");
+      assert.equal(environment.stateDir, "/Users/alice/.puku-demo/userdata");
+      assert.equal(environment.appUserModelId, "com.zekohost.puku.demo");
+      assert.equal(environment.displayName, "Puku Demo");
+      assert.equal(environment.menuBarName, "Puku");
     }),
   );
 });

@@ -46,7 +46,7 @@ With **Settings → General → Pull requests** turned on, `mod+shift+c` copies 
 
 ## Edit the configuration file
 
-Keybindings are stored on the environment's machine at `~/.upcomputer/userdata/keybindings.json` as a JSON array:
+Keybindings are stored on the environment's machine at `~/.puku/userdata/keybindings.json` as a JSON array:
 
 ```json
 [

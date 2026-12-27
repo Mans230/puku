@@ -67,7 +67,7 @@ import {
 } from "../linkedProjects/projectScope";
 
 /**
- * What the sidebar's lists may show while startup data loads. On UpComputer's
+ * What the sidebar's lists may show while startup data loads. On Puku's
  * surface an empty list is a claim ("No threads yet"), so it needs every
  * environment's live data; past the first-load deadline an environment that
  * has not sent it gets a waiting notice instead. The Projects rows wait until
@@ -92,7 +92,7 @@ export function resolveSidebarListVisibility(input: {
 }
 
 /**
- * UpComputer: what to say instead of an empty claim while environments have not sent data.
+ * Puku: what to say instead of an empty claim while environments have not sent data.
  * With `unreachableInNotifications`, a card there says a computer can't be reached, so this
  * only says what it waits for.
  */
@@ -135,7 +135,7 @@ export function describeWorkspaceWaiting(
 }
 
 /**
- * UpComputer: thread rows of an environment appear once its live shell
+ * Puku: thread rows of an environment appear once its live shell
  * settled, as a cached list can be stale or partial. Each environment counts
  * on its own, so a slow or reconnecting one never hides another's rows.
  */
@@ -943,7 +943,7 @@ export async function deleteSelectedThreadEntries<
 }
 
 /**
- * UpComputer: the sidebar's visible threads, on top of upstream's thread list filter.
+ * Puku: the sidebar's visible threads, on top of upstream's thread list filter.
  * `delegatedUnderParent` holds the tasks linked environments run for a thread the sidebar
  * lists, by thread key; they show under that thread, as subagents do. Hidden threads and
  * the linked-project scope (`projectLinks`) are ours.
@@ -1362,7 +1362,7 @@ export type SidebarTopStatusKind =
 export { pinOrderKeyBetween };
 export { sortPinnedThreadsByOrderKey as sortPinnedThreadsForSidebar } from "@t3tools/client-runtime/state/thread-sort";
 
-// UpComputer: a build without pull requests does not find threads by them. Copies without the
+// Puku: a build without pull requests does not find threads by them. Copies without the
 // pull request fields stand in for the shells, kept per shell so upstream's subject cache holds.
 const shellsWithoutPullRequests = new WeakMap<object, object>();
 

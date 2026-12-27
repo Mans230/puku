@@ -40,7 +40,7 @@ export function BotOpeningActions(props: {
       } catch (cause) {
         setError(
           isUnknownMethodError(cause)
-            ? gt`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`
+            ? gt`This app needs a newer version of ${{ product: "Puku" }} on this machine.`
             : cause instanceof Error
               ? cause.message
               : String(cause),

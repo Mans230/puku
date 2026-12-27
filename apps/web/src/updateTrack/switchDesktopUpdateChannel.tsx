@@ -4,7 +4,7 @@ import { T } from "gt-react";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 
 /**
- * Moves only this app to another update track. Up.computer's releases come from its own update
+ * Moves only this app to another update track. Puku's releases come from its own update
  * feed, so connected machines are not looked up on npm or switched with it.
  */
 export function switchDesktopUpdateChannel(channel: DesktopUpdateChannel): void {

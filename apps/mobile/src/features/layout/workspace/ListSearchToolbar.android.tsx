@@ -64,7 +64,7 @@ export function ListSearchToolbar(props: {
   }, [searching, closeSearch, navigation, isTabActive, section]);
   return (
     <AppBar
-      title="Up.computer"
+      title="Puku"
       // More opens these sections, as iOS's Back to More.
       onBack={openedFromMore(section, false) ? () => selectTab(MORE_TAB) : undefined}
       titleContent={

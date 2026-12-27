@@ -56,8 +56,8 @@ function project(
 const upcomputer = repository("krl-gr", "upcomputer");
 const cssynthesizer = repository("krl-gr", "cssynthesizer");
 const PROJECTS = [
-  project("inbox", "Inbox", "/Users/me/.upcomputer/tasks-inbox"),
-  project("workspace", "UpComputer", "/Users/me/Projects/UpComputer"),
+  project("inbox", "Inbox", "/Users/me/.puku/tasks-inbox"),
+  project("workspace", "Puku", "/Users/me/Projects/UpComputer"),
   project("upcomputer", "upcomputer", "/Users/me/Projects/UpComputer/upcomputer", {
     repositoryIdentity: upcomputer,
   }),
@@ -70,7 +70,7 @@ const PROJECTS = [
   project("cssynthesizer", "cssynthesizer", "/Users/me/Projects/cssynthesizer", {
     repositoryIdentity: cssynthesizer,
   }),
-  project("english", "English", "/Users/me/.upcomputer/projects/english"),
+  project("english", "English", "/Users/me/.puku/projects/english"),
 ];
 
 /** Each task's project, one task per project. */

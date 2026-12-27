@@ -30,9 +30,9 @@ export class DeviceError extends Schema.TaggedError<DeviceError>()("DeviceError"
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
-// UpComputer: the development build's bundle id and scheme (apps/mobile/app.config.upcomputer.ts).
-export const APP_ID = "computer.up.upcomputer.mobile.dev";
-export const SCHEME = "upcomputer-dev";
+// Puku: the development build's bundle id and scheme (apps/mobile/app.config.upcomputer.ts).
+export const APP_ID = "com.zekohost.puku.mobile.dev";
+export const SCHEME = "puku-dev";
 
 export interface ProbeState {
   readonly route: {

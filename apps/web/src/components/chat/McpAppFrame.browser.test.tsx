@@ -123,7 +123,7 @@ describe("McpAppFrame", () => {
     await expect
       .element(
         screen.getByText(
-          "The Demo app needs a newer Up.computer server on this environment. Update the server to use it.",
+          "The Demo app needs a newer Puku server on this environment. Update the server to use it.",
         ),
       )
       .toBeInTheDocument();
@@ -191,7 +191,7 @@ describe("McpAppFrame", () => {
   });
 
   it("opens a same-environment thread link in T3 instead of a browser tab", async () => {
-    // UpComputer: thread links use our hosted app's origin.
+    // Puku: thread links use our hosted app's origin.
     const target = `${UPCOMPUTER_HOSTED_APP_URL}/threads/environment/other-thread`;
     setup(
       injectMcpAppDocumentBootstrap(

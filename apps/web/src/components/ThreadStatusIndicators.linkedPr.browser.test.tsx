@@ -17,7 +17,7 @@ vi.mock(import("../state/entities"), async (original) => ({
     ])) as never,
 }));
 
-// Upstream's world shows pull requests; Up.computer hides them.
+// Upstream's world shows pull requests; Puku hides them.
 vi.mock(import("../product/productFlags"), async (original) => {
   const actual = await original();
   return {

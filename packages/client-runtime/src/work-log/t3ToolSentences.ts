@@ -598,103 +598,103 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Create\nCreating\nCreated\nUp.computer threads",
+    "Create\nCreating\nCreated\nPuku threads",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Creating Up.computer threads",
-            completed: "Created Up.computer threads",
-            failed: "Failed to create Up.computer threads",
-            declined: "Declined to create Up.computer threads",
-            stopped: "Stopped creating Up.computer threads",
-            other: "Creating Up.computer threads",
+            inProgress: "Creating Puku threads",
+            completed: "Created Puku threads",
+            failed: "Failed to create Puku threads",
+            declined: "Declined to create Puku threads",
+            stopped: "Stopped creating Puku threads",
+            other: "Creating Puku threads",
           },
         )}`,
     },
   ],
   [
-    "Start\nStarting\nStarted\nan Up.computer thread",
+    "Start\nStarting\nStarted\nan Puku thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Starting an Up.computer thread",
-            completed: "Started an Up.computer thread",
-            failed: "Failed to start an Up.computer thread",
-            declined: "Declined to start an Up.computer thread",
-            stopped: "Stopped starting an Up.computer thread",
-            other: "Starting an Up.computer thread",
+            inProgress: "Starting a Puku thread",
+            completed: "Started a Puku thread",
+            failed: "Failed to start a Puku thread",
+            declined: "Declined to start a Puku thread",
+            stopped: "Stopped starting a Puku thread",
+            other: "Starting a Puku thread",
           },
         )}`,
     },
   ],
   [
-    "List\nListing\nListed\nUp.computer threads",
+    "List\nListing\nListed\nPuku threads",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Listing Up.computer threads",
-            completed: "Listed Up.computer threads",
-            failed: "Failed to list Up.computer threads",
-            declined: "Declined to list Up.computer threads",
-            stopped: "Stopped listing Up.computer threads",
-            other: "Listing Up.computer threads",
+            inProgress: "Listing Puku threads",
+            completed: "Listed Puku threads",
+            failed: "Failed to list Puku threads",
+            declined: "Declined to list Puku threads",
+            stopped: "Stopped listing Puku threads",
+            other: "Listing Puku threads",
           },
         )}`,
     },
   ],
   [
-    "Read\nReading\nRead\nan Up.computer thread",
+    "Read\nReading\nRead\nan Puku thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Reading an Up.computer thread",
-            completed: "Read an Up.computer thread",
-            failed: "Failed to read an Up.computer thread",
-            declined: "Declined to read an Up.computer thread",
-            stopped: "Stopped reading an Up.computer thread",
-            other: "Reading an Up.computer thread",
+            inProgress: "Reading a Puku thread",
+            completed: "Read a Puku thread",
+            failed: "Failed to read a Puku thread",
+            declined: "Declined to read a Puku thread",
+            stopped: "Stopped reading a Puku thread",
+            other: "Reading a Puku thread",
           },
         )}`,
     },
   ],
   [
-    "Send\nSending\nSent\nto an Up.computer thread",
+    "Send\nSending\nSent\nto a Puku thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Sending to an Up.computer thread",
-            completed: "Sent to an Up.computer thread",
-            failed: "Failed to send to an Up.computer thread",
-            declined: "Declined to send to an Up.computer thread",
-            stopped: "Stopped sending to an Up.computer thread",
-            other: "Sending to an Up.computer thread",
+            inProgress: "Sending to a Puku thread",
+            completed: "Sent to a Puku thread",
+            failed: "Failed to send to a Puku thread",
+            declined: "Declined to send to a Puku thread",
+            stopped: "Stopped sending to a Puku thread",
+            other: "Sending to a Puku thread",
           },
         )}`,
     },
   ],
   [
-    "Wait\nWaiting\nWaited\nfor an Up.computer thread",
+    "Wait\nWaiting\nWaited\nfor a Puku thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Waiting for an Up.computer thread",
-            completed: "Waited for an Up.computer thread",
-            failed: "Failed to wait for an Up.computer thread",
-            declined: "Declined to wait for an Up.computer thread",
-            stopped: "Stopped waiting for an Up.computer thread",
-            other: "Waiting for an Up.computer thread",
+            inProgress: "Waiting for a Puku thread",
+            completed: "Waited for a Puku thread",
+            failed: "Failed to wait for a Puku thread",
+            declined: "Declined to wait for a Puku thread",
+            stopped: "Stopped waiting for a Puku thread",
+            other: "Waiting for a Puku thread",
           },
         )}`,
     },
@@ -734,18 +734,18 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Interrupt\nInterrupting\nRequested an interrupt of\nan Up.computer thread",
+    "Interrupt\nInterrupting\nRequested an interrupt of\nan Puku thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Interrupting an Up.computer thread",
-            completed: "Requested an interrupt of an Up.computer thread",
-            failed: "Failed to interrupt an Up.computer thread",
-            declined: "Declined to interrupt an Up.computer thread",
-            stopped: "Stopped interrupting an Up.computer thread",
-            other: "Interrupting an Up.computer thread",
+            inProgress: "Interrupting a Puku thread",
+            completed: "Requested an interrupt of a Puku thread",
+            failed: "Failed to interrupt a Puku thread",
+            declined: "Declined to interrupt a Puku thread",
+            stopped: "Stopped interrupting a Puku thread",
+            other: "Interrupting a Puku thread",
           },
         )}`,
     },
@@ -1533,18 +1533,18 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Update\nUpdating\nUpdated\nUp.computer thread metadata",
+    "Update\nUpdating\nUpdated\nPuku thread metadata",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Updating Up.computer thread metadata",
-            completed: "Updated Up.computer thread metadata",
-            failed: "Failed to update Up.computer thread metadata",
-            declined: "Declined to update Up.computer thread metadata",
-            stopped: "Stopped updating Up.computer thread metadata",
-            other: "Updating Up.computer thread metadata",
+            inProgress: "Updating Puku thread metadata",
+            completed: "Updated Puku thread metadata",
+            failed: "Failed to update Puku thread metadata",
+            declined: "Declined to update Puku thread metadata",
+            stopped: "Stopped updating Puku thread metadata",
+            other: "Updating Puku thread metadata",
           },
         )}`,
     },
@@ -2009,35 +2009,35 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Write\nWriting\nWrote\nUp.computer feedback",
+    "Write\nWriting\nWrote\nPuku feedback",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Writing Up.computer feedback",
-            completed: "Wrote Up.computer feedback",
-            failed: "Failed to write Up.computer feedback",
-            declined: "Declined to write Up.computer feedback",
-            stopped: "Stopped writing Up.computer feedback",
-            other: "Writing Up.computer feedback",
+            inProgress: "Writing Puku feedback",
+            completed: "Wrote Puku feedback",
+            failed: "Failed to write Puku feedback",
+            declined: "Declined to write Puku feedback",
+            stopped: "Stopped writing Puku feedback",
+            other: "Writing Puku feedback",
           },
         )}`,
     },
   ],
   [
-    "Search\nSearching\nSearched\nUp.computer tools",
+    "Search\nSearching\nSearched\nPuku tools",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Searching Up.computer tools",
-            completed: "Searched Up.computer tools",
-            failed: "Failed to search Up.computer tools",
-            declined: "Declined to search Up.computer tools",
-            stopped: "Stopped searching Up.computer tools",
-            other: "Searching Up.computer tools",
+            inProgress: "Searching Puku tools",
+            completed: "Searched Puku tools",
+            failed: "Failed to search Puku tools",
+            declined: "Declined to search Puku tools",
+            stopped: "Stopped searching Puku tools",
+            other: "Searching Puku tools",
           },
         )}`,
     },

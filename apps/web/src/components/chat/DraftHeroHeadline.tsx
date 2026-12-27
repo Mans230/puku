@@ -211,7 +211,7 @@ export function DraftHeroHeadline({
     return true;
   };
 
-  // UpComputer: our "or pick a project" line reuses the picker with its own trigger.
+  // Puku: our "or pick a project" line reuses the picker with its own trigger.
   const projectPicker = (trigger?: ReactNode) => (
     <DraftHeroProjectPicker
       pickableGroups={pickableGroups}
@@ -257,7 +257,7 @@ export function DraftHeroHeadline({
               onClick={() =>
                 void startScratch().then((started) => {
                   if (started) {
-                    // UpComputer: our surface's line under the heading (`projectLine`) takes it.
+                    // Puku: our surface's line under the heading (`projectLine`) takes it.
                     document
                       .querySelector<HTMLElement>(
                         "[data-draft-project-trigger], [data-draft-project-line]",
@@ -378,9 +378,9 @@ function DraftHeroProjectPicker({
   readonly environmentMachineById: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>;
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly scratchWorkspaceRootFor: (environmentId: EnvironmentId) => string | null;
-  /** UpComputer: V1's "No project" row (`showsDraftHeroNoProjectItem`). */
+  /** Puku: V1's "No project" row (`showsDraftHeroNoProjectItem`). */
   readonly showNoProjectItem: boolean;
-  /** UpComputer: replaces the project-name trigger, for our line under the heading. */
+  /** Puku: replaces the project-name trigger, for our line under the heading. */
   readonly trigger?: ReactNode;
   readonly onSelectProject: (project: SidebarProjectPickerEntry["targetProject"]) => void;
   readonly onOpenAddProject: () => void;

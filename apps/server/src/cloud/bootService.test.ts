@@ -751,7 +751,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
-  it.effect("restart and install leave a service that serves another Up.computer home alone", () =>
+  it.effect("restart and install leave a service that serves another Puku home alone", () =>
     Effect.gen(function* () {
       const { service, fs, baseDir, commands, makeService } = yield* makeHarness();
       const plan = yield* service.install();
@@ -1183,29 +1183,27 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
-  it.effect(
-    "puts the runtime an update installs on PATH through a symlinked Up.computer home",
-    () =>
-      Effect.gen(function* () {
-        const { makeService, fs, home, baseDir, runtime } = yield* makeHarness("darwin");
-        const path = yield* Path.Path;
-        const linkedBaseDir = path.join(home, "t3-link");
-        yield* fs.symlink(baseDir, linkedBaseDir);
-        const installed = pinnedRuntimePaths(path, linkedBaseDir, "1.2.4", "darwin").versionDir;
-        // The update runs through the link while PATH still names 1.2.3 by its physical path.
-        const updated = yield* makeService(
-          `/usr/bin:${runtime.versionDir}:/bin`,
-          "1.2.4",
-          linkedBaseDir,
-          false,
-          pinnedRuntimePaths(path, linkedBaseDir, "1.2.3", "darwin").entryPath,
-        );
-        const plan = yield* updated.install();
+  it.effect("puts the runtime an update installs on PATH through a symlinked Puku home", () =>
+    Effect.gen(function* () {
+      const { makeService, fs, home, baseDir, runtime } = yield* makeHarness("darwin");
+      const path = yield* Path.Path;
+      const linkedBaseDir = path.join(home, "t3-link");
+      yield* fs.symlink(baseDir, linkedBaseDir);
+      const installed = pinnedRuntimePaths(path, linkedBaseDir, "1.2.4", "darwin").versionDir;
+      // The update runs through the link while PATH still names 1.2.3 by its physical path.
+      const updated = yield* makeService(
+        `/usr/bin:${runtime.versionDir}:/bin`,
+        "1.2.4",
+        linkedBaseDir,
+        false,
+        pinnedRuntimePaths(path, linkedBaseDir, "1.2.3", "darwin").entryPath,
+      );
+      const plan = yield* updated.install();
 
-        expect(yield* fs.readFileString(plan.unitPath)).toContain(
-          `    <key>PATH</key>\n    <string>/usr/bin:${installed}:/bin:/opt/homebrew/bin:/usr/local/bin:/usr/sbin:/sbin</string>`,
-        );
-      }),
+      expect(yield* fs.readFileString(plan.unitPath)).toContain(
+        `    <key>PATH</key>\n    <string>/usr/bin:${installed}:/bin:/opt/homebrew/bin:/usr/local/bin:/usr/sbin:/sbin</string>`,
+      );
+    }),
   );
 
   it.effect("puts the custom home's runtime on PATH when the npm launcher installs it", () =>

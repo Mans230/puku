@@ -112,7 +112,7 @@ export function SidebarDragBoundary(props: {
 }
 
 /**
- * UpComputer: a sidebar section header in the list (Pinned, Threads), where
+ * Puku: a sidebar section header in the list (Pinned, Threads), where
  * upstream draws its drag-only Pinned and Active labels.
  */
 export function SidebarListSectionMarker(props: {

@@ -195,7 +195,7 @@ export function describeSidebarNotificationsButton(
 
 /** The app's own update as a popover card, or null when it has nothing to say. */
 export interface AppUpdateCard {
-  /** UpComputer: `manual` is the normal note that the saved track's build is installed by hand. */
+  /** Puku: `manual` is the normal note that the saved track's build is installed by hand. */
   readonly kind: "available" | "downloading" | "ready" | "failed" | "manual";
   readonly title: string;
   readonly detail: string;

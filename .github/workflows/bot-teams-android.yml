@@ -1,4 +1,4 @@
-name: Bot Teams Android preview
+name: Puku Android
 on:
   push:
     branches: [build/bot-teams-android, build/bot-teams-release]
@@ -12,17 +12,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:
-      APP_VARIANT: preview
+      APP_VARIANT: production
       EXPO_NO_GIT_STATUS: "1"
       NODE_OPTIONS: --max-old-space-size=6144
-      T3CODE_MOBILE_VERSION: 0.0.47-localtest.1
-      # This fork has its own signing identity and must not install upstream updates.
-      T3CODE_ANDROID_DISTRIBUTION: play
-      T3CODE_RELAY_URL: ${{ vars.UPCOMPUTER_RELAY_URL || vars.T3CODE_RELAY_URL }}
-      T3CODE_CLERK_PUBLISHABLE_KEY: ${{ vars.UPCOMPUTER_CLERK_PUBLISHABLE_KEY || vars.T3CODE_CLERK_PUBLISHABLE_KEY }}
-      T3CODE_CLERK_JWT_TEMPLATE: ${{ vars.UPCOMPUTER_CLERK_JWT_TEMPLATE || vars.T3CODE_CLERK_JWT_TEMPLATE }}
-      T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.UPCOMPUTER_CLERK_CLI_OAUTH_CLIENT_ID || vars.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID }}
-      T3CODE_HOSTED_APP_URL: ${{ vars.UPCOMPUTER_HOSTED_APP_URL || vars.T3CODE_HOSTED_APP_URL }}
+      T3CODE_MOBILE_VERSION: 0.1.0
+      # The app offers updates from our own GitHub releases.
+      T3CODE_ANDROID_DISTRIBUTION: github
+      T3CODE_RELAY_URL: ${{ vars.PUKU_RELAY_URL || vars.T3CODE_RELAY_URL }}
+      T3CODE_CLERK_PUBLISHABLE_KEY: ${{ vars.PUKU_CLERK_PUBLISHABLE_KEY || vars.T3CODE_CLERK_PUBLISHABLE_KEY }}
+      T3CODE_CLERK_JWT_TEMPLATE: ${{ vars.PUKU_CLERK_JWT_TEMPLATE || vars.T3CODE_CLERK_JWT_TEMPLATE }}
+      T3CODE_CLERK_CLI_OAUTH_CLIENT_ID: ${{ vars.PUKU_CLERK_CLI_OAUTH_CLIENT_ID || vars.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID }}
+      T3CODE_HOSTED_APP_URL: ${{ vars.PUKU_HOSTED_APP_URL || vars.T3CODE_HOSTED_APP_URL }}
     steps:
       - name: Validate Connect configuration
         shell: bash
@@ -68,7 +68,7 @@ jobs:
           echo "T3CODE_MOBILE_BUILD_NUMBER=$number" >> "$GITHUB_ENV"
           cd apps/mobile
           T3CODE_MOBILE_BUILD_NUMBER="$number" vp exec expo prebuild --platform android --no-install
-      - name: Assemble offline-capable preview for signing outside CI
+      - name: Assemble the APK for signing outside CI
         working-directory: apps/mobile/android
         run: |
           ./gradlew :app:assembleRelease --no-daemon --max-workers=3 \
@@ -78,17 +78,17 @@ jobs:
           tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n 1)
           "$tools/apksigner" verify "$apk"
           "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='computer.up.upcomputer.mobile.preview'" "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.zekohost.puku.mobile'" "$RUNNER_TEMP/badging"
           unzip -l "$apk" | grep 'assets/index.android.bundle'
       - uses: actions/upload-artifact@v7
         with:
-          name: bot-teams-android
+          name: puku-android
           path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 7
       - name: Enable KVM
         run: sudo chmod 666 /dev/kvm
-      - name: Launch preview and check the foreground activity
+      - name: Launch the app and check the foreground activity
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -96,10 +96,10 @@ jobs:
           disable-animations: true
           script: |
             adb install apps/mobile/android/app/build/outputs/apk/release/app-release.apk
-            adb shell am start -W -n computer.up.upcomputer.mobile.preview/.MainActivity
+            adb shell am start -W -n com.zekohost.puku.mobile/.MainActivity
             sleep 15
-            adb shell pidof computer.up.upcomputer.mobile.preview
-            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F computer.up.upcomputer.mobile.preview
+            adb shell pidof com.zekohost.puku.mobile
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -F com.zekohost.puku.mobile
             adb exec-out screencap -p > android-start.png
       - uses: actions/upload-artifact@v7
         with:

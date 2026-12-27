@@ -19,14 +19,14 @@ import { checkClaudeProviderStatus } from "./provider/ClaudeProvider.ts";
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
 
 it.layer(NodeServices.layer)((it) => {
-  it.effect("defaults the server home to Up.computer's ~/.upcomputer", () =>
+  it.effect("defaults the server home to Puku's ~/.puku", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
       assert.equal(
         yield* resolveBaseDir(undefined).pipe(
           Effect.provideService(HostProcess.HomeDirectory, "/home/tester"),
         ),
-        path.join("/home/tester", ".upcomputer"),
+        path.join("/home/tester", ".puku"),
       );
     }),
   );
@@ -108,7 +108,7 @@ it.effect("finds a CLI installed into ~/.local/bin or ~/.opencode/bin after star
 
 // The inherited PATH already holds the absolute fallback dirs, so each case only
 // depends on whether the fixture HOME has ~/.local/bin, not on this host.
-// Up.computer always adds the installers' CLI dirs, existing or not.
+// Puku always adds the installers' CLI dirs, existing or not.
 it.effect("falls back to existing CLI dirs when probes return no PATH", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -177,7 +177,7 @@ it.effect("waits longer for a login shell that times out at startup", () =>
       Effect.provide(NodeServices.layer),
     );
 
-    // UpComputer: the known CLI directories of HOME follow the login shell PATH.
+    // Puku: the known CLI directories of HOME follow the login shell PATH.
     assert.equal(
       env.PATH,
       `/opt/tools/bin:/usr/bin:/home/theo/.local/bin:/home/theo/.opencode/bin:/home/theo/.grok/bin`,

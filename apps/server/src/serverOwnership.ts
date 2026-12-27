@@ -49,7 +49,7 @@ export class ServerAlreadyRunningError extends Schema.TaggedError<ServerAlreadyR
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `An Up.computer server already owns ${this.stateDir}. Stop that server, or use a separate Up.computer home and pair with it, then retry. No server was stopped. server-owner.sqlite is the ownership lock; do not delete it while a server is running.`;
+    return `A Puku server already owns ${this.stateDir}. Stop that server, or use a separate Puku home and pair with it, then retry. No server was stopped. server-owner.sqlite is the ownership lock; do not delete it while a server is running.`;
   }
 }
 
@@ -60,7 +60,7 @@ export class OlderBootServiceError extends Schema.TaggedError<OlderBootServiceEr
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `An Up.computer background service set up for ${this.baseDir} may still run a release without the ownership lock. On that machine, try \`up update\` and let it restart (or run \`up service restart\` if the update is already installed). If the older launcher cannot update, run \`up service uninstall\`, then reinstall with \`up service install\` from a current CLI. You can also leave the service uninstalled. Pass \`--base-dir ${this.baseDir}\` to each command. Then retry. No server was stopped.`;
+    return `A Puku background service set up for ${this.baseDir} may still run a release without the ownership lock. On that machine, try \`puku update\` and let it restart (or run \`puku service restart\` if the update is already installed). If the older launcher cannot update, run \`puku service uninstall\`, then reinstall with \`puku service install\` from a current CLI. You can also leave the service uninstalled. Pass \`--base-dir ${this.baseDir}\` to each command. Then retry. No server was stopped.`;
   }
 }
 
@@ -71,7 +71,7 @@ export class BootServiceUpdatingError extends Schema.TaggedError<BootServiceUpda
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `The Up.computer background service for ${this.baseDir} is updating. Wait for the update to finish or roll back, then retry.`;
+    return `The Puku background service for ${this.baseDir} is updating. Wait for the update to finish or roll back, then retry.`;
   }
 }
 
@@ -349,7 +349,7 @@ export const acquireServerOwnership = Effect.fn("acquireServerOwnership")(functi
         current.ino !== lock.identity.ino;
     }
     yield* Effect.logError(
-      `Server ownership lock at ${lockPath} was deleted or replaced. Another server may now share this Up.computer home. Stop any other server using this home, then restart this server. Do not delete server-owner.sqlite while a server is running.`,
+      `Server ownership lock at ${lockPath} was deleted or replaced. Another server may now share this Puku home. Stop any other server using this home, then restart this server. Do not delete server-owner.sqlite while a server is running.`,
     );
   }).pipe(Effect.forkScoped);
 

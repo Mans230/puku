@@ -86,9 +86,9 @@ const traceStartupFetch: typeof platformFetch = (input, init) => {
   const request =
     endpoint.origin === relayOrigin
       ? path === "/v1/client/dpop-token"
-        ? "UpComputer Connect DPoP token"
+        ? "Puku Connect DPoP token"
         : relayConnectPath.test(path)
-          ? "UpComputer Connect environment route"
+          ? "Puku Connect environment route"
           : undefined
       : tracedConnectionRequests.get(path);
   if (request === undefined) return platformFetch(input, init);

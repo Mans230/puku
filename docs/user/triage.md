@@ -1,6 +1,6 @@
 # Triage an issue
 
-Let your own coding agent investigate an Up.computer problem—reading local logs/state, inspecting the source for your installed version, checking known issues, and helping draft a GitHub issue. The agent always asks before applying fixes or posting anything.
+Let your own coding agent investigate a Puku problem—reading local logs/state, inspecting the source for your installed version, checking known issues, and helping draft a GitHub issue. The agent always asks before applying fixes or posting anything.
 
 ## In the app
 
@@ -11,10 +11,10 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Triage an issue**. A no-projec
 If the app won't start or in-app triage fails, run:
 
 ```sh
-up triage
+puku triage
 # Or choose a specific CLI agent and model:
-up triage --agent codex --model <model-id>
-up triage --agent antigravity
+puku triage --agent codex --model <model-id>
+puku triage --agent antigravity
 ```
 
-Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; Up.computer's managed ACP runtime does not include the standalone terminal CLI).
+Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; Puku's managed ACP runtime does not include the standalone terminal CLI).

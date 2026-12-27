@@ -76,7 +76,7 @@ export function useOpenLocalWorkspace() {
           const error = squashAtomCommandFailure(result);
           throw error instanceof Error
             ? error
-            : new Error(m(msg("Up.computer could not add the project.")));
+            : new Error(m(msg("Puku could not add the project.")));
         }
         return projectId;
       },

@@ -98,7 +98,7 @@ const project = (id: string, title: string) => ({
   workspaceRoot: `/work/${id}`,
 });
 const NO_PROJECT = project("p-np", "No project");
-const UPCOMPUTER = project("p-up", "UpComputer");
+const UPCOMPUTER = project("p-up", "Puku");
 const KV = project("p-kv", "Kv store");
 
 let container: HTMLDivElement;
@@ -141,7 +141,7 @@ afterEach(async () => {
 });
 
 describe("the chat header", () => {
-  it("leads with the chat's projects instead of upstream's breadcrumb with the UpComputer surface", async () => {
+  it("leads with the chat's projects instead of upstream's breadcrumb with the Puku surface", async () => {
     state.surface = "upcomputer";
     await renderHeader();
     expect(container.textContent).toBe("projectsFind the worktree fixes1 13");
@@ -159,7 +159,7 @@ describe("the chat header", () => {
       "NONo project",
     );
     expect(
-      container.querySelector('[aria-label="Linked projects: UpComputer, Kv store"]')?.textContent,
+      container.querySelector('[aria-label="Linked projects: Puku, Kv store"]')?.textContent,
     ).toBe("UPKV");
     expect(container.querySelector('[data-testid="run-badge"]')).not.toBeNull();
   });

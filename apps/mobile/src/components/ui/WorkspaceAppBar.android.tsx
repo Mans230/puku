@@ -106,7 +106,7 @@ export function WorkspaceAppBarScope(props: {
 }) {
   const [store] = useState(createWorkspaceAppBarStore);
   const enabled = props.enabled ?? true;
-  // Up.computer: on a phone's flat main tabs the bar floats over the panes.
+  // Puku: on a phone's flat main tabs the bar floats over the panes.
   const { layout } = useAdaptiveWorkspaceLayout();
   const floating = enabled && !layout.usesSplitView && !use(BottomSheetContext);
   return (
@@ -129,7 +129,7 @@ export function useHasWorkspaceAppBar() {
 }
 
 /**
- * Up.computer: on an Android phone's main tabs the bar and body share the screen's colour, as on
+ * Puku: on an Android phone's main tabs the bar and body share the screen's colour, as on
  * iOS, instead of a header band over a rounded card. Not in split view or a sheet over a tab.
  */
 export function useFlatWorkspaceChrome() {

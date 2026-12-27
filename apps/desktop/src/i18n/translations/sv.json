@@ -1,4 +1,20 @@
 {
+  "155ad3240e7dd987": "Puku kunde inte starta",
+  "65c24f9880e0463e": [
+    "Puku kunde inte starta",
+    ["reason"],
+    ". Installera om den senaste versionen, och om det inte hjälper skickar du loggen i ",
+    ["logDir"],
+    " till oss.\n\nSteg: ",
+    ["stage"]
+  ],
+  "b7de47740baa1fa4": [
+    "Puku kunde inte starta",
+    ["reason"],
+    ". Installera om den senaste versionen, och om det inte hjälper skickar du loggen till oss.\n\nSteg: ",
+    ["stage"]
+  ],
+  "fe4cb7922f3e0b65": "Den här Puku-hemkatalogen är inte tillgänglig",
   "a296e790f9a214aa": ["Byt till ", ["requestedApp"], "?"],
   "0ce4afa127b42905": [
     "Vid bytet stängs ",
@@ -15,6 +31,7 @@
     ["requestedApp"],
     " själv för att fortsätta."
   ],
+  "ec9d982754b955b5": "Ange rot-URL:en till en körande Puku-utvecklingsserver på den här enheten, ditt LAN eller ditt tailnet.",
   "be9c862bf6362cf6": "Ange hela sökvägen till en byggmapp med index.html.",
   "2fcf62b16083c240": "Det gick inte att spara valet av gränssnitt",
   "e65bbe9fcd576a10": "OK",
@@ -29,11 +46,19 @@
   "c94fd55a1205c79a": ["Laddar ner ", ["version"], " (", ["percent"], " %)."],
   "542df728e6d87def": "Sök efter uppdateringar på versionssidan.",
   "c53bda742e62e95f": "Öppna versioner",
+  "198441d3af0f9bb0": "Din organisations hanterade policy hindrade Puku från att starta. Skicka informationen nedan till din IT-administratör.",
   "2a1bb6d6e945a5e9": "Kopiera detaljer",
   "36376190a4b2e0fa": "Avsluta",
   "8ac85f6f6b935f15": "Servern skrev ingen utdata.",
-  "1487e91b42c0be12": "Den här versionen av Up.computer stöder inte databasens migreringshistorik. Använd den version som senast skrev till databasen eller installera en kompatibel uppdatering.",
+  "2a9970fc3e328c2a": "Den här versionen av Puku stöder inte databasens migreringshistorik. Använd den version som senast skrev till databasen eller installera en kompatibel uppdatering.",
   "4b99117c06a10209": ["Version ", ["version"], ". Loggar: ", ["logDir"]],
+  "979e6cd566a6cf3e": [
+    "Version ",
+    ["version"],
+    ". Puku försöker igen i bakgrunden. Loggar: ",
+    ["logDir"]
+  ],
+  "340b57100635ae68": "Puku kunde inte starta",
   "8d0e24a49eef1cd1": "Kontrollera utvecklingsservern och försök igen.",
   "84da4a267b180590": "Bygg webbappen till den här mappen. Fönstret laddas om när index.html dyker upp.",
   "248cca9d2ff58753": "Eget gränssnitt är inte tillgängligt",
@@ -43,12 +68,17 @@
   "bec9cd92b8557fb9": "Konfigurera hjälpmedel",
   "b4083a48aa3b4572": "Konfigurera Full skivåtkomst",
   "399c67c8d01fcfa7": "Stäng behörighetshjälpen",
+  "f84778ec5c03a561": "↑ Dra Puku till listan ovan",
+  "062545e9aec8b8ce": "Dra Puku till Systeminställningar eller klicka för att visa i Finder",
   "8930286b4c6e67d8": "Ingen betrodd utfärdare utfärdade det här certifikatet.",
   "fafa28a9a0c86ad8": "Det här certifikatet gäller inte den här adressen.",
   "534feb3050ddeb82": "Det här certifikatet har gått ut eller är inte giltigt än.",
   "b5c3a0e2519a5be0": [["origin"], " vill använda din kamera och mikrofon"],
   "b1ae3d5ae4066f18": [["origin"], " vill använda din mikrofon"],
   "fae6dfa023d0a4a4": [["origin"], " vill använda din kamera"],
+  "a91a2313306cede3": "macOS har blockerat Puku från att använda din kamera och mikrofon",
+  "0a70af31b725c709": "macOS har blockerat Puku från att använda din mikrofon",
+  "849d8c8e97ade729": "macOS har blockerat Puku från att använda din kamera",
   "c345d00924a92be1": "Öppna",
   "744985ab3a0d1e4e": "Avbryt",
   "7fbe6d61df6b59b8": ["Öppna den här ", ["protocol"], "-länken?"],
@@ -61,10 +91,12 @@
   "b6885e2f5a4dda1a": ["Fingeravtryck: ", ["fingerprint"]],
   "adb80c5e0028772a": "Lita bara på det om du vet att certifikatet tillhör webbplatsen. Om du rensar cookies i den här webbläsarprofilen glöms det.",
   "08b5d738539b7463": ["Kunde inte lita på certifikatet för ", ["host"]],
+  "73a3c3722ba58a35": "Puku kunde inte spara det här godkännandet, så sidan förblir blockerad. Kontrollera att disken inte är full och att datamappen är skrivbar och försök sedan igen.",
   "68efd8afc5acda41": "Tillåt",
   "b99b41c2bbd45a69": "Blockera",
   "50f30c68d9047924": [["origin"], " vill veta var du befinner dig"],
   "d2531b5fc19c58b3": [["origin"], " vill se text och bilder som kopierats till urklipp"],
+  "14cfb64be89f9afe": "Tillåt Puku i Systeminställningar › Integritet och säkerhet och starta sedan om Puku.",
   "3dc72d36f773ee32": "Lämna",
   "21da1557b49dac2b": "Stanna",
   "91e43e48467582a4": "Vill du lämna den här sidan?",
@@ -75,11 +107,19 @@
   "8cfcc2b2943aae3e": "Välj en lösenordsnyckel",
   "1cf3eda3c00343a1": "Om du har packat upp en AppImage kan du ändra genvägen så att den öppnar den ursprungliga AppImage-filen eller installera .deb-paketet på Ubuntu eller Debian. Om du använde en pakethanterare ska du uppdatera via den.",
   "401d077e95c45668": "Du har den senaste versionen!",
+  "3f1bb7d1ee7b4379": ["Puku ", ["version"], " är den senaste tillgängliga versionen."],
   "bc180ba81f137d59": "Uppdatering tillgänglig",
+  "d0ccd182bfc5e4b8": "En ny version av Puku är tillgänglig.",
+  "fca2f0cddf84d1a0": ["Du kör Puku ", ["version"], "."],
   "716c7a6c7bba40ad": "Ladda ned",
   "e821adbeb7085e2f": "Senare",
   "6b1b0f96f8c91702": "Uppdateringen laddas ner",
+  "fa0b21a20fca2fef": "En ny version av Puku laddas redan ner.",
+  "fcf150f74b60a0a3": ["Puku ", ["version"], " laddas redan ner."],
   "e53efea34895f488": "Uppdatering klar",
+  "0e0f790250b3c536": "En ny version av Puku är redo att installeras.",
+  "c5682a241eb09cf0": ["Puku ", ["version"], " är redo att installeras."],
+  "b37d6d9605b7bdc6": "Puku startar om för att installera den. Uppgifter som körs avbryts.",
   "2a756fa33474e953": "Starta om",
   "ff98238d55935e08": "Sökningen efter uppdateringar misslyckades",
   "fd5639b545281ae6": "Kunde inte söka efter uppdateringar.",
@@ -129,6 +169,7 @@
   "212f81a832f97856": "Lägg alla överst",
   "b6cdad5a66a21f36": "Hjälp",
   "cfbdf75fdb0c8102": "Anpassat gränssnitt",
+  "bda0593701950ae7": "Puku läser in den här frontenden vid start. Byt tillbaka när du vill via Visa.",
   "8186594f19285dea": "Utvecklingsserverns URL eller byggmapp",
   "d0e24bc088b596e9": "Bläddra…",
   "823f1de841139edb": "Använd bara kod du litar på.",
@@ -146,52 +187,28 @@
   "a99041bf11de0677": "Skrivbordskonfiguration",
   "4188ef53a7b02ef1": "Bilder",
   "c38ec1ad5100c82e": "Manuell uppdatering krävs",
+  "25f06e7bf91f279e": ["Puku ", ["version"], " är tillgänglig."],
   "50423d47fe8e463f": "Den här kopian kan inte installera uppdateringar. Kör AppImage-filen direkt eller installera .deb-paketet på Ubuntu eller Debian.",
   "9836bb67559ddebc": "Öppna nedladdningssidan",
-  "387fc76d5a69dd0f": "Up.computer kunde inte starta",
-  "5f78375b944120c7": [
-    "Up.computer kunde inte starta",
-    ["reason"],
-    ". Installera om den senaste versionen, och om det inte hjälper skickar du loggen i ",
-    ["logDir"],
-    " till oss.\n\nSteg: ",
-    ["stage"]
-  ],
-  "79071b2dcf22fd93": [
-    "Up.computer kunde inte starta",
-    ["reason"],
-    ". Installera om den senaste versionen, och om det inte hjälper skickar du loggen till oss.\n\nSteg: ",
-    ["stage"]
-  ],
-  "6ef34e4975bbe3d8": "Den här Up.computer-hemkatalogen är inte tillgänglig",
-  "b229593917579f7e": "Ange rot-URL:en till en körande Up.computer-utvecklingsserver på den här enheten, ditt LAN eller ditt tailnet.",
-  "93c549f4843756b5": "Din organisations hanterade policy hindrade Up.computer från att starta. Skicka informationen nedan till din IT-administratör.",
-  "1aaa751d394564a6": "Up.computer kunde inte starta",
-  "8066cd5c0881cbf7": [
-    "Version ",
-    ["version"],
-    ". Up.computer försöker igen i bakgrunden. Loggar: ",
-    ["logDir"]
-  ],
   "b3b32bfa7854fcce": "WSL är inte tillgängligt",
-  "828925a7162b3b02": [
-    "Up.computer kunde inte starta i WSL (",
+  "bc239f54575cbd1b": [
+    "Puku kunde inte starta i WSL (",
     ["reason"],
     "), så den körs i Windows vid den här starten. Den försöker med WSL igen nästa gång appen startar."
   ],
-  "9eb32f42d444bf4e": [
-    "Up.computer kunde inte starta i WSL (",
+  "fd54602d7ec96b09": [
+    "Puku kunde inte starta i WSL (",
     ["reason"],
     "), så den körs i Windows tills vidare. Åtgärda WSL och slå sedan på det igen i Inställningar > Delning och åtkomst."
   ],
-  "20beba5888ab1f1e": "En annan Up.computer-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `up update`. Om den äldre startaren inte kan uppdatera kör du `up service uninstall` och installerar eventuellt om med `up service install` från ett aktuellt CLI. Skicka med `--base-dir` med tjänstens Up.computer-hemkatalog till varje kommando. Öppna sedan Up.computer igen. Du kan också ange en separat UPCOMPUTER_HOME och parkoppla med servern som körs.",
-  "ea8f25763a2870bb": [
-    "En annan Up.computer-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `up update`. Om den äldre startaren inte kan uppdatera kör du `up service uninstall` och installerar eventuellt om med `up service install` från ett aktuellt CLI. Skicka med `",
+  "b2e6433415d66f74": "En annan Puku-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `puku update`. Om den äldre startaren inte kan uppdatera kör du `puku service uninstall` och installerar eventuellt om med `puku service install` från ett aktuellt CLI. Skicka med `--base-dir` med tjänstens Puku-hemkatalog till varje kommando. Öppna sedan Puku igen. Du kan också ange en separat PUKU_HOME och parkoppla med servern som körs.",
+  "e2c2554350b40284": [
+    "En annan Puku-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `puku update`. Om den äldre startaren inte kan uppdatera kör du `puku service uninstall` och installerar eventuellt om med `puku service install` från ett aktuellt CLI. Skicka med `",
     ["flag"],
-    "` till varje kommando. Öppna sedan Up.computer igen. Du kan också ange en separat UPCOMPUTER_HOME och parkoppla med servern som körs."
+    "` till varje kommando. Öppna sedan Puku igen. Du kan också ange en separat PUKU_HOME och parkoppla med servern som körs."
   ],
-  "c8dd0b5acdd26f6d": [
-    "Bakgrundstjänsten för Up.computer använder den här Up.computer-hemkatalogen (PID ",
+  "692c47475043a95a": [
+    "Bakgrundstjänsten för Puku använder den här Puku-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
@@ -199,55 +216,38 @@
     ["version"],
     "). Stoppa den med `",
     ["command"],
-    "` och öppna Up.computer igen. Du kan också ange en separat UPCOMPUTER_HOME och parkoppla med servern som körs."
+    "` och öppna Puku igen. Du kan också ange en separat PUKU_HOME och parkoppla med servern som körs."
   ],
-  "eaaa27c08f18fcd0": [
-    "Bakgrundstjänsten för Up.computer använder den här Up.computer-hemkatalogen (PID ",
+  "7adf4333a97a1aac": [
+    "Bakgrundstjänsten för Puku använder den här Puku-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
     "). Stoppa den med `",
     ["command"],
-    "` och öppna Up.computer igen. Du kan också ange en separat UPCOMPUTER_HOME och parkoppla med servern som körs."
+    "` och öppna Puku igen. Du kan också ange en separat PUKU_HOME och parkoppla med servern som körs."
   ],
-  "2f42d5fffb886294": [
-    "En annan Up.computer-server (till exempel `up serve` eller en som startats över SSH) använder den här Up.computer-hemkatalogen (PID ",
+  "e814326d84a7cc3a": [
+    "En annan Puku-server (till exempel `puku serve` eller en som startats över SSH) använder den här Puku-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Om en Up.computer-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna Up.computer igen. Du kan också ange en separat UPCOMPUTER_HOME och parkoppla med servern som körs."
+    "). Om en Puku-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna Puku igen. Du kan också ange en separat PUKU_HOME och parkoppla med servern som körs."
   ],
-  "4b17b19a53852eec": [
-    "En annan Up.computer-server (till exempel `up serve` eller en som startats över SSH) använder den här Up.computer-hemkatalogen (PID ",
+  "7492b5d6b2298059": [
+    "En annan Puku-server (till exempel `puku serve` eller en som startats över SSH) använder den här Puku-hemkatalogen (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Om en Up.computer-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna Up.computer igen. Du kan också ange en separat UPCOMPUTER_HOME och parkoppla med servern som körs."
+    "). Om en Puku-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna Puku igen. Du kan också ange en separat PUKU_HOME och parkoppla med servern som körs."
   ],
-  "5aecbfaa61ca2daf": "↑ Dra Up.computer till listan ovan",
-  "8089c8acfc6ac411": "Dra Up.computer till Systeminställningar eller klicka för att visa i Finder",
-  "790b66548c56c6c9": "macOS har blockerat Up.computer från att använda din kamera och mikrofon",
-  "8c370837196f91c6": "macOS har blockerat Up.computer från att använda din mikrofon",
-  "ddbf31b43a3c3212": "macOS har blockerat Up.computer från att använda din kamera",
-  "722a0f64b4219e6d": "Up.computer kunde inte spara det här godkännandet, så sidan förblir blockerad. Kontrollera att disken inte är full och att datamappen är skrivbar och försök sedan igen.",
-  "bd46c47feaca32ee": "Tillåt Up.computer i Systeminställningar › Integritet och säkerhet och starta sedan om Up.computer.",
   "22ebda96e6e5d30b": "Uppdateringsspår",
   "46b970c9496d3d4c": "Nightly måste installeras manuellt.",
   "3a2003ac0bdfd97c": "Stabil måste installeras manuellt.",
-  "3878a27a2b97252c": "Det här Nightly-bygget kan inte byta till Stabil på egen hand. För att få Stabil väntar du på en stabil version som är nyare än det här bygget, laddar ned den från up.computer/download och installerar den i stället för den här appen. Eller byt tillbaka uppdateringsspåret till Nightly.",
+  "c8a9dd4793f030d1": "Det här Nightly-bygget kan inte byta till Stabil på egen hand. För att få Stabil väntar du på en stabil version som är nyare än det här bygget, laddar ned den från github.com/Mans230/puku/releases och installerar den i stället för den här appen. Eller byt tillbaka uppdateringsspåret till Nightly.",
   "5ec09f61bc3454ee": "Det här stabila bygget kan inte byta till Nightly på egen hand. För att få Nightly laddar du ned det senaste Nightly-bygget från GitHub Releases och installerar det i stället för den här appen. Eller byt tillbaka uppdateringsspåret till Stabil.",
   "74cf8c2910b0414f": "Ladda ned Nightly",
-  "f62ec45aaf2465c6": "Nedladdningar av Stabil",
-  "a291a5433e79f44e": ["Up.computer ", ["version"], " är den senaste tillgängliga versionen."],
-  "6ead13cf41f2f9d7": "En ny version av Up.computer är tillgänglig.",
-  "14287963b0d81c17": ["Up.computer ", ["version"], " är tillgänglig."],
-  "d1a9f9d5760715c5": ["Du kör Up.computer ", ["version"], "."],
-  "ed316aad09d85b21": "En ny version av Up.computer laddas redan ner.",
-  "0e015678aa38bde1": ["Up.computer ", ["version"], " laddas redan ner."],
-  "fa448100f589eef5": "En ny version av Up.computer är redo att installeras.",
-  "73dcc00b9e30bb4d": ["Up.computer ", ["version"], " är redo att installeras."],
-  "d675a0816a6dfc18": "Up.computer startar om för att installera den. Uppgifter som körs avbryts.",
-  "865ebed30481f475": "Up.computer läser in den här frontenden vid start. Byt tillbaka när du vill via Visa."
+  "f62ec45aaf2465c6": "Nedladdningar av Stabil"
 }

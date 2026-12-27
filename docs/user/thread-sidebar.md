@@ -1,6 +1,6 @@
 # Working with threads
 
-Use a separate thread for each task. Choose **New worktree** when a task needs its own Git branch and working directory; threads sharing a checkout share its branch, so Up.computer blocks branch switches while one is running.
+Use a separate thread for each task. Choose **New worktree** when a task needs its own Git branch and working directory; threads sharing a checkout share its branch, so Puku blocks branch switches while one is running.
 
 ## Start a thread
 
@@ -10,10 +10,10 @@ Use a separate thread for each task. Choose **New worktree** when a task needs i
 
 ### Start without a project
 
-Threads don't require a project. Click **New thread**, pick **No project**, or press `mod+alt+n` (web and desktop) to start a scratch thread in `~/.upcomputer/scratch/<date>-<slug>-<id>`.
+Threads don't require a project. Click **New thread**, pick **No project**, or press `mod+alt+n` (web and desktop) to start a scratch thread in `~/.puku/scratch/<date>-<slug>-<id>`.
 
 - Deleting a scratch thread leaves its folder on disk.
-- Git branch, worktree, and diff controls are hidden (and scratch threads are unavailable if your Up.computer data directory itself is inside a Git repo).
+- Git branch, worktree, and diff controls are hidden (and scratch threads are unavailable if your Puku data directory itself is inside a Git repo).
 - Choose **Turn into project** from the thread menu to make the folder a project in place. To start a repository, choose **Initialize Git** in [Git actions](./source-control.md#show-git-actions).
 
 ### Start in the background and multi-model runs
@@ -37,14 +37,14 @@ and pull requests, and the agent's session there. Your next message starts a new
 new folder that picks up the conversation. Diffs of earlier turns still come from the old
 project's folder.
 
-If a turn fails because its workspace folder is missing, Up.computer pauses sending and shows
+If a turn fails because its workspace folder is missing, Puku pauses sending and shows
 recovery options at the end of the conversation. If you restore the folder yourself, use
 **Check again** to send again.
 
 - **Change project folder** opens the folder picker on the thread's computer. Threads that use
   the project folder pick up the new path. For a thread in a missing worktree, **Choose folder**
   changes only that thread's workspace.
-- **Continue without project** moves only this thread to an empty folder that Up.computer
+- **Continue without project** moves only this thread to an empty folder that Puku
   manages. Use **Move to project...** to attach it to a project again.
 
 ## Sidebar layout and organization
@@ -113,7 +113,7 @@ The server automatically links open PRs that match a thread's branch, and agents
 ## Find and reference work
 
 - **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, project, and message contents (use `"exact phrase"` for exact matches). On mobile, use the thread list search (or `Cmd+K` on iPad with a keyboard).
-- **Copy a thread link**: Choose **Copy link** in the thread menu (**Copy thread** on mobile), or press `mod+shift+c`. The link pastes into any composer as a thread chip. With **Pull requests** turned on, `mod+shift+c` copies the linked PR's URL instead when there is one. Use **Copy other → Thread ID** for scripts and the `up` CLI.
+- **Copy a thread link**: Choose **Copy link** in the thread menu (**Copy thread** on mobile), or press `mod+shift+c`. The link pastes into any composer as a thread chip. With **Pull requests** turned on, `mod+shift+c` copies the linked PR's URL instead when there is one. Use **Copy other → Thread ID** for scripts and the `puku` CLI.
 
 ## Usage limits, subagents, and thread details
 

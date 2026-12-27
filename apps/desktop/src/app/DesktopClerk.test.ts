@@ -148,9 +148,9 @@ describe("DesktopClerk", () => {
   });
 
   it.effect.each([
-    { version: "0.0.40", isDevelopment: false, claims: ["upcomputer"] },
-    { version: "0.0.40-nightly.20261118.763", isDevelopment: false, claims: ["upcomputer"] },
-    { version: "0.0.40", isDevelopment: true, claims: ["upcomputer-dev"] },
+    { version: "0.0.40", isDevelopment: false, claims: ["puku"] },
+    { version: "0.0.40-nightly.20261118.763", isDevelopment: false, claims: ["puku"] },
+    { version: "0.0.40", isDevelopment: true, claims: ["puku-dev"] },
     { version: "0.0.38-demo.2", isDevelopment: false, claims: [] },
     { version: "0.0.40-localtest.1", isDevelopment: false, claims: [] },
   ])(
@@ -190,19 +190,19 @@ describe("DesktopClerk", () => {
       name: "packaged macOS",
       isDevelopment: false,
       platform: "darwin" as const,
-      userData: "/tmp/app-data/Up.computer",
+      userData: "/tmp/app-data/Puku",
     },
     {
       name: "packaged Windows",
       isDevelopment: false,
       platform: "win32" as const,
-      userData: "/tmp/app-data/Up.computer",
+      userData: "/tmp/app-data/Puku",
     },
     {
       name: "development",
       isDevelopment: true,
       platform: "win32" as const,
-      userData: "/tmp/app-data/Up.computer (Dev)",
+      userData: "/tmp/app-data/Puku (Dev)",
     },
   ])(
     "creates the bridge before startup can yield to the event loop ($name)",
@@ -281,11 +281,10 @@ describe("DesktopClerk", () => {
     createClerkBridgeMock.mockReturnValue({ cleanup: vi.fn(), isPrimaryInstance: true });
     const listeners = new Map<string, (...args: unknown[]) => void>();
     const received: string[] = [];
-    const first = "upcomputer://new?prompt=first";
-    const second = "upcomputer://threads/env-1/thread-1";
-    const later = "upcomputer://new?prompt=later";
-    const launchPair =
-      "upcomputer://pair?pairingUrl=https%3A%2F%2Fvps.example.com%2F%23token%3Dabc";
+    const first = "puku://new?prompt=first";
+    const second = "puku://threads/env-1/thread-1";
+    const later = "puku://new?prompt=later";
+    const launchPair = "puku://pair?pairingUrl=https%3A%2F%2Fvps.example.com%2F%23token%3Dabc";
     const delivered = Promise.withResolvers<void>();
     const electronApp = {
       on: (name: string, listener: (...args: unknown[]) => void) =>
@@ -349,7 +348,7 @@ describe("DesktopClerk", () => {
 
         assert.isTrue(Exit.hasInterrupts(exit));
         assert.deepEqual(events, [
-          "setPath:userData:/tmp/app-data/Up.computer",
+          "setPath:userData:/tmp/app-data/Puku",
           "requestSingleInstanceLock",
           "quit",
         ]);
@@ -389,13 +388,13 @@ describe("DesktopClerk", () => {
     } as unknown as ElectronWindow.ElectronWindow["Service"];
     const nightly = {
       stageLabel: "Nightly",
-      execPath: NodePath.join(clerkStateDir, "Up.computer (Nightly)"),
+      execPath: NodePath.join(clerkStateDir, "Puku (Nightly)"),
     };
 
     return Effect.gen(function* () {
       const clerk = yield* DesktopClerk.DesktopClerk;
       assert.deepEqual(requestSingleInstanceLockMock.mock.calls, [
-        // UpComputer: our Stable builds are labeled Alpha.
+        // Puku: our Stable builds are labeled Alpha.
         [{ stageLabel: "Alpha", execPath: "/opt/T3-Beta.AppImage" }],
       ]);
       yield* clerk.configure({ relaunch });
@@ -403,7 +402,7 @@ describe("DesktopClerk", () => {
       // Clerk OAuth callbacks on the app scheme never trigger a channel-switch prompt.
       listeners.get("second-instance")!(
         {},
-        ["nightly", "upcomputer://app/?__clerk_oauth_attempt=abc"],
+        ["nightly", "puku://app/?__clerk_oauth_attempt=abc"],
         "/tmp",
         nightly,
       );
@@ -478,19 +477,17 @@ it.effect(
       const clerk = yield* DesktopClerk.DesktopClerk;
       yield* clerk.configure();
       const event = { preventDefault: vi.fn() };
-      listeners.get("open-url")!(event, "upcomputer-dev://app/auth/callback?code=clerk-code");
-      listeners.get("open-url")!(event, "upcomputer://app/welcome");
+      listeners.get("open-url")!(event, "puku-dev://app/auth/callback?code=clerk-code");
+      listeners.get("open-url")!(event, "puku://app/welcome");
       assert.equal(loadURL.mock.calls.length, 0);
       assert.equal(event.preventDefault.mock.calls.length, 0);
       listeners.get("second-instance")!({}, [
         "t3",
-        "upcomputer-dev://app/settings/providers?instanceId=work&code=never-forward",
+        "puku-dev://app/settings/providers?instanceId=work&code=never-forward",
       ]);
       yield* Effect.promise(() => revealed.promise);
-      assert.deepEqual(loadURL.mock.calls, [
-        ["upcomputer-dev://app/settings/providers?instanceId=work"],
-      ]);
-      listeners.get("open-url")!(event, "upcomputer-dev://app/welcome#agents:machine-id");
+      assert.deepEqual(loadURL.mock.calls, [["puku-dev://app/settings/providers?instanceId=work"]]);
+      listeners.get("open-url")!(event, "puku-dev://app/welcome#agents:machine-id");
       assert.equal(event.preventDefault.mock.calls.length, 1);
     }).pipe(
       Effect.scoped,
@@ -528,7 +525,7 @@ it.effect.each(["startup", "open-url", "early-second-instance"] as const)(
       }).toString();
       const request = {
         authorizationUrl: authorize.toString(),
-        returnUrl: "https://up.computer/welcome#agents:remote-one",
+        returnUrl: "https://app.zekohost.com/welcome#agents:remote-one",
         environmentId: EnvironmentId.make("remote-one"),
         instanceId: ProviderInstanceId.make("work"),
         flowId: "flow-one",
@@ -604,7 +601,7 @@ it.effect("hands web and app links to the renderer and leaves other links alone"
         }),
     } as unknown as ElectronApp.ElectronApp["Service"];
     const received: Array<string> = [];
-    const pairLink = "upcomputer://pair?pairingUrl=https%3A%2F%2Fvps.example.com%2F%23token%3Dabc";
+    const pairLink = "puku://pair?pairingUrl=https%3A%2F%2Fvps.example.com%2F%23token%3Dabc";
     yield* Effect.gen(function* () {
       const clerk = yield* DesktopClerk.DesktopClerk;
       yield* clerk.configure();
@@ -615,18 +612,18 @@ it.effect("hands web and app links to the renderer and leaves other links alone"
       };
       assert.strictEqual(open("https://example.com/page"), 1);
       assert.strictEqual(open("http://localhost:3000/"), 1);
-      assert.strictEqual(open("upcomputer://new?prompt=hi"), 1);
-      assert.strictEqual(open("upcomputer://threads/env-1/thread-1"), 1);
+      assert.strictEqual(open("puku://new?prompt=hi"), 1);
+      assert.strictEqual(open("puku://threads/env-1/thread-1"), 1);
       assert.strictEqual(open(pairLink), 1);
-      assert.strictEqual(open("upcomputer://pair"), 0);
+      assert.strictEqual(open("puku://pair"), 0);
       assert.strictEqual(open("mailto:hello@example.com"), 0);
-      assert.strictEqual(open("upcomputer://somewhere-else"), 0);
+      assert.strictEqual(open("puku://somewhere-else"), 0);
       yield* Effect.yieldNow;
       assert.deepStrictEqual(received, [
         "https://example.com/page",
         "http://localhost:3000/",
-        "upcomputer://new?prompt=hi",
-        "upcomputer://threads/env-1/thread-1",
+        "puku://new?prompt=hi",
+        "puku://threads/env-1/thread-1",
         pairLink,
       ]);
     }).pipe(

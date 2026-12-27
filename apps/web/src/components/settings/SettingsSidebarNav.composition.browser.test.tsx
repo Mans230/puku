@@ -189,7 +189,7 @@ it("moves Tab through every settings section", async () => {
   await using _screen = await renderNav();
   await userEvent.click(page.getByRole("combobox", { name: "Search settings" }));
 
-  // UpComputer: hidden pages leave the nav, and the product's pages follow the Agents group.
+  // Puku: hidden pages leave the nav, and the product's pages follow the Agents group.
   const sections = settingsNavGroups(false, false).flatMap((group) => [
     ...group.paths.filter(isSettingsPathShown).map((to) => SETTINGS_SECTION_LABELS[to]),
     ...(group.paths.includes("/settings/providers")

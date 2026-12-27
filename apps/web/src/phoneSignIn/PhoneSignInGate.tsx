@@ -28,7 +28,7 @@ type StepProps = {
   readonly children: ReactNode;
 };
 
-/** The Welcome route's sign-in step: ours in Up.computer, upstream's elsewhere. */
+/** The Welcome route's sign-in step: ours in Puku, upstream's elsewhere. */
 export function WelcomeSignInStep(props: StepProps) {
   return productSurface("onboarding") === "upcomputer" ? (
     <PhoneSignInGate {...props} />
@@ -86,7 +86,7 @@ function isCancelled(error: unknown) {
 }
 
 /**
- * The first step of desktop setup: an optional UpComputer Connect sign-in that links the phone
+ * The first step of desktop setup: an optional Puku Connect sign-in that links the phone
  * app, before agent setup. It shows to the same people as upstream's `DesktopSignInStep`: a fresh
  * desktop install signed out of a configured, allowed Connect. A sign-in made here ends on the
  * phone app's code and "Continue to agent setup"; Skip goes straight to `children`.

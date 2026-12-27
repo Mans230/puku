@@ -759,7 +759,7 @@ const isWebhookPath = (path: string) => path.startsWith(`${WEBHOOK_ROUTE_PREFIX}
 // HttpRouter.serve builds routes privately; provide the server-wide TracerDisabledWhen to the served layer.
 const layerUntracedRequests = Layer.succeed(HttpMiddleware.TracerDisabledWhen)((request) => {
   const path = requestPath(request.url);
-  // UpComputer: webhook paths stay untraced, also when they match no route and so get no redaction.
+  // Puku: webhook paths stay untraced, also when they match no route and so get no redaction.
   return UNTRACED_REQUEST_PATHS.has(path) || isWebhookPath(path);
 });
 

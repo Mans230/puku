@@ -21,7 +21,7 @@ import { claimDraftMoveForAddedProject } from "~/composerContextRow/draftIntoAdd
 import { selectAddedProjectInSidebar } from "~/sidebarProjects/sidebarProjectScope";
 import { suggestAppAccessForRemote } from "../components/sourceControlAppAccessToast";
 
-/** UpComputer: a plain sentence in the active language. */
+/** Puku: a plain sentence in the active language. */
 function errorMessage(error: unknown, m: M): string {
   return plainErrorSentence(error, undefined, m);
 }
@@ -98,7 +98,7 @@ export function useNewProject() {
     }
 
     const { projectId, workspaceRoot, commitError } = result.value;
-    // UpComputer: a draft armed to move into the project added here takes this one.
+    // Puku: a draft armed to move into the project added here takes this one.
     claimDraftMoveForAddedProject(scopeProjectRef(input.environmentId, projectId));
     selectAddedProjectInSidebar(scopeProjectRef(input.environmentId, projectId));
     toastManager.add(

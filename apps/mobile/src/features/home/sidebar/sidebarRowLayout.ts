@@ -14,7 +14,7 @@ const LINES: ReadonlyArray<SidebarRowLine> = ["top", "middle", "bottom", "hidden
 const VISIBLE_LINES = ["top", "middle", "bottom"] as const;
 
 /**
- * Up.computer's phone card layout: one clean row with project icon, truncated title (with inline
+ * Puku's phone card layout: one clean row with project icon, truncated title (with inline
  * status word), and time or run counts. Every other item starts hidden until the user drags it in.
  */
 export const PHONE_DEFAULT_STORED_LAYOUT: DefaultStoredSidebarRowLayout = {

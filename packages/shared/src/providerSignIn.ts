@@ -23,7 +23,7 @@ export const providerSignInInstanceId = (terminalId: string): string | null =>
 const SAFE_SHELL_BINARY_PATTERN = /^[A-Za-z0-9_./:\\-]+$/;
 
 /**
- * The only commands Up.computer types into a sign-in terminal, per driver: the CLI's
+ * The only commands Puku types into a sign-in terminal, per driver: the CLI's
  * default binary and its sign-in arguments. Agents never supply a command.
  */
 const SIGN_IN_COMMANDS: ReadonlyMap<string, { binary: string; args: string }> = new Map([

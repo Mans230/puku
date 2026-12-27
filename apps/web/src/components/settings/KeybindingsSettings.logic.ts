@@ -649,7 +649,7 @@ export function commandLabel(
   command: KeybindingCommand,
   resolve: MessageResolver = mSource,
 ): string {
-  // UpComputer: without pull requests the command only copies the thread link.
+  // Puku: without pull requests the command only copies the thread link.
   if (command === "thread.copyReference" && !isProductFeatureShown("pullRequests")) {
     return resolve(msg("Copy Thread Link"));
   }

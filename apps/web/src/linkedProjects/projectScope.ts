@@ -1,5 +1,5 @@
 /**
- * Linked projects in the sidebar's project scope (UpComputer). A thread shows
+ * Linked projects in the sidebar's project scope (Puku). A thread shows
  * under its own project, every project it links, and every project its own
  * project links. Keys are `environmentId:projectId`, as the scope uses; links
  * are environment-local.

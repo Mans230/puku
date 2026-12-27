@@ -39,7 +39,7 @@ function layerElectronApp(
 
   return Layer.succeed(ElectronApp.ElectronApp, {
     metadata: Effect.die("unexpected metadata read"),
-    name: Effect.succeed("Up.computer"),
+    name: Effect.succeed("Puku"),
     systemLocale: Effect.succeed("en-US"),
     preferredSystemLanguages: Effect.succeed(["en-US"]),
     whenReady: Effect.void,
@@ -266,16 +266,16 @@ describe("DesktopLifecycle", () => {
         return yield* Deferred.await(relaunched);
       }).pipe(
         Effect.provide(layer),
-        Effect.provideService(HostProcess.ExecutablePath, "/opt/Up.computer/t3code"),
+        Effect.provideService(HostProcess.ExecutablePath, "/opt/Puku/t3code"),
         Effect.provideService(HostProcess.Arguments, [
-          "/opt/Up.computer/t3code",
+          "/opt/Puku/t3code",
           "--no-sandbox",
-          "UPCOMPUTER://pair?token=spent",
-          "upcomputer://new?prompt=hello",
+          "PUKU://pair?token=spent",
+          "puku://new?prompt=hello",
         ]),
       );
 
-      assert.deepEqual(options, { execPath: "/opt/Up.computer/t3code", args: ["--no-sandbox"] });
+      assert.deepEqual(options, { execPath: "/opt/Puku/t3code", args: ["--no-sandbox"] });
     }),
   );
 

@@ -228,7 +228,7 @@ function ProviderLastChecked({ environmentId }: { environmentId: EnvironmentId }
   );
 }
 
-const T3_CONNECT_NAME = "UpComputer Connect";
+const T3_CONNECT_NAME = "Puku Connect";
 
 function providerEnvironmentDetail(
   environment: EnvironmentPresentation,
@@ -595,7 +595,7 @@ export function EnvironmentProviderSettings({
   const canAddProvider =
     !readOnly && managedPolicy?.limits?.providers?.allowedDrivers?.length !== 0;
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  // UpComputer: the agent table a new user no longer sees on first launch.
+  // Puku: the agent table a new user no longer sees on first launch.
   // It sets up agents on the primary environment only.
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const connectAgentsAvailable =
@@ -839,7 +839,7 @@ export function EnvironmentProviderSettings({
     targetInstanceId !== undefined &&
     selectedInstanceId === targetInstanceId &&
     !rows.some((row) => row.instanceId === targetInstanceId);
-  // UpComputer: until the user picks one, open an agent that works, not the first one listed.
+  // Puku: until the user picks one, open an agent that works, not the first one listed.
   const rowProvider = (row: InstanceRow) =>
     serverProviders.find((candidate) => candidate.instanceId === row.instanceId);
   const selectedRow =
@@ -890,7 +890,7 @@ export function EnvironmentProviderSettings({
       toastManager.add({
         type: "error",
         title: gt`Could not update provider instance`,
-        description: gt`This environment does not support this setting. Update Up.computer on it.`,
+        description: gt`This environment does not support this setting. Update Puku on it.`,
       });
       return false;
     }
@@ -1547,8 +1547,8 @@ function ProviderInstanceRow({
           driver === "opencode" &&
           isManagedOpenCodeBinaryPath(configuredBinaryPath(instance.config)) ? (
           <SettingsRow
-            title={gt`Managed by Up.computer`}
-            description={gt`Up.computer installed this OpenCode and updates it with app releases.`}
+            title={gt`Managed by Puku`}
+            description={gt`Puku installed this OpenCode and updates it with app releases.`}
           />
         ) : null
       }

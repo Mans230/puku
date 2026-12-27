@@ -72,7 +72,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
 export const FEEDBACK_OFF_MESSAGE =
-  "Agent feedback is off. Turn it on in Up.computer under Settings > Labs, then try again.";
+  "Agent feedback is off. Turn it on in Puku under Settings > Labs, then try again.";
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",
@@ -252,7 +252,7 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
  */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
-  // UpComputer: the CLI is `up`; the list keeps upstream's `t3` paths.
+  // Puku: the CLI is `puku`; the list keeps upstream's `t3` paths.
   if (T3_CLI_COMMANDS.includes(subject.replace(/^up(?= |$)/, "t3"))) return subject;
   return resolveT3ToolName(subject, toolNames) ?? "general";
 };

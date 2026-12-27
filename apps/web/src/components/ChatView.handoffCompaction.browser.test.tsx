@@ -94,7 +94,7 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
   const compactAndSend = page.getByRole("button", { name: "Compact and send" });
   await expect.element(compactAndSend).toBeVisible();
 
-  // Up.computer's composer footer labels the picker "Provider · Model".
+  // Puku's composer footer labels the picker "Provider · Model".
   await page.getByRole("button", { name: "Claude · Opus 4.6", exact: true }).click();
   // The picker lists only the active provider's models until you search.
   await userEvent.type(page.getByPlaceholder("Search models..."), "GPT-5.4");

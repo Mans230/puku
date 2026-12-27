@@ -23,7 +23,7 @@ import { useNotifications } from "./useNotifications";
 
 /**
  * The desktop bell as a tab: Updates (provider CLIs a computer can update) and Notifications
- * (computers Up.computer can't reach), with the bell's words.
+ * (computers Puku can't reach), with the bell's words.
  */
 export function NotificationsScreen() {
   const gt = useGT();
@@ -78,8 +78,8 @@ export function NotificationsScreen() {
                 }
                 description={
                   outage.stopped
-                    ? gt`${{ appName: "Up.computer" }} stopped trying. Retry, or open Connections to see why.`
-                    : gt`${{ appName: "Up.computer" }} keeps trying. Its chats, bots and tasks show what they had.`
+                    ? gt`${{ appName: "Puku" }} stopped trying. Retry, or open Connections to see why.`
+                    : gt`${{ appName: "Puku" }} keeps trying. Its chats, bots and tasks show what they had.`
                 }
                 accessory={<CardButton label={gt`Connections`} onPress={openConnections} />}
               />

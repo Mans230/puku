@@ -150,7 +150,7 @@ function setNotice(notice: UndoNotice | null) {
     const summary = threadUndoNoticeSummary(notice, m);
     if (summary === announcedSummary) return;
     announcedSummary = summary;
-    // UpComputer: a touch screen has no key to press, and its notices hide the key hint.
+    // Puku: a touch screen has no key to press, and its notices hide the key hint.
     const label = globalThis.matchMedia?.("(pointer: coarse)").matches
       ? m(msg("Undo"))
       : threadUndoLabel(appAtomRegistry.get(primaryServerKeybindingsAtom), m);

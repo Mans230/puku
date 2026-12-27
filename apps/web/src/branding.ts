@@ -20,7 +20,7 @@ export const HOSTED_APP_CHANNEL =
   hostedAppChannel === "latest" || hostedAppChannel === "nightly" ? hostedAppChannel : null;
 export const HOSTED_APP_CHANNEL_LABEL = resolveHostedAppChannelLabel(HOSTED_APP_CHANNEL);
 export const APP_BASE_NAME = injectedDesktopAppBranding?.baseName ?? UPCOMPUTER_PRODUCT_NAME;
-// Up.computer ships as Alpha; upstream's resolveWebAppStageLabel says "Beta".
+// Puku ships as Alpha; upstream's resolveWebAppStageLabel says "Beta".
 export const APP_STAGE_LABEL =
   injectedDesktopAppBranding?.stageLabel ??
   HOSTED_APP_CHANNEL_LABEL ??

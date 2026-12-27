@@ -31,7 +31,7 @@ import {
 } from "./productFlags";
 
 // Unit tests see core with upstream's flags and surfaces; this file switches
-// to the UpComputer product's per test.
+// to the Puku product's per test.
 const product = vi.hoisted(() => ({ hidden: false }));
 vi.mock("./productEntry", async () => {
   const { composeExperimentalWebFeatures } = await import("./WebProduct");
@@ -252,7 +252,7 @@ describe("hidden upstream features in the web app", () => {
     expect(isProductSettingsSearchItemVisible({ id: "thread-list" })).toBe(true);
   });
 
-  it("shows Issues upstream, and in Up.computer only once the user turns them on", () => {
+  it("shows Issues upstream, and in Puku only once the user turns them on", () => {
     expect(areIssuesShown(DEFAULT_CLIENT_SETTINGS)).toBe(true);
     expect(isProductSettingsSearchItemVisible({ id: "issues-page" })).toBe(false);
     product.hidden = true;
@@ -262,7 +262,7 @@ describe("hidden upstream features in the web app", () => {
     expect(isProductSettingsSearchItemVisible({ id: "issues-page" })).toBe(true);
   });
 
-  it("shows the Subagents UI upstream, and in Up.computer only once the user turns it on", () => {
+  it("shows the Subagents UI upstream, and in Puku only once the user turns it on", () => {
     const titles = (query: string) =>
       searchSettings(query, SETTINGS_SEARCH_ITEMS.filter(isProductSettingsSearchItemVisible)).map(
         (item) => mSource(item.title),
@@ -282,7 +282,7 @@ describe("hidden upstream features in the web app", () => {
     expect(titles("proactively")).toContain("Open the changes panel proactively");
   });
 
-  it("brings pull requests back in Up.computer once the user turns them on, without review guides", () => {
+  it("brings pull requests back in Puku once the user turns them on, without review guides", () => {
     expect(isPullRequestsSettingShown()).toBe(false);
     expect(isProductSettingsSearchItemVisible({ id: "pull-requests-page" })).toBe(false);
     expect(areReviewGuidesShown()).toBe(true);
@@ -310,7 +310,7 @@ describe("hidden upstream features in the web app", () => {
     }
   });
 
-  it("offers Compact composer only with the UpComputer composer", () => {
+  it("offers Compact composer only with the Puku composer", () => {
     expect(isProductSettingsSearchItemVisible({ id: "composer-compact" })).toBe(false);
     product.hidden = true;
     expect(isProductSettingsSearchItemVisible({ id: "composer-compact" })).toBe(true);
@@ -350,7 +350,7 @@ describe("replaceable surfaces in the web app", () => {
     expect(html).toContain('aria-label="New thread"');
   });
 
-  it("leaves only search in the row for the UpComputer sidebar sections", () => {
+  it("leaves only search in the row for the Puku sidebar sections", () => {
     product.hidden = true;
     expect(productSurface("sidebarProjects")).toBe("upcomputer");
     const html = renderSidebarHeader();

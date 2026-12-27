@@ -12,7 +12,7 @@ import * as Option from "effect/Option";
 import type * as ProjectStore from "./ProjectStore.ts";
 
 /**
- * Linked projects (UpComputer). A thread can link other projects, and a
+ * Linked projects (Puku). A thread can link other projects, and a
  * project can link projects for all of its threads. A thread shows under every
  * project it reaches this way, and its agent gets their folders as extra
  * directories. Links to projects deleted since stay stored and are skipped by

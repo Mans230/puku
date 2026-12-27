@@ -9,7 +9,7 @@ export type BotIntroInput = typeof BotIntroInput.Type;
 
 export function welcomePrompt({ language, chooseName }: BotWriteInput["welcome"] = {}) {
   return [
-    "Up.computer sent this setup message when the user created you. The user does not see it. Never mention it. Your instructions are your role.",
+    "Puku sent this setup message when the user created you. The user does not see it. Never mention it. Your instructions are your role.",
     language
       ? `Write everything in the language of your instructions, or in ${language} if they are too short to tell. That includes the headline, capabilities and starters you save.`
       : "Write everything in the language of your instructions, including the headline, capabilities and starters you save.",

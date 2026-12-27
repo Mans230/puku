@@ -180,11 +180,11 @@ function McpServerForm({
             ? gt`Add an MCP server`
             : mode.kind === "edit"
               ? gt`Edit ${{ server: mode.name }}`
-              : gt`Add ${{ server: mode.name }} to Up.computer`}
+              : gt`Add ${{ server: mode.name }} to Puku`}
         </DialogTitle>
         <DialogDescription>
           {mode.kind === "import" ? (
-            <T>Every agent gets it from Up.computer. The agent's own config stays as it is.</T>
+            <T>Every agent gets it from Puku. The agent's own config stays as it is.</T>
           ) : (
             <T>Every agent in this environment gets it.</T>
           )}
@@ -212,7 +212,7 @@ function McpServerForm({
           </Field>
           {mode.kind === "add" ? (
             <ToggleGroup
-              aria-label={gt`How Up.computer reaches it`}
+              aria-label={gt`How Puku reaches it`}
               value={[draft.kind]}
               onValueChange={(values) => {
                 const kind = values[0];
@@ -328,12 +328,12 @@ function McpServerForm({
                 {draft.oauth.manual ? (
                   <T>
                     Use a client you registered with the server, for servers such as Google's that
-                    don't let Up.computer register one.
+                    don't let Puku register one.
                   </T>
                 ) : (
                   <T>
-                    Up.computer registers a client itself when the server signs in with OAuth and
-                    allows it.
+                    Puku registers a client itself when the server signs in with OAuth and allows
+                    it.
                   </T>
                 )}
               </p>
@@ -407,7 +407,7 @@ function McpServerForm({
           ) : null}
           {mode.kind === "import" && mode.server.dropped.length > 0 ? (
             <p className="text-xs text-muted-foreground">
-              {gt`Up.computer doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`}
+              {gt`Puku doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`}
             </p>
           ) : null}
           {removed ? (
@@ -457,7 +457,7 @@ function ProblemText({ problem }: { readonly problem: McpServerDraftProblem }) {
     switch (problem.field) {
       case "name":
         return problem.reason === "taken" ? (
-          <T>Up.computer already has a server with this name.</T>
+          <T>Puku already has a server with this name.</T>
         ) : (
           <T>Use lowercase letters, digits, - and _, starting with a letter.</T>
         );

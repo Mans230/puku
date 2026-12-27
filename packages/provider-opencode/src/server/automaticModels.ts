@@ -8,7 +8,7 @@ import {
 } from "./OpenCodeRuntime.ts";
 
 export const ZEN_PROVIDER_ID = "opencode";
-// UpComputer: Zen's free models that keep no data, preferred in this order.
+// Puku: Zen's free models that keep no data, preferred in this order.
 const ZEN_AUTOMATIC_MODELS: ReadonlyArray<string> = [
   "opencode/glm-5.3-flash-free",
   "opencode/deepseek-v4.1-flash-free",
@@ -34,7 +34,7 @@ export function isFreeZenModel(id: string, cost?: ZenCost | ReadonlyArray<ZenCos
 }
 
 /**
- * UpComputer: Zen's "Automatic". Zen drops and renames free models without notice, so the
+ * Puku: Zen's "Automatic". Zen drops and renames free models without notice, so the
  * preferred list only orders the choice: then any live free model, then OpenCode's own
  * default for Zen. A paid model is never automatic, since a new user has no Zen key.
  */

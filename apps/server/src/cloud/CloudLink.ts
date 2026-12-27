@@ -180,7 +180,7 @@ export class CloudLinkNotLinkedError extends Schema.TaggedError<CloudLinkNotLink
   {},
 ) {
   override get message(): string {
-    return "Link this environment to UpComputer Connect first.";
+    return "Link this environment to Puku Connect first.";
   }
 }
 
@@ -198,7 +198,7 @@ export class CloudLinkAuthorizationMissingError extends Schema.TaggedError<Cloud
   {},
 ) {
   override get message(): string {
-    return "Run `up connect link` to authorize this environment.";
+    return "Run `puku connect link` to authorize this environment.";
   }
 }
 
@@ -252,16 +252,15 @@ const INTERNAL_OPERATION_MESSAGES = {
   "persist-relay-config": "Could not persist environment relay configuration.",
   "register-endpoint-origin": "Could not register the managed endpoint origin.",
   "resolve-server-origin": "Could not resolve the local server origin.",
-  "persist-desired-link": "Could not persist desired UpComputer Connect link state.",
+  "persist-desired-link": "Could not persist desired Puku Connect link state.",
   "sign-recovery-proof": "Could not sign the managed tunnel recovery request.",
   "unsupported-recovered-tunnel":
-    "UpComputer Connect returned an unsupported managed tunnel configuration.",
+    "Puku Connect returned an unsupported managed tunnel configuration.",
   "persist-recovered-tunnel": "Could not persist the recovered managed tunnel configuration.",
   "read-relay-config": "Could not read environment relay configuration.",
   "remove-relay-config": "Could not remove environment relay configuration.",
-  "update-live-activity-preference":
-    "Could not update UpComputer Connect Live Activity preferences.",
-  "update-webhook-settings": "Could not update UpComputer Connect webhook settings.",
+  "update-live-activity-preference": "Could not update Puku Connect Live Activity preferences.",
+  "update-webhook-settings": "Could not update Puku Connect webhook settings.",
   "read-preferences": "Could not read environment cloud preferences.",
   "persist-preferences": "Could not persist environment cloud preferences.",
   "answer-health": "Could not answer cloud health request.",
@@ -309,7 +308,7 @@ export const shouldRetryCloudLink = (error: unknown): boolean =>
   !(CliTokenManager.isCloudCliCredentialRefreshError(error) && error.requiresLogin);
 
 const rollbackFailed = (cause: unknown) =>
-  Effect.logWarning("Could not roll back an UpComputer Connect preference", { cause });
+  Effect.logWarning("Could not roll back a Puku Connect preference", { cause });
 
 const requireRelayUrl = relayUrlConfig.pipe(
   Effect.mapError(
@@ -589,7 +588,7 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
     );
     if (!marked) return;
     yield* Effect.logWarning(
-      "UpComputer Connect holds an older key for this environment. Link it again to restore remote access.",
+      "Puku Connect holds an older key for this environment. Link it again to restore remote access.",
       { cause },
     );
     const notices = yield* Effect.serviceOption(BackgroundNotices.BackgroundNotices);
@@ -601,7 +600,7 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
         severity: "warning",
         title: "Other devices can't reach this computer",
         message:
-          "This computer needs to reconnect to UpComputer Connect. Up.computer does it on its own while you're signed in to UpComputer Connect here. If that doesn't help, turn UpComputer Connect off and on in Settings, Sharing & access.",
+          "This computer needs to reconnect to Puku Connect. Puku does it on its own while you're signed in to Puku Connect here. If that doesn't help, turn Puku Connect off and on in Settings, Sharing & access.",
       });
     }
   });
@@ -1173,7 +1172,7 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
           return false;
         }
         yield* Effect.logWarning(
-          "UpComputer Connect no longer accepts this environment's link. Link it again to restore remote access.",
+          "Puku Connect no longer accepts this environment's link. Link it again to restore remote access.",
           { cause },
         );
         yield* secrets.set(CLOUD_LINK_REVOKED, stringToBytes("true"));
@@ -1185,7 +1184,7 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
             severity: "warning",
             title: "Remote access turned off",
             message:
-              "This computer was removed from UpComputer Connect, so your phone and other devices can't reach it. Turn UpComputer Connect on again in Settings, Connections. If that fails too, check that the date and time on this computer are set automatically.",
+              "This computer was removed from Puku Connect, so your phone and other devices can't reach it. Turn Puku Connect on again in Settings, Connections. If that fails too, check that the date and time on this computer are set automatically.",
           });
         }
         return true;
@@ -1960,9 +1959,9 @@ const make = Effect.fn("CloudLink.make")(function* (options?: {
   if (!ManagedLimits.allowsConnect(managedPolicy)) {
     // Reading state and unlinking stay available so clients can show and leave the old link.
     yield* unlink().pipe(
-      Effect.tap(() => Effect.logInfo("UpComputer Connect is off by managed policy; unlinked.")),
+      Effect.tap(() => Effect.logInfo("Puku Connect is off by managed policy; unlinked.")),
       Effect.catch((cause) =>
-        Effect.logWarning("Failed to unlink UpComputer Connect turned off by managed policy", {
+        Effect.logWarning("Failed to unlink Puku Connect turned off by managed policy", {
           cause,
         }),
       ),

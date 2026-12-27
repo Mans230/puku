@@ -287,7 +287,7 @@ describe("ScheduledTasksSettings", () => {
         <ScheduledTasksSettings {...(editing ? { taskId: task.id } : {})} />,
       );
       if (!editing) {
-        // UpComputer: scheduled tasks are called "prompts" in our product copy.
+        // Puku: scheduled tasks are called "prompts" in our product copy.
         await screen.getByRole("button", { name: "New prompt" }).click();
         await page.getByRole("combobox", { name: "Workspace" }).click();
         await page.getByRole("option", { name: "Use the project checkout" }).click();

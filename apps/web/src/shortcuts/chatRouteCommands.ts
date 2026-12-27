@@ -158,7 +158,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       },
       "chat.new": (event) => {
         const { boringSidebarEnabled } = getClientSettings();
-        // UpComputer: New thread opens a chat without a project, as the sidebar's Threads pencil does.
+        // Puku: New thread opens a chat without a project, as the sidebar's Threads pencil does.
         if (newThreadStartsWithoutProject(boringSidebarEnabled)) {
           const { activeThread, activeDraftThread } = readThreadContext();
           const environmentId = sidebarComputerScratchTarget(
@@ -216,7 +216,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
             stackedThreadToast({
               type: "info",
               title: m(msg("Preview is desktop-only")),
-              description: m(msg("Open Up.computer in the desktop app to use the in-app preview.")),
+              description: m(msg("Open Puku in the desktop app to use the in-app preview.")),
             }),
           );
           return;

@@ -109,7 +109,7 @@ function catalogIsComplete(
   return catalogHasExpectedPrimary(catalog, requiresPrimaryEnvironment);
 }
 
-// UpComputer: the persisted catalog can emit before the primary environment
+// Puku: the persisted catalog can emit before the primary environment
 // registers; its projects are unknown then, not absent.
 function catalogHasExpectedPrimary(
   catalog: EnvironmentCatalogState,

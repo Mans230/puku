@@ -7,7 +7,7 @@ const path = require("node:path");
 const API = "https://api.appstoreconnect.apple.com/v1";
 // The app, its share extension and its widget (apps/mobile/app.config.ts).
 const TARGET_SUFFIXES = ["", ".sharing", ".widgets"];
-const PROFILE_PREFIX = "UpComputer CI";
+const PROFILE_PREFIX = "Puku CI";
 
 function token() {
   const now = Math.floor(Date.now() / 1000);

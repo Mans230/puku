@@ -112,7 +112,7 @@ export function useOpenChangeRequestLink(
     const resolvedThreadRef = clickedThreadRef ? rightPanelHostRef(clickedThreadRef) : undefined;
     const resolvedPanelRef = panelRef ?? resolvedThreadRef;
     const openPullRequest = () => {
-      // UpComputer: pull request links open as ordinary links; commit links still open the diff.
+      // Puku: pull request links open as ordinary links; commit links still open the diff.
       if (!isProductFeatureShown("pullRequests")) return false;
       const target = pullRequestLinkPanelTarget({
         url: targetUrl,

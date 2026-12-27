@@ -415,7 +415,7 @@ function clearOutput(
 
 /**
  * Everything a fresh emulator replays: retained output from outside any control sequence.
- * @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace.
+ * @public Used by apps/mobile, which Puku keeps outside the pnpm workspace.
  */
 export function terminalOutputReplay(output: TerminalOutputState): string {
   const text = output.chunks.map((chunk) => chunk.data).join("");

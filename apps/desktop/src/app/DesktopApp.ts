@@ -167,13 +167,13 @@ const handleFatalStartupError = Effect.fn("desktop.startup.handleFatalStartupErr
       !/[{}[\]<>`]|\b[A-Za-z]+Error\b|\bat \w|\/\w+\//u.test(firstLine);
     const reason = plain ? ` (${firstLine})` : "";
     yield* electronDialog.showErrorBox(
-      m(msg("Up.computer couldn't start")),
+      m(msg("Puku couldn't start")),
       Option.isSome(environment)
         ? m(
-            msg`Up.computer couldn't start${{ reason }}. Reinstall the latest version, and if that doesn't help, send us the log at ${{ logDir: environment.value.logDir }}.\n\nStep: ${{ stage }}`,
+            msg`Puku couldn't start${{ reason }}. Reinstall the latest version, and if that doesn't help, send us the log at ${{ logDir: environment.value.logDir }}.\n\nStep: ${{ stage }}`,
           )
         : m(
-            msg`Up.computer couldn't start${{ reason }}. Reinstall the latest version, and if that doesn't help, send us the log.\n\nStep: ${{ stage }}`,
+            msg`Puku couldn't start${{ reason }}. Reinstall the latest version, and if that doesn't help, send us the log.\n\nStep: ${{ stage }}`,
           ),
     );
   }
@@ -266,11 +266,11 @@ const startLocalBackend = Effect.gen(function* () {
     !(yield* DesktopHomeOwner.awaitHomeAvailable())
   ) {
     const owner = yield* DesktopHomeOwner.readLiveHomeOwner();
-    yield* logBootstrapWarning("bootstrap found another server owning the Up.computer home", {
+    yield* logBootstrapWarning("bootstrap found another server owning the Puku home", {
       owner: Option.getOrNull(owner),
     });
     yield* (yield* ElectronDialog.ElectronDialog).showErrorBox(
-      m(msg("This Up.computer home is unavailable")),
+      m(msg("This Puku home is unavailable")),
       DesktopHomeOwner.homeOwnedMessage(owner, environment.baseDir),
     );
     yield* (yield* ElectronApp.ElectronApp).quit;
@@ -318,7 +318,7 @@ const startLocalBackend = Effect.gen(function* () {
   if (settings.wslOnly === true && settings.wslBackendEnabled === true) {
     yield* desktopWindow.showConnectingSplash;
   }
-  // Up.computer: shows the V1 data upgrade the backend runs on its first start.
+  // Puku: shows the V1 data upgrade the backend runs on its first start.
   yield* DesktopV1Upgrade.startPrimaryBackend(primaryBackend, {
     wslPrimary: settings.wslOnly === true && settings.wslBackendEnabled === true,
   });
@@ -362,7 +362,7 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
       Effect.flatMap((found) =>
         found || environment.platform === "win32"
           ? installCli
-          : logBootstrapInfo("skipped installing the up command without the shell PATH"),
+          : logBootstrapInfo("skipped installing the puku command without the shell PATH"),
       ),
     ),
   );

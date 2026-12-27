@@ -866,7 +866,7 @@ describe("CodexAdapter session lifecycle & initialize", () => {
         scenario: "broken-version",
         ensureThread: false,
         client: {
-          userAgent: "Up.computer/0.144.3 (Mac OS 15.5.0; x86_64) unknown (Up.computer; 0.1.5)",
+          userAgent: "Puku/0.144.3 (Mac OS 15.5.0; x86_64) unknown (Puku; 0.1.5)",
         },
         compatibility: (version) =>
           Effect.succeed(
@@ -882,7 +882,7 @@ describe("CodexAdapter session lifecycle & initialize", () => {
       assert.instanceOf(failure.cause, ProviderSetupError);
       assert.equal(
         failure.cause.message,
-        "Codex 0.144.3 does not work with this Up.computer release. Update Codex to >=0.159.0, then retry.",
+        "Codex 0.144.3 does not work with this Puku release. Update Codex to >=0.159.0, then retry.",
       );
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
@@ -1035,7 +1035,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       expectedOwn: false,
     },
   ])(
-    "shows approval from $serverName (asked=$asked, mode=$runtimeMode) as Up.computer's own: $expectedOwn",
+    "shows approval from $serverName (asked=$asked, mode=$runtimeMode) as Puku's own: $expectedOwn",
     ({ serverName, asked, runtimeMode, decision, expectedOwn }) =>
       Effect.gen(function* () {
         const message = "Push tools and run this repository's hook file .husky/pre-push?";
@@ -2463,8 +2463,8 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
 
 describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => {
   it.effect.each([
-    { userAgent: "Up.computer/0.156.1", restores: true },
-    { userAgent: "Up.computer/0.171.0", restores: false },
+    { userAgent: "Puku/0.156.1", restores: true },
+    { userAgent: "Puku/0.171.0", restores: false },
   ])(
     "handles T3 context restoration after compaction on $userAgent (restores=$restores)",
     ({ userAgent, restores }) =>
@@ -2615,7 +2615,7 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
                 const mk = (id: string) => ({
                   type: itemType,
                   id,
-                  ...(itemType === "webSearch" ? { query: "Up.computer", action: null } : {}),
+                  ...(itemType === "webSearch" ? { query: "Puku", action: null } : {}),
                 });
                 yield* controller.emitItem({
                   phase: "started",
@@ -2686,7 +2686,7 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
         );
         assert.equal(terminal.status, outcome === "Stop" ? "interrupted" : outcome);
         if (outcome === "failed" && terminal.status === "failed") {
-          // UpComputer: runFailure.ts's plain sentence around Codex's text.
+          // Puku: runFailure.ts's plain sentence around Codex's text.
           assert.equal(
             terminal.failure.message,
             "Codex reported an error: remote item stream disconnected. Send the message again.",
@@ -2985,7 +2985,7 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
         const older = yield* openCodexHarness({
           scenario: "codex-bg-compaction-flag-older",
           backgroundCompaction: Effect.succeed(true),
-          client: { userAgent: "Up.computer/0.163.0-alpha.1" },
+          client: { userAgent: "Puku/0.163.0-alpha.1" },
         });
         const olderStart = older.controller.requests().find((r) => r.method === "thread/start")
           ?.params as {
@@ -4087,7 +4087,7 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
         codexErrorInfo: { responseTooManyFailedAttempts: { httpStatusCode: null } },
       },
       expectedClass: "usage_limit" as const,
-      // UpComputer: the plain usage-limit sentence, without the status code.
+      // Puku: the plain usage-limit sentence, without the status code.
       expectedMessage: "Codex usage limit reached (detail).",
     },
     {
@@ -4290,7 +4290,7 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
       });
       const { terminal } = yield* thread.turn("say hi");
       assert.equal(terminal.status, "failed");
-      // UpComputer: the plain model-unavailable sentence.
+      // Puku: the plain model-unavailable sentence.
       if (terminal.status === "failed")
         assert.equal(
           terminal.failure.message,

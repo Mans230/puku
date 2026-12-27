@@ -359,7 +359,7 @@ const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
   inlineOpen: true,
   popoverOpen: false,
 };
-// UpComputer: the details card may start closed instead (`threadDetailsCard` surface).
+// Puku: the details card may start closed instead (`threadDetailsCard` surface).
 const CLOSED_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
   inlineOpen: false,
   popoverOpen: false,

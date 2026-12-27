@@ -122,7 +122,7 @@ const project = (id: string, title: string, workspaceRoot: string) => ({
   updatedAt: "2026-10-01T00:00:00.000Z",
 });
 const SCRATCH = project("p-scratch", "No project", "/scratch");
-const UPCOMPUTER = project("p-up", "UpComputer", "/work/up");
+const UPCOMPUTER = project("p-up", "Puku", "/work/up");
 
 let container: HTMLDivElement;
 let root: Root;
@@ -172,7 +172,7 @@ describe("the empty draft's hero", () => {
     const options = [...document.querySelectorAll('[role="option"]')].map(
       (option) => option.textContent,
     );
-    expect(options).toEqual(["UpComputer", "Add project"]);
+    expect(options).toEqual(["Puku", "Add project"]);
   });
 
   it('offers "or add a project" in a draft without one when there are no projects', async () => {
@@ -191,8 +191,8 @@ describe("the empty draft's hero", () => {
     await renderHero(UPCOMPUTER);
     // Upstream's heading puts the project under the question when it does not fit inline.
     expect(container.querySelector("h1")?.textContent).toContain("What should we build");
-    expect(container.querySelector("h1")?.textContent).toContain("UpComputer");
-    expect(projectPicker()?.textContent).toBe("UpComputer");
+    expect(container.querySelector("h1")?.textContent).toContain("Puku");
+    expect(projectPicker()?.textContent).toBe("Puku");
     expect(container.textContent).toContain("or start without a project");
   });
 
@@ -202,7 +202,7 @@ describe("the empty draft's hero", () => {
     const options = [...document.querySelectorAll('[role="option"]')].map(
       (option) => option.textContent,
     );
-    expect(options).toEqual(["No project", "UpComputer", "Add project"]);
+    expect(options).toEqual(["No project", "Puku", "Add project"]);
   });
 
   it("leaves leaving the project to the line under the heading with the upstream surface", async () => {
@@ -212,7 +212,7 @@ describe("the empty draft's hero", () => {
     const options = [...document.querySelectorAll('[role="option"]')].map(
       (option) => option.textContent,
     );
-    expect(options).toEqual(["UpComputer", "Add project"]);
+    expect(options).toEqual(["Puku", "Add project"]);
   });
 
   it('keeps upstream\'s "No project" picker with the upstream surface', async () => {

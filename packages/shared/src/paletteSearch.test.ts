@@ -231,9 +231,9 @@ describe("scoreThreadSearch", () => {
           branch: "upcomputer/diagnose-connect",
           projectTitle: "upcomputer",
         }),
-        thread("UpComputer Connect Tunnel Lifecycle Review", { projectTitle: "upcomputer" }),
+        thread("Puku Connect Tunnel Lifecycle Review", { projectTitle: "upcomputer" }),
       ])[0],
-    ).toBe("UpComputer Connect Tunnel Lifecycle Review");
+    ).toBe("Puku Connect Tunnel Lifecycle Review");
     expect(
       rankTitles("upcomputer", [
         thread("Fix sidebar lag", {
@@ -241,9 +241,9 @@ describe("scoreThreadSearch", () => {
           projectTitle: "upcomputer",
           branch: "upcomputer/sidebar",
         }),
-        thread("UpComputer vs Gemini Token Volume", { projectTitle: "slophouse" }),
+        thread("Puku vs Gemini Token Volume", { projectTitle: "slophouse" }),
       ])[0],
-    ).toBe("UpComputer vs Gemini Token Volume");
+    ).toBe("Puku vs Gemini Token Volume");
   });
 
   it("matches pull request numbers, branches, and projects with every token somewhere", () => {

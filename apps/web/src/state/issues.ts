@@ -31,7 +31,7 @@ const linkedIssueRef = ({ projectId, tracker, host, scope, key }: ThreadIssueLin
 });
 
 function useLinkedIssueReadMode(environmentId: EnvironmentId, enabled: boolean) {
-  // UpComputer: Issues stay off until their setting turns them on.
+  // Puku: Issues stay off until their setting turns them on.
   const issuesShown = useIssuesShown();
   const mode = useAtomValue(environmentPresentations.serverConfigsAtom, (configs) => {
     if (!enabled) return null;

@@ -136,7 +136,7 @@ function formatOpenCodeProbeError(input: {
       message:
         detail !== undefined && /\btoo old\b/i.test(detail)
           ? detail
-          : "Up.computer couldn't reach the OpenCode server set in Settings. Check its address and that it's running, then refresh.",
+          : "Puku couldn't reach the OpenCode server set in Settings. Check its address and that it's running, then refresh.",
     };
   }
 
@@ -144,7 +144,7 @@ function formatOpenCodeProbeError(input: {
     return {
       installed: false,
       message:
-        "OpenCode isn't installed on this computer, or Up.computer can't find it. Install it, or set its path in Settings.",
+        "OpenCode isn't installed on this computer, or Puku can't find it. Install it, or set its path in Settings.",
     };
   }
 
@@ -175,13 +175,13 @@ function formatOpenCodeProbeError(input: {
 }
 
 /**
- * UpComputer: with the 20 s version probe, 15 s catalog refresh and 30 s serve
+ * Puku: with the 20 s version probe, 15 s catalog refresh and 30 s serve
  * start, a first check ends in about 80 s, inside the first-run composer's 90 s.
  */
 const OPENCODE_INVENTORY_TIMEOUT_MS = 15_000;
 
 /**
- * UpComputer: the category a failed check reports, read from error tags and
+ * Puku: the category a failed check reports, read from error tags and
  * structured reasons only. A failure after the server started is about models.
  */
 function openCodeStatusReason(
@@ -471,7 +471,7 @@ function flattenOpenCodeModels(
 }
 
 /**
- * UpComputer: "Automatic" takes the model marked default, else the first one
+ * Puku: "Automatic" takes the model marked default, else the first one
  * by name, which moves as OpenCode's catalog grows. A provider the user signed
  * in to wins, with OpenCode's own default for it where OpenCode names one. Zen,
  * connected for everyone, gets a free model instead (`automaticZenModel`). A
@@ -603,8 +603,8 @@ export const makePendingOpenCodeProvider = Effect.fn(
         auth: { status: "unknown" },
         message:
           openCodeSettings.serverUrl.trim().length > 0
-            ? "OpenCode is disabled in Up.computer settings. A server URL is configured."
-            : "OpenCode is disabled in Up.computer settings.",
+            ? "OpenCode is disabled in Puku settings. A server URL is configured."
+            : "OpenCode is disabled in Puku settings.",
       },
     });
   }
@@ -1171,8 +1171,8 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
         status: "warning",
         auth: { status: "unknown" },
         message: isExternalServer
-          ? "OpenCode is disabled in Up.computer settings. A server URL is configured."
-          : "OpenCode is disabled in Up.computer settings.",
+          ? "OpenCode is disabled in Puku settings. A server URL is configured."
+          : "OpenCode is disabled in Puku settings.",
       },
     });
   }
@@ -1244,7 +1244,7 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
     const inventory = yield* openCodeRuntime
       .loadOpenCodeInventory(client)
       .pipe(Effect.timeoutOption(inventoryTimeoutMs));
-    // UpComputer: a hung request would hold the provider's refresh lock, so no Refresh could run.
+    // Puku: a hung request would hold the provider's refresh lock, so no Refresh could run.
     if (Option.isNone(inventory)) {
       return yield* new OpenCodeRuntime.OpenCodeRuntimeError({
         operation: "loadOpenCodeInventory",
@@ -1254,7 +1254,7 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
     }
     return inventory.value;
   });
-  // UpComputer: `opencode serve` keeps the models.dev catalog it loaded for its first request:
+  // Puku: `opencode serve` keeps the models.dev catalog it loaded for its first request:
   // the copy bundled in the binary on a cold cache, else the cached copy, however old. The fresh
   // catalog reaches only servers started after its background refresh, such as each session's.
   // Refreshing first lists what sessions will serve, so "Automatic" never names a model they

@@ -5,7 +5,7 @@ import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 
 /**
- * Up.computer: a shell draws its first prompt at the PTY's starting grid. Starting
+ * Puku: a shell draws its first prompt at the PTY's starting grid. Starting
  * it at a default size and resizing it afterwards leaves a stale copy of a long,
  * wrapped prompt above the redrawn one, so a new shell waits for the viewport's grid.
  */

@@ -348,7 +348,7 @@ describe("CursorAdapter", () => {
         { type: "text-delta", text: "Working." },
       ] satisfies ReadonlyArray<InteractionUpdate>,
       runError: { message: "Connection failed repeatedly" },
-      // UpComputer: runFailure.ts turns Cursor's error into a plain sentence.
+      // Puku: runFailure.ts turns Cursor's error into a plain sentence.
       failure: {
         class: "provider_error",
         message:
@@ -363,7 +363,7 @@ describe("CursorAdapter", () => {
         { type: "step-started", stepId: 2 },
       ] satisfies ReadonlyArray<InteractionUpdate>,
       runError: { message: "Connection failed repeatedly" },
-      // UpComputer: runFailure.ts turns Cursor's error into a plain sentence.
+      // Puku: runFailure.ts turns Cursor's error into a plain sentence.
       failure: {
         class: "provider_error",
         message:
@@ -576,7 +576,7 @@ describe("CursorAdapter", () => {
         deletedAt: null,
       };
       const note =
-        "[UpComputer onboarding note: this is the user's first conversation. Make the onboarding offer once.]";
+        "[Puku onboarding note: this is the user's first conversation. Make the onboarding offer once.]";
       yield* runtime.startTurn({
         threadId,
         providerThread,
@@ -899,9 +899,9 @@ describe("CursorAdapter", () => {
 
         assert.include(sentMessages[0], "Implement the task.");
         if (orchestrationInstructions) {
-          assert.include(sentMessages[0], "Up.computer orchestration");
+          assert.include(sentMessages[0], "Puku orchestration");
         } else {
-          assert.notInclude(sentMessages[0], "Up.computer orchestration");
+          assert.notInclude(sentMessages[0], "Puku orchestration");
         }
       }).pipe(
         Effect.scoped,
@@ -1093,9 +1093,9 @@ describe("CursorAdapter", () => {
         notices = harness.turnItems(turn).filter((item) => item.type === "system_notice").length;
         const sent = sentMessages.at(-1)!;
         return [
-          sent.includes("## Up.computer orchestration"),
-          sent.includes("## Up.computer devices"),
-          sent.includes("## Up.computer browser"),
+          sent.includes("## Puku orchestration"),
+          sent.includes("## Puku devices"),
+          sent.includes("## Puku browser"),
           sent.includes("<runtime_info>"),
         ] as const;
       });

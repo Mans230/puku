@@ -477,7 +477,7 @@ interface SidebarThreadPartitionInput {
   readonly connectedEnvironmentIds: readonly EnvironmentId[];
   readonly optimisticDrop: SidebarOptimisticDrop | null;
   readonly workingShelfEnabled: boolean;
-  // UpComputer: hides threads until their environment settles, follows linked
+  // Puku: hides threads until their environment settles, follows linked
   // projects in a project scope, and leaves out threads a product section lists.
   readonly settledEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly projectLinks: ReadonlyMap<string, ReadonlyArray<string>>;
@@ -792,7 +792,7 @@ function useSidebarThreads(input: {
   };
 }
 
-// UpComputer: with Settled hidden, no thread is listed as settled.
+// Puku: with Settled hidden, no thread is listed as settled.
 const withoutSettlement = (thread: EnvironmentThreadShell): EnvironmentThreadShell =>
   thread.settledOverride === "settled" ? { ...thread, settledOverride: null } : thread;
 
@@ -834,7 +834,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
   const inboxObservation = inboxReturns.observe(workingShelfEnabled ? threads : null);
   // Availability gates dragging only; sorting stays consistent across clients.
   const partition = partitionThreadList({
-    // UpComputer: `visible` is already scoped (settled environments, linked projects, hidden
+    // Puku: `visible` is already scoped (settled environments, linked projects, hidden
     // and bot-claimed threads), so the partition adds no project scope of its own.
     threads: isProductFeatureShown("threadSettlement") ? visible : visible.map(withoutSettlement),
     now: preciseNow,
@@ -1181,7 +1181,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const folderRowsMultiline = useClientSettings((settings) => settings.boringSidebarMultilineRows);
   const groupTintEnabled = useClientSettings((settings) => settings.sidebarThreadGroupTint);
   const storedRowLayout = useClientSettings((settings) => settings.sidebarRowLayout);
-  // UpComputer: the compact list's own look is its default layout.
+  // Puku: the compact list's own look is its default layout.
   const rowLayoutDefaults = useSidebarRowLayoutDefaults();
   const newThreadContext = useHandleNewThread();
   // Row callbacks capture only the handler; the rest of the context changes with the route.
@@ -1405,7 +1405,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : { environmentLabels: searchEnvironmentLabels }),
   });
   const routeDraftIdForRows = routeTarget?.kind === "draft" ? routeTarget.draftId : null;
-  // UpComputer: the open draft's first message is on screen; its thread row follows.
+  // Puku: the open draft's first message is on screen; its thread row follows.
   const routeDraftFirstSendPending = useDraftFirstSendPending(routeDraftIdForRows);
   const draftProjectKeys = projectKeysInComputerScope({
     scopedProjectKeys,
@@ -1586,7 +1586,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           productSurface("sidebarNotifications") === "upcomputer",
         )
       : null;
-  // UpComputer: the Threads header, and the Pinned one above it once something is
+  // Puku: the Threads header, and the Pinned one above it once something is
   // pinned, sit in the list, so a thread drags between them to pin or unpin, and a
   // collapsed section leaves its rows out of the list and takes no drops.
   const sidebarSectionsInList = productSurface("sidebarProjects") === "upcomputer";
@@ -2467,7 +2467,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const listRect = list.getBoundingClientRect();
       const scale = list.offsetWidth > 0 ? listRect.width / list.offsetWidth : 1;
       const headerRect = header.getBoundingClientRect();
-      // UpComputer: the Pinned header opens the list, so its height is its bottom.
+      // Puku: the Pinned header opens the list, so its height is its bottom.
       dragLabelOffsetRef.current = pinnedSectionShown
         ? headerRect.height
         : headerRect.top - listRect.top + (draggedGroup ? 0 : labelHeight * scale);
@@ -2562,7 +2562,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       !Object.entries(store.draftThreadsByThreadKey).some(
         ([draftKey, session]) =>
           session.promotedTo == null &&
-          // UpComputer: drafts outside the computer scope stay out, as in the draft rows.
+          // Puku: drafts outside the computer scope stay out, as in the draft rows.
           (draftProjectKeys === null ||
             draftProjectKeys.has(`${session.environmentId}:${session.projectId}`)) &&
           (draftTerminalLabel(session, draftTerminalLabels) !== null ||
@@ -2734,7 +2734,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
   const planDrop = (activeKey: string, overId: string) => {
     const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
-    // UpComputer: a collapsed Pinned or Threads section leaves its rows out and takes no drops.
+    // Puku: a collapsed Pinned or Threads section leaves its rows out and takes no drops.
     if (target === null || !sectionTakesDrop(target.section)) return null;
     const outline = groupOutlines.get(activeKey);
     if (outline) {
@@ -4558,7 +4558,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               onNewThread={handleNewThreadClick}
               currentEnvironmentId={newThreadContext.activeThread?.environmentId ?? null}
             >
-              {/* The UpComputer Projects section keeps Add project, and a chat needs no project. */}
+              {/* The Puku Projects section keeps Add project, and a chat needs no project. */}
               {sidebarWaiting !== null ? (
                 <>
                   <span>{sidebarWaiting.text}</span>

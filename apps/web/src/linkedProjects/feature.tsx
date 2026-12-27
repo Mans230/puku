@@ -18,7 +18,7 @@ function ChatHeaderLinkedProjects(props: ExperimentalWebThreadAccessoryProps) {
   );
 }
 
-/** Linked projects (UpComputer): link and unlink projects from the open thread. */
+/** Linked projects (Puku): link and unlink projects from the open thread. */
 export const LINKED_PROJECTS_WEB_FEATURE = defineExperimentalWebFeature({
   id: "upcomputer.linked-projects.web",
   version: 1,

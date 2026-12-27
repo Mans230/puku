@@ -75,7 +75,7 @@ const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelayClientA
     if (status.status === "unsupported") {
       return yield* new CloudEnvironmentLinkError({
         message: m(
-          msg`Up.computer cannot install the relay client automatically on ${{ platform: status.platform }}-${{ arch: status.arch }}.`,
+          msg`Puku cannot install the relay client automatically on ${{ platform: status.platform }}-${{ arch: status.arch }}.`,
         ),
       });
     }
@@ -113,7 +113,7 @@ const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelayClientA
         message:
           installedStatus.status === "unsupported"
             ? m(
-                msg`Up.computer cannot install the relay client automatically on ${{ platform: installedStatus.platform }}-${{ arch: installedStatus.arch }}.`,
+                msg`Puku cannot install the relay client automatically on ${{ platform: installedStatus.platform }}-${{ arch: installedStatus.arch }}.`,
               )
             : m(msg("The relay client is still unavailable after installation.")),
       });
@@ -312,9 +312,9 @@ export const checkCloudReachability: (input: {
         request: ({ client, headers }) => client.checkReachability({ headers }),
       },
       {
-        message: msg("Could not check UpComputer Connect."),
+        message: msg("Could not check Puku Connect."),
         withDetail: ({ detail }: { detail: string }) =>
-          msg`Could not check UpComputer Connect: ${{ detail }}`,
+          msg`Could not check Puku Connect: ${{ detail }}`,
       },
     );
   });
@@ -385,7 +385,7 @@ export const unlinkEnvironmentFromCloud: (input: {
           decodedRelayClientError(
             m(
               msg(
-                "Disconnected locally, but UpComputer Connect did not confirm it removed this environment",
+                "Disconnected locally, but Puku Connect did not confirm it removed this environment",
               ),
             ),
             m,

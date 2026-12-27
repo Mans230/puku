@@ -218,7 +218,7 @@ test("the rendered table preserves global order and exposes accessible isolated 
   const oneProject = render({
     projectFilter: {
       key: "repo:upcomputer",
-      label: "UpComputer",
+      label: "Puku",
       projectRefs: [{ environmentId: "local", projectId: "project-1" }],
     },
   });

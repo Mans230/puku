@@ -17,7 +17,7 @@ import { Button } from "../ui/button";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
-/** Agent alerts on this browser while Up.computer is closed. Builds without a VAPID key hide it. */
+/** Agent alerts on this browser while Puku is closed. Builds without a VAPID key hide it. */
 export function WebPushSettings() {
   const vapidPublicKey = resolveWebPushVapidPublicKey();
   if (isElectron || !vapidPublicKey) return null;
@@ -50,14 +50,14 @@ function WebPushSettingsRow({ vapidPublicKey }: { readonly vapidPublicKey: strin
   const description =
     message ??
     (support === "needs-home-screen"
-      ? gt`Add Up.computer to your Home Screen, then open it from there to get notifications on this device.`
+      ? gt`Add Puku to your Home Screen, then open it from there to get notifications on this device.`
       : support !== "supported"
         ? gt`This browser cannot receive push notifications. Use a current browser over HTTPS.`
         : !session
-          ? gt`Sign in to UpComputer Connect in Connections to get agent alerts here while Up.computer is closed.`
+          ? gt`Sign in to Puku Connect in Connections to get agent alerts here while Puku is closed.`
           : enabled
-            ? gt`Agent alerts reach this device while Up.computer is closed.`
-            : gt`Get alerts when an agent finishes, fails, or needs input or approval, even while Up.computer is closed.`);
+            ? gt`Agent alerts reach this device while Puku is closed.`
+            : gt`Get alerts when an agent finishes, fails, or needs input or approval, even while Puku is closed.`);
 
   const toggle = async () => {
     if (!session) return;
@@ -75,7 +75,7 @@ function WebPushSettingsRow({ vapidPublicKey }: { readonly vapidPublicKey: strin
         });
         if (result === "denied") {
           setMessage(
-            gt`Allow notifications for Up.computer in your browser or system settings, then try again.`,
+            gt`Allow notifications for Puku in your browser or system settings, then try again.`,
           );
         }
         setEnabled(result === "enabled");
@@ -84,7 +84,7 @@ function WebPushSettingsRow({ vapidPublicKey }: { readonly vapidPublicKey: strin
       console.error("[web-push] Updating notifications on this device failed", error);
       setMessage(
         enabled
-          ? gt`Notifications are off on this device, but UpComputer Connect could not be updated.`
+          ? gt`Notifications are off on this device, but Puku Connect could not be updated.`
           : gt`Could not turn on notifications on this device. Try again.`,
       );
       setEnabled(enabled ? false : await readWebPushEnabled(session.accountId).catch(() => false));

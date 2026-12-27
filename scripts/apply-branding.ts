@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- A plain file pass over the working tree that reports what it changed.
 /**
- * Rewrites user-visible T3 copy to Up.computer. Idempotent: run it after a
+ * Rewrites user-visible T3 copy to Puku. Idempotent: run it after a
  * merge from upstream, then `node scripts/check-branding.ts`.
  *
  *   node scripts/apply-branding.ts

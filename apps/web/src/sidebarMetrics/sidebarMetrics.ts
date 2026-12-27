@@ -1,5 +1,5 @@
 /**
- * The spacing of every UpComputer part of the sidebar: the nav slot, the
+ * The spacing of every Puku part of the sidebar: the nav slot, the
  * Projects and Threads section headers, the Projects rows, the compact
  * thread rows and the sidebar toggle; their text tone; and the look of their
  * icon buttons. Upstream's Search row (`SidebarThreadHeader`) is the reference:
@@ -99,7 +99,7 @@ export const SIDEBAR_TOGGLE_ALIGNMENT = {
 
 /**
  * Text of a row at rest (nav, Projects and thread rows): the Search row's
- * `text-sidebar-muted-foreground`, at regular weight. The Up.computer theme
+ * `text-sidebar-muted-foreground`, at regular weight. The Puku theme
  * sets that token to V1's row tone. `SIDEBAR_MENU_SCOPE` gives it to our
  * `SidebarMenuButton` rows.
  */

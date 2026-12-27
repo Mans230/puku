@@ -69,7 +69,7 @@ const environmentQuery = vi.hoisted(() => ({
   titles: null as Atom.Atom<AsyncResult.AsyncResult<Record<ThreadId, string>, never>> | null,
   titleEnvironments: [] as EnvironmentId[],
 }));
-// Upstream's subagent rows, which Up.computer's build hides until the user turns them on.
+// Upstream's subagent rows, which Puku's build hides until the user turns them on.
 const subagentsUi = vi.hoisted(() => ({ shown: true }));
 vi.mock(import("~/subagentsSetting/subagentsShown"), async (original) => ({
   ...(await original()),
@@ -1007,7 +1007,7 @@ describe("MessagesTimeline work rows", () => {
         optimisticMessages: [],
       }),
     );
-    const toggle = screen.getByRole("button", { name: /Feedback for the Up.computer team/ });
+    const toggle = screen.getByRole("button", { name: /Feedback for the Puku team/ });
     toggle.element().focus();
     await userEvent.keyboard("{Enter}");
     await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
@@ -1176,7 +1176,7 @@ describe("MessagesTimeline messages", () => {
     });
 
     const jump = screen.buttons(/^Jump to message/)[0]!;
-    // UpComputer: the minimap sits in the right gutter.
+    // Puku: the minimap sits in the right gutter.
     await vi.waitFor(() =>
       expect(jump.getBoundingClientRect().left).toBeGreaterThanOrEqual(
         lane.getBoundingClientRect().right,
@@ -1216,7 +1216,7 @@ describe("MessagesTimeline messages", () => {
     const jump = screen.buttons(/^Jump to message/)[0]!;
     await vi.waitFor(() => {
       expect(lane.getBoundingClientRect().width).toBe(laneWidth);
-      // UpComputer: the minimap sits in the right gutter.
+      // Puku: the minimap sits in the right gutter.
       expect(jump.getBoundingClientRect().left).toBeGreaterThanOrEqual(
         lane.getBoundingClientRect().right,
       );
@@ -1315,7 +1315,7 @@ describe("MessagesTimeline messages", () => {
       "[data-timeline-row-kind=message]",
     );
     expect(user?.querySelector<HTMLElement>("[data-user-message-body]")?.innerText).toBe(source);
-    // UpComputer: assistant rows keep single line breaks.
+    // Puku: assistant rows keep single line breaks.
     expect(assistant?.querySelector<HTMLElement>(".chat-markdown")?.innerText).toBe(
       "Plan\nStep one\nDetail",
     );
@@ -2564,7 +2564,7 @@ describe("MessagesTimeline history control", () => {
   });
 });
 
-it("shows Up.computer's push hooks approval as its own question and another server's as before", async () => {
+it("shows Puku's push hooks approval as its own question and another server's as before", async () => {
   setup();
   const fixture = makeStreamingTimelineFixture();
   const sentence =

@@ -42,7 +42,7 @@ export const ProjectRow = Schema.Struct({
   faviconPath: Schema.NullOr(Schema.String),
   projectIcon: Schema.NullOr(StoredProjectIcon),
   scripts: Schema.Array(ProjectScript),
-  /** Projects every thread of this one also belongs to (UpComputer). */
+  /** Projects every thread of this one also belongs to (Puku). */
   linkedProjectIds: Schema.optional(Schema.Array(ProjectId)),
   trackedFolders: ProjectTrackedFolders,
   pinnedAt: Schema.NullOr(IsoDateTime),

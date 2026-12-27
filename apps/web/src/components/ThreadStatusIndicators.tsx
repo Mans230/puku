@@ -144,7 +144,7 @@ export function useLinkedThreadPullRequestWithSupport(
       : linkedPullRequestDetailAtom({ environmentId, input: reference }),
   );
   const detail = useSharedPullRequestSummary(environmentId, reference);
-  // UpComputer: a build without pull requests shows no pull request on a thread.
+  // Puku: a build without pull requests shows no pull request on a thread.
   if (!isProductFeatureShown("pullRequests")) return null;
   return currentStatus ?? (detail === null ? null : summaryStatus(detail));
 }

@@ -1,8 +1,7 @@
-import { UPCOMPUTER_IOS_TESTFLIGHT_URL } from "@t3tools/shared/upcomputerIdentity";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 
 import { MOBILE_APP_URL } from "../../branding";
-import { AndroidIcon, AppleIcon } from "../Icons";
+import { AndroidIcon } from "../Icons";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { QRCodeSvg } from "../ui/qr-code";
@@ -11,15 +10,9 @@ import { useSearchableSetting } from "./settingsSearch";
 
 const stores = [
   {
-    label: msg("iPhone and iPad"),
-    store: "TestFlight",
-    url: UPCOMPUTER_IOS_TESTFLIGHT_URL,
-    Icon: AppleIcon,
-  },
-  {
     label: "Android",
-    // The download page has the APK and how to install it.
-    store: "up.computer",
+    // The release page has the APK and how to install it.
+    store: "GitHub",
     url: MOBILE_APP_URL,
     Icon: AndroidIcon,
   },
@@ -32,7 +25,7 @@ export function MobileAppSettingsRow() {
   return (
     <SettingsRow
       {...searchableSetting("mobile-app")}
-      description={gt`Use Up.computer on your phone or tablet.`}
+      description={gt`Use Puku on your phone or tablet.`}
       control={
         <div className="flex items-center gap-2">
           {stores.map(({ label, store, url, Icon }) => (

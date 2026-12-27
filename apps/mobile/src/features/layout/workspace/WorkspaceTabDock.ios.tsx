@@ -44,7 +44,7 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
   const tabs = [...visibleNavigationTabs(order, hidden), "settings" as const];
   const selectTab = useSelectWorkspaceTab();
   const { colors, colorScheme } = useControlTheme();
-  // Up.computer's bar has no compose button, so floating tabs keep no room for one.
+  // Puku's bar has no compose button, so floating tabs keep no room for one.
   const compact = useFloatingWorkspaceTabs();
   const items = useBottomBarItems(tabs);
   const width =
@@ -86,7 +86,7 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
         onCompose={() => {}}
         onSelectionChange={({ nativeEvent }) => {
           const tab = tabs.find((candidate) => candidate === nativeEvent.tab);
-          // Up.computer's fifth slot is More, which lists Settings.
+          // Puku's fifth slot is More, which lists Settings.
           const selected = tab === "settings" ? MORE_TAB : tab;
           if (selected === undefined) return;
           uiTapReporter.report("tab", workspaceTabTrack(selected));

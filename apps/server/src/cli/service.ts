@@ -183,8 +183,8 @@ function formatProtection(
     !protection.memoryControllerAvailable
       ? `  Memory protection: unavailable, ${MEMORY_CONTROLLER_DISABLED}`
       : protection.unprotected === undefined
-        ? `  Memory protection: on${protection.setByProtect ? " (up service protect)" : ""}`
-        : `  Memory protection: off, ${protection.unprotected} grants none. Run \`up service protect\`.`,
+        ? `  Memory protection: on${protection.setByProtect ? " (puku service protect)" : ""}`
+        : `  Memory protection: off, ${protection.unprotected} grants none. Run \`puku service protect\`.`,
     ...(protection.oomScoreAdj === undefined ? [] : [`  OOM score: ${protection.oomScoreAdj}`]),
   ];
 }
@@ -196,15 +196,15 @@ function formatServiceStatus(
   protection?: ServiceProtection.ServiceProtectionState,
 ): string {
   if (!status.supported) {
-    return "Up.computer service\n  Status: unavailable on this machine\n  Supported on: Linux with systemd, macOS with launchd, Windows with Task Scheduler";
+    return "Puku service\n  Status: unavailable on this machine\n  Supported on: Linux with systemd, macOS with launchd, Windows with Task Scheduler";
   }
   if (!status.installed) {
-    return `Up.computer service\n  Status: not installed\n  Next: Run \`${commands.install}\`.`;
+    return `Puku service\n  Status: not installed\n  Next: Run \`${commands.install}\`.`;
   }
   if (status.otherBaseDir !== undefined) {
     return [
-      "Up.computer service",
-      "  Status: installed for another Up.computer home",
+      "Puku service",
+      "  Status: installed for another Puku home",
       `  Base dir: ${status.otherBaseDir}`,
       `  Next: Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to manage it.`,
     ].join("\n");
@@ -219,7 +219,7 @@ function formatServiceStatus(
     compareExactServiceVersions(status.installedVersion, cliVersion) > 0
   ) {
     return [
-      "Up.computer service",
+      "Puku service",
       `  Status: installed · t3@${installedVersion} (newer than this t3@${cliVersion} CLI)`,
       `  Unit: ${status.unitPath}`,
       `  Logs: ${status.logPath}`,
@@ -229,7 +229,7 @@ function formatServiceStatus(
     ].join("\n");
   }
   return [
-    "Up.computer service",
+    "Puku service",
     `  Status: ${status.current ? `installed · t3@${installedVersion}` : "needs an update or repair"}`,
     `  Unit: ${status.unitPath}`,
     `  Logs: ${status.logPath}`,
@@ -258,7 +258,7 @@ const serviceReconcileFlags = {
 
 const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pipe(
   Command.withDescription(
-    "Install Up.computer as a background service for this user. `up remote` also chooses how your other devices reach it.",
+    "Install Puku as a background service for this user. `puku remote` also chooses how your other devices reach it.",
   ),
   Command.withHandler((flags) =>
     runServiceCommand(
@@ -271,13 +271,13 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
         }).pipe(Effect.ensuring(Effect.sync(progress.finish)));
         if (!result.changed) {
           yield* Console.log(
-            `Up.computer service is already installed with t3@${packageJson.version} (${yield* resolveEntryPath}).`,
+            `Puku service is already installed with t3@${packageJson.version} (${yield* resolveEntryPath}).`,
           );
           return;
         }
         yield* Console.log(formatServiceChange(result));
         if (!result.previouslyInstalled) {
-          const upCommand = yield* resolveHostCliHint("up", flags.baseDir);
+          const upCommand = yield* resolveHostCliHint("remote", flags.baseDir);
           yield* Console.log(`Run \`${upCommand}\` to choose how your other devices reach it.`);
         }
       }),
@@ -286,19 +286,19 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
 );
 
 const serviceUpdateCommand = Command.make("update", serviceReconcileFlags).pipe(
-  Command.withDescription("Deprecated. Run `up update` to move to a newer release."),
+  Command.withDescription("Deprecated. Run `puku update` to move to a newer release."),
   Command.unlisted,
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
       Effect.gen(function* () {
         yield* Console.log(
-          "`up service update` is deprecated: run `up update` to move to a newer release, or `up service install` to repair the service. Repairing now.",
+          "`puku service update` is deprecated: run `puku update` to move to a newer release, or `puku service install` to repair the service. Repairing now.",
         );
         const result = yield* reconcileService({ allowDowngrade: flags.allowDowngrade });
         if (!result.changed) {
           yield* Console.log(
-            `Up.computer service is already using t3@${packageJson.version} (${yield* resolveEntryPath}).`,
+            `Puku service is already using t3@${packageJson.version} (${yield* resolveEntryPath}).`,
           );
           return;
         }
@@ -310,7 +310,7 @@ const serviceUpdateCommand = Command.make("update", serviceReconcileFlags).pipe(
 
 const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe(
   Command.withDescription(
-    "Restart the background service. Picks up a version installed by `up update` that was not restarted at the time.",
+    "Restart the background service. Picks up a version installed by `puku update` that was not restarted at the time.",
   ),
   Command.withHandler((flags) =>
     runServiceCommand(
@@ -323,14 +323,14 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
           status.installedVersion === undefined ? "" : ` on t3@${status.installedVersion}`;
         yield* Console.log(
           outcome === "restarted"
-            ? `Restarted the Up.computer service${onVersion}.`
+            ? `Restarted the Puku service${onVersion}.`
             : outcome === "queued"
-              ? `Queued a restart of the Up.computer service${onVersion}. This session runs inside the service and disconnects when it goes down.\nLogs: ${status.logPath}`
+              ? `Queued a restart of the Puku service${onVersion}. This session runs inside the service and disconnects when it goes down.\nLogs: ${status.logPath}`
               : status.otherBaseDir !== undefined
-                ? `The Up.computer service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
+                ? `The Puku service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
                 : status.installed
-                  ? `An Up.computer service definition was found, but its Up.computer home could not be determined, so it was not restarted. Check ${status.unitPath}.`
-                  : "Up.computer service is not installed.",
+                  ? `A Puku service definition was found, but its Puku home could not be determined, so it was not restarted. Check ${status.unitPath}.`
+                  : "Puku service is not installed.",
         );
       }),
     ),
@@ -338,7 +338,7 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
 );
 
 const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).pipe(
-  Command.withDescription("Stop and remove the Up.computer background service."),
+  Command.withDescription("Stop and remove the Puku background service."),
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
@@ -351,13 +351,13 @@ const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).
         );
         if (otherBaseDir !== undefined) {
           yield* Console.log(
-            `The Up.computer service serves ${otherBaseDir}, so it was not removed. Pass \`${BootService.formatBootServiceBaseDirOption(otherBaseDir)}\` to remove it.`,
+            `The Puku service serves ${otherBaseDir}, so it was not removed. Pass \`${BootService.formatBootServiceBaseDirOption(otherBaseDir)}\` to remove it.`,
           );
           return;
         }
         const removed = yield* service.uninstall;
         yield* Console.log(
-          removed ? "Removed the Up.computer service." : "Up.computer service is not installed.",
+          removed ? "Removed the Puku service." : "Puku service is not installed.",
         );
       }),
     ),
@@ -365,7 +365,7 @@ const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).
 );
 
 const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
-  Command.withDescription("Show whether the Up.computer background service is installed."),
+  Command.withDescription("Show whether the Puku background service is installed."),
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
@@ -412,7 +412,7 @@ const serviceProtectCommand = Command.make("protect", {
   ),
 }).pipe(
   Command.withDescription(
-    "Protect the Up.computer server from agents under memory pressure (Linux with systemd). Asks for sudo.",
+    "Protect the Puku server from agents under memory pressure (Linux with systemd). Asks for sudo.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -421,7 +421,7 @@ const serviceProtectCommand = Command.make("protect", {
       // Before resolving config, which creates T3 directories that root would then own.
       if ((yield* HostProcess.UserId) === 0) {
         return yield* Console.log(
-          "Run `up service protect` as the user that runs Up.computer, without sudo. It asks for sudo when it needs root.",
+          "Run `puku service protect` as the user that runs Puku, without sudo. It asks for sudo when it needs root.",
         );
       }
       return yield* runServiceCommand(
@@ -445,7 +445,7 @@ const serviceProtectCommand = Command.make("protect", {
               }),
             );
             if (installed === undefined) {
-              return yield* Console.log("Up.computer service protection is not set up.");
+              return yield* Console.log("Puku service protection is not set up.");
             }
             yield* Console.log(
               [
@@ -456,19 +456,19 @@ const serviceProtectCommand = Command.make("protect", {
                 ),
               ].join("\n"),
             );
-            if (!(yield* confirm(flags.yes, "Remove Up.computer service protection?"))) return;
+            if (!(yield* confirm(flags.yes, "Remove Puku service protection?"))) return;
             yield* ServiceProtection.removeProtection(installed);
             return yield* Console.log(
-              `Removed Up.computer service protection. The server's OOM score returns to normal after \`${restart}\`.`,
+              `Removed Puku service protection. The server's OOM score returns to normal after \`${restart}\`.`,
             );
           }
 
           yield* Console.log(
             [
-              "Keeps Up.computer running when agents fill this machine's memory:",
-              "  - reserves memory for the Up.computer server, so the kernel takes memory from agents first",
+              "Keeps Puku running when agents fill this machine's memory:",
+              "  - reserves memory for the Puku server, so the kernel takes memory from agents first",
               "  - makes the out-of-memory killer pick agents before the server",
-              "It adds systemd drop-in files and changes nothing else. Undo with `up service protect --undo`.",
+              "It adds systemd drop-in files and changes nothing else. Undo with `puku service protect --undo`.",
             ].join("\n"),
           );
           const names = remote.map((unit) => unit.replace(/\.service$/, "")).join(" and ");
@@ -499,8 +499,8 @@ const serviceProtectCommand = Command.make("protect", {
           yield* ServiceProtection.applyProtection(plan);
           yield* Console.log(
             memoryController
-              ? `Protected Up.computer. Memory protection applies now; the server takes its OOM score after \`${restart}\`. Undo with \`up service protect --undo\`.`
-              : `Protected Up.computer's OOM score; the server takes it after \`${restart}\`. Memory protection applies once the kernel's memory controller is enabled. Undo with \`up service protect --undo\`.`,
+              ? `Protected Puku. Memory protection applies now; the server takes its OOM score after \`${restart}\`. Undo with \`puku service protect --undo\`.`
+              : `Protected Puku's OOM score; the server takes it after \`${restart}\`. Memory protection applies once the kernel's memory controller is enabled. Undo with \`puku service protect --undo\`.`,
           );
         }).pipe(Effect.provide(ProcessRunner.layer)),
       );
@@ -509,7 +509,7 @@ const serviceProtectCommand = Command.make("protect", {
 );
 
 export const serviceCommand = Command.make("service").pipe(
-  Command.withDescription("Manage the Up.computer background service."),
+  Command.withDescription("Manage the Puku background service."),
   Command.withSubcommands([
     serviceInstallCommand,
     serviceRestartCommand,

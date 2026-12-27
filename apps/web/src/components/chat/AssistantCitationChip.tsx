@@ -50,7 +50,7 @@ function useCitationSourceLinkProps(citation: AssistantCitation) {
       ? null
       : scopeThreadRef(citation.environmentId, citation.threadId),
   );
-  // UpComputer: a quote from a task's output opens that task beside the chat.
+  // Puku: a quote from a task's output opens that task beside the chat.
   const openTask = useOpenTask();
   if (isTaskOutputCitation(citation)) {
     return {

@@ -320,7 +320,7 @@ function plainUpdateReason(cause: unknown): string | undefined {
 
 function updateFailureSentence(action: string, cause: unknown): string {
   const reason = plainUpdateReason(cause);
-  return `Up.computer couldn't ${action}${reason === undefined ? "" : ` (${reason})`}. You're still on this version, so try again.`;
+  return `Puku couldn't ${action}${reason === undefined ? "" : ` (${reason})`}. You're still on this version, so try again.`;
 }
 
 export function describeUpdateErrorCause(cause: unknown): string {
@@ -424,10 +424,10 @@ function getAutoUpdateDisabledReason(args: {
 }
 
 // Clients localize `trackMismatch`; this English text serves older renderers and remote reports.
-// Up.computer has no Review switch, so it points to a download of the saved track.
+// Puku has no Review switch, so it points to a download of the saved track.
 const trackMismatchMessage = (build: DesktopUpdateChannel) =>
   build === "nightly"
-    ? "This Nightly build can't switch itself to Stable. To get Stable, wait for a Stable release newer than this build, download it from up.computer/download and install it in place of this app. Or switch the update track back to Nightly."
+    ? "This Nightly build can't switch itself to Stable. To get Stable, wait for a Stable release newer than this build, download it from github.com/Mans230/puku/releases and install it in place of this app. Or switch the update track back to Nightly."
     : "This Stable build can't switch itself to Nightly. To get Nightly, download the latest Nightly build from GitHub Releases and install it in place of this app. Or switch the update track back to Stable.";
 
 function isArm64HostRunningIntelBuild(runtimeInfo: DesktopRuntimeInfo): boolean {
@@ -1116,7 +1116,7 @@ export const make = Effect.gen(function* () {
             return { accepted: true, completed: false, failed: true };
           }
           yield* electronUpdater.quitAndInstall({
-            // UpComputer: a silent NSIS run shows nothing for the ~30 s it spends closing,
+            // Puku: a silent NSIS run shows nothing for the ~30 s it spends closing,
             // uninstalling and extracting; the one-click installer's own progress window covers it.
             isSilent: environment.platform !== "win32",
             isForceRunAfter: true,
@@ -1603,7 +1603,7 @@ export const make = Effect.gen(function* () {
       if (Option.isSome(channelBlockedReason(nextChannel))) {
         return yield* new DesktopUpdateChannelManagedError({
           channel: nextChannel,
-          policyMessage: policy.message ?? "Your administrator manages Up.computer updates.",
+          policyMessage: policy.message ?? "Your administrator manages Puku updates.",
         });
       }
       // A background check holds the updater only briefly, so wait it out instead of refusing.

@@ -306,7 +306,7 @@ function ArtifactsEmpty(props: {
         <EmptyState
           variant="plain"
           title={gt`Artifacts unavailable`}
-          detail={gt`Update this computer's Up.computer to see its artifacts here.`}
+          detail={gt`Update this computer's Puku to see its artifacts here.`}
         />
       );
     case "no-match":

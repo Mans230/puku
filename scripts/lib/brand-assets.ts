@@ -1,4 +1,4 @@
-// Production, nightly and development point at the Up.computer artwork (from
+// Production, nightly and development point at the Puku artwork (from
 // V1). Upstream's files stay in the tree untouched so their branding refreshes
 // keep merging; only the Icon Composer projects (mobile only) are upstream's.
 export const BRAND_ASSET_PATHS = {

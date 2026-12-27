@@ -1486,7 +1486,7 @@ function GateNotice(props: {
     },
     unavailable: {
       title: gt`Planner unavailable`,
-      detail: gt`This computer runs an older Up.computer without the planner. Update it to plan your week here.`,
+      detail: gt`This computer runs an older Puku without the planner. Update it to plan your week here.`,
     },
   }[props.gate];
   return (

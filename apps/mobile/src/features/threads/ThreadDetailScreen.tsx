@@ -699,7 +699,7 @@ function ThreadDetailBody(
   const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
-  // Up.computer: a bot chat on the phone keeps Back, chat and side panel under its composer.
+  // Puku: a bot chat on the phone keeps Back, chat and side panel under its composer.
   const botChat = useBotChatChrome(props.environmentId, props.selectedThread.id);
   const { coverage: floatingCoverage } = useBotChatFloatingControls();
   const composerBottomInset = useComposerBottomInset() + (botChat?.barInset ?? 0);

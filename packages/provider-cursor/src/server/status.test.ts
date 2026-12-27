@@ -227,7 +227,7 @@ describe("checkCursorProviderStatus", () => {
         status: "error",
         auth: { status: "unknown" },
         message:
-          "Grok Build needs a paid plan to run in Up.computer. Upgrade the account that owns the Grok Build API key, or use a key from a paid account.",
+          "Grok Build needs a paid plan to run in Puku. Upgrade the account that owns the Grok Build API key, or use a key from a paid account.",
       },
     },
     {

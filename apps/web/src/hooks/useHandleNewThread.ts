@@ -132,7 +132,7 @@ export function createNewThreadHandler(router: AnyRouter) {
     const projectGroupingSettings = selectProjectGroupingSettings(getClientSettings());
     // Read at call time; status pushes replace the config map and would recreate every sidebar handler.
     const environmentServerConfigs = appAtomRegistry.get(environmentServerConfigsAtom);
-    // UpComputer: after "or add a project" in a draft without one, the
+    // Puku: after "or add a project" in a draft without one, the
     // project that add created takes that draft instead of opening a fresh one.
     const movingDraft = takeDraftMovingIntoProject(projectRef);
     if (movingDraft !== null) {

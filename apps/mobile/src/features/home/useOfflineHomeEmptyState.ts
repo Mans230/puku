@@ -11,7 +11,7 @@ export function homeWaitsForComputer(emptyState: HomeEmptyState, state: Workspac
 }
 
 /**
- * Up.computer: once the workspace says its computer is offline, "Connecting to environment"
+ * Puku: once the workspace says its computer is offline, "Connecting to environment"
  * says so too and offers the same Retry as the header. A connection clears it.
  */
 export function useOfflineHomeEmptyState(emptyState: HomeEmptyState, state: WorkspaceState) {

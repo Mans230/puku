@@ -795,7 +795,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Claude is disabled in Up.computer settings.",
+        message: "Claude is disabled in Puku settings.",
       },
     });
   }
@@ -828,7 +828,7 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
         status: "error",
         auth: { status: "unknown" },
         message: isCommandMissingCause(error)
-          ? "Claude Code isn't installed on this computer, or Up.computer can't find it. Install it, or set its path in Settings."
+          ? "Claude Code isn't installed on this computer, or Puku can't find it. Install it, or set its path in Settings."
           : "Claude Code is installed but couldn't be started. Reinstall or update it, then refresh.",
       },
     });
@@ -1038,7 +1038,7 @@ export const makePendingClaudeProvider = Effect.fn("ClaudeProvider.makePendingCl
           version: null,
           status: "warning",
           auth: { status: "unknown" },
-          message: "Claude is disabled in Up.computer settings.",
+          message: "Claude is disabled in Puku settings.",
         },
       });
     }

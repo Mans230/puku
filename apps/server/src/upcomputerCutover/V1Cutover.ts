@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- a one-off offline command: backups, session files and a restore script
 /**
- * The one-time move of an UpComputer V1 home onto v2. The server runs it on
+ * The one-time move of a Puku V1 home onto v2. The server runs it on
  * its first start on a V1 home, before anything opens the v2 database, and
  * `t3 cutover-v1` runs the same code by hand. v2 keeps its database next to
  * V1's (`statev2.sqlite` beside `state.sqlite`) and never writes the V1 file,
@@ -122,7 +122,7 @@ function writeOwnV1CutoverState(userdata: string, state: V1CutoverState & { runI
 /** What the person sees when a cutover stopped: the reason, and that nothing was lost. */
 function describeFailedV1Cutover(state: V1CutoverState): string {
   return [
-    `Up.computer could not move your V1 data to the new version: ${state.message ?? "unknown error"}.`,
+    `Puku could not move your V1 data to the new version: ${state.message ?? "unknown error"}.`,
     "Your V1 data was not changed.",
     ...(state.reportPath === undefined ? [] : [`Report: ${state.reportPath}`]),
     `Backup: ${state.backupDir}`,
@@ -315,7 +315,7 @@ function withCutoverLock<A, E, R>(userdata: string, effect: Effect.Effect<A, E, 
           message:
             "Another V1 data cutover is running on this home" +
             (owner === undefined ? "" : ` (pid ${owner.pid}, started ${owner.startedAt})`) +
-            ". Wait for it to finish, then start Up.computer again.",
+            ". Wait for it to finish, then start Puku again.",
         });
       },
     }),
@@ -392,8 +392,8 @@ const backUp = Effect.fn("V1Cutover.backUp")(function* (userdata: string, backup
   }
   const restore = [
     "#!/bin/sh",
-    "# Puts the UpComputer V1 data back as it was before the cutover.",
-    "# Quit Up.computer first. The v2 database is kept in this folder, not deleted.",
+    "# Puts the Puku V1 data back as it was before the cutover.",
+    "# Quit Puku first. The v2 database is kept in this folder, not deleted.",
     "set -eu",
     `U=${shellQuote(userdata)}`,
     `B=${shellQuote(backupDir)}`,
@@ -641,7 +641,7 @@ const mapContextBindings = Effect.fn("V1Cutover.mapContextBindings")(function* (
 });
 
 /**
- * Up.computer hides upstream's settled-thread lifecycle, but some server
+ * Puku hides upstream's settled-thread lifecycle, but some server
  * queries still skip settled threads, so V1's settled state is dropped on the
  * copied rows the importer reads.
  */
@@ -725,12 +725,12 @@ const cutoverHoldingLock = Effect.fn("V1Cutover.cutoverHoldingLock")(function* (
   const pid = runningServerPid(userdata);
   if (pid !== null) {
     return yield* fail(
-      `Up.computer is running (server pid ${pid}). Quit it, then run the cutover again. ` +
+      `Puku is running (server pid ${pid}). Quit it, then run the cutover again. ` +
         `If it is not running, delete ${NodePath.join(userdata, "server-runtime.json")}.`,
     );
   }
   if (!(yield* isUpcomputerV1Database(v1Path))) {
-    return yield* fail(`${v1Path} is not an UpComputer V1 database.`);
+    return yield* fail(`${v1Path} is not a Puku V1 database.`);
   }
 
   // A run that never finished (the app was closed or crashed) changed nothing
@@ -1032,7 +1032,7 @@ const cutoverHoldingLock = Effect.fn("V1Cutover.cutoverHoldingLock")(function* (
 });
 
 /**
- * Runs the cutover on server start when the home holds UpComputer V1 data and
+ * Runs the cutover on server start when the home holds Puku V1 data and
  * no v2 database yet. A failed cutover is not retried here: the server stays
  * down with the reason until the person retries (the desktop offers it, or
  * `t3 cutover-v1`).
@@ -1062,7 +1062,7 @@ export const runV1CutoverOnStart = Effect.fn("runV1CutoverOnStart")(function* (
       if (state?.status === "failed") return yield* fail(describeFailedV1Cutover(state));
       // Another starter may have published it between the checks above and the lock.
       if (NodeFS.existsSync(v2Path)) return "not-needed" as const;
-      yield* input.log("This home holds UpComputer V1 data; moving it to v2");
+      yield* input.log("This home holds Puku V1 data; moving it to v2");
       const { reportPath } = yield* cutoverHoldingLock({ ...input, homeDir });
       yield* input.log(`Done. Report: ${reportPath}`);
       return "completed" as const;
@@ -1106,7 +1106,7 @@ function formatFailedV1Cutover(input: {
   readonly message: string;
 }): string {
   return [
-    "# Up.computer V1 to v2 cutover report",
+    "# Puku V1 to v2 cutover report",
     "",
     `- Home: ${input.homeDir}`,
     `- Started: ${input.startedAt}`,
@@ -1122,16 +1122,13 @@ function formatFailedV1Cutover(input: {
 function formatV1CutoverReport(report: V1CutoverReport): string {
   const failed = report.checks.filter((entry) => !entry.ok);
   const lines = [
-    "# Up.computer V1 to v2 cutover report",
+    "# Puku V1 to v2 cutover report",
     "",
     `- Home: ${report.homeDir}`,
     `- Started: ${report.startedAt}, finished: ${report.finishedAt}`,
     `- Backup: ${report.backupDir}`,
     ...(failed.length === 0
-      ? [
-          `- Undo: quit Up.computer, then run \`${report.restoreCommand}\``,
-          "- Result: all checks passed",
-        ]
+      ? [`- Undo: quit Puku, then run \`${report.restoreCommand}\``, "- Result: all checks passed"]
       : [
           `- Result: ${failed.length} check(s) differ, see below. The v2 database was not created and the V1 data was not changed.`,
         ]),
@@ -1152,7 +1149,7 @@ function formatV1CutoverReport(report: V1CutoverReport): string {
     `- Hidden task-run threads: ${report.after.threads.hiddenLiveThreads} stay out of the sidebar.`,
     `- Ask threads: ${report.before.threads.askLiveThreads} now use Default mode.`,
     `- Linked projects: ${report.after.threads.linkedLiveThreads} threads and ${report.after.threads.projectsWithLinks} projects.`,
-    `- Settled threads: ${report.before.threads.settledLiveThreads} are ordinary threads again (Up.computer has no Settled section).`,
+    `- Settled threads: ${report.before.threads.settledLiveThreads} are ordinary threads again (Puku has no Settled section).`,
     `- Attached chats: ${report.contextBindings.mapped} became thread references; ${report.contextBindings.skipped} were never sent (no message after attaching) and were left out.`,
     `- Pi sessions: ${report.piSessions.inPlace} in place, ${report.piSessions.recovered} copied back from older userdata folders, ${report.piSessions.missing.length} missing (those threads continue from their transcript).`,
     `- In-flight runs interrupted: ${report.tasks.interruptedRuns.map((run) => `${run.runId} (task ${run.taskId})`).join(", ") || "none"}.`,
@@ -1162,7 +1159,7 @@ function formatV1CutoverReport(report: V1CutoverReport): string {
     `- Agents with V1 tool names rewritten: ${report.tasks.rewrittenAgents.map((agent) => `${agent.name} (${agent.replacements.length})`).join(", ") || "none"}.`,
     `- Instruction fields rewritten: ${report.tasks.rewrittenInstructions.map((change) => `${change.projectId ?? "global"} ${change.field}`).join(", ") || "none"}.`,
     `- Settings keys: ${report.settings.keys.join(", ") || "none"}; unknown to v2 (dropped on its next save): ${report.settings.droppedByV2.join(", ") || "none"}.`,
-    "- Theme: mapped by the app on its first start (V1 light, dark or system becomes the Up.computer theme in that mode).",
+    "- Theme: mapped by the app on its first start (V1 light, dark or system becomes the Puku theme in that mode).",
     "",
     "## Task descriptions that name V1 tools (left as written)",
     "",

@@ -70,7 +70,7 @@ export class ThreadServerNotRunningError extends Schema.TaggedError<ThreadServer
 ) {
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
-    return `No running Up.computer server uses ${this.baseDir}. Start Up.computer, then retry.`;
+    return `No running Puku server uses ${this.baseDir}. Start Puku, then retry.`;
   }
 }
 
@@ -81,7 +81,7 @@ export class ThreadServerUnreachableError extends Schema.TaggedError<ThreadServe
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
     const reason = this.cause instanceof Error ? ` ${this.cause.message}` : "";
-    return `Could not reach the Up.computer server at ${this.origin}.${reason}`;
+    return `Could not reach the Puku server at ${this.origin}.${reason}`;
   }
 }
 
@@ -102,7 +102,7 @@ class ThreadToolMissingError extends Schema.TaggedError<ThreadToolMissingError>(
 ) {
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
-    return `This Up.computer server has no ${this.tool} tool. Update Up.computer, then retry.`;
+    return `This Puku server has no ${this.tool} tool. Update Puku, then retry.`;
   }
 }
 
@@ -122,7 +122,7 @@ export class ThreadProjectNotFoundError extends Schema.TaggedError<ThreadProject
 ) {
   override readonly [Runtime.errorReported] = false;
   override get message(): string {
-    return `No Up.computer project matches '${this.identifier}'. Pass a project id or a path inside a project.`;
+    return `No Puku project matches '${this.identifier}'. Pass a project id or a path inside a project.`;
   }
 }
 
@@ -135,7 +135,7 @@ export class ThreadNeedsInputError extends Schema.TaggedError<ThreadNeedsInputEr
   override readonly [Runtime.errorExitCode] = 2;
 
   override get message(): string {
-    return `Thread ${this.threadId} is waiting for an answer. Open it in Up.computer to respond.`;
+    return `Thread ${this.threadId} is waiting for an answer. Open it in Puku to respond.`;
   }
 }
 
@@ -286,7 +286,7 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
     const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const issued = yield* Effect.acquireRelease(
       environmentAuth.issueMcpClientSession({
-        label: flags.clientLabel ?? "up thread cli",
+        label: flags.clientLabel ?? "puku thread cli",
         // The CLI runs as the machine's owner. New threads still start at
         // the project's default mode, never at this ceiling by default.
         access: "full-access",
@@ -1226,7 +1226,7 @@ const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(func
   if (requestId === undefined) return null;
   if (others.length > 0) {
     return yield* new ThreadUsageError({
-      detail: `Thread ${threadId} is waiting on ${requestIds.length} questions. Answer them in Up.computer.`,
+      detail: `Thread ${threadId} is waiting on ${requestIds.length} questions. Answer them in Puku.`,
     });
   }
   const { questions } = yield* tools.call(
@@ -1236,13 +1236,13 @@ const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(func
   );
   if (questions.length > 1) {
     return yield* new ThreadUsageError({
-      detail: `Thread ${threadId} is waiting on ${questions.length} questions. Answer them in Up.computer.`,
+      detail: `Thread ${threadId} is waiting on ${questions.length} questions. Answer them in Puku.`,
     });
   }
   const answers = questions.map((question) => [question.id, messageAnswer(question, message)]);
   if (answers.some(([, answer]) => answer === null)) {
     return yield* new ThreadUsageError({
-      detail: `Thread ${threadId} is waiting on a question this message does not answer. Answer it in Up.computer.`,
+      detail: `Thread ${threadId} is waiting on a question this message does not answer. Answer it in Puku.`,
     });
   }
   yield* tools.call(

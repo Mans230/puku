@@ -512,7 +512,7 @@ export function resolveTimelineMinimapHasPersistentGutter(sideGutter: number): b
   return sideGutter >= TIMELINE_MINIMAP_PERSISTENT_GUTTER;
 }
 
-// Up.computer: the minimap sits at the right edge, away from the sidebar restore handle,
+// Puku: the minimap sits at the right edge, away from the sidebar restore handle,
 // so its hit strip keeps a 12px inset from that edge.
 const TIMELINE_MINIMAP_HIT_STRIP_INSET = 12;
 const TIMELINE_MINIMAP_HIT_STRIP_MAX_WIDTH = 40;
@@ -3559,7 +3559,7 @@ export interface TimelineListMount {
 }
 
 /**
- * UpComputer: whether the shown list mounted for a message just sent. LegendList
+ * Puku: whether the shown list mounted for a message just sent. LegendList
  * keeps its rows hidden until a scroll to the end has landed, two frames after
  * it mounts; the list that mounts for a message sent from the draft hero has
  * nothing below it, and on a slow Mac those frames showed the docked composer

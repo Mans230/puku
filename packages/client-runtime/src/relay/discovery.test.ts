@@ -524,7 +524,7 @@ describe("RelayEnvironmentDiscovery", () => {
   );
 
   it.effect(
-    "sees a host updated in the background when its UpComputer Connect registration is unchanged",
+    "sees a host updated in the background when its Puku Connect registration is unchanged",
     () =>
       Effect.gen(function* () {
         const harness = yield* makeHarness();

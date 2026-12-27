@@ -8,7 +8,7 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("../components/issue/issueListPreferences", () => ({
   readIssueListPreferences: () => ({}),
 }));
-// UpComputer: Issues can be switched off, and the hook reads that setting from a React store.
+// Puku: Issues can be switched off, and the hook reads that setting from a React store.
 vi.mock("../issuesSetting/issuesShown", () => ({ useIssuesShown: () => true }));
 vi.mock("../rightPanelStore", () => ({
   ISSUES_PANEL_REF: { environmentId: "issues", threadId: "issues" },

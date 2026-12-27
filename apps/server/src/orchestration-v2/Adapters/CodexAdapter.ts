@@ -1602,7 +1602,7 @@ function failureResetAt(
     activeCodexUsageLimit(snapshot, text?.failedAt)?.resetAt ??
     (text === undefined
       ? null
-      : // UpComputer: our usage-limit message rewrites Codex's text; its detail keeps the original.
+      : // Puku: our usage-limit message rewrites Codex's text; its detail keeps the original.
         codexMessageResetAt(failure.detail ?? failure.message, text.failedAt, text.zone))
   );
 }
@@ -7598,7 +7598,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                         context,
                         `mcp-approval-save-failed:${artifacts.request.id}`,
                         "Tool approval not saved",
-                        `Approved ${projectApproval.tool} for this call only. Up.computer couldn't save the project approval and will ask again next time.`,
+                        `Approved ${projectApproval.tool} for this call only. Puku couldn't save the project approval and will ask again next time.`,
                         "warning",
                       ),
                   }),
@@ -8712,7 +8712,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   failure: {
                     ...state.failure,
                     retryable: false,
-                    // UpComputer: a usage limit reads as one, like codexTurnFailure's.
+                    // Puku: a usage limit reads as one, like codexTurnFailure's.
                     ...(quotaMessage
                       ? {
                           class: "usage_limit",
@@ -11128,7 +11128,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   catch: () =>
                     new ProviderMcpSignInError({
                       server,
-                      detail: `Codex returned a sign-in page for ${server} that Up.computer can't open.`,
+                      detail: `Codex returned a sign-in page for ${server} that Puku can't open.`,
                     }),
                 });
                 const redirectUri = params.get("redirect_uri");

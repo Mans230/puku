@@ -6,10 +6,10 @@ describe("providerStatusText", () => {
   it("drops the backticks around commands", () => {
     expect(
       providerStatusText(
-        "Muse Code CLI (`muse`) was not found. Install Muse Code and run `muse login` on the computer that runs Up.computer.",
+        "Muse Code CLI (`muse`) was not found. Install Muse Code and run `muse login` on the computer that runs Puku.",
       ),
     ).toBe(
-      "Muse Code CLI (muse) was not found. Install Muse Code and run muse login on the computer that runs Up.computer.",
+      "Muse Code CLI (muse) was not found. Install Muse Code and run muse login on the computer that runs Puku.",
     );
   });
 

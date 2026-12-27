@@ -228,9 +228,9 @@ function ConfiguredConnectOnboardingDialog() {
     if (!ok) return;
     toastManager.add({
       type: "success",
-      title: gt`UpComputer Connect enabled`,
+      title: gt`Puku Connect enabled`,
       description: exposeEnvironment
-        ? gt`This environment is available to your other devices through UpComputer Connect.`
+        ? gt`This environment is available to your other devices through Puku Connect.`
         : gt`This environment publishes agent activity to your mobile clients.`,
     });
     setStep("devices");
@@ -254,7 +254,7 @@ function ConfiguredConnectOnboardingDialog() {
     >
       <WizardPopup>
         <WizardHeader
-          title={gt`Set up UpComputer Connect`}
+          title={gt`Set up Puku Connect`}
           description={
             <T>
               Mesh your devices together. Publish this environment and connect the rest, all in one
@@ -373,7 +373,7 @@ function PublishStep({
       <div className="rounded-lg border">
         <OnboardingToggleRow
           title={gt`Publish this environment`}
-          description={gt`Make this environment available to your other devices through UpComputer Connect.`}
+          description={gt`Make this environment available to your other devices through Puku Connect.`}
           checked={exposeEnvironment}
           disabled={disabled}
           onCheckedChange={onExposeEnvironmentChange}
@@ -388,7 +388,7 @@ function PublishStep({
         {requireDeviceApproval !== null ? (
           <OnboardingToggleRow
             title={gt`Require approval for new devices`}
-            description={gt`Devices that sign in to your UpComputer Connect account wait until someone already connected here approves them.`}
+            description={gt`Devices that sign in to your Puku Connect account wait until someone already connected here approves them.`}
             checked={requireDeviceApproval}
             disabled={disabled || requireDeviceApprovalLocked}
             onCheckedChange={onRequireDeviceApprovalChange}

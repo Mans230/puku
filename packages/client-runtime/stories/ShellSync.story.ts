@@ -525,7 +525,7 @@ describe("Spec: Environment Shell Synchronization", () => {
         Shell.acceptSub(relay, {
           exact: {
             ...FAMILY_FLAGS,
-            omitIdleHidden: true, // UpComputer: sent with omitOlderSettled.
+            omitIdleHidden: true, // Puku: sent with omitOlderSettled.
             ...SHELL_WIRE_FLAGS,
             requestCompletionMarker: true,
           },
@@ -690,7 +690,7 @@ describe("Spec: Environment Shell Synchronization", () => {
         Shell.acceptSub(box, {
           exact: {
             ...FAMILY_FLAGS,
-            omitIdleHidden: true, // UpComputer: sent with omitOlderSettled.
+            omitIdleHidden: true, // Puku: sent with omitOlderSettled.
             ...SHELL_WIRE_FLAGS,
             requestCompletionMarker: true,
           },
@@ -740,7 +740,7 @@ describe("Spec: Environment Shell Synchronization", () => {
         Shell.acceptSub(lateMismatchBox, {
           exact: {
             ...FAMILY_FLAGS,
-            omitIdleHidden: true, // UpComputer: sent with omitOlderSettled.
+            omitIdleHidden: true, // Puku: sent with omitOlderSettled.
             ...SHELL_WIRE_FLAGS,
             requestCompletionMarker: true,
           },
@@ -1064,7 +1064,7 @@ describe("Spec: Environment Shell Synchronization", () => {
             afterSequence: 12_000,
             knownProjectIdentities: "identities-reload",
             ...FAMILY_FLAGS,
-            omitIdleHidden: true, // UpComputer: sent with omitOlderSettled.
+            omitIdleHidden: true, // Puku: sent with omitOlderSettled.
             ...SHELL_WIRE_FLAGS,
             requestCompletionMarker: true,
           },

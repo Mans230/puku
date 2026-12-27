@@ -2034,7 +2034,7 @@ export default function ChatView(props: ChatViewProps) {
     entries: timelineEntries,
     renderedRows: serverVisibleTurnItems,
   });
-  // UpComputer: the free agent's first message, written by the app.
+  // Puku: the free agent's first message, written by the app.
   const agentSetupOffer = useAgentSetupOffer({
     environmentId,
     threadId,
@@ -2231,7 +2231,7 @@ export default function ChatView(props: ChatViewProps) {
     }
   }, [environmentId, gitStatusCwd, liveIsGitRepo]);
   const knownIsGitRepo = liveIsGitRepo ?? recallCheckoutIsRepo(environmentId, gitStatusCwd);
-  // UpComputer: until the first status, a checkout this client has not seen
+  // Puku: until the first status, a checkout this client has not seen
   // counts as no repository, so Git controls can appear but never mount and
   // drop again (a chat without a project starts in a folder without Git).
   const isGitRepo = knownIsGitRepo ?? !showsUpComputerComposerContextRow();
@@ -2858,7 +2858,7 @@ export default function ChatView(props: ChatViewProps) {
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
   const sendEnvMode = resolveSendEnvMode({
     requestedEnvMode: envMode,
-    // UpComputer: our pending-status guess only hides Git controls; a New worktree send still launches one.
+    // Puku: our pending-status guess only hides Git controls; a New worktree send still launches one.
     isGitRepo: knownIsGitRepo ?? true,
     tracksGitRepositories: worktreeRepositoryChoices.tracksGitRepositories,
   });
@@ -3614,7 +3614,7 @@ export default function ChatView(props: ChatViewProps) {
         : serverConfig === null
           ? gt`Side chats are not ready yet. Try again in a moment.`
           : serverConfig.environment.capabilities.sideChats !== true
-            ? gt`Update this environment's Up.computer server to use side chats.`
+            ? gt`Update this environment's Puku server to use side chats.`
             : poppedOut
               ? gt`Return to the main window to start a side chat.`
               : sideChatsOffered && !isServerThread
@@ -3684,7 +3684,7 @@ export default function ChatView(props: ChatViewProps) {
     setPendingServerThreadStartFromOriginByThreadId,
     scheduleComposerFocus: scheduleComposerFocusStable,
   });
-  // UpComputer: a bot's chat, where the bot writes first.
+  // Puku: a bot's chat, where the bot writes first.
   const chatWelcome = useChatWelcome({
     threadRef: routeThreadDetailRef,
     items: serverVisibleTurnItems,
@@ -4396,7 +4396,7 @@ export default function ChatView(props: ChatViewProps) {
               setThreadError={setThreadError}
               setThreadErrorBannerDismissTick={setThreadErrorBannerDismissTick}
             />
-            {/* UpComputer: isolate keeps the right-edge minimap's z-index under the docked details card.
+            {/* Puku: isolate keeps the right-edge minimap's z-index under the docked details card.
                 The top padding starts the timeline below the banners (ChatBannerLane). */}
             <div
               {...conversationArea}

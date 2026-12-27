@@ -332,7 +332,7 @@ export function PullRequestsScreen(
           initialScrollOffset > 0 ? initialScrollOffset - contentTopInset : undefined
         }
         contentContainerStyle={{
-          paddingTop: Platform.OS === "android" ? contentTopInset : 0, // Up.computer
+          paddingTop: Platform.OS === "android" ? contentTopInset : 0, // Puku
           paddingBottom: Math.max(bottomSafeArea, workspace.bottomClearance),
         }}
         onScroll={(event) => {

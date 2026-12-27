@@ -25,7 +25,7 @@ export function UpdateLead(props: {
   const version = update.release?.version ?? "";
   const size = update.release?.sizeMb ?? 0;
   const release = gt`Version ${{ version }} · ${{ size }} MB`;
-  const restarts = gt`${{ product: "Up.computer" }} will restart when it's done.`;
+  const restarts = gt`${{ product: "Puku" }} will restart when it's done.`;
 
   let title: string;
   let detail: string;
@@ -48,7 +48,7 @@ export function UpdateLead(props: {
       : gt`It was cancelled or blocked. Try again, or download it in your browser.`;
   } else if (update.required) {
     title = gt`Update required`;
-    detail = gt`Your computer is running a newer version of ${{ product: "Up.computer" }}. Update this app to keep using it.`;
+    detail = gt`Your computer is running a newer version of ${{ product: "Puku" }}. Update this app to keep using it.`;
   } else {
     title = gt`Update available`;
     detail = release;

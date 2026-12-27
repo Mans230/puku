@@ -1,6 +1,6 @@
-name: Deploy UpComputer Connect relay
+name: Deploy Puku Connect relay
 
-# UpComputer Connect is optional. The deploy job runs only once the relay is
+# Puku Connect is optional. The deploy job runs only once the relay is
 # configured: set the repository variable RELAY_DOMAIN (or RELAY_API_ZONE_NAME),
 # the same switch release.yml uses for its relay config. It must be a
 # repository or organization variable: a job-level `if` cannot read variables
@@ -74,7 +74,7 @@ jobs:
     needs: sync_gate
     # A manual run from another branch would deploy that branch to production.
     if: ${{ github.repository == 'krl-gr/upcomputer' && github.ref == 'refs/heads/main' && (vars.RELAY_DOMAIN != '' || vars.RELAY_API_ZONE_NAME != '') && needs.sync_gate.outputs.deploy == 'true' }}
-    # GitHub-hosted: Blacksmith runners are not set up for the Up.computer repository.
+    # GitHub-hosted: Blacksmith runners are not set up for the Puku repository.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -98,7 +98,7 @@ jobs:
       RELAY_ALERT_NOTIFIER_ID: ${{ vars.RELAY_ALERT_NOTIFIER_ID }}
       RELAY_WARNING_NOTIFIER_ID: ${{ vars.RELAY_WARNING_NOTIFIER_ID }}
       # APNs stays off until the variable is set to true. Only then does the
-      # deploy read the APNS_* values and the APNs key secret. Up.computer's
+      # deploy read the APNS_* values and the APNs key secret. Puku's
       # team, bundle id and key id apply when the variables are unset; the key
       # id may also be the APNS_KEY_ID secret. Each device registers its own
       # APNs environment, so this one is only the fallback.
@@ -106,7 +106,7 @@ jobs:
       APNS_ENVIRONMENT: ${{ vars.APNS_ENVIRONMENT || 'production' }}
       APNS_TEAM_ID: ${{ vars.APNS_TEAM_ID || '8Q58W69QT4' }}
       APNS_KEY_ID: ${{ vars.APNS_KEY_ID || secrets.APNS_KEY_ID }}
-      APNS_BUNDLE_ID: ${{ vars.APNS_BUNDLE_ID || 'computer.up.upcomputer.mobile' }}
+      APNS_BUNDLE_ID: ${{ vars.APNS_BUNDLE_ID || 'com.zekohost.puku.mobile' }}
       # Web push stays off until the variable is set to true. Only then does
       # the deploy read the VAPID public key, the subject and the
       # WEB_PUSH_VAPID_PRIVATE_KEY secret.
@@ -148,7 +148,7 @@ jobs:
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
           # Unset leaves the Clerk account-deletion webhook route off.
           CLERK_WEBHOOK_SIGNING_SECRET: ${{ secrets.CLERK_WEBHOOK_SIGNING_SECRET }}
-          # Up.computer keeps the .p8 text in APNS_KEY_P8 and the Firebase
+          # Puku keeps the .p8 text in APNS_KEY_P8 and the Firebase
           # service account JSON in FCM_SERVICE_ACCOUNT_JSON.
           APNS_PRIVATE_KEY: ${{ secrets.APNS_PRIVATE_KEY || secrets.APNS_KEY_P8 }}
           FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT || secrets.FCM_SERVICE_ACCOUNT_JSON }}

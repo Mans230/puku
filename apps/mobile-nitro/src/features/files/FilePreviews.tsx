@@ -157,7 +157,7 @@ export async function saveMediaUrlToLibrary(
   const mimeType = inferMediaMimeType(media.name, url, media.mimeType);
   const libraryKind = mimeType ? mediaLibraryKind(mimeType) : null;
   if (libraryKind === null || mimeType === null) return false;
-  const folder = libraryKind === "video" ? "Movies/Up.computer" : "Pictures/Up.computer";
+  const folder = libraryKind === "video" ? "Movies/Puku" : "Pictures/Puku";
   const toastMessage = Platform.OS === "android" ? resolve(msg`Saved to ${{ folder }}`) : "";
   try {
     await saveToMediaLibrary(

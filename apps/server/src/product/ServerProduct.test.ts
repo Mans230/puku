@@ -212,7 +212,7 @@ describe("server product composition", () => {
       yield* startJobs();
       expect(yield* Ref.getAndSet(started, [])).toEqual(["pull-request-watch", "settlement"]);
 
-      // Up.computer hides the PR screens but keeps the jobs that link, sync and watch for agents.
+      // Puku hides the PR screens but keeps the jobs that link, sync and watch for agents.
       yield* startJobs(composeExperimentalServerFeatures([], { flags: UPCOMPUTER_PRODUCT_FLAGS }));
       expect(yield* Ref.get(started)).toEqual(["pull-request-watch"]);
     }),

@@ -198,7 +198,7 @@ function RootRouteBranch() {
     return hostedPromptLinkLanding;
   }
 
-  // UpComputer: the path changes before setup's lazy chunk has loaded, and
+  // Puku: the path changes before setup's lazy chunk has loaded, and
   // the shell around the still-empty outlet would show before setup opens.
   if (isWelcome && !welcomeShown && productSurface("onboarding") === "upcomputer") {
     return <BootSplash />;
@@ -303,7 +303,7 @@ function RootRouteErrorView({ error }: ErrorComponentProps) {
     <StandalonePage>
       <StandalonePageHeader
         title={gt`This screen stopped working`}
-        description={gt`Up.computer hit an internal problem on this screen. Try again or reload the app, and if it keeps happening, copy the error report and send it to us.`}
+        description={gt`Puku hit an internal problem on this screen. Try again or reload the app, and if it keeps happening, copy the error report and send it to us.`}
       />
 
       <div className="mt-5 flex flex-wrap gap-2">

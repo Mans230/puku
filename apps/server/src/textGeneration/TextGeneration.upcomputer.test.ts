@@ -68,7 +68,7 @@ const makeStubRegistry = (
   };
 };
 
-describe("TextGeneration.make in Up.computer", () => {
+describe("TextGeneration.make in Puku", () => {
   it.effect("titles a thread with a ready provider when the unchosen Codex is not installed", () =>
     Effect.gen(function* () {
       const withSnapshot = (
@@ -156,7 +156,7 @@ describe("TextGeneration.make in Up.computer", () => {
       });
 
       expect(result.title).toBe("Greeting");
-      // Up.computer never picks Big Pickle automatically, only OpenCode's default free model.
+      // Puku never picks Big Pickle automatically, only OpenCode's default free model.
       expect(titledWith).toEqual(["opencode/glm-5.3-flash-free"]);
     }),
   );

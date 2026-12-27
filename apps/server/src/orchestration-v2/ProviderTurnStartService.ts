@@ -425,7 +425,7 @@ export const isProviderTurnStartRunStateMissingError = Schema.is(
 const RESUME_PROMPT = "Continue where you left off.";
 
 const START_GAVE_UP_MESSAGE =
-  "Up.computer could not start this turn. Send the message again; if it keeps failing, check the server logs.";
+  "Puku could not start this turn. Send the message again; if it keeps failing, check the server logs.";
 
 const startFailureMessage = (error: Error): string => {
   const nestedCause = "cause" in error ? error.cause : undefined;
@@ -1520,7 +1520,7 @@ export const layer: Layer.Layer<
               retryable: refusal === undefined,
               message:
                 refusal?.message ??
-                "Up.computer couldn't prepare this message for the agent. Send it again.",
+                "Puku couldn't prepare this message for the agent. Send it again.",
               detail: refusal?.detail ?? reason,
             }),
           },
@@ -2044,7 +2044,7 @@ export const layer: Layer.Layer<
         (compactionMessageIdSet ??= new Set(
           projection.messages.filter(isSlashCommandMessage).map((candidate) => candidate.id),
         ));
-      // UpComputer: a native slash command (/compact included) must start the prompt, so it
+      // Puku: a native slash command (/compact included) must start the prompt, so it
       // carries no note and delivers none; the next ordinary prompt does.
       const isCommandTurn = compactionMessageIds().has(run.userMessageId);
       const restartCancelledWork = pendingRestartCancelledBackgroundWork({
@@ -3640,7 +3640,7 @@ export const layer: Layer.Layer<
               }),
         ),
       );
-      // UpComputer: turn notes (turn context, recorded notifications) and the onboarding note
+      // Puku: turn notes (turn context, recorded notifications) and the onboarding note
       // also need the delivery session.
       const deliverySession =
         carriesPendingContext || turnNote !== "" || onboardingNote !== ""

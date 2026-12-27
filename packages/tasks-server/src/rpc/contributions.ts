@@ -63,7 +63,7 @@ function asTaskRpc<A, E, R>(effect: Effect.Effect<A, E, R>) {
     Effect.mapError((cause) =>
       isTaskError(cause)
         ? cause
-        : taskError("Up.computer couldn't save this change to your tasks. Try again.", cause),
+        : taskError("Puku couldn't save this change to your tasks. Try again.", cause),
     ),
   );
 }

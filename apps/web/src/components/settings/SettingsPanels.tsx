@@ -2850,7 +2850,7 @@ export function AboutSettingsPanel() {
         {isProductFeatureShown("usageDataNotice") ? (
           <SettingsRow
             {...setting("privacy-policy")}
-            description={gt`What Up.computer collects: basic usage stats, never your chats, files or passwords.`}
+            description={gt`What Puku collects: basic usage stats, never your chats, files or passwords.`}
             control={
               <Button
                 render={<a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />}
@@ -2864,7 +2864,7 @@ export function AboutSettingsPanel() {
         ) : null}
         <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt`Notices for dependencies, assets, and optional tools used by Up.computer.`}
+          description={gt`Notices for dependencies, assets, and optional tools used by Puku.`}
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

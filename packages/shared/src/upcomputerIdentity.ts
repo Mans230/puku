@@ -1,43 +1,40 @@
 /**
- * The Up.computer product identity.
+ * The Puku product identity.
  *
- * Installed V1 apps auto-update into this build and keep their macOS
- * permissions, keychain items and data only while these values stay exactly
- * as V1 shipped them. `scripts/check-branding.ts` fails when one of them, or a
- * place that should read them, regresses to the upstream T3 Code value after a
- * merge. See `docs/branding.md`.
+ * Installed apps update into later builds and keep their permissions, sign-in
+ * and data only while these values stay as released. `scripts/check-branding.ts`
+ * fails when one of them, or a place that should read them, goes back to the
+ * upstream value after a merge. See `docs/branding.md`.
  */
 
-/** User-visible product name. Window titles append a stage label. */
-export const UPCOMPUTER_PRODUCT_NAME = "Up.computer";
+/** User-visible product name. Nightly and dev windows append a stage label. */
+export const UPCOMPUTER_PRODUCT_NAME = "Puku";
 
 /** macOS bundle id, Windows AppUserModelID and electron-builder `appId`. */
-export const UPCOMPUTER_APP_ID = "computer.up.upcomputer";
+export const UPCOMPUTER_APP_ID = "com.zekohost.puku";
 
 /** Packaged stable product name; also the macOS keychain and app bundle name. */
-export const UPCOMPUTER_DESKTOP_PRODUCT_NAME = "Up.computer (Alpha)";
-export const UPCOMPUTER_NIGHTLY_DESKTOP_PRODUCT_NAME = "Up.computer (Nightly)";
+export const UPCOMPUTER_DESKTOP_PRODUCT_NAME = "Puku";
+export const UPCOMPUTER_NIGHTLY_DESKTOP_PRODUCT_NAME = "Puku (Nightly)";
 
 /** Electron profile folders under the OS app-data directory. */
-export const UPCOMPUTER_USER_DATA_DIR_NAME = "Up.computer";
-export const UPCOMPUTER_DEVELOPMENT_USER_DATA_DIR_NAME = "Up.computer (Dev)";
+export const UPCOMPUTER_USER_DATA_DIR_NAME = "Puku";
+export const UPCOMPUTER_DEVELOPMENT_USER_DATA_DIR_NAME = "Puku (Dev)";
 
-export const UPCOMPUTER_PROTOCOL_SCHEME = "upcomputer";
-export const UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME = "upcomputer-dev";
+export const UPCOMPUTER_PROTOCOL_SCHEME = "puku";
+export const UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME = "puku-dev";
 
 /** Packaged executable, npm-style package name and electron-updater cache name. */
-export const UPCOMPUTER_EXECUTABLE_NAME = "upcomputer";
-export const UPCOMPUTER_PUBLISHER_NAME = "Up.computer";
+export const UPCOMPUTER_EXECUTABLE_NAME = "puku";
+export const UPCOMPUTER_PUBLISHER_NAME = "Puku";
 
 /** Base data directory under the user's home; worktrees use the same name locally. */
-export const UPCOMPUTER_HOME_DIRECTORY_NAME = ".upcomputer";
+export const UPCOMPUTER_HOME_DIRECTORY_NAME = ".puku";
 
 /** GitHub repository whose releases carry our updates. Upstream's builds lack our bots and Connect. */
-export const UPCOMPUTER_UPDATE_REPOSITORY = "Mans230/upcomputer";
+export const UPCOMPUTER_UPDATE_REPOSITORY = "Mans230/puku";
 export const UPCOMPUTER_RELEASES_URL = `https://github.com/${UPCOMPUTER_UPDATE_REPOSITORY}/releases`;
-export const UPCOMPUTER_SITE_URL = "https://up.computer";
-/** The iPhone app's public beta, also linked from the download page. */
-export const UPCOMPUTER_IOS_TESTFLIGHT_URL = "https://testflight.apple.com/join/By1SEnwf";
+export const UPCOMPUTER_SITE_URL = "https://github.com/Mans230/puku";
 /**
  * Where a person installs a build of an update track by hand. A build never switches its own
  * track, so the update track setting points here. The Nightly link lists nightly prereleases only.
@@ -49,18 +46,18 @@ export function upcomputerTrackDownloadUrl(channel: "latest" | "nightly"): strin
   return channel === "nightly" ? UPCOMPUTER_NIGHTLY_DOWNLOAD_URL : UPCOMPUTER_STABLE_DOWNLOAD_URL;
 }
 /** The hosted web app; prompt links point here so any browser can open them. */
-export const UPCOMPUTER_HOSTED_APP_URL = "https://app.up.computer";
-export const UPCOMPUTER_SUPPORT_EMAIL = "support@up.computer";
+export const UPCOMPUTER_HOSTED_APP_URL = "https://app.zekohost.com";
+export const UPCOMPUTER_SUPPORT_EMAIL = "support@zekohost.com";
 
 /**
  * A packaged, opt-in local QA build (`X.Y.Z-localtest.N`). It never shares
- * the Alpha app's state, bundle id or update feed.
+ * the release's state, bundle id or update feed.
  */
-export const UPCOMPUTER_LOCAL_TEST_APP_NAME = "UpComputer Local Test";
-export const UPCOMPUTER_LOCAL_TEST_APP_ID = "computer.up.upcomputer.localtest";
-export const UPCOMPUTER_LOCAL_TEST_HOME_DIRECTORY_NAME = ".upcomputer-local-test";
+export const UPCOMPUTER_LOCAL_TEST_APP_NAME = "Puku Local Test";
+export const UPCOMPUTER_LOCAL_TEST_APP_ID = "com.zekohost.puku.localtest";
+export const UPCOMPUTER_LOCAL_TEST_HOME_DIRECTORY_NAME = ".puku-local-test";
 /** Renderer and sign-in callback scheme of a local test build that carries Connect. */
-export const UPCOMPUTER_LOCAL_TEST_PROTOCOL_SCHEME = "upcomputer-localtest";
+export const UPCOMPUTER_LOCAL_TEST_PROTOCOL_SCHEME = "puku-localtest";
 
 function isUpcomputerLocalTestVersion(version: string): boolean {
   return /^\d+\.\d+\.\d+-localtest\.\d+$/.test(version);
@@ -69,11 +66,11 @@ function isUpcomputerLocalTestVersion(version: string): boolean {
 /**
  * A packaged demo build (`X.Y.Z-demo.N`) for showing the app with made-up
  * data. Like the local test build it has its own state, bundle id and no
- * update feed, so it can run next to Alpha and Local Test.
+ * update feed, so it can run next to the release and Local Test.
  */
-const UPCOMPUTER_DEMO_APP_NAME = "Up.computer Demo";
-const UPCOMPUTER_DEMO_APP_ID = "computer.up.upcomputer.demo";
-const UPCOMPUTER_DEMO_HOME_DIRECTORY_NAME = ".upcomputer-demo";
+const UPCOMPUTER_DEMO_APP_NAME = "Puku Demo";
+const UPCOMPUTER_DEMO_APP_ID = "com.zekohost.puku.demo";
+const UPCOMPUTER_DEMO_HOME_DIRECTORY_NAME = ".puku-demo";
 
 function isUpcomputerDemoVersion(version: string): boolean {
   return /^\d+\.\d+\.\d+-demo\.\d+$/.test(version);
@@ -82,7 +79,7 @@ function isUpcomputerDemoVersion(version: string): boolean {
 /**
  * The separate identity of a local build (local test or demo): app and
  * Electron profile name, bundle id and home directory. `undefined` for
- * Alpha, nightly and dev builds, which keep the V1 identity.
+ * release, nightly and dev builds, which keep the main identity.
  */
 export interface UpcomputerLocalBuildIdentity {
   readonly appName: string;

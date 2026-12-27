@@ -225,7 +225,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
         instanceId,
         operation,
         detail:
-          "This instance uses a custom executable. Clear its binary path to manage installation in Up.computer.",
+          "This instance uses a custom executable. Clear its binary path to manage installation in Puku.",
       });
     // The vendor scripts install into these folders, so their verify step must look there too.
     const env = yield* withVendorCliInstallPath(
@@ -262,7 +262,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
   });
 
   /**
-   * UpComputer: a new user's first agent. Only the default instance installs,
+   * Puku: a new user's first agent. Only the default instance installs,
    * since a finished install turns that instance on (`layerOpenCodeActivation`).
    */
   const requireOpenCodeInstance = Effect.fn("ProviderInstallation.requireOpenCodeInstance")(
@@ -281,7 +281,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
           instanceId,
           operation,
           detail:
-            "This instance uses a custom executable. Clear its binary path to install OpenCode in Up.computer.",
+            "This instance uses a custom executable. Clear its binary path to install OpenCode in Puku.",
         });
       }
       return openCodeInstallation;
@@ -407,7 +407,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
         instanceId: input.instanceId,
         operation: "remove-install",
         detail:
-          "Up.computer did not install this CLI, so it cannot remove it. Use the vendor's uninstall steps.",
+          "Puku did not install this CLI, so it cannot remove it. Use the vendor's uninstall steps.",
       });
     }
     const entries = yield* readEntries(input.instanceId, "remove-install");

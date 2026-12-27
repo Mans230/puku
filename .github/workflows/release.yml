@@ -6,16 +6,16 @@ name: Core Release
 # prerelease tags and never become Latest. The upcomputer-pro official vX.Y.Z
 # workflow is currently unused.
 #
-# Ported from the V1 (pre-v2) Up.computer release onto the v2 tree; see
+# Ported from the V1 (pre-v2) Puku release onto the v2 tree; see
 # docs/branding.md. Upstream's release-desktop.yml is unused here.
 #
 # Optional parts are skipped unless their configuration exists, so a plain
 # desktop release needs only the Apple signing and release App secrets:
-# - UpComputer Connect: repository variable RELAY_DOMAIN or RELAY_API_ZONE_NAME
+# - Puku Connect: repository variable RELAY_DOMAIN or RELAY_API_ZONE_NAME
 #   (plus the Cloudflare and Clerk settings that relay_public_config reads).
 # - macOS passkeys: repository variable APPLE_TEAM_ID plus secret
 #   MACOS_PROVISIONING_PROFILE (an Associated Domains profile for
-#   computer.up.upcomputer). Without them macOS builds are signed as in V1.
+#   com.zekohost.puku). Without them macOS builds are signed as in V1.
 # - Hosted web: repository variable UPCOMPUTER_WEB_ROUTER_URL (plus VERCEL_*).
 # - Discord: secret DISCORD_RELEASE_WEBHOOK_URL.
 # - Phone apps: see docs/operations/upcomputer-mobile-beta.md. The release is
@@ -202,7 +202,7 @@ jobs:
             echo "release_channel=stable" >> "$GITHUB_OUTPUT"
             echo "version=$version" >> "$GITHUB_OUTPUT"
             echo "tag=core-v$version" >> "$GITHUB_OUTPUT"
-            echo "name=Up.computer Core v$version" >> "$GITHUB_OUTPUT"
+            echo "name=Puku Core v$version" >> "$GITHUB_OUTPUT"
             echo "cli_dist_tag=latest" >> "$GITHUB_OUTPUT"
             if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
               echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
@@ -213,7 +213,7 @@ jobs:
             fi
           fi
 
-      - name: Check Up.computer branding
+      - name: Check Puku branding
         run: node scripts/check-branding.ts
 
       - id: previous_tag
@@ -225,7 +225,7 @@ jobs:
             --github-output
 
   relay_public_config:
-    name: Resolve UpComputer Connect public config
+    name: Resolve Puku Connect public config
     needs: preflight
     # Connect is optional. The relay domain must be a repository variable: a
     # job-level `if` cannot read variables scoped to the production environment.
@@ -905,9 +905,9 @@ jobs:
             exit 1
           fi
 
-          router_url="${UPCOMPUTER_WEB_ROUTER_URL:?Set the UpComputer hosted router URL}"
-          latest_domain="${UPCOMPUTER_WEB_LATEST_DOMAIN:?Set the UpComputer latest domain}"
-          nightly_domain="${UPCOMPUTER_WEB_NIGHTLY_DOMAIN:?Set the UpComputer nightly domain}"
+          router_url="${UPCOMPUTER_WEB_ROUTER_URL:?Set the Puku hosted router URL}"
+          latest_domain="${UPCOMPUTER_WEB_LATEST_DOMAIN:?Set the Puku latest domain}"
+          nightly_domain="${UPCOMPUTER_WEB_NIGHTLY_DOMAIN:?Set the Puku nightly domain}"
           router_domain="${router_url#http://}"
           router_domain="${router_domain#https://}"
           router_domain="${router_domain%%/*}"

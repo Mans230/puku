@@ -98,7 +98,7 @@ interface BranchToolbarBranchSelectorProps {
   ref?: Ref<BranchToolbarBranchSelectorHandle>;
   className?: string;
   displayMode?: "toolbar" | "panel";
-  /** The toolbar's pull request badge; the UpComputer row leaves it out. */
+  /** The toolbar's pull request badge; the Puku row leaves it out. */
   showPullRequestBadge?: boolean;
   environmentId: EnvironmentId;
   threadId: ThreadId;
@@ -426,7 +426,7 @@ export function BranchToolbarBranchSelector({
   // A failed list used to look like a project with no branches.
   const branchStatusText =
     branchRefState.error !== null && refs.length === 0
-      ? gt`Up.computer couldn't list the branches in this project: ${{ reason: describeError(branchRefState.error).reason ?? gt`something went wrong` }}. Close and reopen this menu to try again.`
+      ? gt`Puku couldn't list the branches in this project: ${{ reason: describeError(branchRefState.error).reason ?? gt`something went wrong` }}. Close and reopen this menu to try again.`
       : branchRefState.isLoadingFirstPage
         ? gt`Loading branches...`
         : isFetchingNextPage
@@ -832,7 +832,7 @@ export function BranchToolbarBranchSelector({
     branchStatusQuery.data?.sourceControlProvider,
   );
   const openPrLink = useOpenPrLink(threadRef);
-  // UpComputer: Issues stay off until their setting turns them on.
+  // Puku: Issues stay off until their setting turns them on.
   const issuesShown = useIssuesShown();
   const linkedIssues = issuesShown ? (serverThread?.issues ?? []) : [];
 

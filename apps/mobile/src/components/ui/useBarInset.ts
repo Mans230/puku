@@ -35,7 +35,7 @@ export function useBarInset(): number {
  */
 export function useBarOverlap(): number {
   const barInset = useBarInset();
-  // Up.computer: Android content under a phone bot chat's floating controls.
+  // Puku: Android content under a phone bot chat's floating controls.
   const underBars = use(ContentUnderBarsContext);
   if (Platform.OS === "android" && underBars) return underBars.top;
   return Platform.OS === "android" ? 0 : barInset;
@@ -49,7 +49,7 @@ export function useBarOverlap(): number {
 export function useContentTopInset(): number {
   const insets = useSafeAreaInsets();
   const columnMetrics = useNativeColumnLayoutMetrics();
-  // Up.computer: Android content under a phone bot chat's floating controls.
+  // Puku: Android content under a phone bot chat's floating controls.
   const underBars = use(ContentUnderBarsContext);
   if (Platform.OS === "android" && underBars) return underBars.top;
   return Platform.OS === "ios" ? (columnMetrics?.safeArea.top ?? insets.top) : 0;

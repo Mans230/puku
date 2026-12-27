@@ -107,7 +107,7 @@ it("keeps draft previews current through edits, promotion and removal", async ()
 });
 
 it("lays a right-to-left project name out right to left above the draft preview", async () => {
-  // UpComputer: only the detailed thread list writes the project name above the draft.
+  // Puku: only the detailed thread list writes the project name above the draft.
   const previousSettings = getClientSettings();
   __setClientSettingsForTests({ ...previousSettings, sidebarThreadList: "detailed" });
   using _detailed = { [Symbol.dispose]: () => __setClientSettingsForTests(previousSettings) };

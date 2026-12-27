@@ -295,7 +295,7 @@ function AdaptiveWorkspaceLayoutContent(
   const { width: viewportWidth, height } = nativeMetrics ?? windowDimensions;
   const pathname = props.pathname;
   const workspace = useWorkspaceTabControls();
-  // UpComputer: Android's Tasks, Notifications and More are pages too.
+  // Puku: Android's Tasks, Notifications and More are pages too.
   const selectedTabIsPage = useWorkspaceTabsSelector(
     (state) =>
       !workspaceUsesColumns(state.selectedTab) || androidWorkspacePageTab(state.selectedTab),
@@ -1126,7 +1126,7 @@ function AdaptiveWorkspaceLayoutContent(
                   compactAndroidSettings && !floatingTabsEnabled
                     ? { ...safeAreaInsets, bottom: 0 }
                     : compactAndroidSettings
-                      ? // Up.computer: its pages end above the floating tabs, as the main tabs do.
+                      ? // Puku: its pages end above the floating tabs, as the main tabs do.
                         {
                           ...safeAreaInsets,
                           bottom: floatingTabsClearance(safeAreaInsets, fabSize),

@@ -3,7 +3,7 @@ import { msg } from "gt-react";
 /** Every string of the phone sign-in step, so the copy changes in one place. */
 export const PHONE_SIGN_IN_COPY = {
   optional: msg("Optional."),
-  headline: msg("Sign in to use Up.computer on your phone."),
+  headline: msg("Sign in to use Puku on your phone."),
   intro: {
     mac: msg(
       "An account links the iPhone and Android app to this Mac. Your agents work without it.",
@@ -29,5 +29,5 @@ export const PHONE_SIGN_IN_COPY = {
   waiting: msg("Finish signing in in your browser."),
   failed: msg("Couldn't sign in. Try again, or skip for now."),
   scan: msg("Scan to get the app for iPhone or Android, then sign in there with the same account."),
-  qrTitle: msg("Up.computer app for iPhone and Android"),
+  qrTitle: msg("Puku app for iPhone and Android"),
 } as const;

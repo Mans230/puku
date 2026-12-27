@@ -331,7 +331,7 @@ export function useComposerCommandMenu({
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
   readonly offersSideChat?: boolean;
-  /** Up.computer's `@` recipients, such as bots, listed before threads. */
+  /** Puku's `@` recipients, such as bots, listed before threads. */
   readonly mentionItems?: (query: string) => ReadonlyArray<ComposerCommandItem>;
 }) {
   const gt = useGT();

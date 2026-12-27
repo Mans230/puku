@@ -489,7 +489,7 @@ type MigrationRow = { readonly id: number; readonly name: string };
 
 // The person reads the first sentence; the rest is for the report they send.
 const DIFFERENT_VERSION_MESSAGE =
-  "Your Up.computer data was saved by a different version, and this version can't open it safely. Install the version you used last, or contact support.";
+  "Your Puku data was saved by a different version, and this version can't open it safely. Install the version you used last, or contact support.";
 
 // A track switch is safe only when this build knows the recorded V2 history. Older
 // databases can have site-local migrations before V2, so those remain warnings.

@@ -1,6 +1,6 @@
 # Security
 
-Report vulnerabilities to [support@up.computer](mailto:support@up.computer). The
+Report vulnerabilities to [support@zekohost.com](mailto:support@zekohost.com). The
 [security policy](.github/SECURITY.md) covers disclosure and safe harbor.
 
 The rest of this file is for agents and maintainers auditing T3 Code or triaging

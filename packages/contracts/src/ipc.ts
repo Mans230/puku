@@ -349,14 +349,14 @@ export const DesktopUpdateStateSchema = Schema.Struct({
   trackMismatch: Schema.optionalKey(Schema.Struct({ buildChannel: DesktopUpdateChannelSchema })),
 });
 
-/** The desktop app's `up` command on PATH, managed from Settings. */
+/** The desktop app's `puku` command on PATH, managed from Settings. */
 export const DesktopCliCommandStateSchema = Schema.Struct({
   supported: Schema.Boolean,
-  /** The `up` the app installed, or null when it is not installed. */
+  /** The `puku` the app installed, or null when it is not installed. */
   installedPath: Schema.NullOr(Schema.String),
   onPath: Schema.Boolean,
   /**
-   * Another `up` a new terminal runs instead, earlier on PATH. Install refuses
+   * Another `puku` a new terminal runs instead, earlier on PATH. Install refuses
    * while it is there, since a link behind it would never run.
    */
   shadowedBy: Schema.optionalKey(Schema.String),
@@ -1284,7 +1284,7 @@ export interface DesktopBridge {
   /** With a version, installs only that downloaded build. */
   installUpdate: (expectedVersion?: string) => Promise<DesktopUpdateActionResult>;
   onUpdateState: (listener: (state: DesktopUpdateState) => void) => () => void;
-  /** Settings → `up` command. */
+  /** Settings → `puku` command. */
   cliCommand: {
     getState: () => Promise<DesktopCliCommandState>;
     install: () => Promise<DesktopCliCommandState>;

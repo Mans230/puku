@@ -1,6 +1,6 @@
 # Project configuration (`t3.json`) and actions
 
-Check a `t3.json` file into your repository root to share a worktree setup action, worktree defaults, icons, and multi-repo settings with everyone opening the repo in Up.computer.
+Check a `t3.json` file into your repository root to share a worktree setup action, worktree defaults, icons, and multi-repo settings with everyone opening the repo in Puku.
 
 ## Inheritance order
 
@@ -13,11 +13,10 @@ Settings that `t3.json` can declare resolve in this order (first non-inherited v
 
 ## Schema reference
 
-Add `"$schema": "https://up.computer/schema/upcomputer.json"` for editor autocomplete and validation:
+An example with the most used keys:
 
 ```json
 {
-  "$schema": "https://up.computer/schema/upcomputer.json",
   "iconPath": "assets/logo.svg",
   "defaultThreadEnvMode": "worktree",
   "worktreeSubmodules": "top-level",
@@ -61,11 +60,11 @@ In the phone app, you can run any action by hand from the thread's **Terminal** 
 | Field                 | Description                                                                                                                  |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `name`                | Display name of the action.                                                                                                  |
-| `command`             | Shell command run in an Up.computer terminal, in the new worktree or at the project root.                                    |
+| `command`             | Shell command run in a Puku terminal, in the new worktree or at the project root.                                            |
 | `icon`                | `"play"` (default), `"test"`, `"lint"`, `"configure"`, `"build"`, or `"debug"`.                                              |
 | `runOnWorktreeCreate` | Runs automatically when a new worktree is created. Skipped for agent-initiated worktrees below **Full access**.              |
 | `async`               | For `runOnWorktreeCreate` only: `true` (default) starts the agent immediately; `false` waits for the script to finish first. |
 
-The schema also accepts `stopOnSettle`, `runOnSettle`, `previewUrl` and `autoOpenPreview`, for projects shared with other clients. Up.computer does not use them.
+The schema also accepts `stopOnSettle`, `runOnSettle`, `previewUrl` and `autoOpenPreview`, for projects shared with other clients. Puku does not use them.
 
 In multi-repo projects, only the project folder's `t3.json` is read. Nested repositories' `t3.json` files are ignored.

@@ -1,6 +1,6 @@
-# Run the UpComputer Connect relay on your own Windows machine
+# Run the Puku Connect relay on your own Windows machine
 
-This is the relay half of running UpComputer Connect yourself. The client half, including every Clerk setting, is in [own-connect-clients.md](./own-connect-clients.md). Read [Connect architecture](../internals/06_t3-connect.md) for how the pieces trust each other. The examples use `example.com`. Substitute your own names throughout.
+This is the relay half of running Puku Connect yourself. The client half, including every Clerk setting, is in [own-connect-clients.md](./own-connect-clients.md). Read [Connect architecture](../internals/06_t3-connect.md) for how the pieces trust each other. The examples use `example.com`. Substitute your own names throughout.
 
 The relay is the same code as the Cloudflare Worker deploy, started by `infra/relay/src/nodeHost/bin.ts` as an ordinary Node process. It listens on loopback behind your reverse proxy and keeps everything in one data folder.
 

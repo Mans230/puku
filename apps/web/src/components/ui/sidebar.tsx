@@ -64,7 +64,7 @@ type SidebarResizableOptions = {
     wrapper: HTMLElement;
   }) => boolean;
   storageKey?: string;
-  /** UpComputer: maps each dragged width, such as to snap; created per drag and ended with it. */
+  /** Puku: maps each dragged width, such as to snap; created per drag and ended with it. */
   dragWidth?: SidebarDragWidth;
 };
 

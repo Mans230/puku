@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 describe("check-branding", () => {
-  it("finds the Up.computer identity and copy intact in this tree", () => {
+  it("finds the Puku identity and copy intact in this tree", () => {
     expect(findBrandingProblems(repoRoot)).toEqual([]);
   });
 
@@ -42,9 +42,7 @@ describe("check-branding", () => {
       "apps/desktop/package.json",
       "apps/server/src/cli/service.ts",
     ]);
-    expect(problems).toContain(
-      'apps/desktop/package.json: missing "productName": "Up.computer (Alpha)"',
-    );
+    expect(problems).toContain('apps/desktop/package.json: missing "productName": "Puku"');
     expect(problems).toContain(
       "apps/server/src/cli/service.ts:1: T3 copy; run node scripts/apply-branding.ts",
     );
@@ -64,7 +62,7 @@ describe("check-branding", () => {
     );
   });
 
-  it("reports translations that say T3 where English says Up.computer, but not T3 Chat", () => {
+  it("reports translations that say T3 where English says Puku, but not T3 Chat", () => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "upc-branding-"));
     temporaryDirectories.push(root);
     const catalogs = NodePath.join(root, "apps/web/src/i18n/translations");
@@ -72,12 +70,12 @@ describe("check-branding", () => {
     const write = (locale: string, messages: Record<string, unknown>) =>
       NodeFS.writeFileSync(NodePath.join(catalogs, `${locale}.json`), JSON.stringify(messages));
     write("en", {
-      team: "Send this report to the Up.computer team?",
+      team: "Send this report to the Puku team?",
       chat: "Could not read linked T3 Chat account.",
-      tunnels: "Link a paid T3 Chat account for more UpComputer Connect tunnels.",
+      tunnels: "Link a paid T3 Chat account for more Puku Connect tunnels.",
       keywords: "remote tunnels limit t3 chat",
-      thread: [["status", "select", { completed: "Started an Up.computer thread" }]],
-      home: "Set T3CODE_HOME to move the Up.computer home.",
+      thread: [["status", "select", { completed: "Started a Puku thread" }]],
+      home: "Set T3CODE_HOME to move the Puku home.",
     });
     write("de", {
       team: "Diesen Bericht an das T3-Team senden?",
@@ -85,7 +83,7 @@ describe("check-branding", () => {
       tunnels: "Verknüpfe ein T3-Chat-Konto für mehr T3-Connect-Tunnel.",
       keywords: "Tunnel Limit T3 Chat",
       thread: [["status", "select", { completed: "T3-Thread gestartet" }]],
-      home: "Setze T3CODE_HOME, um den Up.computer-Home-Ordner zu verschieben.",
+      home: "Setze T3CODE_HOME, um den Puku-Home-Ordner zu verschieben.",
     });
     write("fr", { team: "Envoyer ce rapport à l'équipe T3 ?", chat: "Compte T3 Chat illisible." });
     write("ko", { team: "이 보고서를 T3 팀에 보낼까요?", keywords: "터널 한도 T3 Chat" });
@@ -113,16 +111,16 @@ describe("check-branding", () => {
     const write = (locale: string, messages: Record<string, unknown>) =>
       NodeFS.writeFileSync(NodePath.join(catalogs, `${locale}.json`), JSON.stringify(messages));
     write("en", {
-      home: "This Up.computer home is unavailable",
-      command: "Use `npx t3@latest` with the service's Up.computer home.",
+      home: "This Puku home is unavailable",
+      command: "Use `npx t3@latest` with the service's Puku home.",
     });
     write("de", {
       home: "Dieses T3-Home ist nicht verfügbar",
       command: "Verwende `npx t3@latest` mit dem T3-Home des Dienstes.",
     });
     write("sv", {
-      home: "Den här Up.computer-hemkatalogen är inte tillgänglig",
-      command: "Använd `npx t3@latest` med tjänstens Up.computer-hemkatalog.",
+      home: "Den här Puku-hemkatalogen är inte tillgänglig",
+      command: "Använd `npx t3@latest` med tjänstens Puku-hemkatalog.",
     });
 
     const paths = ["en", "de", "sv"].map(
@@ -244,12 +242,12 @@ describe("check-branding strict scan", () => {
     ]);
   });
 
-  it("reports `a Up.computer` and `a UpComputer`, also in the user docs' drawings", () => {
+  it("reports `a Puku` and `a Puku`, also in the user docs' drawings", () => {
     expect(
       scan({
-        "docs/user/images/map.svg": "<desc>Clients connect to a Up.computer server.</desc>\n",
-        "docs/user/connect.md": "A UpComputer Connect link has four stages.\n",
-        "docs/internals/map.svg": "<desc>Clients connect to a Up.computer server.</desc>\n",
+        "docs/user/images/map.svg": "<desc>Clients connect to a Puku server.</desc>\n",
+        "docs/user/connect.md": "A Puku Connect link has four stages.\n",
+        "docs/internals/map.svg": "<desc>Clients connect to a Puku server.</desc>\n",
       }),
     ).toEqual([
       "docs/user/images/map.svg:1: T3 copy; run node scripts/apply-branding.ts",
@@ -264,7 +262,7 @@ describe("check-branding strict scan", () => {
           "{",
           '  "a": ["Searched T3 tools ", ["count"], " times"],',
           '  "b": "Set a separate T3CODE_HOME.",',
-          '  "c": "Up.computer tools"',
+          '  "c": "Puku tools"',
           "}",
         ].join("\n"),
       }),
@@ -296,7 +294,7 @@ describe("check-branding strict scan", () => {
     ).toEqual([
       "apps/web/src/components/clerk/Other.tsx:1: T3 copy; run node scripts/apply-branding.ts",
     ]);
-    expect(scan({ LICENSE: "Copyright (c) 2026 Up.computer\n" })).toEqual([
+    expect(scan({ LICENSE: "Copyright (c) 2026 Puku\n" })).toEqual([
       "LICENSE: the exception no longer matches anything; remove it from scripts/lib/branding-exceptions.ts",
     ]);
   });
@@ -326,24 +324,24 @@ describe("apply-branding rules", () => {
     expect(rebrandText(source, "apps/server/src/provider/CodexProvider.ts")).toBe(
       [
         "// T3 Code owns this comment.",
-        'const title = "Restart Up.computer to finish.";',
-        'const label = "Open an Up.computer terminal";',
-        'const connect = "Sign in to UpComputer Connect";',
-        'const hint = "Run `up remote --lan`, then `up update`.";',
-        'const heading = "Up.computer system footprint: not a child of the Up.computer server";',
+        'const title = "Restart Puku to finish.";',
+        'const label = "Open a Puku terminal";',
+        'const connect = "Sign in to Puku Connect";',
+        'const hint = "Run `puku remote --lan`, then `puku update`.";',
+        'const heading = "Puku system footprint: not a child of the Puku server";',
         'const CODEX_CLIENT_NAME = "T3 Code";',
       ].join("\n"),
     );
     // The MCP server introduces itself to agents, so its name is copy.
     expect(rebrandText('  name: "T3 Code",', "apps/server/src/mcp/McpHttpServer.ts")).toBe(
-      '  name: "Up.computer",',
+      '  name: "Puku",',
     );
     expect(
       rebrandText("msg`T3 requests zero data retention.`", "packages/shared/src/speechCopy.ts"),
-    ).toBe("msg`Up.computer requests zero data retention.`");
+    ).toBe("msg`Puku requests zero data retention.`");
   });
 
-  it("names the CLI `up` in command hints, but not upstream's package, MCP server or files", () => {
+  it("names the CLI `puku` in command hints, but not upstream's package, MCP server or files", () => {
     const source = [
       'const usage = "Use \\"t3 --help\\" or \\"t3 ./my-project\\"; run `sudo t3 browser setup`.";',
       'const examples = [{ command: "t3 status --json" }];',
@@ -354,8 +352,8 @@ describe("apply-branding rules", () => {
 
     expect(rebrandText(source, "apps/web/src/example.ts")).toBe(
       [
-        'const usage = "Use \\"up --help\\" or \\"up ./my-project\\"; run `sudo up browser setup`.";',
-        'const examples = [{ command: "up status --json" }];',
+        'const usage = "Use \\"puku --help\\" or \\"puku ./my-project\\"; run `sudo puku browser setup`.";',
+        'const examples = [{ command: "puku status --json" }];',
         'const upstream = "npx t3 pair, pnpm dlx t3 serve, t3@nightly, bin/t3 serve, t3.exe";',
         'const mcp = "codex mcp add t3 --url https://host/mcp";',
         'const prose = "Remove t3 from this machine?";',
@@ -380,7 +378,7 @@ describe("apply-branding rules", () => {
       "apps/desktop/src/app/DesktopCliCommand.ts",
     ]) {
       expect(rebrandText(names, path)).toBe(
-        'const a = "up cli"; const b = "up is uninstalled."; const c = `Left it: no longer this up.`; const d = "Same as `up`."; const e = "t3"; const f = `t3@${version}`; const g = { t3: Schema.String }; const h = "t3.cmd";',
+        'const a = "up cli"; const b = "up is uninstalled."; const c = `Left it: no longer this up.`; const d = "Same as `puku`."; const e = "t3"; const f = `t3@${version}`; const g = { t3: Schema.String }; const h = "t3.cmd";',
       );
     }
     expect(rebrandText('it("t3 is not on PATH")', "apps/server/src/cli/update.test.ts")).toBe(
@@ -392,7 +390,7 @@ describe("apply-branding rules", () => {
         "apps/server/src/cli/config.ts",
       ),
     ).toBe(
-      'const help = "Data directory (equivalent to UPCOMPUTER_HOME). Or set UPCOMPUTER_PORT."; const note = "T3CODE_HOST=1 in service.env";',
+      'const help = "Data directory (equivalent to PUKU_HOME). Or set PUKU_PORT."; const note = "T3CODE_HOST=1 in service.env";',
     );
     // T3 alone is the app in the CLI's prose; T3 Chat, env names and identifiers stay.
     expect(
@@ -401,11 +399,11 @@ describe("apply-branding rules", () => {
         "apps/server/src/cli/connect.ts",
       ),
     ).toBe(
-      'const text = "Start Up.computer, then sign in with your Up.computer account for Up.computer\'s browser. Link T3 Chat with T3CODE_HOME."; const home = resolveWorktreeT3Home(); const env = "T3_UNINSTALL_RUNTIME";',
+      'const text = "Start Puku, then sign in with your Puku account for Puku\'s browser. Link T3 Chat with T3CODE_HOME."; const home = resolveWorktreeT3Home(); const env = "T3_UNINSTALL_RUNTIME";',
     );
   });
 
-  it("names the `up` command in the web app's Settings copy, but not upstream's other commands", () => {
+  it("names the `puku` command in the web app's Settings copy, but not upstream's other commands", () => {
     const source = [
       'const titles = [msg("Could not install t3"), msg("Could not remove t3"), msg("Could not add t3 to PATH")];',
       'const errors = [msg("The t3 command is unavailable."), msg("Failed to load the t3 command state.")];',
@@ -416,9 +414,9 @@ describe("apply-branding rules", () => {
     expect(rebrandText(source, "apps/web/src/components/settings/CliCommandSettingsRow.tsx")).toBe(
       [
         'const titles = [msg("Could not install up"), msg("Could not remove up"), msg("Could not add up to PATH")];',
-        'const errors = [msg("The up command is unavailable."), msg("Failed to load the up command state.")];',
+        'const errors = [msg("The puku command is unavailable."), msg("Failed to load the puku command state.")];',
         "const hint = msg`Add its folder to your PATH to run \\`up\\`.`;",
-        'const label = msg({ context: "verb, installs the up command" })`Install`;',
+        'const label = msg({ context: "verb, installs the puku command" })`Install`;',
         'const kept = "Use npx t3@latest, codex mcp add t3, or update an installed t3 command.";',
       ].join("\n"),
     );
@@ -432,7 +430,7 @@ describe("apply-branding rules", () => {
     const source =
       'const a = gt("T3 Account"); const b = "Open T3 to refresh"; const c = `${n} more in T3`; const d = ["t3code", "T3", "teal"]; const e = "Link T3 Chat"; const f = msg("Open {app}", { app: "T3" });';
     expect(rebrandText(source, "apps/mobile/src/widgets/SubscriptionUsage.tsx")).toBe(
-      'const a = gt("Up.computer Account"); const b = "Open Up.computer to refresh"; const c = `${n} more in Up.computer`; const d = ["t3code", "T3", "teal"]; const e = "Link T3 Chat"; const f = msg("Open {app}", { app: "Up.computer" });',
+      'const a = gt("Puku Account"); const b = "Open Puku to refresh"; const c = `${n} more in Puku`; const d = ["t3code", "T3", "teal"]; const e = "Link T3 Chat"; const f = msg("Open {app}", { app: "Puku" });',
     );
     expect(isCopyFile("apps/mobile/src/widgets/SubscriptionUsage.tsx")).toBe(true);
     expect(isCopyFile("apps/mobile/src/widgets/SubscriptionUsage.android.tsx")).toBe(true);
@@ -443,7 +441,7 @@ describe("apply-branding rules", () => {
     const source =
       'const a = gt`T3 Account`; const b = msg({ context: "noun" })`T3 home`; const c = part`T3`; const d = `T3 ${x}`; const e = gt`T3 Chat`; const f = gt`T3CODE_HOME`;';
     expect(rebrandText(source, path)).toBe(
-      'const a = gt`Up.computer Account`; const b = msg({ context: "noun" })`Up.computer home`; const c = part`Up.computer`; const d = `T3 ${x}`; const e = gt`T3 Chat`; const f = gt`T3CODE_HOME`;',
+      'const a = gt`Puku Account`; const b = msg({ context: "noun" })`Puku home`; const c = part`Puku`; const d = `T3 ${x}`; const e = gt`T3 Chat`; const f = gt`T3CODE_HOME`;',
     );
   });
 
@@ -457,7 +455,7 @@ describe("apply-branding rules", () => {
         'put(PATH, "Pictures/T3 Code"); beginBackgroundTask(withName: "T3 grace")',
         kotlin,
       ),
-    ).toBe('put(PATH, "Pictures/Up.computer"); beginBackgroundTask(withName: "T3 grace")');
+    ).toBe('put(PATH, "Pictures/Puku"); beginBackgroundTask(withName: "T3 grace")');
   });
 
   it("rewrites the HTML render tool copy", () => {
@@ -466,18 +464,18 @@ describe("apply-branding rules", () => {
         'const text = "T3 fits the frame. T3 is still installing its browser in T3\'s home directory. The gateway sent an answer T3 could not read.";',
       ),
     ).toBe(
-      'const text = "Up.computer fits the frame. Up.computer is still installing its browser in Up.computer\'s home directory. The gateway sent an answer Up.computer could not read.";',
+      'const text = "Puku fits the frame. Puku is still installing its browser in Puku\'s home directory. The gateway sent an answer Puku could not read.";',
     );
   });
 
   it("rewrites the home folder and the agent-facing tool text in code", () => {
     expect(
       rebrandText(
-        'const hint = "set it in userdata/settings.json in its Up.computer home (~/.t3 by default).";',
+        'const hint = "set it in userdata/settings.json in its Puku home (~/.t3 by default).";',
         "apps/server/src/workflows/Workflows.ts",
       ),
     ).toBe(
-      'const hint = "set it in userdata/settings.json in its Up.computer home (~/.upcomputer by default).";',
+      'const hint = "set it in userdata/settings.json in its Puku home (~/.puku by default).";',
     );
     expect(
       rebrandText(
@@ -485,18 +483,18 @@ describe("apply-branding rules", () => {
         "apps/server/src/mcp/tools.ts",
       ),
     ).toBe(
-      "const text = \"Up.computer shows its status, and Up.computer wakes you. It runs in Up.computer's separate headless browser, through Up.computer's MCP gateway and Up.computer's pull request watch.\";",
+      "const text = \"Puku shows its status, and Puku wakes you. It runs in Puku's separate headless browser, through Puku's MCP gateway and Puku's pull request watch.\";",
     );
   });
 
   it("says where a provider's CLI runs in plain words", () => {
     expect(
       rebrandText(
-        'const text = "Run `muse login` on this T3 server host. Check its path on this Up.computer server host.";',
+        'const text = "Run `muse login` on this T3 server host. Check its path on this Puku server host.";',
         "packages/provider-muse/src/server/status.ts",
       ),
     ).toBe(
-      'const text = "Run `muse login` on the computer that runs Up.computer. Check its path on the computer that runs Up.computer.";',
+      'const text = "Run `muse login` on the computer that runs Puku. Check its path on the computer that runs Puku.";',
     );
   });
 
@@ -505,7 +503,7 @@ describe("apply-branding rules", () => {
     expect(rebrandText(line, "docs/user/custom-frontends.md")).toBe(line);
   });
 
-  it("rewrites user docs: names, home, hosted app and the up command", () => {
+  it("rewrites user docs: names, home, hosted app and the puku command", () => {
     const doc = [
       "Run `t3 serve` or `npx t3 pair` on a T3 server; T3's data lives in `~/.t3/userdata`.",
       "Open app.t3.codes, sign in to T3 Connect, and keep `T3CODE_HOME` and `@t3tools/web`.",
@@ -518,13 +516,13 @@ describe("apply-branding rules", () => {
     const rebranded = rebrandText(doc, "docs/user/example.md");
     expect(rebranded).toBe(
       [
-        "Run `up serve` or `up pair` on an Up.computer server; Up.computer's data lives in `~/.upcomputer/userdata`.",
-        "Open app.up.computer, sign in to UpComputer Connect, and keep `T3CODE_HOME` and `@t3tools/web`.",
-        "up thread list",
-        "id=$(up thread start .)",
-        "sudo up browser setup",
-        "up remote --lan",
-        "Run `up remote` here, then `up update`.",
+        "Run `puku serve` or `puku pair` on a Puku server; Puku's data lives in `~/.puku/userdata`.",
+        "Open app.zekohost.com, sign in to Puku Connect, and keep `T3CODE_HOME` and `@t3tools/web`.",
+        "puku thread list",
+        "id=$(puku thread start .)",
+        "sudo puku browser setup",
+        "puku remote --lan",
+        "Run `puku remote` here, then `puku update`.",
       ].join("\n"),
     );
     expect(rebrandText(rebranded, "docs/user/example.md")).toBe(rebranded);
@@ -539,7 +537,7 @@ describe("apply-branding rules", () => {
       'Write to privacy@t3.tools. See https://t3.codes/privacy-policy, <img src="https://relay.t3.codes/icon.png" />';
     const rebranded = rebrandText(line, email);
     expect(rebranded).toBe(
-      'Write to support@up.computer. See https://up.computer/privacy-policy, <img src="https://relay.up.computer/icon.png" />',
+      'Write to support@zekohost.com. See https://zekohost.com/privacy-policy, <img src="https://relay.zekohost.com/icon.png" />',
     );
     expect(rebrandText(rebranded, email)).toBe(rebranded);
     expect(rebrandText(line, "apps/server/src/example.ts")).toBe(line);
@@ -548,6 +546,6 @@ describe("apply-branding rules", () => {
   it("is idempotent", () => {
     const once = rebrandText('const text = "Read a T3 thread in T3 Code";');
     expect(rebrandText(once)).toBe(once);
-    expect(once).toBe('const text = "Read an Up.computer thread in Up.computer";');
+    expect(once).toBe('const text = "Read a Puku thread in Puku";');
   });
 });

@@ -974,7 +974,7 @@ export function buildPaletteRemoteSourceReadiness(
   return buildAddProjectRemoteSourceReadiness(discovery, resolve);
 }
 
-/** UpComputer: a plain sentence in the active language. */
+/** Puku: a plain sentence in the active language. */
 export function errorMessage(error: unknown, resolve: MessageResolver = mSource): string {
   return plainErrorSentence(error, undefined, resolve);
 }

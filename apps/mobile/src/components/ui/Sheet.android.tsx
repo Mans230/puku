@@ -34,7 +34,7 @@ export function Sheet(props: SheetProps) {
               onBack={props.dismissDisabled ? undefined : () => setIsOpen(false)}
               hideBottomBorder
             />
-            {/* Up.computer: drawn over the window, not under the page's floating bars. */}
+            {/* Puku: drawn over the window, not under the page's floating bars. */}
             <SheetOverPage>
               <ScreenContent>
                 <SheetOpenContext value={isOpen}>{props.children}</SheetOpenContext>

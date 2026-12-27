@@ -498,7 +498,7 @@ function SidebarUpdateControl() {
       rows={everything.rows}
       notes={
         manualVersion
-          ? [gt`Update Up.computer to ${{ version: manualVersion }} manually on this machine.`]
+          ? [gt`Update Puku to ${{ version: manualVersion }} manually on this machine.`]
           : []
       }
       restarts={everything.restarts}

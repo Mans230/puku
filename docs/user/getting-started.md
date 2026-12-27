@@ -5,8 +5,8 @@ background. It takes a few minutes.
 
 ## Install
 
-Download the desktop app from [up.computer/download](https://up.computer/download/). There are
-builds for macOS, Windows and Linux. See [Install Up.computer](./install.md) for the command line
+Download the desktop app from [github.com/Mans230/puku/releases](https://github.com/Mans230/puku/releases/). There are
+builds for macOS, Windows and Linux. See [Install Puku](./install.md) for the command line
 and other options.
 
 ## Your first agent
@@ -72,4 +72,4 @@ the work, and set the status to **Done**.
 - [Workers](./workers.md): how workers start, and how to talk to a run.
 - [Bots](./bots.md): a permanent chat with memory.
 - [Automations](./automations.md): tasks on a schedule.
-- [Remote access](./remote-access.md): use Up.computer from your phone or another computer.
+- [Remote access](./remote-access.md): use Puku from your phone or another computer.

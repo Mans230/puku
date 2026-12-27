@@ -248,12 +248,12 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "schedule-delete",
   ),
   request_secret: tool(["Ask for", "Asking for", "Asked for", "a secret"], "secret-request"),
-  create_threads: tool(["Create", "Creating", "Created", "Up.computer threads"], "thread-create"),
-  t3_thread_start: tool(["Start", "Starting", "Started", "an Up.computer thread"], "thread-create"),
-  t3_thread_list: tool(["List", "Listing", "Listed", "Up.computer threads"], "thread-list"),
-  t3_thread_read: tool(["Read", "Reading", "Read", "an Up.computer thread"], "thread-read"),
-  t3_thread_send: tool(["Send", "Sending", "Sent", "to an Up.computer thread"], "thread-send"),
-  t3_thread_wait: tool(["Wait", "Waiting", "Waited", "for an Up.computer thread"], "thread-wait"),
+  create_threads: tool(["Create", "Creating", "Created", "Puku threads"], "thread-create"),
+  t3_thread_start: tool(["Start", "Starting", "Started", "a Puku thread"], "thread-create"),
+  t3_thread_list: tool(["List", "Listing", "Listed", "Puku threads"], "thread-list"),
+  t3_thread_read: tool(["Read", "Reading", "Read", "a Puku thread"], "thread-read"),
+  t3_thread_send: tool(["Send", "Sending", "Sent", "to a Puku thread"], "thread-send"),
+  t3_thread_wait: tool(["Wait", "Waiting", "Waited", "for a Puku thread"], "thread-wait"),
   t3_workflow_stop: tool(
     ["Stop", "Stopping", "Requested a stop for", "a workflow"],
     "workflow-stop",
@@ -263,11 +263,11 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "background-wait",
   ),
   t3_thread_interrupt: tool(
-    ["Interrupt", "Interrupting", "Requested an interrupt of", "an Up.computer thread"],
+    ["Interrupt", "Interrupting", "Requested an interrupt of", "a Puku thread"],
     "thread-interrupt",
   ),
   t3_thread_force_stop: tool(
-    ["Interrupt", "Interrupting", "Requested an interrupt of", "an Up.computer thread"],
+    ["Interrupt", "Interrupting", "Requested an interrupt of", "a Puku thread"],
     "thread-interrupt",
   ),
   t3_worktree_handoff: tool(
@@ -424,7 +424,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   t3_thread_organize: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
   t3_thread_group: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
   t3_thread_update: tool(
-    ["Update", "Updating", "Updated", "Up.computer thread metadata"],
+    ["Update", "Updating", "Updated", "Puku thread metadata"],
     "thread-update",
   ),
   t3_worktree_list: tool(["List", "Listing", "Listed", "workspace branches"], "worktree-list"),
@@ -491,8 +491,8 @@ const T3_MCP_TOOL_DEFINITIONS = {
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
   provider_sign_in: tool(["Start", "Starting", "Started", "a sign-in"], "provider-sign-in"),
-  t3_feedback: tool(["Write", "Writing", "Wrote", "Up.computer feedback"], "feedback"),
-  tool_search: tool(["Search", "Searching", "Searched", "Up.computer tools"], "tool-search"),
+  t3_feedback: tool(["Write", "Writing", "Wrote", "Puku feedback"], "feedback"),
+  tool_search: tool(["Search", "Searching", "Searched", "Puku tools"], "tool-search"),
 } satisfies Record<string, T3McpToolDefinition>;
 
 /** Every T3 MCP tool with row and summary copy; the server type-checks its toolkits against it. */
@@ -543,7 +543,7 @@ function parseT3McpToolName(value: string): string | null {
     return namespaceMatch.groups.tool ?? null;
   }
 
-  // Agents that prefix the server's display name: "T3 Code" upstream, "Up.computer" here.
+  // Agents that prefix the server's display name: "T3 Code" upstream, "Puku" here.
   const prefixed =
     /^(?:(?:mcp[-_]{1,2})?t3[-_ ]?code|up[-_. ]?computer)(?:__|[-_.:/ ])(?<tool>.+)$/i.exec(label);
   const candidate = prefixed?.groups?.tool ?? label;

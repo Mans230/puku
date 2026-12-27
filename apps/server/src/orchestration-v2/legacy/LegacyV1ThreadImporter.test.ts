@@ -764,7 +764,7 @@ it.layer(layerTest)("LegacyV1ThreadImporter", (it) => {
   );
 });
 
-it.layer(layerTest)("LegacyV1ThreadImporter with UpComputer V1 columns", (it) => {
+it.layer(layerTest)("LegacyV1ThreadImporter with Puku V1 columns", (it) => {
   it.effect("carries hidden runs, Ask mode, linked projects and Pi sessions", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -777,7 +777,7 @@ it.layer(layerTest)("LegacyV1ThreadImporter with UpComputer V1 columns", (it) =>
       const sessionFile = NodePath.join(directory, "2026-07-17_session.jsonl");
       NodeFS.writeFileSync(sessionFile, "{}\n");
 
-      // What UpComputer V1 added to the shared V1 tables.
+      // What Puku V1 added to the shared V1 tables.
       yield* sql`ALTER TABLE projection_threads ADD COLUMN sidebar_visible INTEGER NOT NULL DEFAULT 1`;
       yield* sql`ALTER TABLE projection_threads ADD COLUMN linked_project_ids_json TEXT`;
       yield* sql`ALTER TABLE projection_threads ADD COLUMN project_links_pinned INTEGER NOT NULL DEFAULT 0`;

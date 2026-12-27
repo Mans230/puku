@@ -30,7 +30,7 @@ describe("DesktopUpdates install window", () => {
 // Upstream offers the manual path only to its own feed; ours must get it too.
 describe("DesktopUpdates extracted AppImage", () => {
   it.effect.each([
-    ["krl-gr", "upcomputer", true],
+    ["Mans230", "puku", true],
     ["pingdotgg", "t3code", false],
   ] as const)("with the %s/%s feed checks for updates: %s", ([owner, repo, checks]) => {
     const harness = makeHarness({

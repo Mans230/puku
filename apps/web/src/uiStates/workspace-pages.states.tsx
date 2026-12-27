@@ -13,7 +13,7 @@ import { SidebarProvider } from "../components/ui/sidebar";
 import { captureUiStateSheet, type UiState } from "./uiStateSheet";
 
 /*
- * Whole Up.computer pages with realistic content: the Workers tasks table and the
+ * Whole Puku pages with realistic content: the Workers tasks table and the
  * Workers list, at a wide and a narrow width. Run with
  * `--locale de` or `--locale ru` to see how the longer languages fit.
  */

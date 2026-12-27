@@ -32,7 +32,7 @@ import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 
 /*
- * UpComputer: a new user's first agent. The app downloads a pinned OpenCode
+ * Puku: a new user's first agent. The app downloads a pinned OpenCode
  * release, whose free Zen models answer without an account, so the first
  * thread needs no terminal and no sign-in. The pin moves with app releases
  * only: an upstream release can never change what first launch installs.

@@ -9,7 +9,7 @@ import * as ElectronShell from "../electron/ElectronShell.ts";
 import { m } from "../i18n/messages.ts";
 
 /**
- * App menu answer for a build off its saved update track. Up.computer has no in-app track switch,
+ * App menu answer for a build off its saved update track. Puku has no in-app track switch,
  * so it offers the saved track's download page. The text repeats client-runtime's
  * `upcomputerTrackDownloadText` because the desktop catalog only extracts desktop sources.
  */
@@ -28,7 +28,7 @@ export const showUpcomputerTrackDownloadDialog = Effect.fn(
       buildChannel === "nightly"
         ? m(
             msg(
-              "This Nightly build can't switch itself to Stable. To get Stable, wait for a Stable release newer than this build, download it from up.computer/download and install it in place of this app. Or switch the update track back to Nightly.",
+              "This Nightly build can't switch itself to Stable. To get Stable, wait for a Stable release newer than this build, download it from github.com/Mans230/puku/releases and install it in place of this app. Or switch the update track back to Nightly.",
             ),
           )
         : m(

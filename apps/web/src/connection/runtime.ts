@@ -36,7 +36,7 @@ export const WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS = {
   providerCatalogDigests: true,
   providerStatusDeltas: true,
   modelCapabilityProfiles: true,
-  // UpComputer: background-activity notices for the sidebar.
+  // Puku: background-activity notices for the sidebar.
   backgroundNotices: true,
 } satisfies ServerConfigSubscriptionOptions;
 

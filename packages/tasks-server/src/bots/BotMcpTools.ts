@@ -79,7 +79,7 @@ const handlers = McpToolAccess.toLayer(
                   // Agents read the plain sentence first, then the exact reason.
                   text: isTaskError(cause)
                     ? cause.message
-                    : `Up.computer couldn't read or save the bot's data. Try again.${cause instanceof Error ? `\nDetails: ${cause.message}` : ""}`,
+                    : `Puku couldn't read or save the bot's data. Try again.${cause instanceof Error ? `\nDetails: ${cause.message}` : ""}`,
                 },
               ],
             }),

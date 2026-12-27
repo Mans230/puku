@@ -506,7 +506,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   const topContentInset = useContentTopInset();
   const bottomContentInset = useSheetContentBottomInset();
-  const androidPadding = useAndroidContentUnderBarsPadding(); // Up.computer
+  const androidPadding = useAndroidContentUnderBarsPadding(); // Puku
 
   const {
     error,

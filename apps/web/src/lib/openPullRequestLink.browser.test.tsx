@@ -126,7 +126,7 @@ it("opens an available commit in the closed Diff pane without the pane resetting
 it("opens a thread's pull request beside it when its project is a folder with no remote", async () => {
   setup();
   state.projects = [{ ...project, repositoryIdentity: null }];
-  // UpComputer: pull request links open in the app only once the user turns pull requests on.
+  // Puku: pull request links open in the app only once the user turns pull requests on.
   setPullRequestsOptedIn(true);
   using _optIn = { [Symbol.dispose]: () => setPullRequestsOptedIn(false) };
   await using screen = await render(

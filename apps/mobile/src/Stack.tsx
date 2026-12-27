@@ -232,7 +232,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ThreadFiles: msg("Files"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   SettingsLegal: msg("Legal"),
-  ConnectOnboarding: msg`Set up ${{ product: "UpComputer Connect" }}`,
+  ConnectOnboarding: msg`Set up ${{ product: "Puku Connect" }}`,
   Connections: msg("Environments"),
   ConnectionsNew: msg("Add Environment"),
 };
@@ -719,7 +719,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
     AddProject: createNativeStackScreen({
       linking: "new/add-project",
       screen: AddProjectSourceRoute,
-      // Up.computer: a sheet over the Chats list, as the desktop's Add project dialog.
+      // Puku: a sheet over the Chats list, as the desktop's Add project dialog.
       options: sheetRoute({ detent: "full", android: "card" }),
     }),
     AddProjectRepository: createNativeStackScreen({

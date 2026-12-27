@@ -325,7 +325,7 @@ export function resolveActiveReferenceCopyTarget(
   }
 
   if (input.thread === null) return null;
-  // UpComputer: a build that hides pull requests ignores the PR links agents still attach to
+  // Puku: a build that hides pull requests ignores the PR links agents still attach to
   // threads, so it always copies the thread and never says "PR".
   const pullRequestsShown = isProductFeatureShown("pullRequests");
   const fallback = resolveThreadReferenceCopyTarget(

@@ -27,7 +27,7 @@ vi.mock("./terminal", async () => {
     },
   };
 });
-// Up.computer: the spawn gate has its own tests.
+// Puku: the spawn gate has its own tests.
 vi.mock("./terminalSpawnGate.upcomputer", async () => {
   const { Atom } = await import("effect/reactivity");
   const ready = Atom.make(true);

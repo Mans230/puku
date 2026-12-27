@@ -20,7 +20,7 @@ import {
 
 // Keep the full format for web/desktop; older clients discard compact records. 8 can hold
 // deferred-turn folds, which a client that reads only 6 would open as work-only folds.
-/** @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace. */
+/** @public Used by apps/mobile, which Puku keeps outside the pnpm workspace. */
 export const COMPACT_THREAD_CACHE_SCHEMA_VERSION = 8 as const;
 
 /**
@@ -310,7 +310,7 @@ export function makeStoredThreadSnapshotEncoder(options: {
   });
 }
 
-/** @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace. */
+/** @public Used by apps/mobile, which Puku keeps outside the pnpm workspace. */
 export const decodeStoredThreadSnapshot = Effect.fn("ThreadCache.decode")(function* (raw: string) {
   const stored = yield* decodeCompatible(raw);
   if (!("turnItemsOmitLocalVisible" in stored.snapshot)) return stored;

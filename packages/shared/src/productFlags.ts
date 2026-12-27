@@ -3,7 +3,7 @@
  *
  * Hiding instead of deleting keeps upstream syncs cheap: the upstream code
  * stays, and a few hook points read these flags. Core defaults keep upstream
- * behaviour (`UPSTREAM_PRODUCT_FLAGS`); the UpComputer product, meaning the
+ * behaviour (`UPSTREAM_PRODUCT_FLAGS`); the Puku product, meaning the
  * public build and pro, passes `UPCOMPUTER_PRODUCT_FLAGS` to its server and
  * web compositions. The hook points are listed in
  * `docs/internals/product-flags.md`.
@@ -40,12 +40,12 @@ export interface ProductFlags {
   readonly mcpOAuth: boolean;
   /**
    * Scheduled tasks that run on a webhook: the "On webhook" trigger, the hook
-   * route, and UpComputer Connect holding webhook requests while offline.
+   * route, and Puku Connect holding webhook requests while offline.
    */
   readonly scheduledTaskWebhooks: boolean;
   /** The macOS desktop app offering itself as the default web browser. */
   readonly defaultBrowser: boolean;
-  /** Installing the CLI on the PATH from Settings: `up` in Up.computer, `t3` upstream. */
+  /** Installing the CLI on the PATH from Settings: `puku` in Puku, `t3` upstream. */
   readonly cliCommand: boolean;
   /** MCP apps rendered and run inline in threads. */
   readonly mcpApps: boolean;
@@ -164,7 +164,7 @@ export interface ProductSurfaces {
    */
   readonly composerContextRow: ProductSurfaceVariant;
   /**
-   * The sidebar on the macOS desktop app. With `upcomputer` and the Up.computer
+   * The sidebar on the macOS desktop app. With `upcomputer` and the Puku
    * theme it is translucent over the window's native vibrancy, as in V1.
    */
   readonly sidebarVibrancy: ProductSurfaceVariant;
@@ -191,7 +191,7 @@ export interface ProductSurfaces {
    */
   readonly onboarding: ProductSurfaceVariant;
   /**
-   * What a fresh UpComputer Connect sign-in opens. With `upcomputer` the
+   * What a fresh Puku Connect sign-in opens. With `upcomputer` the
    * desktop app shows no wizard: it publishes this environment and adds the
    * account's other computers. Web clients keep upstream's dialog.
    */

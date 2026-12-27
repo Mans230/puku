@@ -32,10 +32,10 @@ const getent = ChildProcessSpawner.make((command) =>
   }),
 );
 
-it.layer(NodeServices.layer)("up browser setup (Up.computer)", (it) => {
-  it.effect("under sudo, defaults to the invoking user's ~/.upcomputer", () =>
+it.layer(NodeServices.layer)("puku browser setup (Puku)", (it) => {
+  it.effect("under sudo, defaults to the invoking user's ~/.puku", () =>
     Effect.gen(function* () {
-      assert.strictEqual(yield* setupBaseDir(Option.none()), "/home/me/.upcomputer");
+      assert.strictEqual(yield* setupBaseDir(Option.none()), "/home/me/.puku");
     }).pipe(
       Effect.provideService(HostProcess.Environment, { SUDO_USER: "me" }),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, getent),

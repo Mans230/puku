@@ -547,7 +547,7 @@ const handlers: Record<string, (input: never) => unknown> = {
       };
     }),
   [WS_METHODS.subscribeServerConfig]: subscribeConfig,
-  // UpComputer: answers the Tasks check as a server without Tasks; Threads waits for it.
+  // Puku: answers the Tasks check as a server without Tasks; Threads waits for it.
   [TASKS_RPC_METHODS.runCounts]: () => Effect.die("Unknown request tag"),
 };
 

@@ -8,7 +8,7 @@ import { Button } from "../components/ui/button";
 import { openUpdateTrackDownload } from "./openUpdateTrackDownload";
 
 /**
- * Update track row text while this app runs a build of another track. Up.computer has no in-app
+ * Update track row text while this app runs a build of another track. Puku has no in-app
  * track switch, so it says how to install the saved track and links to its downloads.
  */
 export function UpdateTrackDownloadHint({ savedChannel }: { savedChannel: DesktopUpdateChannel }) {

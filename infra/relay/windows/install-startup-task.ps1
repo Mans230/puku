@@ -83,6 +83,6 @@ if ($PSCmdlet.ShouldProcess($TaskName, "Restrict the data folders and register t
         Pop-Location
     }
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger @identity -Settings $settings `
-        -Description "Runs the UpComputer Connect relay on loopback behind the reverse proxy." -ErrorAction Stop | Out-Null
+        -Description "Runs the Puku Connect relay on loopback behind the reverse proxy." -ErrorAction Stop | Out-Null
     Write-Output "Registered the task $TaskName. It starts with Windows. Start it now with: Start-ScheduledTask -TaskName $TaskName"
 }

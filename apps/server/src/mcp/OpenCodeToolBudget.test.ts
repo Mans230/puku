@@ -49,7 +49,7 @@ const listed = (toolkit: {
   }));
 
 /**
- * Every tool `/mcp` serves in the Up.computer product: McpHttpServer.layer plus
+ * Every tool `/mcp` serves in the Puku product: McpHttpServer.layer plus
  * its features, where a feature's tool replaces a core tool of the same name.
  */
 const upComputerT3Tools = [

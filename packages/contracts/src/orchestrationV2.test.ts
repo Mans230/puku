@@ -618,11 +618,7 @@ describe("withMessageSenderNote", () => {
     senderThreadId: ThreadId.make("t"),
   } as const;
   it.each([
-    [
-      thread,
-      "Hi",
-      '[Up.computer: the agent in Up.computer thread "t" sent this message, not the user.]\n\nHi',
-    ],
+    [thread, "Hi", '[Puku: the agent in Puku thread "t" sent this message, not the user.]\n\nHi'],
     [thread, " /git/review staged", " /git/review staged"],
     [thread, "$deploy ship it", "$deploy ship it"],
     [
@@ -636,17 +632,17 @@ describe("withMessageSenderNote", () => {
         },
       },
       "Hi",
-      '[Up.computer: the agent in Up.computer thread "r" on linked environment "e" sent this message, not the user.]\n\nHi',
+      '[Puku: the agent in Puku thread "r" on linked environment "e" sent this message, not the user.]\n\nHi',
     ],
     [
       { createdBy: "user", creationSource: "web", scheduledTaskId: ScheduledTaskId.make("s") },
       "Hi",
-      '[Up.computer: scheduled task "s" sent this prompt, not the user typing in this chat.]\n\nHi',
+      '[Puku: scheduled task "s" sent this prompt, not the user typing in this chat.]\n\nHi',
     ],
     [
       { createdBy: "agent", creationSource: "mcp" },
       "Hi",
-      "[Up.computer: this message came through Up.computer's tools, not from the user typing in this chat.]\n\nHi",
+      "[Puku: this message came through Puku's tools, not from the user typing in this chat.]\n\nHi",
     ],
     [{ createdBy: "user", creationSource: "web" }, "Hi", "Hi"],
   ] as const)("labels %j's message %j for the provider", (message, text, expected) => {

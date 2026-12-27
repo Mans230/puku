@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-// UpComputer: drafts whose first message is on screen while the server has not
+// Puku: drafts whose first message is on screen while the server has not
 // reported their thread yet. The sidebar would say "No threads yet" beside it
 // until the thread arrives. The draft's route leaves once it does, so an entry
 // only needs clearing when the send fails.

@@ -96,13 +96,13 @@ export function LocalPreviewScreen(props?: { readonly inspector?: LocalPreviewIn
       : failed
         ? {
             title: outdated
-              ? m(msg`Update Up.computer on ${{ environment: environmentLabel }}`)
+              ? m(msg`Update Puku on ${{ environment: environmentLabel }}`)
               : disconnected
                 ? m(msg`Not connected to ${{ environment: environmentLabel }}`)
                 : m(msg`Can't reach ${{ host: hostOf(current) }}`),
             detail: outdated
               ? m(
-                  msg`${{ environment: environmentLabel }} runs a version of Up.computer that can't open its localhost pages on this device. Update it there, then try again.`,
+                  msg`${{ environment: environmentLabel }} runs a version of Puku that can't open its localhost pages on this device. Update it there, then try again.`,
                 )
               : disconnected
                 ? m(

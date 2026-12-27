@@ -28,7 +28,7 @@ export default Alchemy.Stack(
       Planetscale.providers(),
       PreviewTunnelSweepProvider(),
     ),
-    // Up.computer: plain Cloudflare state. Upstream seals it with an AWS KMS key
+    // Puku: plain Cloudflare state. Upstream seals it with an AWS KMS key
     // (infra/state-key), which our relay deploy has no AWS account for.
     state: Cloudflare.state(),
   },

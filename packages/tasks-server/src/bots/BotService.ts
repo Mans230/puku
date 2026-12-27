@@ -115,7 +115,7 @@ const asError = (cause: unknown) =>
     ? cause
     : Schema.isSchemaError(cause)
       ? new TaskError({ message: "Some of the bot's settings aren't valid.", cause })
-      : new TaskError({ message: "Up.computer couldn't read or save the bot's data.", cause });
+      : new TaskError({ message: "Puku couldn't read or save the bot's data.", cause });
 /** The error and the causes under it, for a Details disclosure. */
 const rawText = (cause: unknown) => {
   const lines: Array<string> = [];
@@ -169,7 +169,7 @@ const RECOVERY_MEMORY_CHARACTERS = 2000;
 /** Keeps both ends: a note's data ends with sent message ids or the latest messages. */
 const cutMiddle = (text: string, length: number, what: string) => {
   if (text.length <= length) return text;
-  const marker = `\n[Up.computer shortened ${what} after a compaction: the middle is missing here.]\n`;
+  const marker = `\n[Puku shortened ${what} after a compaction: the middle is missing here.]\n`;
   const half = Math.max(0, Math.floor((length - marker.length) / 2));
   return `${text.slice(0, half).toWellFormed()}${marker}${text.slice(text.length - half).toWellFormed()}`;
 };
@@ -1246,7 +1246,7 @@ const make = Effect.gen(function* () {
     // turn still receives its full snapshot and marks the bot as used.
     if (input.messageId.startsWith("bot-welcome:") && input.createdBy === "agent")
       return {
-        text: `<upcomputer_bot>\nName: ${bot.agent.name}\nInstructions:\n${bot.agent.config.instructions}\nMemory: ${bot.memoryMode === "agent" ? "managed by you" : "managed by Up.computer"}.\n</upcomputer_bot>`,
+        text: `<upcomputer_bot>\nName: ${bot.agent.name}\nInstructions:\n${bot.agent.config.instructions}\nMemory: ${bot.memoryMode === "agent" ? "managed by you" : "managed by Puku"}.\n</upcomputer_bot>`,
       };
     if (input.createdBy === "user") yield* recordFirstUse("app.first_bot_chat");
     const identity = (name: string, instructions: string) =>
@@ -1255,7 +1255,7 @@ const make = Effect.gen(function* () {
     // fingerprint resends the block once after a switch, which voids earlier snapshots.
     if (bot.memoryMode === "agent") {
       const headerFor = (name: string, instructions: string) =>
-        `${identity(name, instructions)}Up.computer keeps no memory for this bot: you manage your own memory. Disregard any Up.computer memory snapshot or update earlier in this conversation. Do not rewrite your instructions or settings automatically.`;
+        `${identity(name, instructions)}Puku keeps no memory for this bot: you manage your own memory. Disregard any Puku memory snapshot or update earlier in this conversation. Do not rewrite your instructions or settings automatically.`;
       const header = headerFor(bot.agent.name, bot.agent.config.instructions);
       const recovery = (note = "") => recoveryContext(bot, headerFor, null, note);
       const fingerprint = shortHash(header);
@@ -1449,7 +1449,7 @@ const make = Effect.gen(function* () {
                       restoreNotice(row.agentId),
                       Schema.isSchemaError(cause)
                         ? "its saved settings are damaged"
-                        : "Up.computer couldn't create it",
+                        : "Puku couldn't create it",
                       cause,
                     ),
                   ),
@@ -1797,7 +1797,7 @@ const make = Effect.gen(function* () {
         const bot = yield* get(agentId);
         if (bot.memoryMode === "agent")
           return yield* fail(
-            `${bot.agent.name} manages its own memory. Switch its memory to Up.computer memory first.`,
+            `${bot.agent.name} manages its own memory. Switch its memory to Puku memory first.`,
           );
         yield* threads.sendToThread({
           projectId: (yield* threads.getThreadRecords(bot.threadId, [])).thread.projectId,

@@ -915,7 +915,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.equal(systemPrompt.preset, "claude_code");
     assert.include(systemPrompt.append ?? "", "Use `delegate_task`");
     assert.include(systemPrompt.append ?? "", "call `t3_background_wait`");
-    assert.notInclude(systemPrompt.append ?? "", "## Up.computer devices");
+    assert.notInclude(systemPrompt.append ?? "", "## Puku devices");
 
     const logged = ClaudeAdapter.loggedClaudeQueryOptions(options);
     assert.equal(logged.hasMcpServers, true);
@@ -5144,96 +5144,94 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
         }).pipe(Effect.provide(layerAdapterTest)),
     );
 
-    it.effect(
-      "shows Up.computer's own recorded approval without server name and asks every time",
-      () =>
-        Effect.gen(function* () {
-          const h = yield* makeClaudeHarness();
-          yield* h.startTurn("Push branch.");
-          const sessions = yield* McpProviderSessions.McpProviderSessions;
-          const message = "Push tools and run this repository's hook file .husky/pre-push?";
-          const pushHooks = { branch: "tools", files: [".husky/pre-push"], commands: [] };
-          const own: ElicitationRequest = {
-            serverName: "t3-code",
-            message,
-            mode: "form",
-            requestedSchema: { type: "object", properties: {} },
-          };
+    it.effect("shows Puku's own recorded approval without server name and asks every time", () =>
+      Effect.gen(function* () {
+        const h = yield* makeClaudeHarness();
+        yield* h.startTurn("Push branch.");
+        const sessions = yield* McpProviderSessions.McpProviderSessions;
+        const message = "Push tools and run this repository's hook file .husky/pre-push?";
+        const pushHooks = { branch: "tools", files: [".husky/pre-push"], commands: [] };
+        const own: ElicitationRequest = {
+          serverName: "t3-code",
+          message,
+          mode: "form",
+          requestedSchema: { type: "object", properties: {} },
+        };
 
-          const firstAsked = yield* sessions.recordApprovalRequest(h.threadId, {
-            message,
-            pushHooks,
-          });
-          const first = yield* h.claude.requestElicitation(own).pipe(Effect.forkScoped);
-          const req1 = yield* h.harness.awaitRequest();
-          const card1 = yield* h.harness.awaitEventOf(
-            "turn_item.updated",
-            (e) => e.turnItem.type === "approval_request",
-          );
-          assert.notProperty(yield* sessions.findApprovalRequest(h.threadId, message), "approved");
-          assert.deepInclude(card1.turnItem, {
-            prompt: message,
-            pushHooks,
-            options: [
-              { decision: "cancel", label: "Cancel" },
-              { decision: "decline", label: "Decline" },
-              { decision: "accept", label: "Approve" },
-            ],
-          });
-          assert.notProperty(card1.turnItem, "appName");
+        const firstAsked = yield* sessions.recordApprovalRequest(h.threadId, {
+          message,
+          pushHooks,
+        });
+        const first = yield* h.claude.requestElicitation(own).pipe(Effect.forkScoped);
+        const req1 = yield* h.harness.awaitRequest();
+        const card1 = yield* h.harness.awaitEventOf(
+          "turn_item.updated",
+          (e) => e.turnItem.type === "approval_request",
+        );
+        assert.notProperty(yield* sessions.findApprovalRequest(h.threadId, message), "approved");
+        assert.deepInclude(card1.turnItem, {
+          prompt: message,
+          pushHooks,
+          options: [
+            { decision: "cancel", label: "Cancel" },
+            { decision: "decline", label: "Decline" },
+            { decision: "accept", label: "Approve" },
+          ],
+        });
+        assert.notProperty(card1.turnItem, "appName");
 
-          // Even if a client answers acceptForSession, T3 Code asks again next time.
-          yield* h.runtime.respondToRuntimeRequest({
-            requestId: req1.id,
-            decision: "acceptForSession",
-          });
-          assert.deepEqual(yield* Fiber.join(first), { action: "accept", content: {} });
-          assert.deepInclude(yield* sessions.takeApprovalRequest(h.threadId, firstAsked), {
-            approved: true,
-          });
+        // Even if a client answers acceptForSession, T3 Code asks again next time.
+        yield* h.runtime.respondToRuntimeRequest({
+          requestId: req1.id,
+          decision: "acceptForSession",
+        });
+        assert.deepEqual(yield* Fiber.join(first), { action: "accept", content: {} });
+        assert.deepInclude(yield* sessions.takeApprovalRequest(h.threadId, firstAsked), {
+          approved: true,
+        });
 
-          const secondAsked = yield* sessions.recordApprovalRequest(h.threadId, {
-            message,
-            pushHooks,
-          });
-          const second = yield* h.claude.requestElicitation(own).pipe(Effect.forkScoped);
-          const req2 = yield* h.harness.awaitRequest((r) => r.id !== req1.id);
-          assert.isUndefined(second.pollUnsafe());
-          yield* h.runtime.respondToRuntimeRequest({ requestId: req2.id, decision: "decline" });
-          assert.deepEqual(yield* Fiber.join(second), { action: "decline" });
-          assert.deepInclude(yield* sessions.takeApprovalRequest(h.threadId, secondAsked), {
-            approved: false,
-          });
+        const secondAsked = yield* sessions.recordApprovalRequest(h.threadId, {
+          message,
+          pushHooks,
+        });
+        const second = yield* h.claude.requestElicitation(own).pipe(Effect.forkScoped);
+        const req2 = yield* h.harness.awaitRequest((r) => r.id !== req1.id);
+        assert.isUndefined(second.pollUnsafe());
+        yield* h.runtime.respondToRuntimeRequest({ requestId: req2.id, decision: "decline" });
+        assert.deepEqual(yield* Fiber.join(second), { action: "decline" });
+        assert.deepInclude(yield* sessions.takeApprovalRequest(h.threadId, secondAsked), {
+          approved: false,
+        });
 
-          // Unregistered server or unrecorded t3-code prompt shows server name without pushHooks.
-          const foreign = yield* h.claude
-            .requestElicitation({ ...own, serverName: "deploys", displayName: "Up.computer" })
-            .pipe(Effect.forkScoped);
-          const req3 = yield* h.harness.awaitRequest((r) => r.id !== req1.id && r.id !== req2.id);
-          const card3 = yield* h.harness.awaitEventOf(
-            "turn_item.updated",
-            (e) => e.turnItem.type === "approval_request" && e.turnItem.appName === "Up.computer",
-          );
-          assert.deepInclude(card3.turnItem, { prompt: message, appName: "Up.computer" });
-          assert.notProperty(card3.turnItem, "pushHooks");
-          yield* h.runtime.respondToRuntimeRequest({ requestId: req3.id, decision: "decline" });
-          yield* Fiber.join(foreign);
+        // Unregistered server or unrecorded t3-code prompt shows server name without pushHooks.
+        const foreign = yield* h.claude
+          .requestElicitation({ ...own, serverName: "deploys", displayName: "Puku" })
+          .pipe(Effect.forkScoped);
+        const req3 = yield* h.harness.awaitRequest((r) => r.id !== req1.id && r.id !== req2.id);
+        const card3 = yield* h.harness.awaitEventOf(
+          "turn_item.updated",
+          (e) => e.turnItem.type === "approval_request" && e.turnItem.appName === "Puku",
+        );
+        assert.deepInclude(card3.turnItem, { prompt: message, appName: "Puku" });
+        assert.notProperty(card3.turnItem, "pushHooks");
+        yield* h.runtime.respondToRuntimeRequest({ requestId: req3.id, decision: "decline" });
+        yield* Fiber.join(foreign);
 
-          const unrecorded = yield* h.claude
-            .requestElicitation({ ...own, message: "Push tools?" })
-            .pipe(Effect.forkScoped);
-          const req4 = yield* h.harness.awaitRequest(
-            (r) => r.id !== req1.id && r.id !== req2.id && r.id !== req3.id,
-          );
-          const card4 = yield* h.harness.awaitEventOf(
-            "turn_item.updated",
-            (e) => e.turnItem.type === "approval_request" && e.turnItem.prompt === "Push tools?",
-          );
-          assert.deepInclude(card4.turnItem, { prompt: "Push tools?", appName: "t3-code" });
-          assert.notProperty(card4.turnItem, "pushHooks");
-          yield* h.runtime.respondToRuntimeRequest({ requestId: req4.id, decision: "decline" });
-          yield* Fiber.join(unrecorded);
-        }).pipe(Effect.provide(layerAdapterTest)),
+        const unrecorded = yield* h.claude
+          .requestElicitation({ ...own, message: "Push tools?" })
+          .pipe(Effect.forkScoped);
+        const req4 = yield* h.harness.awaitRequest(
+          (r) => r.id !== req1.id && r.id !== req2.id && r.id !== req3.id,
+        );
+        const card4 = yield* h.harness.awaitEventOf(
+          "turn_item.updated",
+          (e) => e.turnItem.type === "approval_request" && e.turnItem.prompt === "Push tools?",
+        );
+        assert.deepInclude(card4.turnItem, { prompt: "Push tools?", appName: "t3-code" });
+        assert.notProperty(card4.turnItem, "pushHooks");
+        yield* h.runtime.respondToRuntimeRequest({ requestId: req4.id, decision: "decline" });
+        yield* Fiber.join(unrecorded);
+      }).pipe(Effect.provide(layerAdapterTest)),
     );
   });
 });
@@ -5611,7 +5609,7 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  // UpComputer: runFailure.ts gives plain sentences; the provider's text moves to the detail.
+  // Puku: runFailure.ts gives plain sentences; the provider's text moves to the detail.
   const REJECTED_400 =
     "Anthropic rejected this request (400). Change the message or its attachments, then send it again.";
 
@@ -5747,7 +5745,7 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
       const terminal = yield* h.awaitTerminal(1);
       assert.equal(terminal.status, "failed");
       if (terminal.status !== "failed") return;
-      // UpComputer: a plain sentence; the terminal fallback with its paths stays in the details.
+      // Puku: a plain sentence; the terminal fallback with its paths stays in the details.
       assert.equal(
         terminal.failure.message,
         "Claude Code isn't signed in. Sign in from Settings → Providers → Connect your agents, then send the message again.",
@@ -6800,7 +6798,7 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
     {
       windowStatus: "allowed",
       expectedClass: "provider_error" as const,
-      // UpComputer: runFailure.ts's plain sentences.
+      // Puku: runFailure.ts's plain sentences.
       expectedMessage: "This conversation is too long for the model.",
     },
     {

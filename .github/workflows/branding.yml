@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   check_branding:
-    name: Check Up.computer branding
+    name: Check Puku branding
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

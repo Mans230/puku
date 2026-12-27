@@ -98,7 +98,7 @@ export function useUpdateEverything(
   }));
   // Servers follow the registry only when this app updates in the same run, so they never move
   // ahead of it. Preview builds have no registry track. A managed fleet can install from an update
-  // mirror that trails the registry, so it keeps the version this app found. Up.computer: the
+  // mirror that trails the registry, so it keeps the version this app found. Puku: the
   // registry tracks upstream's npm package, so the lookup stays behind the fleet track switch flag.
   const registry = useAtomValue(
     isProductFeatureShown("fleetTrackSwitch") &&
@@ -116,8 +116,8 @@ export function useUpdateEverything(
   const { targets: candidateServers, skipped: unreachable } = channelSwitch
     ? collectChannelSwitchTargets(machines, channelSwitch, resolve)
     : collectServerUpdateTargets(machines, targetVersion, resolve);
-  // Up.computer: a server updates here only through its desktop app's update feed. Upstream's
-  // other servers install `t3` from npm, which Up.computer does not publish.
+  // Puku: a server updates here only through its desktop app's update feed. Upstream's
+  // other servers install `t3` from npm, which Puku does not publish.
   const isStillUpToDate = useIsServerStillUpToDate();
   const stillUpToDate = (server: ServerUpdateTarget) =>
     channelSwitch === undefined && isStillUpToDate(server);

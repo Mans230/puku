@@ -29,7 +29,7 @@ const NOW = Date.now();
 export const at = (offsetMs: number) => DateTime.makeUnsafe(NOW + offsetMs);
 export const iso = (offsetMs: number) => new Date(NOW + offsetMs).toISOString();
 
-const SCRATCH_ROOT = "/Users/me/.upcomputer/scratch";
+const SCRATCH_ROOT = "/Users/me/.puku/scratch";
 
 function project(
   id: string,
@@ -51,7 +51,7 @@ function project(
   };
 }
 
-export const PROJECT = project("upcomputer", "UpComputer", {
+export const PROJECT = project("upcomputer", "Puku", {
   kind: "monogram",
   text: "UC",
   color: "blue",

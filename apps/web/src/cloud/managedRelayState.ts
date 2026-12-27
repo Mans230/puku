@@ -227,7 +227,7 @@ export function useManagedTunnelUsage() {
   return {
     used,
     limit: cap?.limit ?? null,
-    // UpComputer: no T3 Chat plans to link or upgrade while T3 Chat is hidden.
+    // Puku: no T3 Chat plans to link or upgrade while T3 Chat is hidden.
     upgrade: isProductFeatureShown("t3Chat") ? (cap?.upgrade ?? null) : null,
     loading: firstLoad(environments) || firstLoad(t3Chat),
     refresh: refreshManagedTunnelUsage,

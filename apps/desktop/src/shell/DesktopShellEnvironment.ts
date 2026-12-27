@@ -130,6 +130,7 @@ const LOGIN_SHELL_ENV_NAMES = [
   "T3CODE_TELEMETRY_ENABLED",
   // The documented opt-out name. The server copies it to T3CODE_TELEMETRY_ENABLED.
   "UPCOMPUTER_TELEMETRY_ENABLED",
+  "PUKU_TELEMETRY_ENABLED",
   "DO_NOT_TRACK",
   "T3CODE_FEATURE_FLAGS",
   "T3CODE_RELEASE_BASE_URL",
@@ -146,6 +147,7 @@ const WINDOWS_PROFILE_ENV_NAMES = [
   "FNM_MULTISHELL_PATH",
   "T3CODE_TELEMETRY_ENABLED",
   "UPCOMPUTER_TELEMETRY_ENABLED",
+  "PUKU_TELEMETRY_ENABLED",
   "DO_NOT_TRACK",
 ] as const;
 const LOCALE_ENV_NAMES = ["LANG", "LC_ALL", "LC_CTYPE"] as const;
@@ -512,13 +514,14 @@ const installWindowsEnvironment = Effect.fn("desktop.shellEnvironment.installWin
     for (const name of [
       "T3CODE_TELEMETRY_ENABLED",
       "UPCOMPUTER_TELEMETRY_ENABLED",
+      "PUKU_TELEMETRY_ENABLED",
       "DO_NOT_TRACK",
     ] as const) {
       if (!config.env[name] && profile[name]) {
         config.env[name] = profile[name];
       }
     }
-    // UpComputer: the documented UPCOMPUTER_ name wins, as it does on macOS and Linux.
+    // Puku: the documented PUKU_ name wins, as it does on macOS and Linux.
     applyUpcomputerEnvAliases(config.env);
     const prepared = Boolean(noProfile.PATH && profile.PATH);
     return { prepared, fromUserShell: prepared && !fromFallback };
@@ -579,7 +582,7 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
       Option.isNone(probedPath)
         ? nonEmptyPath(listExistingPosixCliDirs(config.env, config.platform).join(":"))
         : Option.none(),
-      // UpComputer: agent installers' own folders (~/.opencode/bin, ~/.grok/bin) come last.
+      // Puku: agent installers' own folders (~/.opencode/bin, ~/.grok/bin) come last.
       nonEmptyPath(resolveKnownPosixCliDirs(config.env).join(":")),
     ]);
 
@@ -625,6 +628,7 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
       "GLAB_CONFIG_DIR",
       "T3CODE_TELEMETRY_ENABLED",
       "UPCOMPUTER_TELEMETRY_ENABLED",
+      "PUKU_TELEMETRY_ENABLED",
       "DO_NOT_TRACK",
       "T3CODE_FEATURE_FLAGS",
       "T3CODE_RELEASE_BASE_URL",
@@ -633,7 +637,7 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
         config.env[name] = shellEnvironment[name];
       }
     }
-    // UpComputer: the published patch carries only T3CODE_ names, so a shell-only opt-out is copied.
+    // Puku: the published patch carries only T3CODE_ names, so a shell-only opt-out is copied.
     applyUpcomputerEnvAliases(config.env);
 
     // The device host picks the Android SDK from ANDROID_HOME before ANDROID_SDK_ROOT,

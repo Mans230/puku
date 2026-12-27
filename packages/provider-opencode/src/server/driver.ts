@@ -119,7 +119,7 @@ function isOpenCodeNativeCommandPath(commandPath: string): boolean {
 }
 
 /**
- * UpComputer: the OpenCode the app installs for a new user, at
+ * Puku: the OpenCode the app installs for a new user, at
  * `<home>/tools/opencode/<version>/opencode`, is pinned and moves only with app
  * releases. `opencode upgrade` cannot replace it in place: it installs another
  * copy through whichever package manager or install script it detects, or waits

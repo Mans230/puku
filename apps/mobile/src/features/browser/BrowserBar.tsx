@@ -23,7 +23,7 @@ import { WorkspaceColumnMetricsContext } from "../../native/v5-workspace-context
 import { isDuoDevice } from "../../lib/device-type";
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { useInBotChatPanel } from "../bots/chat/botChatPanelContext"; // Up.computer
+import { useInBotChatPanel } from "../bots/chat/botChatPanelContext"; // Puku
 
 type BrowserBarProps = {
   readonly url: string;
@@ -182,7 +182,7 @@ function BrowserBar(
               : "flex-row items-center gap-2 px-3"
           }
         >
-          {inBotChatPanel ? null : ( // Up.computer: a phone bot chat's tab closes from its menu.
+          {inBotChatPanel ? null : ( // Puku: a phone bot chat's tab closes from its menu.
             <RoundButton icon="xmark" label={gt`Close browser`} ink={ink} onPress={props.onClose} />
           )}
           {props.canGoBack ? (

@@ -6,7 +6,7 @@ export interface PhoneSwitchStorage {
   readonly setItemAsync: (key: string, value: string) => Promise<void>;
 }
 
-/** Up.computer: a setting of this phone alone, on or off, kept outside upstream's preferences. */
+/** Puku: a setting of this phone alone, on or off, kept outside upstream's preferences. */
 export function createPhoneSwitch(storage: PhoneSwitchStorage, key: string, defaultValue: boolean) {
   const listeners = new Set<() => void>();
   let current: boolean | null = null;

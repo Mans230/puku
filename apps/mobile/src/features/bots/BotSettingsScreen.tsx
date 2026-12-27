@@ -291,7 +291,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
     } catch (cause) {
       setError(
         isUnknownMethodError(cause)
-          ? gt`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`
+          ? gt`This app needs a newer version of ${{ product: "Puku" }} on this machine.`
           : errorMessage(cause),
       );
     }
@@ -381,12 +381,12 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
     RUNTIME_MODE_CHOICES[0]!;
   const memoryModes: Record<BotMemoryMode, { label: string; description: string }> = {
     upcomputer: {
-      label: gt`Up.computer memory`,
-      description: gt`Up.computer saves facts and gives them to the bot in every chat.`,
+      label: gt`Puku memory`,
+      description: gt`Puku saves facts and gives them to the bot in every chat.`,
     },
     agent: {
       label: gt`Managed by the agent`,
-      description: gt`For agents with a memory of their own. Up.computer doesn't save or send facts.`,
+      description: gt`For agents with a memory of their own. Puku doesn't save or send facts.`,
     },
   };
 
@@ -438,7 +438,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
         <Text
           accessibilityRole="alert"
           className="text-sm text-foreground-muted"
-        >{gt`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`}</Text>
+        >{gt`This app needs a newer version of ${{ product: "Puku" }} on this machine.`}</Text>
       ) : canWrite && waitingForBots ? (
         <Text className="text-sm text-foreground-muted">{gt`Loading bots…`}</Text>
       ) : null}

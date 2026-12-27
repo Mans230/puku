@@ -308,7 +308,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const composerPanel = materialTheme["--color-composer-panel"];
   const navigation = useNavigation();
   const foregroundColor = useUniwindTheme()["--color-foreground"];
-  // Up.computer: a bot chat's composer on a phone is roomier, as its bar below.
+  // Puku: a bot chat's composer on a phone is roomier, as its bar below.
   const roomy = useRoomyBotComposer(
     props.environmentId,
     props.selectedThread.id,
@@ -799,7 +799,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     armAgentAwarenessLiveActivityForLocalWork({
       environmentId: props.environmentId,
       threadTitle: props.selectedThread.title,
-      projectTitle: props.environmentLabel ?? "Up.computer",
+      projectTitle: props.environmentLabel ?? "Puku",
     });
   };
 
@@ -949,7 +949,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       style={{
         paddingTop: 6,
         paddingBottom: (props.bottomInset ?? 0) + THREAD_COMPOSER_BOTTOM_GUTTER,
-        // Up.computer: under a bot chat's floating controls the messages scroll on beneath it.
+        // Puku: under a bot chat's floating controls the messages scroll on beneath it.
         backgroundColor:
           Platform.OS === "android" && !roomy.floats
             ? themeColorWithAlpha(composerPanel, 1)

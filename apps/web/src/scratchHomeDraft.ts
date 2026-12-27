@@ -17,7 +17,7 @@ export async function openScratchHomeDraft<Project, Opened>(input: {
 
 /**
  * Home with no project to open and no scratch chat on offer. Upstream shows
- * the "Add a project" hero. UpComputer shows it only once every environment
+ * the "Add a project" hero. Puku shows it only once every environment
  * sent its live data, as before that "nothing to open" is a guess: a blank
  * page during the first load, then what it is waiting for.
  */

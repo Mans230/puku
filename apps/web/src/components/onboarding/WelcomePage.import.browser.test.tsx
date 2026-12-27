@@ -191,7 +191,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
       | "writeTerminal"
       | "closeTerminal"
       | "getTelemetryPreference",
-    // UpComputer: the page also records onboarding events, which these cases ignore.
+    // Puku: the page also records onboarding events, which these cases ignore.
   ) => state[command] ?? (async () => ({ _tag: "Success", value: undefined }))) as never,
 }));
 
@@ -505,7 +505,7 @@ it("checks an agent again once its install command finishes in the setup termina
 
 it.each([
   [null, "Anonymous usage data is off."],
-  ["environment", "Anonymous usage data is turned off by the UPCOMPUTER_TELEMETRY_ENABLED"],
+  ["environment", "Anonymous usage data is turned off by the PUKU_TELEMETRY_ENABLED"],
 ] as const)("says usage data is off when it is (locked by %s)", async (lockedBy, notice) => {
   using _now = setup();
   state.getTelemetryPreference.mockResolvedValue({

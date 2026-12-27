@@ -6,7 +6,7 @@ import { observeResize } from "../lib/observeResize";
 import { productSurface } from "../product/productFlags";
 
 /*
- * The UpComputer composer's compact form in bot chats: one row of paperclip,
+ * The Puku composer's compact form in bot chats: one row of paperclip,
  * prompt and send, typed in for as long as the content fits it. It only
  * restyles the composer, so the prompt editor stays the same element in both
  * forms and keeps its draft, selection and IME state.

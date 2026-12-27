@@ -71,8 +71,8 @@ export function FloatingWorkingControl(props: {
   readonly lift?: SharedValue<number>;
 }) {
   const gt = useGT();
-  const size = useBotChatFloatingControls(); // Up.computer: a phone bot chat's are roomier.
-  const raised = useBotChatRaisedStyle(); // Up.computer: without glass, the bot chat's raised surface.
+  const size = useBotChatFloatingControls(); // Puku: a phone bot chat's are roomier.
+  const raised = useBotChatRaisedStyle(); // Puku: without glass, the bot chat's raised surface.
   const { width: windowWidth } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const [overlayWidth, setOverlayWidth] = useState(windowWidth);
@@ -313,7 +313,7 @@ export function FloatingWorkingControl(props: {
     <Animated.View
       pointerEvents="box-none"
       className="absolute left-0 right-0 z-20 items-center"
-      style={[{ top: -size.overlayOffset }, liftStyle, size.hiddenStyle]} // Up.computer: hidden at once under a bot chat's panel.
+      style={[{ top: -size.overlayOffset }, liftStyle, size.hiddenStyle]} // Puku: hidden at once under a bot chat's panel.
       onLayout={(event) => setOverlayWidth(event.nativeEvent.layout.width)}
       entering={useGlass || extensionOnly || reducedMotion ? undefined : CONTROL_ENTERING}
       exiting={useGlass || extensionOnly || reducedMotion ? undefined : CONTROL_EXITING}

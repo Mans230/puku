@@ -301,7 +301,7 @@ function singleGroupRenameTitle(
   return renamedTitles.length === 1 ? renamedTitles[0]! : null;
 }
 
-/** @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace. */
+/** @public Used by apps/mobile, which Puku keeps outside the pnpm workspace. */
 export function deriveProjectGroupLabel(input: {
   readonly groupKey: string;
   readonly representative: Pick<EnvironmentProject, "title" | "repositoryIdentity">;

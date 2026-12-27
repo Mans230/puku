@@ -91,7 +91,7 @@ it("downloads with progress, hands the file to Android and cleans up a failed in
     mocks.progress?.({ bytesWritten: 100, totalBytes: 100 });
     return { uri: "file:///cache/android-update/core-v0.0.43.apk" };
   });
-  const labels = { title: "Up.computer updated", body: "Tap to open", channel: "App updates" };
+  const labels = { title: "Puku updated", body: "Tap to open", channel: "App updates" };
   await downloadAndInstallApk(release, { onProgress: (value) => progress.push(value), labels });
   expect(progress).toEqual([0.25, 1]);
   expect(mocks.native.install).toHaveBeenCalledWith(

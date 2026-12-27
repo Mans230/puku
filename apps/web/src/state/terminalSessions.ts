@@ -283,7 +283,7 @@ export function useThreadRunningTerminalIds(input: {
 }): ReadonlyArray<string> {
   const canRead = useEnvironmentScope(input.environmentId, AuthTerminalReadScope);
   const encoded = useAtomValue(
-    // UpComputer: running terminals show on thread rows only while the terminal feature is on
+    // Puku: running terminals show on thread rows only while the terminal feature is on
     // (not tied to the terminal surface, which useKnownTerminalSessions also checks).
     input.environmentId === null || !canRead || !isProductFeatureShown("terminal")
       ? NO_KNOWN_TERMINAL_SESSIONS_ATOM

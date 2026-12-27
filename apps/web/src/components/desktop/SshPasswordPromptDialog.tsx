@@ -176,8 +176,8 @@ function ActiveSshPasswordPrompt({
               <code>
                 <Var>{target}</Var>
               </code>
-              . Up.computer passes your response to the local SSH process and keeps it in memory to
-              reuse for this host. Up.computer does not write it to disk.
+              . Puku passes your response to the local SSH process and keeps it in memory to reuse
+              for this host. Puku does not write it to disk.
             </T>
           </DialogDescription>
         </DialogHeader>

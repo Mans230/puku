@@ -11,7 +11,7 @@ import type * as Effect from "effect/Effect";
  * Sent by MCP clients that cannot defer tools themselves. `"deferred"` lists a core set plus
  * `tool_search` (for clients that reload on `notifications/tools/list_changed`); `"deferred-proxy"`
  * keeps a fixed core set plus `tool_search` (with schemas) and `tool_call` (for clients that
- * freeze their toolbox per turn). UpComputer: `"core"` lists all but the groups McpToolExposure
+ * freeze their toolbox per turn). Puku: `"core"` lists all but the groups McpToolExposure
  * leaves to the search.
  */
 export const MCP_TOOL_EXPOSURE_HEADER = "t3-tool-exposure";

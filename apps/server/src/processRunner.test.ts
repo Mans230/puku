@@ -154,7 +154,7 @@ describe("runProcess", () => {
         const result = yield* runWith(spawner)({
           command: "git",
           args: ["rev-parse", "--is-inside-work-tree"],
-          cwd: "/Users/new/.upcomputer",
+          cwd: "/Users/new/.puku",
         }).pipe(
           Effect.provideService(HostProcess.Platform, "darwin"),
           Effect.provideService(HostProcess.Environment, { PATH: "/usr/bin:/bin" }),

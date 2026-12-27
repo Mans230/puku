@@ -5,7 +5,7 @@ import type { TasksWebAvailability } from "@t3tools/tasks-client/rpc";
 import type { TasksStateTarget } from "@t3tools/tasks-client/state/tasksState";
 
 /**
- * UpComputer: how long the planner and automations say they are loading
+ * Puku: how long the planner and automations say they are loading
  * while Tasks access is probed. A disconnected environment keeps its probe
  * loading as it retries, so past this the views say it is not reachable.
  */
@@ -17,7 +17,7 @@ export function tasksAccessPending(targets: readonly TasksStateTarget[]): boolea
 }
 
 /**
- * UpComputer: what a Tasks view shows before its environment's answer.
+ * Puku: what a Tasks view shows before its environment's answer.
  * - `none`: no environment serves Tasks;
  * - `loading`: a probe is running and the initial wait has not passed;
  * - `offline`: a probe is still retrying after the initial wait;
@@ -37,7 +37,7 @@ export function resolveTasksViewGate(input: {
 }
 
 /**
- * UpComputer: the Agents page's status from its environments' loads. An
+ * Puku: the Agents page's status from its environments' loads. An
  * environment whose Tasks access is still probed loads until the initial wait
  * passes, then counts as offline; neither is shown as an error.
  */
@@ -63,7 +63,7 @@ export function resolveEnvironmentsViewStatus(input: {
 }
 
 /**
- * UpComputer: the Tasks list's status from its query lanes, one or more per
+ * Puku: the Tasks list's status from its query lanes, one or more per
  * environment. A disconnected environment, or one whose access probe still
  * retries after the initial wait, is offline: it is named in a quiet note
  * while the others show their tasks, and its change stream reloads it on

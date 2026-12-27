@@ -14,7 +14,7 @@ vi.mock(import("~/state/query"), async (original) => ({
   useEnvironmentQuery: () => ({ data: null, error: null }) as never,
 }));
 
-// Upstream's card opens wherever it fits; Up.computer's starts closed.
+// Upstream's card opens wherever it fits; Puku's starts closed.
 vi.mock(import("../../threadDetailsCard/threadDetailsCard"), () => ({
   threadDetailsCardOpenByDefault: () => true,
 }));

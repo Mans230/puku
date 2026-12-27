@@ -160,7 +160,7 @@ function RestoreBranchHarness(props: {
       </button>
       <button
         type="button"
-        // UpComputer: the second argument names the action for "Up.computer couldn't ...".
+        // Puku: the second argument names the action for "Puku couldn't ...".
         onClick={() => void lifecycle.sendStandaloneCommand("/goal clear", "clear the goal")}
       >
         Clear goal
@@ -320,7 +320,7 @@ it.each([{ switchThread: false, resets: 1 }])(
     await vi.waitFor(() =>
       expect(setThreadError).toHaveBeenLastCalledWith(
         threadA.activeThreadId,
-        "Up.computer couldn't clear the goal: clear failed. Try again.",
+        "Puku couldn't clear the goal: clear failed. Try again.",
       ),
     );
     expect(resetLocalDispatch).toHaveBeenCalledTimes(resets);

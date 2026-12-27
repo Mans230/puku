@@ -1104,7 +1104,7 @@ export function ProviderInstanceCard({
     ) : null;
   const needsAttention = statusKey === "warning" || statusKey === "error";
   const statusDiagnostic = hasCompatibilityWarning && needsAttention ? summary.detail : null;
-  // UpComputer: the next step for an old version, and the sign-in hint when it still applies.
+  // Puku: the next step for an old version, and the sign-in hint when it still applies.
   const inlineStatusDetail =
     hasCompatibilityWarning && compatibility
       ? [

@@ -22,7 +22,7 @@ export function useBotArchive(environmentId: EnvironmentId, bot: Bot | undefined
       Dialog.alert(
         archived ? gt`Couldn't archive the bot` : gt`Couldn't unarchive the bot`,
         isUnknownMethodError(cause)
-          ? gt`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`
+          ? gt`This app needs a newer version of ${{ product: "Puku" }} on this machine.`
           : cause instanceof Error
             ? cause.message
             : String(cause),

@@ -104,7 +104,7 @@ function TaskRoute({ params }: { readonly params: TaskRouteParams }) {
   const locale = useFormattingLocale();
   const navigation = useNavigation();
   const tab = use(TaskTabContext);
-  // Up.computer: in the bot chat's side panel, system Back closes the panel, not this tab.
+  // Puku: in the bot chat's side panel, system Back closes the panel, not this tab.
   const returnToList = useAndroidWorkspaceBack({ enabled: tab === null });
   const { layout } = useAdaptiveWorkspaceLayout();
   const environmentId = EnvironmentId.make(params.environmentId);
@@ -469,7 +469,7 @@ function TaskRoute({ params }: { readonly params: TaskRouteParams }) {
                 ) : null}
               </TaskPageSection>
 
-              {/* Up.computer: a person task shows its schedule, as the desktop's planner window. */}
+              {/* Puku: a person task shows its schedule, as the desktop's planner window. */}
               {task.audience === "person" && plannerReady ? (
                 <PlannerTaskSchedule
                   environmentId={environmentId}
@@ -624,7 +624,7 @@ const ACTOR_LABELS = {
   person: msg({ context: "who changed a task: a person" })`Person`,
   "agent-run": msg("Worker run"),
   thread: msg("Chat agent"),
-  server: msg({ context: "who changed a task: the Up.computer server" })`Server`,
+  server: msg({ context: "who changed a task: the Puku server" })`Server`,
 } as const satisfies Record<TaskActor["type"], string | Msg>;
 
 type WorkerOfRun = (runId: string) => string | null;

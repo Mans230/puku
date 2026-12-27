@@ -345,11 +345,11 @@ function ComputerInfo(props: {
     computer.status === "offline"
       ? gt`The sidebar shows what it had when it was last connected. New chats and bots wait until it is back.`
       : computer.unsupported
-        ? gt`It runs an older Up.computer that can't connect. The sidebar shows what it had before; update it to see the rest.`
+        ? gt`It runs an older Puku that can't connect. The sidebar shows what it had before; update it to see the rest.`
         : computer.status === "outdated"
           ? computer.serverVersion === null
-            ? gt`It runs an older version of Up.computer. Update it to ${{ appVersion: APP_VERSION }} so everything works.`
-            : gt`It runs Up.computer ${{ version: computer.serverVersion }}. Update it to ${{ appVersion: APP_VERSION }} so everything works.`
+            ? gt`It runs an older version of Puku. Update it to ${{ appVersion: APP_VERSION }} so everything works.`
+            : gt`It runs Puku ${{ version: computer.serverVersion }}. Update it to ${{ appVersion: APP_VERSION }} so everything works.`
           : null;
   return (
     <div className="flex flex-col gap-2 text-xs" data-computer-info-popup={computer.environmentId}>

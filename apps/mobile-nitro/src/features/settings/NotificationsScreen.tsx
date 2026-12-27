@@ -89,9 +89,9 @@ export function NotificationsScreen() {
 
   const promptSignInForLiveActivities = async () => {
     const choice = await showAlert(
-      mNow(msg`Sign in to ${{ product: "UpComputer Connect" }}`),
+      mNow(msg`Sign in to ${{ product: "Puku Connect" }}`),
       mNow(
-        msg`Live Activity updates require ${{ product: "UpComputer Connect" }} so relay can deliver updates to this device.`,
+        msg`Live Activity updates require ${{ product: "Puku Connect" }} so relay can deliver updates to this device.`,
       ),
       [{ title: mNow(msg("Cancel")), style: "cancel" }, { title: mNow(msg("Continue")) }],
     );
@@ -101,9 +101,9 @@ export function NotificationsScreen() {
   const enableNotifications = async () => {
     if (!isSignedIn) {
       const choice = await showAlert(
-        mNow(msg`Sign in to ${{ product: "UpComputer Connect" }}`),
+        mNow(msg`Sign in to ${{ product: "Puku Connect" }}`),
         mNow(
-          msg`Notifications require ${{ product: "UpComputer Connect" }} so the relay can deliver them to this device.`,
+          msg`Notifications require ${{ product: "Puku Connect" }} so the relay can deliver them to this device.`,
         ),
         [{ title: mNow(msg("Cancel")), style: "cancel" }, { title: mNow(msg("Continue")) }],
       );
@@ -140,7 +140,7 @@ export function NotificationsScreen() {
       void showAlert(
         mNow(msg("Couldn't finish enabling notifications")),
         mNow(
-          msg`Notification access was granted, but this device could not be registered with ${{ product: "UpComputer Connect" }}. Notifications will start once registration succeeds.`,
+          msg`Notification access was granted, but this device could not be registered with ${{ product: "Puku Connect" }}. Notifications will start once registration succeeds.`,
         ),
       );
     }
@@ -153,7 +153,7 @@ export function NotificationsScreen() {
     }
     void alertOpenSettings(
       mNow(msg("Disable notifications")),
-      mNow(msg`Open system Settings to disable notifications for ${{ product: "Up.computer" }}.`),
+      mNow(msg`Open system Settings to disable notifications for ${{ product: "Puku" }}.`),
     );
   };
 
@@ -166,7 +166,7 @@ export function NotificationsScreen() {
         void showAlert(
           mNow(msg("Couldn't update notifications")),
           mNow(
-            msg`Your choice is saved, but this device could not reach ${{ product: "UpComputer Connect" }}. It will apply the next time you open the app.`,
+            msg`Your choice is saved, but this device could not reach ${{ product: "Puku Connect" }}. It will apply the next time you open the app.`,
           ),
         );
       }
@@ -243,7 +243,7 @@ export function NotificationsScreen() {
           void showAlert(
             mNow(msg("Couldn't finish enabling activity updates")),
             mNow(
-              msg`This device could not be registered with ${{ product: "UpComputer Connect" }}, so activity updates won't appear yet. They'll start once registration succeeds.`,
+              msg`This device could not be registered with ${{ product: "Puku Connect" }}, so activity updates won't appear yet. They'll start once registration succeeds.`,
             ),
           );
         }
@@ -336,7 +336,7 @@ export function NotificationsScreen() {
                 void showAlert(
                   mNow(msg("Couldn't open Settings")),
                   mNow(
-                    msg`Open Android Settings, select ${{ product: "Up.computer" }}, then enable Live Updates in Notifications.`,
+                    msg`Open Android Settings, select ${{ product: "Puku" }}, then enable Live Updates in Notifications.`,
                   ),
                 );
               }
@@ -347,7 +347,7 @@ export function NotificationsScreen() {
       {!isSignedIn && accountLoaded ? (
         <Note>
           {m(
-            msg`Sign in to ${{ product: "UpComputer Connect" }} to receive notifications on this device.`,
+            msg`Sign in to ${{ product: "Puku Connect" }} to receive notifications on this device.`,
           )}
         </Note>
       ) : null}

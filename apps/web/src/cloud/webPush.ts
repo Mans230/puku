@@ -14,7 +14,7 @@ import { runtime } from "../lib/runtime";
 import { randomUUID } from "../lib/utils";
 import { trimNonEmpty } from "./publicConfig";
 
-// Agent alerts from the relay while Up.computer is closed. The browser keeps a
+// Agent alerts from the relay while Puku is closed. The browser keeps a
 // push subscription for the service worker in public/push-sw.js; the relay
 // stores it as a `web` device of the signed-in Connect account.
 
@@ -186,7 +186,7 @@ const requireClerkToken = (session: ManagedRelaySession) =>
   session.readClerkToken().pipe(
     Effect.filterOrFail(
       (token): token is string => Boolean(token),
-      () => new ManagedRelaySessionError({ message: "Sign in to UpComputer Connect first." }),
+      () => new ManagedRelaySessionError({ message: "Sign in to Puku Connect first." }),
     ),
   );
 

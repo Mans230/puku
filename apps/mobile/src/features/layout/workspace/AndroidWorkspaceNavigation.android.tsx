@@ -207,7 +207,7 @@ export function FloatingWorkspaceTabs(props: {
   readonly onSelect?: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  // Up.computer: the phone's capsule floats over content that scrolls under it into a light fade.
+  // Puku: the phone's capsule floats over content that scrolls under it into a light fade.
   const { fabSize } = useAndroidControlSizing();
   const keyboardVisible = useSoftKeyboardShowing();
   const fade =

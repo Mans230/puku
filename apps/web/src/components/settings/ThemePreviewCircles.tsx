@@ -59,7 +59,7 @@ const STANDARD_THEME_PREVIEW_COLORS: Record<
 export const STANDARD_THEME_CARDS: ReadonlyArray<ThemeCardDefinition> = [
   {
     id: "default",
-    // Upstream's standard theme. "Up.computer" names our own default theme.
+    // Upstream's standard theme. "Puku" names our own default theme.
     // oxlint-disable-next-line t3code/no-untranslated-copy -- theme name, like the built-in Grove and Ocean
     label: "Classic",
     previews: (["light", "dark"] as const).map((mode) => ({

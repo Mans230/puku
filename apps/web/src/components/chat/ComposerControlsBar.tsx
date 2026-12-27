@@ -92,10 +92,10 @@ export function ComposerControlsBar(props: {
   onModelPickerOpenChange: (open: boolean) => void;
   modelPickerIconClassName: string | undefined;
   getModelDisabledReason: ChatComposerProps["getModelDisabledReason"];
-  /** UpComputer: the first agent's install progress or retry, shown instead of provider setup. */
+  /** Puku: the first agent's install progress or retry, shown instead of provider setup. */
   firstRunAgentControls?: ReactNode;
   providerSetupTarget?: ProviderDriverKind | undefined;
-  /** UpComputer: render the whole footer in V1's layout around these controls. */
+  /** Puku: render the whole footer in V1's layout around these controls. */
   upComputerFooter?: {
     readonly attach: { input: ReactNode; open: () => void } | null;
     readonly primaryActions: ReactNode;
@@ -242,7 +242,7 @@ export function ComposerControlsBar(props: {
       triggerSuffix={effort.suffix}
       triggerDetail={effort.detail}
       triggerShortcuts={
-        // UpComputer: its footer's access control always answers composer.mode.
+        // Puku: its footer's access control always answers composer.mode.
         pickerOwnsModeShortcut && !upComputerFooter
           ? "composer.effort composer.mode"
           : "composer.effort"

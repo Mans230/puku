@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- A plain file check that CI and upstream syncs run.
 /**
- * Fails when the Up.computer identity or copy regressed to upstream's T3 values, typically after a
+ * Fails when the Puku identity or copy regressed to upstream's T3 values, typically after a
  * merge from upstream. After every sync run `node scripts/apply-branding.ts`, then this check, and
  * fix what remains by hand or in scripts/lib/branding-exceptions.ts. See docs/branding.md.
  */
@@ -145,7 +145,7 @@ if (import.meta.main) {
   } else {
     const todo = BRANDING_EXCEPTIONS.filter((exception) => exception.todo).length;
     console.log(
-      `check-branding: the Up.computer identity and copy are intact (${BRANDING_EXCEPTIONS.length} exceptions, ${todo} marked TODO).`,
+      `check-branding: the Puku identity and copy are intact (${BRANDING_EXCEPTIONS.length} exceptions, ${todo} marked TODO).`,
     );
   }
 }

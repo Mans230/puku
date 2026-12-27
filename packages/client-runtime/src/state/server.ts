@@ -590,7 +590,7 @@ export function desktopTrackMismatchText(mismatch: {
   readonly buildChannel: DesktopUpdateChannel;
   readonly savedChannel: DesktopUpdateChannel;
 }): string | Msg {
-  // Up.computer has no Review: it points to a download of the saved track instead.
+  // Puku has no Review: it points to a download of the saved track instead.
   return upcomputerTrackDownloadText(mismatch.buildChannel);
 }
 

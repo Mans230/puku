@@ -1,7 +1,7 @@
 import type { NavigationTab } from "./navigation-tab-order";
 
 /**
- * Up.computer's bottom bar: Chats, Tasks, Limits and Notifications, then More in the fifth
+ * Puku's bottom bar: Chats, Tasks, Limits and Notifications, then More in the fifth
  * slot (upstream's Settings slot), which lists Workers, Pull requests, Issues and Settings.
  */
 export const MORE_TAB = "more" satisfies NavigationTab;

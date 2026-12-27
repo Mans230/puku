@@ -87,7 +87,7 @@ const managedRelayAccountService = createCloudAccountService<ClerkInstance>({
     signInNotice = toastManager.add({
       type: "info",
       timeout: 0,
-      title: m(msg("Your UpComputer Connect session ended. Sign in again.")),
+      title: m(msg("Your Puku Connect session ended. Sign in again.")),
       actionProps: {
         children: m(msg("Sign in")),
         onClick: () => source.openSignIn(resolveClerkSignInProps(window.location.href, isElectron)),

@@ -37,16 +37,16 @@ export function dpopFailureText(
 const CLOCK_SYNC_HINT = msg("Sync the date and time in system settings, then try again.");
 
 const STALE_KEY_MESSAGE = msg(
-  "That computer needs to reconnect to UpComputer Connect. On that computer, turn UpComputer Connect off and on in Settings, Sharing & access.",
+  "That computer needs to reconnect to Puku Connect. On that computer, turn Puku Connect off and on in Settings, Sharing & access.",
 );
 
 const LINK_PROOF_CLOCK_TEXT: MarkedText = [
-  msg("UpComputer Connect rejected that computer's link because its clock is probably wrong."),
+  msg("Puku Connect rejected that computer's link because its clock is probably wrong."),
   CLOCK_SYNC_HINT,
 ];
 
 const RELAY_PROBLEM_MESSAGE = msg(
-  "UpComputer Connect had a problem on our side. Try again in a few minutes, and if it keeps failing, copy the trace ID and contact us.",
+  "Puku Connect had a problem on our side. Try again in a few minutes, and if it keeps failing, copy the trace ID and contact us.",
 );
 
 // The relay tolerates a minute; past that, its checks fail.
@@ -127,26 +127,22 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
         case "missing_bearer":
         case "invalid_bearer":
           return [
-            msg(
-              "Your UpComputer Connect sign-in is no longer valid. Sign in again, then reconnect.",
-            ),
+            msg("Your Puku Connect sign-in is no longer valid. Sign in again, then reconnect."),
           ];
         case "invalid_dpop":
           return dpopFailureText(
-            msg("UpComputer Connect didn't accept this device's sign-in."),
+            msg("Puku Connect didn't accept this device's sign-in."),
             error.dpopFailureReason,
           );
         case "not_authorized":
-          return [
-            msg("UpComputer Connect didn't accept this request. Sign in again, then reconnect."),
-          ];
+          return [msg("Puku Connect didn't accept this request. Sign in again, then reconnect.")];
       }
     case "RelayEnvironmentLinkProofExpiredError":
       return LINK_PROOF_CLOCK_TEXT;
     case "RelayEnvironmentLinkProofInvalidError":
       return [
         msg(
-          "UpComputer Connect couldn't confirm that computer's link. Turn UpComputer Connect off and on again on that computer.",
+          "Puku Connect couldn't confirm that computer's link. Turn Puku Connect off and on again on that computer.",
         ),
       ];
     case "RelayEnvironmentConnectNotAuthorizedError":
@@ -155,42 +151,38 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
       if (error.reason === "environment_link_not_found") {
         return [
           msg(
-            "That computer isn't linked to UpComputer Connect anymore. On that computer, open Settings, Connections and turn UpComputer Connect on again.",
+            "That computer isn't linked to Puku Connect anymore. On that computer, open Settings, Connections and turn Puku Connect on again.",
           ),
         ];
       }
       if (error.reason === "managed_endpoint_allocation_not_ready") {
         return [
-          msg(
-            "That computer's UpComputer Connect access is still being set up. Try again in a minute.",
-          ),
+          msg("That computer's Puku Connect access is still being set up. Try again in a minute."),
         ];
       }
       if (error.reason === "endpoint_provider_not_managed") {
         return [
           msg(
-            "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, open Settings > Sharing & access and turn UpComputer Connect on.",
+            "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, open Settings > Sharing & access and turn Puku Connect on.",
           ),
         ];
       }
       return [
         msg(
-          "UpComputer Connect didn't allow a connection to that computer. Check that you're signed in to the same account on both devices.",
+          "Puku Connect didn't allow a connection to that computer. Check that you're signed in to the same account on both devices.",
         ),
       ];
     case "RelayEnvironmentEndpointUnavailableError":
       if (error.proofFailure === "key_mismatch") return [STALE_KEY_MESSAGE];
       if (error.proofFailure === "clock_skew") {
         return [
-          msg(
-            "UpComputer Connect rejected that computer's answer because its clock is probably wrong.",
-          ),
+          msg("Puku Connect rejected that computer's answer because its clock is probably wrong."),
           CLOCK_SYNC_HINT,
         ];
       }
       return [
         msg(
-          "UpComputer Connect couldn't reach that computer. Make sure it's on, awake and running Up.computer, then try again.",
+          "Puku Connect couldn't reach that computer. Make sure it's on, awake and running Puku, then try again.",
         ),
       ];
     case "RelayEnvironmentKeyMismatchError":
@@ -198,36 +190,36 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
     case "RelayEnvironmentEndpointTimedOutError":
       return [
         msg(
-          "That computer didn't answer in time. Make sure it's on, awake and running Up.computer, then try again.",
+          "That computer didn't answer in time. Make sure it's on, awake and running Puku, then try again.",
         ),
       ];
     case "RelayEnvironmentLinkFailedError":
-      return [msg("UpComputer Connect couldn't link this computer. Try again in a few minutes.")];
+      return [msg("Puku Connect couldn't link this computer. Try again in a few minutes.")];
     case "RelayEnvironmentLinkUnavailableError":
       return error.provisioningStage
         ? [
-            msg`UpComputer Connect couldn't set up access for this computer right now (failed at ${{ stage: error.provisioningStage }}). Try again in a few minutes.`,
+            msg`Puku Connect couldn't set up access for this computer right now (failed at ${{ stage: error.provisioningStage }}). Try again in a few minutes.`,
           ]
         : [
             msg(
-              "UpComputer Connect couldn't set up access for this computer right now. Try again in a few minutes.",
+              "Puku Connect couldn't set up access for this computer right now. Try again in a few minutes.",
             ),
           ];
     case "RelayEnvironmentLinkLimitExceededError":
       return [
-        msg`Your account already has its maximum of ${{ maxTunnels: error.maxTunnels }} computers on UpComputer Connect. Remove one you don't use, then try again.`,
+        msg`Your account already has its maximum of ${{ maxTunnels: error.maxTunnels }} computers on Puku Connect. Remove one you don't use, then try again.`,
       ];
     case "RelayAgentActivityPublishProofExpiredError":
       return [
         msg(
-          "UpComputer Connect rejected this computer's activity updates because its clock is probably wrong.",
+          "Puku Connect rejected this computer's activity updates because its clock is probably wrong.",
         ),
         CLOCK_SYNC_HINT,
       ];
     case "RelayAgentActivityPublishProofInvalidError":
       return [
         msg(
-          "UpComputer Connect rejected this computer's activity updates. Turn UpComputer Connect off and on again.",
+          "Puku Connect rejected this computer's activity updates. Turn Puku Connect off and on again.",
         ),
       ];
     case "RelayAgentActivityPublishRateLimitedError":
@@ -245,7 +237,7 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
     case "RelayWebPushSubscriptionConflictError":
       return [
         msg(
-          "Notifications for this device are registered to another UpComputer Connect account. Sign in with that account, or remove this device there.",
+          "Notifications for this device are registered to another Puku Connect account. Sign in with that account, or remove this device there.",
         ),
       ];
     case "RelayInternalError":
@@ -256,7 +248,7 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
 // The relay cuts off a request it cannot finish in time with a 504 that no
 // endpoint declares, so the client sees only the status.
 const RELAY_GATEWAY_TIMEOUT_MESSAGE = msg(
-  "UpComputer Connect took too long to answer. Try again in a few minutes, and if it keeps failing, copy the trace ID and contact us.",
+  "Puku Connect took too long to answer. Try again in a few minutes, and if it keeps failing, copy the trace ID and contact us.",
 );
 
 export function relayRequestFailureText(error: {
@@ -288,7 +280,7 @@ export function relayOfflineReasonMessage(
     case "tunnel_released":
       return resolve(
         msg(
-          "Offline for a while, so its UpComputer Connect tunnel was removed. Start Up.computer on that computer and update it to the latest version to reconnect.",
+          "Offline for a while, so its Puku Connect tunnel was removed. Start Puku on that computer and update it to the latest version to reconnect.",
         ),
       );
     case undefined:

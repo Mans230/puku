@@ -61,7 +61,7 @@ export function ThreadHeader(props: {
   readonly onOpenFilesInspector: () => void;
   /** A chat's bar has one button, the desktop's side panel, in place of files, git and terminal. */
   readonly onOpenSidePanel?: () => void;
-  /** Up.computer: a bot chat's pill and the panel's views menu (side-panel/ChatThreadHeader). */
+  /** Puku: a bot chat's pill and the panel's views menu (side-panel/ChatThreadHeader). */
   readonly bot?: AppBarTitlePill;
   readonly panelMenu?: AppBarMenu;
 }) {

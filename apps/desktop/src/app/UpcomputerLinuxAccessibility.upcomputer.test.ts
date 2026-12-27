@@ -35,7 +35,7 @@ describe("resolveEarlyComputerUseEnabled", () => {
   });
 
   it("reads the dev state dir in development", () => {
-    const devFile = "/home/user/.upcomputer/dev/computer-use.json";
+    const devFile = "/home/user/.puku/dev/computer-use.json";
     const devEnv = { T3CODE_HOME: undefined, VITE_DEV_SERVER_URL: "http://localhost:5733" };
     assert.isFalse(resolveEarlyComputerUseEnabled(input({ [devFile]: disabled }, devEnv)));
     assert.isTrue(resolveEarlyComputerUseEnabled(input({ [devFile]: disabled })));

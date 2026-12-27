@@ -755,7 +755,7 @@ function PermissionsMenu(props: {
 /** The model picker's footer: speed stays one click away, permissions sit one menu deeper. */
 export function ComposerPickerFooter(props: {
   traits: TraitsSelectionInput | null;
-  /** UpComputer: false where the composer footer has its own access control. */
+  /** Puku: false where the composer footer has its own access control. */
   showPermissions?: boolean;
   runtimeMode: RuntimeMode;
   runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;

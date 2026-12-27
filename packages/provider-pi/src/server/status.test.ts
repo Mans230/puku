@@ -250,7 +250,7 @@ describe("PiProvider", () => {
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
         Effect.forkChild,
       );
-      // Up.computer gives every CLI version probe the shared 20 s budget.
+      // Puku gives every CLI version probe the shared 20 s budget.
       yield* TestClock.adjust(VERSION_PROBE_TIMEOUT_MS);
       const snapshot = yield* Fiber.join(fiber);
       assert.equal(snapshot.status, row.status);

@@ -259,7 +259,7 @@ export function ConnectionEnvironmentRow(props: {
           ) : null}
           {props.environment.isRelayManaged ? (
             <Text className="text-sm text-foreground-muted">
-              {gt`Managed by ${{ product: "UpComputer Connect" }}. Tunnel details update automatically.`}
+              {gt`Managed by ${{ product: "Puku Connect" }}. Tunnel details update automatically.`}
             </Text>
           ) : (
             <ConnectionFormField

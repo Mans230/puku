@@ -60,7 +60,7 @@ const layerCliRuntime = Layer.mergeAll(
 );
 
 const connectPublicConfigMissingMessage =
-  "UpComputer Connect commands are unavailable: this build is missing UpComputer Connect public configuration.";
+  "Puku Connect commands are unavailable: this build is missing Puku Connect public configuration.";
 
 class ConnectPublicConfigMissingError extends CliError.UserError {
   override get message() {
@@ -71,14 +71,12 @@ class ConnectPublicConfigMissingError extends CliError.UserError {
 const connectUnavailableCommand = Command.make("connect", {
   command: Argument.String("command").pipe(Argument.variadic),
 }).pipe(
-  Command.withDescription(
-    "UpComputer Connect is unavailable in builds without public configuration.",
-  ),
+  Command.withDescription("Puku Connect is unavailable in builds without public configuration."),
   Command.unlisted,
   Command.withHandler(() =>
     Effect.fail(
       new CliError.ShowHelp({
-        commandPath: ["up", "connect"],
+        commandPath: ["puku", "connect"],
         errors: [new ConnectPublicConfigMissingError({ cause: connectPublicConfigMissingMessage })],
       }),
     ),
@@ -88,7 +86,7 @@ const connectUnavailableCommand = Command.make("connect", {
 const helpCommand = Command.make("help").pipe(
   Command.withDescription("Show command help."),
   Command.withHandler(() =>
-    Effect.fail(new CliError.ShowHelp({ commandPath: ["up"], errors: [] })),
+    Effect.fail(new CliError.ShowHelp({ commandPath: ["puku"], errors: [] })),
   ),
 );
 
@@ -176,38 +174,37 @@ function makeSubcommandEntries(
     helpCommand,
     {
       name: "acp-mcp-bridge",
-      description: "Bridge Up.computer's MCP endpoint to stdio for ACP agents.",
+      description: "Bridge Puku's MCP endpoint to stdio for ACP agents.",
       unlisted: true,
       load: () => import("./cli/acpMcpBridge.ts").then((m) => m.acpMcpBridgeCommand),
     },
     {
       name: "acp-mcp-call",
-      description: "Call one Up.computer MCP tool from an ACP agent terminal.",
+      description: "Call one Puku MCP tool from an ACP agent terminal.",
       unlisted: true,
       load: () => import("./cli/acpMcpBridge.ts").then((m) => m.acpMcpCallCommand),
     },
     {
       name: "start",
-      description: "Same as `up`.",
+      description: "Same as `puku`.",
       unlisted: true,
       load: () => import("./cli/serverCommand.ts").then((m) => m.startCommand),
     },
     {
       name: "serve",
-      shortDescription: "Run Up.computer in this terminal, with no browser.",
+      shortDescription: "Run Puku in this terminal, with no browser.",
       description:
-        "Run Up.computer in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `up pair`. To set up access from your other devices, run `up remote`.",
+        "Run Puku in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `puku pair`. To set up access from your other devices, run `puku remote`.",
       load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
     },
     {
       name: "app",
-      description: "Open a project in the running Up.computer desktop app.",
+      description: "Open a project in the running Puku desktop app.",
       load: () => import("./cli/app.ts").then((m) => m.appCommand),
     },
     {
       name: "pair",
-      description:
-        "Mint a pairing token for a running Up.computer server and print it as a QR code.",
+      description: "Mint a pairing token for a running Puku server and print it as a QR code.",
       load: () => import("./cli/pair.ts").then((m) => m.pairCommand),
     },
     {
@@ -218,7 +215,7 @@ function makeSubcommandEntries(
     {
       name: "environment",
       description:
-        "Name this environment, or link other Up.computer environments so agents here can work there.",
+        "Name this environment, or link other Puku environments so agents here can work there.",
       load: () => import("./cli/environment.ts").then((m) => m.environmentCommand),
     },
     {
@@ -228,7 +225,7 @@ function makeSubcommandEntries(
     },
     {
       name: "browser",
-      description: "Open pages in Up.computer's browser and set it up on this host.",
+      description: "Open pages in Puku's browser and set it up on this host.",
       load: () => import("./cli/browser.ts").then((m) => m.browserCommand),
     },
     {
@@ -244,7 +241,7 @@ function makeSubcommandEntries(
     {
       name: "feedback",
       description:
-        "Send feedback about Up.computer to the Up.computer team. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
+        "Send feedback about Puku to the Puku team. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
       load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
     },
     {
@@ -254,9 +251,9 @@ function makeSubcommandEntries(
     },
     {
       name: "remote",
-      shortDescription: "Set up remote access and the Up.computer background service.",
+      shortDescription: "Set up remote access and the Puku background service.",
       description:
-        "Set up remote access and the Up.computer background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
+        "Set up remote access and the Puku background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
       load: () => import("./cli/up.ts").then((m) => m.upCommand),
     },
     {
@@ -266,7 +263,7 @@ function makeSubcommandEntries(
     },
     {
       name: "service",
-      description: "Manage the Up.computer background service.",
+      description: "Manage the Puku background service.",
       load: () => import("./cli/service.ts").then((m) => m.serviceCommand),
     },
     {
@@ -278,7 +275,7 @@ function makeSubcommandEntries(
     {
       name: "install",
       description: "Install this version as the `t3` command.",
-      // UpComputer: `install` links upstream's npm `t3`; the desktop app installs `up` instead.
+      // Puku: `install` links upstream's npm `t3`; the desktop app installs `puku` instead.
       unlisted: true,
       load: () => import("./cli/install.ts").then((m) => m.installCommand.pipe(Command.unlisted)),
     },
@@ -316,8 +313,7 @@ function makeSubcommandEntries(
     },
     {
       name: "cutover-v1",
-      description:
-        "Move an UpComputer V1 home onto v2: back up, migrate, import, and write a report.",
+      description: "Move a Puku V1 home onto v2: back up, migrate, import, and write a report.",
       load: () => import("./cli/cutover.ts").then((m) => m.cutoverV1Command),
     },
     {
@@ -333,7 +329,7 @@ function makeSubcommandEntries(
     {
       name: "doctor",
       description:
-        "Inspect this Up.computer data directory and repair it. Pauses and restarts the background service as needed.",
+        "Inspect this Puku data directory and repair it. Pauses and restarts the background service as needed.",
       load: () => import("./cli/doctor.ts").then((m) => m.doctorCommand),
     },
     {
@@ -344,7 +340,7 @@ function makeSubcommandEntries(
     {
       name: "triage",
       description:
-        "Investigate an Up.computer problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
+        "Investigate a Puku problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
       // Triage files reports upstream; a product that hides it keeps the command off the help.
       ...(triage ? {} : { unlisted: true }),
       load: () =>
@@ -356,7 +352,7 @@ function makeSubcommandEntries(
       ? {
           name: "connect",
           description:
-            "Set up UpComputer Connect for this machine. Same as `up remote --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
+            "Set up Puku Connect for this machine. Same as `puku remote --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
           load: () => import("./cli/up.ts").then((m) => m.connectCommand),
         }
       : connectUnavailableCommand,
@@ -404,9 +400,9 @@ async function buildCli({
     }),
   );
 
-  return Command.make("up", { ...sharedServerCommandFlags }).pipe(
+  return Command.make("puku", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run Up.computer in this terminal and open it in your browser. To use it from your other devices, run `up remote`.",
+      "Run Puku in this terminal and open it in your browser. To use it from your other devices, run `puku remote`.",
     ),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(
@@ -440,7 +436,7 @@ export const runCliWith = (
 export function runCli(
   product: ExperimentalServerProductComposition = CORE_SERVER_PRODUCT_COMPOSITION,
 ) {
-  // Product entries that call runCli directly get the Up.computer aliases too.
+  // Product entries that call runCli directly get the Puku aliases too.
   applyUpcomputerEnvAliases(process.env);
   extendConnectionAttemptTimeout();
   keepOutboundFetchOnHttp1();

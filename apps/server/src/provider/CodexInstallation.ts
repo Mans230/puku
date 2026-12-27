@@ -214,7 +214,7 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
   const localProbePath = path.join(options.baseDir, "caches", "codex-local-probe.json");
   const executableName = platform === "win32" ? "codex.exe" : "codex";
   const gate = yield* Semaphore.make(1);
-  // UpComputer: one local CLI probe at a time, so consumers that arrive while
+  // Puku: one local CLI probe at a time, so consumers that arrive while
   // the startup probe runs wait for its cached result instead of probing again.
   const localProbe = yield* Semaphore.make(1);
   const updateCheckGate = yield* Semaphore.make(1);
@@ -395,7 +395,7 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
       return executable;
     },
     Effect.mapError(
-      wrapFailure("resolve", "Codex is not installed in Up.computer. Install it to continue."),
+      wrapFailure("resolve", "Codex is not installed in Puku. Install it to continue."),
     ),
   );
   const acquire = Effect.fn("CodexInstallation.acquire")(function* () {
@@ -549,7 +549,7 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
     const local = yield* resolveLocal();
     if (!local) return false;
     yield* SubscriptionRef.update(state, (current) =>
-      // UpComputer: the startup probe finishes in the background and must not
+      // Puku: the startup probe finishes in the background and must not
       // overwrite an install the user started meanwhile.
       isRunning(current)
         ? current
@@ -1017,7 +1017,7 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
       ),
     ),
   );
-  // UpComputer: a local CLI still wins over the managed runtime, but probing it
+  // Puku: a local CLI still wins over the managed runtime, but probing it
   // (up to VERSION_PROBE_TIMEOUT_MS on a cold or hung launcher) runs after
   // construction, so server startup never waits on `codex --version`.
   yield* Effect.forkIn(reuseLocal(), serviceScope);

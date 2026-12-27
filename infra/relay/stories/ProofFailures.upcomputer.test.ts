@@ -91,7 +91,7 @@ const completeLinkSignedWithSkew = (
     }),
   );
 
-describe("Up.computer: relay proof failures the apps explain to users", () => {
+describe("Puku: relay proof failures the apps explain to users", () => {
   const story = Story.make({ name: "upcomputer-proof-failures", startTime: START });
 
   it.effect("names a stale key when health and mint answers are signed by another key", () => {
@@ -194,7 +194,7 @@ describe("Up.computer: relay proof failures the apps explain to users", () => {
         });
         expect(JSON.stringify(res.body)).not.toContain(PROVIDER_SECRET);
         expect(markedTextEnglish(relayProtectedErrorText(decodeLinkUnavailable(res.body)))).toBe(
-          "UpComputer Connect couldn't set up access for this computer right now (failed at ensure-tunnel). Try again in a few minutes.",
+          "Puku Connect couldn't set up access for this computer right now (failed at ensure-tunnel). Try again in a few minutes.",
         );
       }),
     );

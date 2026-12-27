@@ -351,7 +351,7 @@ function Failed({
 }
 
 /*
- * The agents Up.computer works with, as a loose stack of app tiles: each tile
+ * The agents Puku works with, as a loose stack of app tiles: each tile
  * leans a little and overlaps the next, so it reads as one picture, not a row
  * of icons. Static: nothing here repaints.
  */

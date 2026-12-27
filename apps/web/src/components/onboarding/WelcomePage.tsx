@@ -169,7 +169,7 @@ export function WelcomePage({
   const agentReady = readyCount > 0;
   // Projects and the phone wait for an agent, unless Settings opened the page to import projects.
   const projectsOpen = agentReady || reviewProjects;
-  // UpComputer: the onboarding funnel's events (flow "welcome").
+  // Puku: the onboarding funnel's events (flow "welcome").
   useWelcomePageViewed(environmentId);
   const welcomeTelemetry = useWelcomeTelemetry(environmentId);
   // The phone and `t3` on PATH belong to the primary computer, so only it offers them.
@@ -462,7 +462,7 @@ function TelemetryNotice({ environmentId }: { readonly environmentId: Environmen
     (preference?.lockedBy === "policy"
       ? gt`Your organization turned off anonymous usage data.`
       : preference?.lockedBy === "environment"
-        ? gt`Anonymous usage data is turned off by the UPCOMPUTER_TELEMETRY_ENABLED environment variable.`
+        ? gt`Anonymous usage data is turned off by the PUKU_TELEMETRY_ENABLED environment variable.`
         : preference?.enabled === false
           ? gt`Anonymous usage data is off.`
           : undefined);
@@ -470,8 +470,7 @@ function TelemetryNotice({ environmentId }: { readonly environmentId: Environmen
     <p className="mt-auto pt-12 text-2xs leading-relaxed text-muted-foreground/70">
       {telemetryOff === undefined ? (
         <T>
-          Up.computer collects pseudonymous product usage data to improve the app. You can turn it
-          off in{" "}
+          Puku collects pseudonymous product usage data to improve the app. You can turn it off in{" "}
           <Link
             className="underline decoration-current/40 underline-offset-2 hover:text-muted-foreground"
             to="/settings/about"
@@ -1024,8 +1023,8 @@ function FindProjectsSection({
           </span>
           <span className="block text-xs text-muted-foreground">
             <T>
-              Up.computer can read your <Var>{importSourcesLabel}</Var> session history to find the
-              folders you worked in, and their git remotes.
+              Puku can read your <Var>{importSourcesLabel}</Var> session history to find the folders
+              you worked in, and their git remotes.
             </T>
           </span>
         </span>
@@ -1257,7 +1256,7 @@ function PhoneSection({ environmentId }: { readonly environmentId: EnvironmentId
             <SmartphoneIcon className="size-4" />
           </RowIcon>
           <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
-            <T>Use Up.computer on your phone</T>
+            <T>Use Puku on your phone</T>
           </span>
           <CollapsibleTrigger render={<Button variant="ghost-muted" size="xs" />}>
             {open ? gt`Hide` : gt`Set up`}
@@ -1283,7 +1282,7 @@ function PhoneSection({ environmentId }: { readonly environmentId: EnvironmentId
                 size={124}
                 level="M"
                 marginSize={2}
-                title={gt`Up.computer app for iPhone and Android`}
+                title={gt`Puku app for iPhone and Android`}
               />
             </div>
           </div>
@@ -1333,7 +1332,7 @@ function PhoneConnectLink({ environmentId }: { readonly environmentId: Environme
   if (isSignedIn && link === null && linkState.isPending) {
     return (
       <p className="text-sm text-muted-foreground">
-        <T>Checking UpComputer Connect…</T>
+        <T>Checking Puku Connect…</T>
       </p>
     );
   }
@@ -1341,9 +1340,9 @@ function PhoneConnectLink({ environmentId }: { readonly environmentId: Environme
     return (
       <>
         <p className="text-sm text-foreground">
-          <T>Could not check UpComputer Connect.</T>
+          <T>Could not check Puku Connect.</T>
         </p>
-        {settingsLink(gt`Check UpComputer Connect`)}
+        {settingsLink(gt`Check Puku Connect`)}
       </>
     );
   }
@@ -1358,7 +1357,7 @@ function PhoneConnectLink({ environmentId }: { readonly environmentId: Environme
   if (isSignedIn && shared && reachability === undefined) {
     return (
       <p className="text-sm text-foreground">
-        <T>UpComputer Connect is on for this computer. Sign in to the app with the same account.</T>
+        <T>Puku Connect is on for this computer. Sign in to the app with the same account.</T>
       </p>
     );
   }
@@ -1368,17 +1367,17 @@ function PhoneConnectLink({ environmentId }: { readonly environmentId: Environme
       <>
         <p className="text-sm text-foreground">
           {shared
-            ? gt`UpComputer Connect is on, but the app cannot reach this computer.`
+            ? gt`Puku Connect is on, but the app cannot reach this computer.`
             : gt`Signed in. Share this computer so the app can reach it.`}
         </p>
-        {settingsLink(shared ? gt`Check UpComputer Connect` : gt`Set up UpComputer Connect`)}
+        {settingsLink(shared ? gt`Check Puku Connect` : gt`Set up Puku Connect`)}
       </>
     );
   }
   return (
     <>
       <p className="text-sm text-foreground">
-        <T>Sign in to UpComputer Connect here, then in the app with the same account.</T>
+        <T>Sign in to Puku Connect here, then in the app with the same account.</T>
       </p>
       {loadFailed ? (
         <Button variant="outline" size="xs" onClick={retryClerkLoad}>
@@ -1386,7 +1385,7 @@ function PhoneConnectLink({ environmentId }: { readonly environmentId: Environme
         </Button>
       ) : (
         <Button variant="outline" size="xs" disabled={!isLoaded} onClick={openAuthPrompt}>
-          <T>Sign in to UpComputer Connect</T>
+          <T>Sign in to Puku Connect</T>
         </Button>
       )}
     </>

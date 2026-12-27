@@ -26,7 +26,7 @@ const TELEMETRY_SETTINGS = [
   WS_METHODS.serverSetTelemetryPreference,
 ] as const;
 
-describe("Up.computer command permissions", () => {
+describe("Puku command permissions", () => {
   it.effect("requires the destination orchestration grant for every bot mutation", () => {
     const target = Commands.host("target");
     const other = Commands.host("other");

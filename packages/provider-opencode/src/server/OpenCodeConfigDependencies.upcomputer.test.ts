@@ -14,15 +14,12 @@ import {
 
 describe("OpenCode config dependencies", () => {
   it("prepares only for the app-managed 1.x binary", () => {
-    assert.equal(
-      managedOpenCodeV1Version("/h/.upcomputer/tools/opencode/1.19.3/opencode"),
-      "1.19.3",
-    );
+    assert.equal(managedOpenCodeV1Version("/h/.puku/tools/opencode/1.19.3/opencode"), "1.19.3");
     assert.equal(
       managedOpenCodeV1Version("C:\\h\\tools\\opencode\\1.19.3\\opencode.exe"),
       "1.19.3",
     );
-    assert.isNull(managedOpenCodeV1Version("/h/.upcomputer/tools/opencode/2.5.1/opencode"));
+    assert.isNull(managedOpenCodeV1Version("/h/.puku/tools/opencode/2.5.1/opencode"));
     assert.isNull(managedOpenCodeV1Version("/opt/homebrew/bin/opencode"));
   });
 
@@ -75,7 +72,7 @@ describe("OpenCode config dependencies", () => {
         );
         return () =>
           configDependencies.prepare({
-            binaryPath: path.join(home, ".upcomputer", "tools", "opencode", "1.19.3", "opencode"),
+            binaryPath: path.join(home, ".puku", "tools", "opencode", "1.19.3", "opencode"),
             environment: { HOME: home },
           });
       });

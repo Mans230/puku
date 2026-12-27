@@ -4,7 +4,7 @@ import type { CustomFrontendSource } from "../app/DesktopCustomFrontend.ts";
 import { m } from "../i18n/messages.ts";
 
 export const PICKER_ORIGIN = "https://frontend-picker.invalid";
-export const GUIDE = "https://github.com/krl-gr/upcomputer/blob/main/docs/user/custom-frontends.md";
+export const GUIDE = "https://github.com/Mans230/puku/blob/main/docs/user/custom-frontends.md";
 
 const escapeHtml = (value: string) =>
   value.replace(
@@ -75,7 +75,7 @@ footer a:hover { color: var(--text); text-decoration: underline; }
 <form action="${PICKER_ORIGIN}/use">
 <header>
 <h1>${escapeHtml(m(msg("Custom frontend")))}</h1>
-<p>${escapeHtml(m(msg("Up.computer will load this frontend at startup. Switch back anytime from View.")))}</p>
+<p>${escapeHtml(m(msg("Puku will load this frontend at startup. Switch back anytime from View.")))}</p>
 </header>
 <div>
 <div class="field">

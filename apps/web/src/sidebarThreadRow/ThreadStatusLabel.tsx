@@ -62,7 +62,7 @@ export function resolveThreadStatusLabel(input: {
  * A thread's status as coloured text, as V1 showed it: no icon, no dot and no
  * animation, so it costs nothing under the sidebar's backdrop blur. It takes
  * the font size of where it sits. Used by the compact rows and, under the
- * UpComputer surface, by upstream's detailed rows.
+ * Puku surface, by upstream's detailed rows.
  */
 export function ThreadStatusLabel(props: { readonly status: ThreadStatusLabelEntry | null }) {
   const m = useMessages();

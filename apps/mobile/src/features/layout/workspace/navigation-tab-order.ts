@@ -1,6 +1,6 @@
 import { msg, type Msg } from "gt-react-native";
 
-// Up.computer's bar: the first four, then More (the fifth slot), which opens the rest.
+// Puku's bar: the first four, then More (the fifth slot), which opens the rest.
 export const NAVIGATION_TAB_ORDER = [
   "threads",
   "tasks",
@@ -45,7 +45,7 @@ export function effectiveHiddenNavigationTabs(
 }
 
 export function navigationCustomizationAvailable(
-  // Up.computer's bar is fixed; More holds the sections it leaves out.
+  // Puku's bar is fixed; More holds the sections it leaves out.
   registeredSections = 4,
 ) {
   return registeredSections > 4;

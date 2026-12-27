@@ -24,7 +24,7 @@
     },
     "scripts": {
       // Knip loads its preprocessor through a CLI option; native verification and
-      // worktree setup (from t3.json) run directly. Up.computer's apply-branding
+      // worktree setup (from t3.json) run directly. Puku's apply-branding
       // runs by hand after an upstream merge (docs/branding.md). release-desktop.yml
       // bundles the Windows verify script with esbuild through a path knip does not
       // trace, electron-builder loads the macOS signer and the Linux afterPack hook by
@@ -66,7 +66,7 @@
         "scripts/update-test-shard-weights.ts",
         "scripts/verify-background-live.ts",
         "src/provider/testFixtures/*.mjs",
-        // Up.computer pro imports the build-time extension API by path.
+        // Puku pro imports the build-time extension API by path.
         "src/extensionApi.ts!",
         // graphqlgen reads its config.
         "graphql.config.ts",
@@ -76,7 +76,7 @@
       // Keep the transitive Effect runtime pinned for standalone npm installs.
       // The Vite+ web build prerequisite.
       // Native and disk-loaded provider packages stay external to the bundle; the
-      // CLI archive and desktop sidecar stage them from this manifest. Up.computer's
+      // CLI archive and desktop sidecar stage them from this manifest. Puku's
       // computer-use runtime externals, which the server bundle leaves on disk.
       "ignoreDependencies": [
         "@effect/platform-node-shared",
@@ -120,10 +120,10 @@
     },
     "apps/web": {
       // Vitest loads this through the per-file @vitest-environment directive.
-      // The Up.computer Tasks plug-in's contracts come with @t3tools/tasks-web.
+      // The Puku Tasks plug-in's contracts come with @t3tools/tasks-web.
       "ignoreDependencies": ["jsdom", "@t3tools/tasks-contracts"],
       // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
-      // fixtures run under node. Up.computer pro imports the build-time extension API
+      // fixtures run under node. Puku pro imports the build-time extension API
       // by path. The browser registers the web push service worker by URL (src/cloud/webPush.ts).
       "entry": [
         "src/epubPreviewMain.tsx!",
@@ -144,7 +144,7 @@
     "apps/marketing": {
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
       "ignoreDependencies": ["@astrojs/check"],
-      // Up.computer's site loads these by path from <script> tags, which knip does not trace.
+      // Puku's site loads these by path from <script> tags, which knip does not trace.
       "entry": ["src/scripts/*.ts", "public/scripts/*.js"],
     },
     "apps/mobile-nitro": {
@@ -162,7 +162,7 @@
         "src/features/devices/device-stream.browser.ts!",
         "src/features/browser/preview-stream.browser.ts!",
       ],
-      // Upstream's chat filters, kept for upstream syncs; Up.computer's Chats list picks with
+      // Upstream's chat filters, kept for upstream syncs; Puku's Chats list picks with
       // its sidebar groups instead.
       "ignore": ["src/features/home/ThreadListFilters.tsx"],
       // Fonts are configured as asset paths; Expo autolinks the native packages.

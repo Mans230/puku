@@ -321,7 +321,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
         auth: { status: "unknown", ...(options.auth ? { type: options.auth.type } : {}) },
         message: settings.enabled
           ? "Checking Antigravity availability."
-          : "Antigravity is disabled in Up.computer settings.",
+          : "Antigravity is disabled in Puku settings.",
       },
     }),
     setup: { canAuthenticate: true, canInstall: options.canInstall ?? true },

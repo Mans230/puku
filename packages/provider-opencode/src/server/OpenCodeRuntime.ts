@@ -50,7 +50,7 @@ import { resolveSpawnCommand } from "@t3tools/shared/shell";
 const encodeUnknownJsonStringExit = Schema.encodeUnknownExit(Schema.fromJsonString(Schema.Unknown));
 const OPENCODE_EMPTY_CONFIG_CONTENT = "{}";
 
-// UpComputer: the oldest local OpenCode the managed installer accepts in place of its own copy.
+// Puku: the oldest local OpenCode the managed installer accepts in place of its own copy.
 // Runtime refusals come from the compatibility manifest.
 export const MINIMUM_OPENCODE_VERSION = "1.14.19";
 const OPENCODE_HEALTH_TIMEOUT_MS = 5_000;
@@ -611,7 +611,7 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
       ),
   );
 
-  // UpComputer: keeps OpenCode 1.x from running its own memory-hungry first-run install.
+  // Puku: keeps OpenCode 1.x from running its own memory-hungry first-run install.
   const configDependencies = yield* makeOpenCodeConfigDependencies(runOpenCodeCommand);
 
   const createOpenCodeSdkClient: OpenCodeRuntime["Service"]["createOpenCodeSdkClient"] = Effect.fn(

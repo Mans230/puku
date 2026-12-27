@@ -13,7 +13,7 @@ import { serverEnvironment } from "./server";
 import { environmentShell, expectsPrimaryEnvironment, hasPrimaryEnvironment } from "./shell";
 
 /**
- * UpComputer: how long the first load may hold back the workspace. After it,
+ * Puku: how long the first load may hold back the workspace. After it,
  * the sidebar and home show what they know and a late environment fills in
  * when it connects; a loading state that never ends is worse than a late row.
  */
@@ -60,7 +60,7 @@ interface WorkspaceReadinessInput {
 }
 
 /**
- * UpComputer: whether the client knows what each environment holds, so home
+ * Puku: whether the client knows what each environment holds, so home
  * and the sidebar can tell "not loaded yet" from "nothing there". Until an
  * environment's server config arrives its scratch project ("No project") reads
  * as an ordinary project. With `requireLive`, a cached shell does not count
@@ -145,7 +145,7 @@ const WORKSPACE_NOT_DELIVERED: WorkspaceDelivery = { delivered: false, waitingOn
 const WORKSPACE_DELIVERED: WorkspaceDelivery = { delivered: true, waitingOn: [] };
 
 /**
- * UpComputer: proof for an empty claim. The readiness gates may reveal what is
+ * Puku: proof for an empty claim. The readiness gates may reveal what is
  * known once the deadline passes; "No threads yet" and the "Add a project"
  * hero need every environment to have sent its live data, as a cache or a
  * missing connection proves nothing. Only the catalog says which environments

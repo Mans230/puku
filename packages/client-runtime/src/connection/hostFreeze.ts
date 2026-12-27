@@ -33,6 +33,6 @@ export function hostFreezeNotice(
               },
             )}).`,
           )
-        : resolve(msg`Up.computer on ${{ host: hostLabel }} was too busy to answer.`),
+        : resolve(msg`Puku on ${{ host: hostLabel }} was too busy to answer.`),
   };
 }

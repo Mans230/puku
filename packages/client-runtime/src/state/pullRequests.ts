@@ -577,7 +577,7 @@ function listKeeps(
 /**
  * Listing rows with an action's reply applied, the same array when it changes none, and `refresh`
  * when the reply adds the pull request to a listing, which only a read can place.
- * @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace.
+ * @public Used by apps/mobile, which Puku keeps outside the pnpm workspace.
  */
 export function patchPullRequestListEntries<Entry extends PullRequestListEntry>(
   input: PullRequestListInput,

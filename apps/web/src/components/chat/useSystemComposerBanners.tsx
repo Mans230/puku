@@ -157,7 +157,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
   const versionMismatchServerLabel =
     versionMismatchServerName !== null
       ? gt`${{ environment: versionMismatchServerName }} server`
-      : gt({ context: "noun, the Up.computer server" })`server`;
+      : gt({ context: "noun, the Puku server" })`server`;
   const serverUpdateEnvironmentId = activeThreadEnvironmentId;
   const versionMismatchSelfUpdate = resolveServerSelfUpdateCapability(serverConfig);
   const versionMismatchInstallation = serverConfig?.environment.capabilities.serverInstallation;
@@ -204,7 +204,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       activeEnvironmentUnavailableState !== null &&
       unavailableConnection !== null &&
       !suppressUnavailableBanner &&
-      // UpComputer: an unreachable computer is a Notifications card.
+      // Puku: an unreachable computer is a Notifications card.
       (awaitingApproval || productSurface("sidebarNotifications") === "upstream");
     if (showUnavailableBanner) {
       items.push({

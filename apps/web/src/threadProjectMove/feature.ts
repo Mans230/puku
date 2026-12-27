@@ -17,7 +17,7 @@ function ThreadProjectMoveMenuLoader() {
   return createElement(Suspense, { fallback: null }, createElement(LazyMenuLoader));
 }
 
-/** Move a thread to another project on its computer (UpComputer). */
+/** Move a thread to another project on its computer (Puku). */
 export const THREAD_PROJECT_MOVE_WEB_FEATURE = defineExperimentalWebFeature({
   id: "upcomputer.thread-project-move.web",
   version: 1,

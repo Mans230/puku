@@ -77,15 +77,14 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
   const [tunnelLimit, setTunnelLimit] = useState<number | null>(null);
 
   const reportUpdateFailure = (cause: unknown, reason?: string) => {
-    const message =
-      thrownErrorMessage(cause, m) ?? m(msg("Could not update UpComputer Connect access."));
+    const message = thrownErrorMessage(cause, m) ?? m(msg("Could not update Puku Connect access."));
     const traceId = findErrorTraceId(cause);
-    console.error("[t3-connect] Could not update UpComputer Connect", { message, traceId, cause });
+    console.error("[t3-connect] Could not update Puku Connect", { message, traceId, cause });
     setOperationError(traceId ? m(msg`${{ message }} Trace ID: ${{ traceId }}`) : message);
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: m(msg("Could not update UpComputer Connect")),
+        title: m(msg("Could not update Puku Connect")),
         description: reason ?? relayFailureReason(cause, m) ?? message,
         ...(traceId
           ? {
@@ -131,11 +130,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
       ) {
         reportUpdateFailure(
           new Error(
-            m(
-              msg(
-                "This connection needs permission to view and manage UpComputer Connect settings.",
-              ),
-            ),
+            m(msg("This connection needs permission to view and manage Puku Connect settings.")),
           ),
         );
         return false;
@@ -146,7 +141,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
       const state = readCachedCloudLinkState(target);
       if (state === null) {
         reportUpdateFailure(
-          new Error(m(msg("Wait until the current UpComputer Connect settings can be read."))),
+          new Error(m(msg("Wait until the current Puku Connect settings can be read."))),
         );
       }
       return state;
@@ -174,11 +169,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
           reportUpdateFailure(
             cause,
             relayKeptLink
-              ? m(
-                  msg(
-                    "Disconnected here, but UpComputer Connect still lists it. Remove it in Account.",
-                  ),
-                )
+              ? m(msg("Disconnected here, but Puku Connect still lists it. Remove it in Account."))
               : undefined,
           );
         }
@@ -195,14 +186,12 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
       }
       const clerkToken = tokenResult.value;
       if (!clerkToken) {
-        reportUpdateFailure(
-          new Error(m(msg("Sign in to UpComputer Connect before enabling this."))),
-        );
+        reportUpdateFailure(new Error(m(msg("Sign in to Puku Connect before enabling this."))));
         return false;
       }
       if (
         cloudChangeReplacesLink(currentLinkState, relayProviderKind, desired) ||
-        // UpComputer: linking again replaces the key the relay holds for this computer.
+        // Puku: linking again replaces the key the relay holds for this computer.
         currentLinkState.linkKeyStale === true
       ) {
         if (!readEnvironmentCanConfigureRelay(environmentId)) {
@@ -210,7 +199,7 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
             new Error(
               m(
                 msg(
-                  "This connection needs the relay configuration permission to configure UpComputer Connect.",
+                  "This connection needs the relay configuration permission to configure Puku Connect.",
                 ),
               ),
             ),

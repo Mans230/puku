@@ -221,7 +221,7 @@ export const SidebarNotifications = memo(function SidebarNotifications() {
     {
       severities: [
         ...notices.map((notice) => notice.severity),
-        // UpComputer: the manual-install note counts as information, not a failed update.
+        // Puku: the manual-install note counts as information, not a failed update.
         ...(appUpdateCard?.kind === "manual" ? (["info"] as const) : []),
       ],
       survey: userSurvey !== null,

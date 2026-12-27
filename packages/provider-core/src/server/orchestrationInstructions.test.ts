@@ -11,8 +11,8 @@ import {
 
 describe("T3 device instructions", () => {
   it.each([
-    ["device", "## Up.computer devices"],
-    ["browser", "## Up.computer browser"],
+    ["device", "## Puku devices"],
+    ["browser", "## Puku browser"],
   ] as const)(
     "reach OpenCode and Cursor only when the session holds %s access",
     (tool, heading) => {
@@ -97,7 +97,7 @@ describe("T3 device instructions", () => {
         state: next,
         previousState: state,
       });
-      assert.equal(text.includes("## Up.computer browser"), hasBrowserTools);
+      assert.equal(text.includes("## Puku browser"), hasBrowserTools);
       assert.equal(
         t3AcpPromptWithInstructions({ prompt: "Again.", state: next, previousState: next }),
         "Again.",
@@ -108,7 +108,7 @@ describe("T3 device instructions", () => {
           state,
           previousState: { ...state, hasBrowserTools: true },
         }),
-        "## Up.computer browser",
+        "## Puku browser",
       );
     }
     assert.include(withDevices, T3_CODE_DEVICE_TOOL_INSTRUCTIONS);
@@ -116,10 +116,7 @@ describe("T3 device instructions", () => {
       t3AcpPromptWithInstructions({ prompt: "Again.", state, previousState: state }),
       "Again.",
     );
-    assert.notInclude(
-      t3AcpPromptWithInstructions({ prompt: "Hi.", state }),
-      "## Up.computer devices",
-    );
+    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "## Puku devices");
     const withProxy = t3AcpPromptWithInstructions({
       prompt: "Render a chart.",
       state: { ...state, toolExposure: "deferred-proxy" },

@@ -1,5 +1,5 @@
 /**
- * Rows of the sidebar's Projects section (UpComputer). The section filters
+ * Rows of the sidebar's Projects section (Puku). The section filters
  * through upstream's project scope, so its rows are project scope keys.
  */
 

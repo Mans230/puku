@@ -85,7 +85,7 @@ export class PreviousReleaseTagGitHubOutputAppendError extends Schema.TaggedErro
 }
 
 interface StableVersion {
-  // Up.computer publishes stable core releases as `core-vX.Y.Z`; release notes
+  // Puku publishes stable core releases as `core-vX.Y.Z`; release notes
   // compare within one namespace.
   readonly namespace: "official" | "core";
   readonly major: number;

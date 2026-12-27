@@ -29,11 +29,11 @@ it.each(["T3CODE_HOSTED_APP_URL", "UPCOMPUTER_HOSTED_APP_URL", "VITE_HOSTED_APP_
       `${origin}/settings/providers?instanceId=dev`,
     );
     expect(providerAuthReturnUrl(`${origin}/other`)).toBeUndefined();
-    expect(providerAuthReturnUrl("https://up.computer/welcome")).toBe(
-      "https://up.computer/welcome",
+    expect(providerAuthReturnUrl("https://app.zekohost.com/welcome")).toBe(
+      "https://app.zekohost.com/welcome",
     );
     expect(hostedThreadLink(ref)).toBe(origin + path);
-    for (const base of [origin, "https://app.up.computer"]) {
+    for (const base of [origin, "https://app.zekohost.com"]) {
       const link = base + path;
       expect(hasThreadLinks(link)).toBe(true);
       expect(parseThreadLinkHref(link)).toEqual({ ...ref, hosted: true });

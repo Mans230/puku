@@ -64,7 +64,7 @@ test("a custom backend path remains available for development", () => {
 test("packaged Electron resolves native binaries from app.asar.unpacked", () => {
   const moduleDirectory = NodePath.join(
     "/Applications",
-    "Up.computer.app",
+    "Puku.app",
     "Contents",
     "Resources",
     "app.asar",
@@ -74,7 +74,7 @@ test("packaged Electron resolves native binaries from app.asar.unpacked", () => 
   );
   const expected = NodePath.join(
     "/Applications",
-    "Up.computer.app",
+    "Puku.app",
     "Contents",
     "Resources",
     "app.asar.unpacked",
@@ -103,7 +103,7 @@ test("packaged Electron resolves native binaries from app.asar.unpacked", () => 
 });
 
 test("the public desktop build resolves the installed package from app.asar.unpacked", () => {
-  const resources = NodePath.join("/Applications", "Up.computer.app", "Contents", "Resources");
+  const resources = NodePath.join("/Applications", "Puku.app", "Contents", "Resources");
   const expected = NodePath.join(
     resources,
     "app.asar.unpacked",

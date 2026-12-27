@@ -41,7 +41,7 @@ export function AssistantSelectionToolbar({
   viewport: HTMLElement | null;
   isWorking: boolean;
   threadRef?: ScopedThreadRef;
-  /** UpComputer: the selection is in a task's output, so the citation names the task. */
+  /** Puku: the selection is in a task's output, so the citation names the task. */
   taskSource?: Pick<TaskOutputCitation, "environmentId" | "taskId" | "taskTitle">;
   onCite?: (citation: AssistantCitation, sourceAnchor: AssistantCitationSourceAnchor) => boolean;
   getShortcutContext?: ((target?: EventTarget | null) => ShortcutMatchContext) | undefined;

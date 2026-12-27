@@ -12,7 +12,7 @@ import { useFloatingTopBarInset } from "../../features/layout/workspace/flatScre
  * keeps the layout style the scroll view hands its refresh control.
  */
 export function RefreshControl(props: RefreshControlProps) {
-  // Up.computer: the spinner comes down from under a floating top bar, not from behind it.
+  // Puku: the spinner comes down from under a floating top bar, not from behind it.
   const underBar = useFloatingTopBarInset();
   if (use(BottomSheetContext)) {
     return (

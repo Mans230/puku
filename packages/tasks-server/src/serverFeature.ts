@@ -79,7 +79,7 @@ const InstructionUpdatesSyncLive = Layer.effectDiscard(
   }),
 );
 
-/** Tasks, task agents, automations, artifacts and instructions: the first UpComputer product feature. */
+/** Tasks, task agents, automations, artifacts and instructions: the first Puku product feature. */
 export const TASKS_SERVER_FEATURE = defineExperimentalServerFeature({
   id: TASKS_FEATURE_ID,
   version: 1,

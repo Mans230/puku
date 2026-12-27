@@ -2,12 +2,12 @@ name: Mobile Android APK release
 run-name: ${{ format('Android APK {0}', inputs.tag || inputs.version || inputs.ref || github.ref_name) }}
 
 # Builds the signed release APK of the Android app and, given a release tag,
-# attaches it to that GitHub release as Up.computer-android.apk. The site links
-# to releases/latest/download/Up.computer-android.apk, the newest stable one.
+# attaches it to that GitHub release as Puku-android.apk. The site links
+# to releases/latest/download/Puku-android.apk, the newest stable one.
 # The release workflow calls this for nightly and stable releases.
 #
 # Needs secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (key alias
-# `upcomputer`) and the UpComputer Connect variables of the production
+# `upcomputer`) and the Puku Connect variables of the production
 # environment. See docs/operations/upcomputer-mobile-beta.md.
 on:
   workflow_dispatch:
@@ -45,7 +45,7 @@ concurrency:
 
 jobs:
   config:
-    name: Resolve UpComputer Connect public config
+    name: Resolve Puku Connect public config
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -63,7 +63,7 @@ jobs:
       CLERK_JWT_TEMPLATE: ${{ vars.CLERK_JWT_TEMPLATE }}
     steps:
       # The release workflow's relay_public_config reads the same values. Without
-      # them the app has no UpComputer Connect sign-in.
+      # them the app has no Puku Connect sign-in.
       - id: config
         name: Resolve config
         run: |
@@ -189,11 +189,11 @@ jobs:
           # apksigner prints a line per signature scheme, such as "V2 Signer: certificate SHA-256 digest: <hex>".
           signer="$("$build_tools/apksigner" verify --print-certs "$apk" | sed -n 's/^.*[Ss]igner.*: certificate SHA-256 digest: //p' | sort -u)"
           if [[ "$signer" != "$EXPECTED_CERT_SHA256" ]]; then
-            echo "::error::The APK is not signed with the Up.computer key (signer $signer)."
+            echo "::error::The APK is not signed with the Puku key (signer $signer)."
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/apk"
-          cp "$apk" "$RUNNER_TEMP/apk/Up.computer-android.apk"
+          cp "$apk" "$RUNNER_TEMP/apk/Puku-android.apk"
           badging="$("$build_tools/aapt2" dump badging "$apk" | head -n 1)"
           {
             echo "### Android APK"
@@ -206,7 +206,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: android-apk
-          path: ${{ runner.temp }}/apk/Up.computer-android.apk
+          path: ${{ runner.temp }}/apk/Puku-android.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -230,4 +230,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-        run: gh release upload "$TAG" apk/Up.computer-android.apk --clobber -R "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" apk/Puku-android.apk --clobber -R "$GITHUB_REPOSITORY"

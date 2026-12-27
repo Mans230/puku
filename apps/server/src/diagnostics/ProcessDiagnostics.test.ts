@@ -167,9 +167,7 @@ describe("ProcessDiagnostics", () => {
         pid: CHILD_PID,
         signal: "SIGKILL",
         signaled: false,
-        message: Option.some(
-          `Process ${CHILD_PID} is not a signalable Up.computer backend descendant.`,
-        ),
+        message: Option.some(`Process ${CHILD_PID} is not a signalable Puku backend descendant.`),
       });
 
       const diagnostics = yield* Effect.service(ProcessDiagnostics.ProcessDiagnostics).pipe(

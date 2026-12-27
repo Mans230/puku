@@ -70,7 +70,7 @@ function Memory(props: BotMemoryParams) {
   const name = bot?.agent.name ?? props.name;
   const [draft, setDraft] = useState<{ original: BotMemory; text: string } | null>(null);
   const canWrite = access?.canMutateAgents === true && !missing && !busy;
-  const unsupported = gt`This app needs a newer version of ${{ product: "Up.computer" }} on this machine.`;
+  const unsupported = gt`This app needs a newer version of ${{ product: "Puku" }} on this machine.`;
   const refresh = useCallback(() => {
     if (!readable) return;
     const current = ++request.current;

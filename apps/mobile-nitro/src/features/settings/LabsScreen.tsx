@@ -50,7 +50,7 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   {
     mode: "off",
     title: msg("Off"),
-    description: msg("Agents send no feedback to the Up.computer team."),
+    description: msg("Agents send no feedback to the Puku team."),
   },
   {
     mode: "on-request",
@@ -60,7 +60,7 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   {
     mode: "auto",
     title: msg("Automatic"),
-    description: msg("Agents also report Up.computer problems they hit on their own."),
+    description: msg("Agents also report Puku problems they hit on their own."),
   },
 ];
 
@@ -232,7 +232,7 @@ function LabsSettings() {
           title={m(msg`Beta: ${{ feature: m(msg("Fast worktree checkout")) }}`)}
           footer={m(
             msg(
-              "On a Mac, clone new worktrees from a checkout cached in the Up.computer home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+              "On a Mac, clone new worktrees from a checkout cached in the Puku home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
             ),
           )}
         >
@@ -271,7 +271,7 @@ function LabsSettings() {
         <Note key="feedback-note">
           {m(
             msg(
-              "Reports go to the Up.computer team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
+              "Reports go to the Puku team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
             ),
           )}
         </Note>

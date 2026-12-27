@@ -74,7 +74,7 @@ messages. Bots use `bot_message` from their own chat to reach other bots. A bot'
 delegated agents and background workers can't send directly to another bot's chat. This also
 applies when a bot edits a task you created, including active runs and later retries.
 
-While a bot answers another bot, its Up.computer tools can only read. The provider runs that
+While a bot answers another bot, its Puku tools can only read. The provider runs that
 turn in read-only mode where supported, or in **Supervised** mode so you can review changes.
 If the provider can't enforce either restriction, the reply stops and you can switch providers.
 The next ordinary message uses the bot's usual permissions. An archived member keeps its place
@@ -117,7 +117,7 @@ model or project.
   The colon is required. Only your own messages save this way, not messages agents post into the
   chat.
 
-- **Up.computer reviews the chat in the background** and saves facts the bot missed, after 20 of
+- **Puku reviews the chat in the background** and saves facts the bot missed, after 20 of
   your messages, or after a quiet period with at least three. It can correct or remove only facts
   the bot saved, never yours.
   Each review is a small extra request on the bot's provider, currently for Claude, Codex and
@@ -138,11 +138,11 @@ remove one before saving more.
 ### Agents with their own memory
 
 Some agents keep a memory of their own, such as one you connect as a Local ACP command. Then
-Up.computer's memory would be a second one that drifts apart from it. In the bot's **Memory**
+Puku's memory would be a second one that drifts apart from it. In the bot's **Memory**
 section, set **Who keeps memory** to **Managed by the agent**. From the bot's next message,
-Up.computer stops saving and sending facts, a **Remember:** message reaches the agent as normal
+Puku stops saving and sending facts, a **Remember:** message reaches the agent as normal
 text, and the agent gets no memory tools. Facts saved before stay on the page, where you can still
-delete them, and the bot gets them again if you switch back to **Up.computer memory**.
+delete them, and the bot gets them again if you switch back to **Puku memory**.
 
 ## Background work
 

@@ -24,7 +24,7 @@ interface RecordedRegistration {
 }
 
 const ICON_BYTES = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-const HANDLER_PATH = "/home/alice/.local/share/computer.up.upcomputer/open-url";
+const HANDLER_PATH = "/home/alice/.local/share/com.zekohost.puku/open-url";
 const CURRENT_HANDLER = DesktopLinuxUrlHandler.renderAppImageUrlHandler({
   appImagePath: "/home/alice/Applications/T3-Code.AppImage",
   executablePath: process.execPath,
@@ -37,8 +37,8 @@ const makeEnvironment = (path: Path.Path, overrides: Record<string, unknown> = {
     platform: "linux",
     isPackaged: true,
     isDevelopment: false,
-    displayName: "Up.computer (Alpha)",
-    linuxDesktopEntryName: "computer.up.upcomputer.desktop",
+    displayName: "Puku",
+    linuxDesktopEntryName: "com.zekohost.puku.desktop",
     linuxApplicationsDir: "/home/alice/.local/share/applications",
     desktopLauncherPath: Option.none(),
     appImagePath: Option.some("/home/alice/Applications/T3-Code.AppImage"),
@@ -207,9 +207,9 @@ describe("DesktopLinuxUrlHandler", () => {
     for (const dir of ["/home/alice/Applications", '/home/al ice/My "100%" $Apps\\x']) {
       const previous = dir + "/" + from;
       const previousEntry = DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-        displayName: "Up.computer (Beta)",
+        displayName: "Puku (Beta)",
         execTarget: previous,
-        scheme: "upcomputer",
+        scheme: "puku",
       });
       assert.equal(
         DesktopLinuxUrlHandler.replacedVersionedAppImagePath({
@@ -233,10 +233,10 @@ describe("DesktopLinuxUrlHandler", () => {
         assert.equal(recorded.files.length, 1);
         assert.equal(
           recorded.files[0]?.path,
-          "/home/alice/.local/share/applications/computer.up.upcomputer.desktop",
+          "/home/alice/.local/share/applications/com.zekohost.puku.desktop",
         );
         assert.include(recorded.files[0]?.content, `Exec=${HANDLER_PATH} %U`);
-        assert.include(recorded.files[0]?.content, "MimeType=x-scheme-handler/upcomputer;");
+        assert.include(recorded.files[0]?.content, "MimeType=x-scheme-handler/puku;");
         assert.deepEqual(recorded.commands, [
           {
             command: "update-desktop-database",
@@ -244,7 +244,7 @@ describe("DesktopLinuxUrlHandler", () => {
           },
           {
             command: "xdg-mime",
-            args: ["default", "computer.up.upcomputer.desktop", "x-scheme-handler/upcomputer"],
+            args: ["default", "com.zekohost.puku.desktop", "x-scheme-handler/puku"],
           },
         ]);
       });
@@ -284,10 +284,10 @@ describe("DesktopLinuxUrlHandler", () => {
       assert.include(
         recorded.files[0]?.content,
         DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-          displayName: "Up.computer (Alpha)",
+          displayName: "Puku",
           execTarget: process.execPath,
-          scheme: "upcomputer",
-          iconPath: "/home/alice/.local/share/icons/computer.up.upcomputer.desktop.png",
+          scheme: "puku",
+          iconPath: "/home/alice/.local/share/icons/com.zekohost.puku.desktop.png",
         }),
       );
     });
@@ -307,7 +307,7 @@ describe("DesktopLinuxUrlHandler", () => {
           module: "FileSystem",
           method: "writeFileString",
           description: "read-only filesystem",
-          pathOrDescriptor: "/home/alice/.local/share/applications/computer.up.upcomputer.desktop",
+          pathOrDescriptor: "/home/alice/.local/share/applications/com.zekohost.puku.desktop",
         }),
       });
 

@@ -18,7 +18,7 @@ const FILES_MENU_ACTION: MenuAction = { id: "files", title: msg("Choose Files"),
 
 export function ComposerAttachmentButton(props: {
   readonly disabled?: boolean;
-  readonly size?: "regular" | "large" | "roomy"; // Up.computer: "roomy" is a phone bot chat's
+  readonly size?: "regular" | "large" | "roomy"; // Puku: "roomy" is a phone bot chat's
   readonly supportsFiles?: boolean;
   readonly children?: ReactNode;
   readonly onPickMedia: (source: ComposerMediaSource) => Promise<void>;

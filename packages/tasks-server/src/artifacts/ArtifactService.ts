@@ -100,7 +100,7 @@ const isConflict = Schema.is(ArtifactConflict);
 const asError = (cause: unknown) =>
   isTaskError(cause)
     ? cause
-    : new TaskError({ message: "Up.computer couldn't read or save this artifact.", cause });
+    : new TaskError({ message: "Puku couldn't read or save this artifact.", cause });
 const asWriteError = (cause: unknown) => (isConflict(cause) ? cause : asError(cause));
 
 const JsonObject = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json));

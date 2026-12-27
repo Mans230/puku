@@ -13,22 +13,22 @@ import {
   resolveMacMenuBarInfoPlistStrings,
 } from "./build-desktop-artifact.ts";
 
-// Installed V1 apps auto-update into this build and keep their macOS
-// permissions only while these values stay exactly as V1 shipped them. The
-// literals are copied from V1 on purpose: do not derive them from the module.
-const V1 = {
-  appId: "computer.up.upcomputer",
-  localTestAppId: "computer.up.upcomputer.localtest",
-  productName: "Up.computer (Alpha)",
-  nightlyProductName: "Up.computer (Nightly)",
-  localTestProductName: "UpComputer Local Test",
-  schemes: ["upcomputer", "upcomputer-dev"],
-  homeDirectory: ".upcomputer",
-  localTestHomeDirectory: ".upcomputer-local-test",
-  executableName: "upcomputer",
-  userDataDirectory: "Up.computer",
-  developmentUserDataDirectory: "Up.computer (Dev)",
-  updateRepository: "Mans230/upcomputer",
+// Installed apps auto-update into the next build and keep their macOS
+// permissions only while these values stay exactly as Puku first shipped them.
+// The literals are copied on purpose: do not derive them from the module.
+const SHIPPED = {
+  appId: "com.zekohost.puku",
+  localTestAppId: "com.zekohost.puku.localtest",
+  productName: "Puku",
+  nightlyProductName: "Puku (Nightly)",
+  localTestProductName: "Puku Local Test",
+  schemes: ["puku", "puku-dev"],
+  homeDirectory: ".puku",
+  localTestHomeDirectory: ".puku-local-test",
+  executableName: "puku",
+  userDataDirectory: "Puku",
+  developmentUserDataDirectory: "Puku (Dev)",
+  updateRepository: "Mans230/puku",
 } as const;
 
 // macOS also registers http and https so the app can be the default web
@@ -42,45 +42,50 @@ const MAC_WEB_BROWSER_PROTOCOL = {
 
 const releaseEnvironment = Layer.mergeAll(
   NodeServices.layer,
-  ConfigProvider.layer(ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: V1.updateRepository } })),
+  ConfigProvider.layer(
+    ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: SHIPPED.updateRepository } }),
+  ),
 );
 
-it("keeps Windows test installers separate from Alpha", () => {
-  assert.equal(resolveDesktopPackageName("win", "0.0.45"), V1.executableName);
+it("keeps Windows test installers separate from the release", () => {
+  assert.equal(resolveDesktopPackageName("win", "0.0.45"), SHIPPED.executableName);
   assert.equal(
     resolveDesktopPackageName("win", "0.0.45-localtest.1"),
-    "computer-up-upcomputer-localtest",
+    "com-zekohost-puku-localtest",
   );
-  assert.notEqual(resolveDesktopPackageName("win", "0.0.45-demo.1"), V1.executableName);
-  assert.equal(resolveDesktopPackageName("mac", "0.0.45-localtest.1"), V1.executableName);
+  assert.notEqual(resolveDesktopPackageName("win", "0.0.45-demo.1"), SHIPPED.executableName);
+  assert.equal(resolveDesktopPackageName("mac", "0.0.45-localtest.1"), SHIPPED.executableName);
 });
 
-it("keeps the V1 identity constants", () => {
-  assert.equal(Identity.UPCOMPUTER_APP_ID, V1.appId);
-  assert.equal(Identity.UPCOMPUTER_LOCAL_TEST_APP_ID, V1.localTestAppId);
-  assert.equal(Identity.UPCOMPUTER_DESKTOP_PRODUCT_NAME, V1.productName);
-  assert.equal(Identity.UPCOMPUTER_NIGHTLY_DESKTOP_PRODUCT_NAME, V1.nightlyProductName);
-  assert.equal(Identity.UPCOMPUTER_LOCAL_TEST_APP_NAME, V1.localTestProductName);
+it("keeps the SHIPPED identity constants", () => {
+  assert.equal(Identity.UPCOMPUTER_APP_ID, SHIPPED.appId);
+  assert.equal(Identity.UPCOMPUTER_LOCAL_TEST_APP_ID, SHIPPED.localTestAppId);
+  assert.equal(Identity.UPCOMPUTER_DESKTOP_PRODUCT_NAME, SHIPPED.productName);
+  assert.equal(Identity.UPCOMPUTER_NIGHTLY_DESKTOP_PRODUCT_NAME, SHIPPED.nightlyProductName);
+  assert.equal(Identity.UPCOMPUTER_LOCAL_TEST_APP_NAME, SHIPPED.localTestProductName);
   assert.deepStrictEqual(
     [Identity.UPCOMPUTER_PROTOCOL_SCHEME, Identity.UPCOMPUTER_DEVELOPMENT_PROTOCOL_SCHEME],
-    V1.schemes,
+    SHIPPED.schemes,
   );
-  assert.equal(Identity.UPCOMPUTER_HOME_DIRECTORY_NAME, V1.homeDirectory);
-  assert.equal(Identity.UPCOMPUTER_LOCAL_TEST_HOME_DIRECTORY_NAME, V1.localTestHomeDirectory);
-  assert.equal(Identity.UPCOMPUTER_EXECUTABLE_NAME, V1.executableName);
-  assert.equal(Identity.UPCOMPUTER_USER_DATA_DIR_NAME, V1.userDataDirectory);
-  assert.equal(Identity.UPCOMPUTER_DEVELOPMENT_USER_DATA_DIR_NAME, V1.developmentUserDataDirectory);
-  assert.equal(Identity.UPCOMPUTER_UPDATE_REPOSITORY, V1.updateRepository);
+  assert.equal(Identity.UPCOMPUTER_HOME_DIRECTORY_NAME, SHIPPED.homeDirectory);
+  assert.equal(Identity.UPCOMPUTER_LOCAL_TEST_HOME_DIRECTORY_NAME, SHIPPED.localTestHomeDirectory);
+  assert.equal(Identity.UPCOMPUTER_EXECUTABLE_NAME, SHIPPED.executableName);
+  assert.equal(Identity.UPCOMPUTER_USER_DATA_DIR_NAME, SHIPPED.userDataDirectory);
+  assert.equal(
+    Identity.UPCOMPUTER_DEVELOPMENT_USER_DATA_DIR_NAME,
+    SHIPPED.developmentUserDataDirectory,
+  );
+  assert.equal(Identity.UPCOMPUTER_UPDATE_REPOSITORY, SHIPPED.updateRepository);
 });
 
-it("names packaged builds as V1 did", () => {
-  assert.equal(resolveDesktopProductName("0.0.46"), V1.productName);
-  assert.equal(resolveDesktopProductName("0.0.46-nightly.20261005.1"), V1.nightlyProductName);
-  assert.equal(resolveDesktopProductName("0.0.46-localtest.1"), V1.localTestProductName);
-  assert.equal(resolveDesktopProductName("0.0.46-demo.1"), "Up.computer Demo");
+it("names packaged builds as SHIPPED did", () => {
+  assert.equal(resolveDesktopProductName("0.0.46"), SHIPPED.productName);
+  assert.equal(resolveDesktopProductName("0.0.46-nightly.20261005.1"), SHIPPED.nightlyProductName);
+  assert.equal(resolveDesktopProductName("0.0.46-localtest.1"), SHIPPED.localTestProductName);
+  assert.equal(resolveDesktopProductName("0.0.46-demo.1"), "Puku Demo");
 });
 
-it.effect("packages releases with the V1 app id, schemes and update feed", () =>
+it.effect("packages releases with the SHIPPED app id, schemes and update feed", () =>
   Effect.gen(function* () {
     for (const [platform, target] of [
       ["mac", "dmg"],
@@ -96,10 +101,10 @@ it.effect("packages releases with the V1 app id, schemes and update feed", () =>
         undefined,
         undefined,
       );
-      assert.equal(config.appId, V1.appId);
-      assert.equal(config.productName, V1.productName);
+      assert.equal(config.appId, SHIPPED.appId);
+      assert.equal(config.productName, SHIPPED.productName);
       assert.deepStrictEqual(config.publish, [
-        { provider: "github", owner: "Mans230", repo: "upcomputer", releaseType: "release" },
+        { provider: "github", owner: "Mans230", repo: "puku", releaseType: "release" },
       ]);
     }
 
@@ -113,7 +118,7 @@ it.effect("packages releases with the V1 app id, schemes and update feed", () =>
       undefined,
     );
     assert.deepStrictEqual((mac.mac as Record<string, unknown>).protocols, [
-      { name: "Up.computer", schemes: V1.schemes },
+      { name: "Puku", schemes: SHIPPED.schemes },
       MAC_WEB_BROWSER_PROTOCOL,
     ]);
     const linux = yield* createBuildConfig(
@@ -126,8 +131,8 @@ it.effect("packages releases with the V1 app id, schemes and update feed", () =>
       undefined,
     );
     const linuxConfig = linux.linux as Record<string, unknown>;
-    assert.equal(linuxConfig.executableName, V1.executableName);
-    assert.deepStrictEqual(linuxConfig.protocols, [{ name: "Up.computer", schemes: V1.schemes }]);
+    assert.equal(linuxConfig.executableName, SHIPPED.executableName);
+    assert.deepStrictEqual(linuxConfig.protocols, [{ name: "Puku", schemes: SHIPPED.schemes }]);
 
     const nightly = yield* createBuildConfig(
       "mac",
@@ -138,12 +143,12 @@ it.effect("packages releases with the V1 app id, schemes and update feed", () =>
       undefined,
       undefined,
     );
-    assert.equal(nightly.appId, V1.appId);
+    assert.equal(nightly.appId, SHIPPED.appId);
     assert.deepStrictEqual(nightly.publish, [
       {
         provider: "github",
         owner: "Mans230",
-        repo: "upcomputer",
+        repo: "puku",
         releaseType: "prerelease",
         channel: "nightly",
       },
@@ -151,43 +156,40 @@ it.effect("packages releases with the V1 app id, schemes and update feed", () =>
   }).pipe(Effect.provide(releaseEnvironment)),
 );
 
-it.effect("keeps local test and demo builds off the Alpha bundle id, schemes and update feed", () =>
-  Effect.gen(function* () {
-    for (const [version, appId, productName, menuBarStrings] of [
-      ["0.0.46-localtest.1", V1.localTestAppId, V1.localTestProductName, undefined],
-      // Only the localized name changes: Electron finds its helpers by the raw CFBundleName.
-      [
-        "0.0.46-demo.1",
-        "computer.up.upcomputer.demo",
-        "Up.computer Demo",
-        '"CFBundleName" = "Up.computer";\n',
-      ],
-    ] as const) {
-      const config = yield* createBuildConfig(
-        "mac",
-        "dmg",
-        version,
-        false,
-        false,
-        undefined,
-        undefined,
-      );
-      assert.equal(config.appId, appId);
-      assert.equal(config.productName, productName);
-      // Null, not absent: electron-builder would infer a GitHub feed from a token otherwise.
-      assert.isNull(config.publish);
-      assert.deepStrictEqual((config.mac as Record<string, unknown>).protocols, [
-        MAC_WEB_BROWSER_PROTOCOL,
-      ]);
-      assert.equal(resolveMacMenuBarInfoPlistStrings(version), menuBarStrings);
-      assert.equal(
-        (config.extraResources as ReadonlyArray<{ to: string }>).some(
-          (resource) => resource.to === "en.lproj",
-        ),
-        menuBarStrings !== undefined,
-      );
-    }
-    assert.isUndefined(resolveMacMenuBarInfoPlistStrings("0.0.46"));
-    assert.isUndefined(resolveMacMenuBarInfoPlistStrings("0.0.46-nightly.20261005.1"));
-  }).pipe(Effect.provide(releaseEnvironment)),
+it.effect(
+  "keeps local test and demo builds off the release bundle id, schemes and update feed",
+  () =>
+    Effect.gen(function* () {
+      for (const [version, appId, productName, menuBarStrings] of [
+        ["0.0.46-localtest.1", SHIPPED.localTestAppId, SHIPPED.localTestProductName, undefined],
+        // Only the localized name changes: Electron finds its helpers by the raw CFBundleName.
+        ["0.0.46-demo.1", "com.zekohost.puku.demo", "Puku Demo", '"CFBundleName" = "Puku";\n'],
+      ] as const) {
+        const config = yield* createBuildConfig(
+          "mac",
+          "dmg",
+          version,
+          false,
+          false,
+          undefined,
+          undefined,
+        );
+        assert.equal(config.appId, appId);
+        assert.equal(config.productName, productName);
+        // Null, not absent: electron-builder would infer a GitHub feed from a token otherwise.
+        assert.isNull(config.publish);
+        assert.deepStrictEqual((config.mac as Record<string, unknown>).protocols, [
+          MAC_WEB_BROWSER_PROTOCOL,
+        ]);
+        assert.equal(resolveMacMenuBarInfoPlistStrings(version), menuBarStrings);
+        assert.equal(
+          (config.extraResources as ReadonlyArray<{ to: string }>).some(
+            (resource) => resource.to === "en.lproj",
+          ),
+          menuBarStrings !== undefined,
+        );
+      }
+      assert.isUndefined(resolveMacMenuBarInfoPlistStrings("0.0.46"));
+      assert.isUndefined(resolveMacMenuBarInfoPlistStrings("0.0.46-nightly.20261005.1"));
+    }).pipe(Effect.provide(releaseEnvironment)),
 );

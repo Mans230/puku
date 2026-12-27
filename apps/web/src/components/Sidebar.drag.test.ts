@@ -330,7 +330,7 @@ describe("sidebar drag projection", () => {
     },
   );
 
-  // UpComputer: Threads is a real 32px header, and so is Pinned once something is
+  // Puku: Threads is a real 32px header, and so is Pinned once something is
   // pinned (before that, an empty drag boundary). New-chat drafts sit below the
   // Threads header, outside the sortable list.
   it.each([

@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe("loadRepoEnv", () => {
-  it("reads Up.computer UPCOMPUTER_ names from every source", () => {
+  it("reads Puku UPCOMPUTER_ names from every source", () => {
     const repoRoot = makeTemporaryDirectory();
     NodeFS.writeFileSync(
       NodePath.join(repoRoot, ".env"),

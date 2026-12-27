@@ -339,7 +339,7 @@ function errorMessage(error: unknown): string {
     line.length <= 200 &&
     !/[{}[\]<>`]|\b[A-Za-z]+Error\b|\bprojection\b/u.test(line)
     ? line.charAt(0).toLowerCase() + line.slice(1)
-    : "something went wrong in Up.computer";
+    : "something went wrong in Puku";
 }
 
 function scheduledTaskSummary(task: ScheduledTask, mayRun: boolean): OrchestratorMcpScheduledTask {
@@ -1394,7 +1394,7 @@ function turnItemText(item: OrchestrationV2TurnItem): string | null {
     case "secret_request":
       return `Asked the user for ${item.label}: ${item.secretStatus}.`;
     case "feedback_request":
-      return `Asked the user to approve a ${item.preview.kind} report about ${item.preview.subject} for the Up.computer team: ${item.feedbackStatus}.`;
+      return `Asked the user to approve a ${item.preview.kind} report about ${item.preview.subject} for the Puku team: ${item.feedbackStatus}.`;
     case "handoff_request":
       return `Asked the user to move this thread${item.label === undefined ? "" : ` to ${item.label}`}: ${
         item.failure === undefined
@@ -1654,7 +1654,7 @@ const make = Effect.gen(function* () {
       : Effect.fail(
           failure(
             "capability_denied",
-            "This agent can't use Up.computer tools right now (tasks, delegation). Allow them for this client in Settings, Connections, then retry.",
+            "This agent can't use Puku tools right now (tasks, delegation). Allow them for this client in Settings, Connections, then retry.",
           ),
         );
 
@@ -1723,7 +1723,7 @@ const make = Effect.gen(function* () {
   const resolveProjectTarget = (
     parent: Pick<OrchestrationV2ThreadProjection, "thread"> | undefined,
     projectId: ProjectId | undefined,
-    missingMessage = "This client isn't running inside an Up.computer chat, so name the project: pass projectId.",
+    missingMessage = "This client isn't running inside a Puku chat, so name the project: pass projectId.",
   ) =>
     projectId !== undefined
       ? Effect.succeed(projectId)
@@ -2477,7 +2477,7 @@ const make = Effect.gen(function* () {
       MAX_WAIT_TIMEOUT_MS,
       Math.max(1, requestedTimeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS),
     );
-    // UpComputer: without the wake the parent never hears the result; the agent must poll
+    // Puku: without the wake the parent never hears the result; the agent must poll
     // instead, and the person should know why it does.
     let wakeArmed = true;
     const upgradeWake = threadManagement
@@ -2832,7 +2832,7 @@ const make = Effect.gen(function* () {
         return yield* failure(
           "invalid_request",
           parent === undefined
-            ? "Only an agent inside an Up.computer chat can bind this to its chat (bindToCurrentThread). Leave it off here."
+            ? "Only an agent inside a Puku chat can bind this to its chat (bindToCurrentThread). Leave it off here."
             : "bindToCurrentThread binds to this thread, which belongs to a different project.",
         );
       }
@@ -2934,7 +2934,7 @@ const make = Effect.gen(function* () {
           return yield* failure(
             "invalid_request",
             parent === undefined
-              ? "Only an agent inside an Up.computer chat can bind this to its chat (bindToCurrentThread). Leave it off here."
+              ? "Only an agent inside a Puku chat can bind this to its chat (bindToCurrentThread). Leave it off here."
               : "bindToCurrentThread binds to this thread, which belongs to a different project.",
           );
         }
@@ -3213,7 +3213,7 @@ const make = Effect.gen(function* () {
       const orchestrationCapableInstanceIds = yield* loadOrchestrationCapableInstanceIds();
       const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError(() =>
-          failure("orchestration_error", "Couldn't read Up.computer's settings. Try again."),
+          failure("orchestration_error", "Couldn't read Puku's settings. Try again."),
         ),
       );
       const enabledForCaller = (provider: ServerProvider) =>
@@ -4061,7 +4061,7 @@ const make = Effect.gen(function* () {
         : yield* resolveProjectTarget(
             parent,
             input.projectId,
-            "Pass projectId, or allProjects: true for every project. This MCP client is not running inside an Up.computer thread.",
+            "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a Puku thread.",
           );
       if (!input.allProjects && input.projectId !== undefined) {
         yield* requireProject(input.projectId);

@@ -14,7 +14,7 @@ export const ScreenScrollViewSurface = createContext<string | undefined>(undefin
 export function ScreenScrollView(props: ComponentProps<typeof ScrollView>) {
   const bottomInset = use(ScreenScrollViewBottomInset);
   const surface = use(ScreenScrollViewSurface);
-  // Up.computer: content starts below an Android phone's floating top bar and scrolls under it.
+  // Puku: content starts below an Android phone's floating top bar and scrolls under it.
   const underBar = useFloatingTopBarPadding(
     props.contentContainerClassName,
     props.contentContainerStyle,

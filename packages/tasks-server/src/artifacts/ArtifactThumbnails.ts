@@ -127,7 +127,7 @@ export const make = Effect.gen(function* () {
       Effect.mapError((cause) =>
         isTaskError(cause)
           ? cause
-          : new TaskError({ message: "Up.computer couldn't read this thumbnail.", cause }),
+          : new TaskError({ message: "Puku couldn't read this thumbnail.", cause }),
       ),
     ),
   });

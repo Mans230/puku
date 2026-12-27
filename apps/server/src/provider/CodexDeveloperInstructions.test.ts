@@ -46,7 +46,7 @@ describe("Codex tool call hints", () => {
     });
     NodeAssert.equal(
       context.t3_code_tool_calls?.value,
-      "In Codex code mode, call these Up.computer tools in exec directly, without an ALL_TOOLS lookup: `tools.mcp__t3_code__task_get({id})`, `tools.mcp__t3_code__task_search({status?})`.",
+      "In Codex code mode, call these Puku tools in exec directly, without an ALL_TOOLS lookup: `tools.mcp__t3_code__task_get({id})`, `tools.mcp__t3_code__task_search({status?})`.",
     );
   });
 

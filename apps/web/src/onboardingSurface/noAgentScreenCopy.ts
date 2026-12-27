@@ -6,17 +6,17 @@ export const NO_AGENT_COPY = {
     title: msg("Let's get you an agent"),
     intro: {
       mac: msg(
-        "We didn't find Claude Code, Codex or another coding agent on this Mac. Up.computer works with the agents you already have.",
+        "We didn't find Claude Code, Codex or another coding agent on this Mac. Puku works with the agents you already have.",
       ),
       pc: msg(
-        "We didn't find Claude Code, Codex or another coding agent on this PC. Up.computer works with the agents you already have.",
+        "We didn't find Claude Code, Codex or another coding agent on this PC. Puku works with the agents you already have.",
       ),
       computer: msg(
-        "We didn't find Claude Code, Codex or another coding agent on this computer. Up.computer works with the agents you already have.",
+        "We didn't find Claude Code, Codex or another coding agent on this computer. Puku works with the agents you already have.",
       ),
       /** A client on another device: the agents belong to the named computer. */
       remote: (computer: string) =>
-        msg`We didn't find Claude Code, Codex or another coding agent on ${{ computer }}. Up.computer works with the agents you already have.`,
+        msg`We didn't find Claude Code, Codex or another coding agent on ${{ computer }}. Puku works with the agents you already have.`,
     },
     installTitle: msg("Install a free agent"),
     installTag: msg("Easiest"),

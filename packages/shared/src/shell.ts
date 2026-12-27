@@ -1435,7 +1435,7 @@ const resolveMacosGit = Effect.fnUntraced(function* (
     }
   }
   const pathGit = yield* Effect.promise(async () => resolveExecutable("git", "darwin", env));
-  // UpComputer: without developer tools, xcrun opens Apple's install dialog, so
+  // Puku: without developer tools, xcrun opens Apple's install dialog, so
   // the shim stays and the caller reports git as not installed.
   const located =
     pathGit === MACOS_GIT_SHIM && (yield* MacDeveloperDirectoryProbe)(env)

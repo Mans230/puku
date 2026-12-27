@@ -1849,7 +1849,7 @@ function ScheduledTaskEditorForm({
     if (schedule.type === "once" && !offersOnce) {
       reportFailure(
         gt`Once is not available here`,
-        gt`This environment runs an older Up.computer. Update it to schedule a one-time prompt, or pick another schedule.`,
+        gt`This environment runs an older Puku. Update it to schedule a one-time prompt, or pick another schedule.`,
       );
       return;
     }

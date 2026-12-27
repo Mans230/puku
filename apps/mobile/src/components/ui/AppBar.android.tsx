@@ -42,7 +42,7 @@ interface SearchState {
 
 export function AppBar(barProps: AppBarProps) {
   const { layout } = useAdaptiveWorkspaceLayout();
-  // Up.computer: in a phone bot chat's side panel the panel's tabs stand in for a view's bar. A
+  // Puku: in a phone bot chat's side panel the panel's tabs stand in for a view's bar. A
   // sheet's own bar stays, or it would overwrite the view's buttons in the panel's row.
   if (use(BotChatPanelContext) && !barProps.sheet && !barProps.embedded)
     return <BotChatPanelAppBar {...barProps} />;

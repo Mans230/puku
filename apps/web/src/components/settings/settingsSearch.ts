@@ -138,7 +138,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
 export const SETTINGS_NAV_LABELS: Readonly<Record<SettingsPath, string | Msg>> = {
   ...SETTINGS_SECTION_LABELS,
-  // UpComputer: a spread copies the getter's value once; the label follows the pull request switch.
+  // Puku: a spread copies the getter's value once; the label follows the pull request switch.
   get "/settings/diffs"() {
     return SETTINGS_SECTION_LABELS["/settings/diffs"];
   },
@@ -577,7 +577,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "navigation-entries",
     title: msg("Navigation entries"),
     to: "/settings/general",
-    // UpComputer: hidden pull requests and issues leave no switch, so no search words either.
+    // Puku: hidden pull requests and issues leave no switch, so no search words either.
     get searchTerms() {
       return [
         msg("hide show sidebar tabs usage"),
@@ -721,7 +721,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Guest links"),
     to: "/settings/labs",
     scope: "environment-defaults",
-    searchTerms: [msg("beta share guest invite link teammate watch up connect tunnel")],
+    searchTerms: [msg("beta share guest invite link teammate watch puku connect tunnel")],
   },
   {
     id: "workflows-beta",
@@ -1274,9 +1274,9 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "cli-command",
-    title: msg("up command"),
+    title: msg("puku command"),
     to: "/settings/about",
-    searchTerms: [msg("up t3 cli terminal shell path install command line")],
+    searchTerms: [msg("puku t3 cli terminal shell path install command line")],
     desktopOnly: true,
   },
   {
@@ -1569,7 +1569,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "pull-request-links-open-in-app",
-    title: msg("Open pull requests in Up.computer"),
+    title: msg("Open pull requests in Puku"),
     to: "/settings/diffs",
     searchTerms: [
       `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,
@@ -1781,7 +1781,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "t3-connect",
     localEnvironmentOnly: true,
-    title: msg("UpComputer Connect"),
+    title: msg("Puku Connect"),
     to: "/settings/access",
     targetId: "connections-environment",
     searchTerms: [msg("managed tunnel cloud other devices remote tunnels limit t3 chat")],
@@ -1802,7 +1802,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/access",
     targetId: "connections-environment",
     searchTerms: [
-      msg("up connect devices approve deny trust revoke pairing code security account"),
+      msg("puku connect devices approve deny trust revoke pairing code security account"),
     ],
     cloudOnly: true,
     managedTunnelOnly: true,
@@ -1813,7 +1813,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     title: msg("Hold webhooks while offline"),
     to: "/settings/access",
     targetId: "connections-environment",
-    searchTerms: [msg("webhook automations offline queue mailbox up connect")],
+    searchTerms: [msg("webhook automations offline queue mailbox puku connect")],
     cloudOnly: true,
     managedTunnelOnly: true,
   },
@@ -1857,7 +1857,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "remote-environments",
     title: msg("Environments"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved up connect")],
+    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved puku connect")],
   },
   {
     id: "load-balancing",

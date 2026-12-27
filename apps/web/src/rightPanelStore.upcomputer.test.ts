@@ -9,7 +9,7 @@ import {
 } from "./rightPanelStore";
 
 // Unit tests see core with upstream's surfaces; the details card's default
-// belongs to the UpComputer product's `threadDetailsCard` surface.
+// belongs to the Puku product's `threadDetailsCard` surface.
 vi.mock("./product/productFlags", async (importOriginal) => {
   const { UPCOMPUTER_PRODUCT_SURFACES } = await import("@t3tools/shared/productFlags");
   return {
@@ -34,7 +34,7 @@ beforeEach(() => {
   });
 });
 
-describe("thread details card under the UpComputer product", () => {
+describe("thread details card under the Puku product", () => {
   it("is closed in every thread until the user opens it in one", () => {
     expect(visibility(refA)).toEqual({ inlineOpen: false, popoverOpen: false });
     useRightPanelStore.getState().toggleThreadPanel(refA, "inline");

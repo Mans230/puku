@@ -1,6 +1,6 @@
 # Subagents and delegation
 
-Up.computer supports running parallel agents—either spawned natively by a provider or delegated through Up.computer's orchestration tools—so a parent thread can split up research, implementation, or reviews across models, worktrees, or machines.
+Puku supports running parallel agents—either spawned natively by a provider or delegated through Puku's orchestration tools—so a parent thread can split up research, implementation, or reviews across models, worktrees, or machines.
 
 ## Two kinds of subagents
 

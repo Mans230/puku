@@ -40,7 +40,7 @@ export const THREAD_DETAILS_ITEMS = [
   },
 ] as const;
 
-// UpComputer: project scripts run in the terminal, which a product can hide.
+// Puku: project scripts run in the terminal, which a product can hide.
 export const shownThreadDetailsItems = () =>
   THREAD_DETAILS_ITEMS.filter((item) => item.id !== "scripts" || isProductFeatureShown("terminal"));
 

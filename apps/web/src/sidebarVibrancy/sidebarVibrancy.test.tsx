@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 // Unit tests see core with upstream's surfaces; this file switches to the
-// UpComputer product's per test.
+// Puku product's per test.
 const product = vi.hoisted(() => ({ upcomputer: true }));
 vi.mock("../product/productEntry", async () => {
   const { composeExperimentalWebFeatures } = await import("../product/WebProduct");
@@ -50,7 +50,7 @@ afterEach(() => {
 });
 
 describe("sidebarVibrancy surface", () => {
-  it("marks only the macOS renderer of the UpComputer product", () => {
+  it("marks only the macOS renderer of the Puku product", () => {
     expect(showsSidebarVibrancy("MacIntel")).toBe(true);
     for (const platform of ["Win32", "Linux x86_64", ""]) {
       expect(showsSidebarVibrancy(platform)).toBe(false);
@@ -282,7 +282,7 @@ describe.skipIf(browser === null)("sidebar vibrancy CSS (real styles in Chromium
   }
 
   it.each(["light", "dark"] as const)(
-    "paints the %s Up.computer sidebar with V1's values, and only the sidebar shows the window",
+    "paints the %s Puku sidebar with V1's values, and only the sidebar shows the window",
     async (mode) => {
       const painted = await paint({ theme: UPCOMPUTER_THEME, mode });
       expectV1Sidebar(painted, mode);

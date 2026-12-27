@@ -90,7 +90,7 @@ export function formatFilePathPosition(position: FilePathPosition): string {
   return `${position.path}:${position.line}${position.column ? `:${position.column}` : ""}`;
 }
 
-/** @public Used by apps/mobile, which Up.computer keeps outside the pnpm workspace. */
+/** @public Used by apps/mobile, which Puku keeps outside the pnpm workspace. */
 export function joinPath(base: string, next: string, separator: "/" | "\\"): string {
   if (separator === "\\") {
     const cleanBase = base.replace(/[\\/]+$/, "");

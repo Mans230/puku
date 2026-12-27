@@ -1,9 +1,9 @@
 export const CLIENT_NAMES = [
   "com.t3tools.T3Code.SnapShot",
   "com.t3tools.T3Code.Development.SnapShot",
-  // Up.computer requests `${linuxDesktopEntryName}.SnapShot` (DesktopEarlyElectronStartup.ts).
-  "computer.up.upcomputer.SnapShot",
-  "computer.up.upcomputer.Development.SnapShot",
+  // Puku requests `${linuxDesktopEntryName}.SnapShot` (DesktopEarlyElectronStartup.ts).
+  "com.zekohost.puku.SnapShot",
+  "com.zekohost.puku.Development.SnapShot",
 ];
 
 export function isWaylandSession(meta) {
@@ -45,7 +45,7 @@ export class CaptureService {
           break;
         }
       }
-      if (!allowed) throw new Error("Only Up.computer may request a snapshot.");
+      if (!allowed) throw new Error("Only Puku may request a snapshot.");
       const pid = options ? await this._getProcessId(sender) : undefined;
       this._checkSession();
       const snapshot = await this._takeSnapshot(options?.animate ?? false);

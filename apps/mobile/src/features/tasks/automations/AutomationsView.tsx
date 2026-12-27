@@ -215,7 +215,7 @@ function AutomationsGate(props: {
     offline: { title: gt`Computer offline`, detail: gt`Reconnect to load its automations.` },
     unavailable: {
       title: gt`Tasks unavailable`,
-      detail: gt`Update this computer's Up.computer to see its tasks here.`,
+      detail: gt`Update this computer's Puku to see its tasks here.`,
     },
   }[props.state];
   return (

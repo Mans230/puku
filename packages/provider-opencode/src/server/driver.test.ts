@@ -867,7 +867,7 @@ it.layer(layerUpdate)("OpenCodeDriver updates", (it) => {
 
         const managed = yield* create(
           "opencode-managed",
-          executable(".upcomputer", "tools", "opencode", "1.19.3", "opencode"),
+          executable(".puku", "tools", "opencode", "1.19.3", "opencode"),
         );
         const managedUpdate = yield* managed.snapshot.resolveMaintenance({ fresh: true });
         assert.isNull(managedUpdate.update);

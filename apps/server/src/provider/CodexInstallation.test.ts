@@ -404,7 +404,7 @@ it.effect.each([{ kind: "script", name: "volta-shim" }])(
   ({ kind, name }) =>
     Effect.gen(function* () {
       const h = yield* makeHarness({ local: { version: "0.156.1" } });
-      // UpComputer probes the local CLI in the background at startup; replacing it
+      // Puku probes the local CLI in the background at startup; replacing it
       // mid-probe caches a missing command for the TestClock's frozen lifetime.
       yield* h.installation.resolve();
       const launcher = `${h.baseDir}/${name}`;

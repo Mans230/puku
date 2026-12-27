@@ -113,7 +113,7 @@ it.effect("gives agents the PR link and watch tools while the PR screens stay hi
         "unwatch_pull_request",
       ]),
     );
-    // Review guides are the PR Guide tab's, which Up.computer hides.
+    // Review guides are the PR Guide tab's, which Puku hides.
     expect(upComputer).not.toContain("write_pull_request_guides");
     expect(upComputer).not.toContain("read_pull_request_guide");
 

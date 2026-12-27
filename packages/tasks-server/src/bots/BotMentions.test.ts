@@ -764,12 +764,12 @@ it.effect("posts the bot's reply in bot A's chat as a notification, so A does no
       assert.include(note, JSON.stringify("Planning"));
       assert.include(note, JSON.stringify(botAThread));
       assert.include(note, "We pick a launch date.");
-      // A long message is shortened with a label saying Up.computer did it, not its author.
+      // A long message is shortened with a label saying Puku did it, not its author.
       assert.include(note, "Line 1 of the plan.");
       assert.notInclude(note, "Line 40 of the plan.");
       assert.include(
         note,
-        `[Up.computer shortened this message for the excerpt: ${longReply.length - 600} more characters not shown. The original message is complete.]`,
+        `[Puku shortened this message for the excerpt: ${longReply.length - 600} more characters not shown. The original message is complete.]`,
       );
 
       // Bot B is busy: its run waits in the queue, then answers.

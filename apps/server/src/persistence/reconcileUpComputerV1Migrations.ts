@@ -9,7 +9,7 @@ import ProjectionThreadsPinned from "./Migrations/036_ProjectionThreadsPinned.ts
 import ProjectionTurnsKeysetIndex from "./Migrations/037_ProjectionTurnsKeysetIndex.ts";
 
 /**
- * What the UpComputer V1 fork recorded at ids 33-37. Its 34, 35 and 37 are
+ * What the Puku V1 fork recorded at ids 33-37. Its 34, 35 and 37 are
  * upstream's 33, 34 and 44 under other ids; its 33 and 36 are its own schema,
  * which stays in place for the V1 importer.
  */
@@ -31,7 +31,7 @@ const UPSTREAM_MIGRATIONS = [
 ] as const;
 
 /**
- * Brings a database copied from UpComputer V1 onto upstream's ledger. The
+ * Brings a database copied from Puku V1 onto upstream's ledger. The
  * migrator runs only ids past the recorded maximum, so without this V1's
  * 33-37 would hide upstream's 35-37 and later migrations would fail on the
  * missing columns. Upstream's 44 runs again with the rest; it is idempotent.
@@ -60,7 +60,7 @@ export const reconcileUpComputerV1Migrations = Effect.fn("reconcileUpComputerV1M
         if (unexpected.length > 0) {
           return yield* new Migrator.MigrationError({
             kind: "BadState",
-            message: `Cannot upgrade an UpComputer V1 database with unexpected migrations: ${unexpected
+            message: `Cannot upgrade a Puku V1 database with unexpected migrations: ${unexpected
               .map((row) => `${row.migration_id}:${row.name}`)
               .join(", ")}.`,
           });

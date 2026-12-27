@@ -1,6 +1,6 @@
 # Instruction updates
 
-Up.computer ships text and settings that steer agents: the default task instructions
+Puku ships text and settings that steer agents: the default task instructions
 (`TaskPromptSettings`), the standard task statuses, the Tasks list's default group order and
 workflow behavior such as Failed on crashed runs. Users build on them in different ways: the
 same status can mean "not approved" to one user and "queued for a worker" to another, and even a

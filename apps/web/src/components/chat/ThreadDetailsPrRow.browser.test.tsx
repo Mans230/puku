@@ -74,7 +74,7 @@ vi.mock(import("~/state/pullRequests"), async (importOriginal) => {
   };
 });
 vi.mock(import("~/state/issues"), () => ({ useLinkedIssueDetail: () => null }));
-// Upstream's Issues, which the Up.computer product leaves off until a setting turns them on.
+// Upstream's Issues, which the Puku product leaves off until a setting turns them on.
 vi.mock(import("~/issuesSetting/issuesShown"), () => ({
   isIssuesSettingShown: () => false,
   areIssuesShown: () => true,

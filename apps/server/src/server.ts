@@ -986,7 +986,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(ThreadViewers.layer),
   Layer.provideMerge(layerResourceDiagnostics),
   Layer.provideMerge(TraceDiagnostics.layer),
-  // UpComputer: the launcher's telemetry receiver reports through ErrorTelemetry, below it.
+  // Puku: the launcher's telemetry receiver reports through ErrorTelemetry, below it.
   Layer.provideMerge(layerExternalLauncher),
   Layer.provideMerge(ErrorTelemetry.layer),
   Layer.provideMerge(TriageService.layer.pipe(Layer.provide(GitVcsDriver.layer))),
@@ -1158,7 +1158,7 @@ const layerMakeServer = Layer.unwrap(
     const config = yield* ServerConfig.ServerConfig;
     // Before anything opens the database: one server per T3 home.
     const ownership = yield* ServerOwnership.acquireServerOwnership(config.serverRuntimeStatePath);
-    // Up.computer: a V1 home moves onto v2 before anything opens the v2 database.
+    // Puku: a V1 home moves onto v2 before anything opens the v2 database.
     yield* cutoverV1OnServerStart;
     const activation = yield* Deferred.make<void>();
     const awaitActivation = Deferred.await(activation);
@@ -1310,14 +1310,12 @@ const layerMakeServer = Layer.unwrap(
             const recoverManagedTunnel = (config: RelayManagedEndpointRuntimeConfig) =>
               runManagedTunnelRecovery(config).pipe(
                 Effect.tap((recovered) =>
-                  recovered
-                    ? Effect.logInfo("UpComputer Connect managed tunnel recovered")
-                    : Effect.void,
+                  recovered ? Effect.logInfo("Puku Connect managed tunnel recovered") : Effect.void,
                 ),
                 Effect.catchCause((cause) =>
                   Cause.hasInterrupts(cause)
                     ? Effect.interrupt
-                    : Effect.logWarning("Failed to recover the UpComputer Connect managed tunnel", {
+                    : Effect.logWarning("Failed to recover the Puku Connect managed tunnel", {
                         cause,
                       }),
                 ),
@@ -1351,7 +1349,7 @@ const layerMakeServer = Layer.unwrap(
             const wantsCliLink = hasCloudPublicConfig
               ? yield* CloudCliState.readCliDesiredCloudLink.pipe(
                   Effect.catch((cause) =>
-                    Effect.logWarning("Failed to read the desired UpComputer Connect link", {
+                    Effect.logWarning("Failed to read the desired Puku Connect link", {
                       cause,
                     }).pipe(Effect.as(false)),
                   ),
@@ -1361,7 +1359,7 @@ const layerMakeServer = Layer.unwrap(
             const desiredCliLinkMode = wantsCliLink
               ? yield* CloudCliState.readCliDesiredLinkMode.pipe(
                   Effect.catch((cause) =>
-                    Effect.logWarning("Failed to read the desired UpComputer Connect link mode", {
+                    Effect.logWarning("Failed to read the desired Puku Connect link mode", {
                       cause,
                     }).pipe(Effect.as("managed" as const)),
                   ),
@@ -1371,7 +1369,7 @@ const layerMakeServer = Layer.unwrap(
               .startManagedTunnelIfOriginConfirmed(localOrigin)
               .pipe(
                 Effect.catch((cause) =>
-                  Effect.logWarning("Failed to start the confirmed UpComputer Connect tunnel", {
+                  Effect.logWarning("Failed to start the confirmed Puku Connect tunnel", {
                     cause,
                   }).pipe(Effect.as(false)),
                 ),
@@ -1392,18 +1390,15 @@ const layerMakeServer = Layer.unwrap(
             ).pipe(
               Effect.tap((result) =>
                 result.status === "ready"
-                  ? Effect.logInfo("UpComputer Connect managed tunnel recovery registered")
+                  ? Effect.logInfo("Puku Connect managed tunnel recovery registered")
                   : Effect.void,
               ),
               Effect.catchCause((cause) =>
                 Cause.hasInterrupts(cause)
                   ? Effect.interrupt
-                  : Effect.logWarning(
-                      "Failed to register UpComputer Connect managed tunnel recovery",
-                      {
-                        cause,
-                      },
-                    ).pipe(Effect.as({ status: "unavailable" as const })),
+                  : Effect.logWarning("Failed to register Puku Connect managed tunnel recovery", {
+                      cause,
+                    }).pipe(Effect.as({ status: "unavailable" as const })),
               ),
             );
             const registerAfterLink = registerManagedTunnel.pipe(
@@ -1426,7 +1421,7 @@ const layerMakeServer = Layer.unwrap(
                     Effect.tapError(() => registerAfterLink),
                     Effect.tap((linked) =>
                       linked
-                        ? Effect.logInfo("UpComputer Connect host request linked").pipe(
+                        ? Effect.logInfo("Puku Connect host request linked").pipe(
                             Effect.andThen(registerAfterLink),
                           )
                         : Effect.void,
@@ -1460,22 +1455,19 @@ const layerMakeServer = Layer.unwrap(
                   (reconcile) =>
                     retryDesiredLinkReconcile(reconcile, CloudLink.shouldRetryCloudLink, (cause) =>
                       Effect.logWarning(
-                        "UpComputer Connect relay is still unavailable; retrying the desired link in the background",
+                        "Puku Connect relay is still unavailable; retrying the desired link in the background",
                         { cause },
                       ),
                     ),
                   Effect.tap((mode) =>
                     mode === null
                       ? Effect.void
-                      : Effect.logInfo("UpComputer Connect desired link reconciled on startup"),
+                      : Effect.logInfo("Puku Connect desired link reconciled on startup"),
                   ),
                   Effect.catch((cause) =>
-                    Effect.logWarning(
-                      "Failed to reconcile UpComputer Connect desired link on startup",
-                      {
-                        cause,
-                      },
-                    ).pipe(Effect.as(null)),
+                    Effect.logWarning("Failed to reconcile Puku Connect desired link on startup", {
+                      cause,
+                    }).pipe(Effect.as(null)),
                   ),
                 );
               if (reconciledMode === "managed") {

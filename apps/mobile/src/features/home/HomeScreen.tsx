@@ -229,7 +229,7 @@ function createListScrollAnchor() {
 }
 
 function HomeTopContentSpacer() {
-  // Up.computer: below the phone's floating bar, which the rows scroll under.
+  // Puku: below the phone's floating bar, which the rows scroll under.
   const underBar = useContentTopInset();
   return <View style={{ height: ANDROID_LIST_TOP_SPACER_HEIGHT + underBar }} />;
 }
@@ -656,7 +656,7 @@ export function HomeScreen(props: HomeScreenProps) {
       simultaneousSwipeGesture: homeScrollGesture,
     },
   });
-  // UpComputer: the chats list is the sidebar-style list, with upstream's shelf spacer in it.
+  // Puku: the chats list is the sidebar-style list, with upstream's shelf spacer in it.
   const homeListItems = insertThreadListShelfSpacer(sidebar.listData);
   const hasAnyThreads =
     props.threads.some((thread) => thread.archivedAt === null) ||

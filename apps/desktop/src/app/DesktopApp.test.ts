@@ -284,7 +284,7 @@ it.effect.each([false])(
       const app = yield* runStubbedDesktop({
         localEnvironmentEnabled: true,
         environment: {
-          // Up.computer's V1 data upgrade check reads these before the backend starts.
+          // Puku's V1 data upgrade check reads these before the backend starts.
           path: {
             join: (...parts: ReadonlyArray<string>) => parts.join("/"),
           } as unknown as Path.Path,

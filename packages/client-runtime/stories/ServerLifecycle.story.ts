@@ -36,7 +36,7 @@ const TRACK_MISMATCH = new ServerSelfUpdateError({
   trackMismatch: { buildChannel: "latest", savedChannel: "nightly" },
 });
 
-// UpComputer: the client says where to download a build of the saved track.
+// Puku: the client says where to download a build of the saved track.
 const TRACK_MISMATCH_MESSAGE = `Server update failed: ${upcomputerTrackDownloadText("latest")}`;
 
 const UNCOMMITTED_RESUME = {

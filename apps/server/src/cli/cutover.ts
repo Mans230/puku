@@ -1,5 +1,5 @@
 /**
- * `t3 cutover-v1` - moves an UpComputer V1 home onto v2, once, with the app
+ * `t3 cutover-v1` - moves a Puku V1 home onto v2, once, with the app
  * closed. The server does the same on its first start on a V1 home; this is
  * the manual way, and the retry after a failed cutover. It backs up first and
  * prints the command that undoes it. See `upcomputerCutover/V1Cutover.ts`.
@@ -18,7 +18,7 @@ import { runV1Cutover } from "../upcomputerCutover/V1Cutover.ts";
 export const cutoverV1Command = Command.make("cutover-v1", {
   baseDir: Flag.String("base-dir").pipe(
     Flag.withDescription(
-      "The Up.computer home to move onto v2, for example ~/.upcomputer. Required, so a checkout never picks its own dev home.",
+      "The Puku home to move onto v2, for example ~/.upcomputer. Required, so a checkout never picks its own dev home.",
     ),
   ),
   v1Home: Flag.String("v1-home").pipe(
@@ -29,7 +29,7 @@ export const cutoverV1Command = Command.make("cutover-v1", {
   ),
 }).pipe(
   Command.withDescription(
-    "Move an UpComputer V1 home onto v2: back up, migrate, import, and write a report.",
+    "Move a Puku V1 home onto v2: back up, migrate, import, and write a report.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -57,7 +57,7 @@ export const cutoverV1Command = Command.make("cutover-v1", {
           "",
           "Cutover done. All checks passed.",
           `Report: ${reportPath}`,
-          `To undo it, quit Up.computer and run: ${report.restoreCommand}`,
+          `To undo it, quit Puku and run: ${report.restoreCommand}`,
           "",
         ].join("\n"),
       );

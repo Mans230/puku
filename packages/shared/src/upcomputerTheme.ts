@@ -3,7 +3,7 @@ import type { ThemeDefinition } from "./themePalettes.ts";
 export const UPCOMPUTER_THEME_ID = "upcomputer";
 
 /**
- * The Up.computer look as a built-in palette: neutral zinc light, a flat
+ * The Puku look as a built-in palette: neutral zinc light, a flat
  * #131313 dark, one shared tone for every sidebar row state, and the sidebar
  * muted foreground at V1's row text tone, so upstream's muted sidebar text
  * (the Search row) matches our rows. Translucent V1 tokens are flattened over
@@ -15,7 +15,7 @@ export const UPCOMPUTER_THEME_ID = "upcomputer";
  */
 export const UPCOMPUTER_THEME: ThemeDefinition = {
   id: UPCOMPUTER_THEME_ID,
-  label: "Up.computer",
+  label: "Puku",
   appearance: "light",
   colors: {
     canvas: "oklch(0.997025 0 0)",

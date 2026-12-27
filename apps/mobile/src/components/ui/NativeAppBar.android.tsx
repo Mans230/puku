@@ -12,7 +12,7 @@ export function NativeAppBar(props: {
   readonly actions?: ReactElement;
   /** Compose nodes laid out by the bar itself, so they never wait on a React Native measure. */
   readonly nativeActions?: ReactElement;
-  /** Up.computer: the bar's colour where it is not the header's. */
+  /** Puku: the bar's colour where it is not the header's. */
   readonly containerColor?: string;
 }) {
   const { colors } = useControlTheme();

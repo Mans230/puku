@@ -11,7 +11,7 @@ const STORAGE_KEY = "t3code:hidden-navigation-entries:v1";
 
 function withCleanHiddenEntries(optedIn = true): Disposable {
   localStorage.removeItem(STORAGE_KEY);
-  // UpComputer: pull requests and issues are opt-in, and their switches show only once they are on.
+  // Puku: pull requests and issues are opt-in, and their switches show only once they are on.
   const previous = getClientSettings();
   __setClientSettingsForTests({ ...previous, issuesEnabled: optedIn });
   setPullRequestsOptedIn(optedIn);

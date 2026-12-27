@@ -1,5 +1,5 @@
 /**
- * Build-time server extension API for UpComputer product features.
+ * Build-time server extension API for Puku product features.
  *
  * Features define contributions with these helpers and use the core services
  * re-exported below. An entry point composes its features with

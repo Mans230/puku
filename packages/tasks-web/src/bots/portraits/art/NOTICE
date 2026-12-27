@@ -15,5 +15,5 @@ The NOTICE file of that work includes:
 
 The portrait catalog next to this directory (../botPortraits.ts) is adapted from
 apps/desktop/src/lib/botAvatars.ts and apps/desktop/src/lib/botAvatarMotion.ts of
-the same work, and was changed for Up.computer: hand-written labels, and the
+the same work, and was changed for Puku: hand-written labels, and the
 artwork loads as markup to draw inline. The file says so at its top.

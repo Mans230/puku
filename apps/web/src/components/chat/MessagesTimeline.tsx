@@ -606,7 +606,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const normalizedFindQuery = findQuery.trim();
   const findActive = findExpanded;
 
-  // UpComputer: the layout after a toggle is read at once, not behind the growth throttle,
+  // Puku: the layout after a toggle is read at once, not behind the growth throttle,
   // so a thread switch right after it still remembers the disclosure.
   const disclosureToggledRef = useRef(false);
   const preserveDisclosurePosition = (anchorKey: string, pauseLiveFollow = false) => {
@@ -1253,7 +1253,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const handleListMetricsChange = useStableCallback((metrics: { readonly headerSize: number }) => {
     headerSizeRef.current = Number.isFinite(metrics.headerSize) ? metrics.headerSize : 0;
-    // UpComputer: streamed growth refreshes the minimap at most every 200 ms (growthMinimapRefresh).
+    // Puku: streamed growth refreshes the minimap at most every 200 ms (growthMinimapRefresh).
     growthMinimapRefresh.run();
   });
   const cancelAutoLoadSettleFrame = () => {
@@ -1426,7 +1426,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const measureTimelineGutter = (viewportElement: HTMLElement) => {
     const lane = viewportElement.querySelector<HTMLElement>("[data-timeline-root]");
     // ChatCanvas can shift the lane off center, so measure the gutter the minimap sits in.
-    // Up.computer: that is the right gutter, left of a preview docked over the chat.
+    // Puku: that is the right gutter, left of a preview docked over the chat.
     const sideGutter = lane
       ? viewportElement.getBoundingClientRect().right -
         minimapInsetEnd -
@@ -1527,7 +1527,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     },
   );
   const handleItemSizeChanged = useStableCallback(() => {
-    // UpComputer: streamed growth refreshes the minimap at most every 200 ms.
+    // Puku: streamed growth refreshes the minimap at most every 200 ms.
     growthMinimapRefresh.run();
     if (layoutResizedRef.current) pinEndOnResize();
   });

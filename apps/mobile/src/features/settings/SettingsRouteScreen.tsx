@@ -130,7 +130,7 @@ function ConfiguredSettingsRouteScreen() {
         {
           id: "account",
           icon: "person.crop.circle",
-          label: gt`Up.computer account`,
+          label: gt`Puku account`,
           value: accountLabel,
           disabled: !isLoaded,
           onPress: openAccount,

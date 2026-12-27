@@ -52,7 +52,7 @@ import { SwipeRowActivationContext, type SwipeRowActivation } from "./swipe-row-
 import { registerThreadDismissal } from "./thread-dismissal";
 
 const ACTION_ITEM_WIDTH = 58;
-// Up.computer: icons only, at the size of the list's bare header glyphs (SidebarGroupHeader's "+").
+// Puku: icons only, at the size of the list's bare header glyphs (SidebarGroupHeader's "+").
 const SHOW_ACTION_LABELS = false;
 const ACTION_CIRCLE_SIZE = 40;
 const ACTION_ICON_SIZE = 21;

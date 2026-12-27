@@ -162,8 +162,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       const shim = path.join(root, "bin", "t3.cmd");
       const windows = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         provide(effect.pipe(Effect.provideService(HostProcess.Platform, "win32")));
-      const desktopShim =
-        '@echo off\r\nrem Written by Up.computer\r\n"C:\\Up.computer\\Up.computer.exe" "x" %*\r\n';
+      const desktopShim = '@echo off\r\nrem Written by Puku\r\n"C:\\Puku\\Puku.exe" "x" %*\r\n';
       yield* fs.writeFileString(shim, desktopShim);
       const foreignShim = yield* windows(installCli()).pipe(Effect.flip);
       assert.include(foreignShim.message, "Another up is already at");
@@ -294,7 +293,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       assert.equal(asked, 1);
       assert.isFalse(yield* fs.exists(link));
 
-      // An earlier minor than this build's (Up.computer's versions are 0.0.x).
+      // An earlier minor than this build's (Puku's versions are 0.0.x).
       yield* fs.writeFileString(path.join(runtimeDir, "install-prompt-declined"), "-1.0\n");
       yield* offer(true);
       assert.equal(asked, 2);

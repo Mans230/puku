@@ -28,7 +28,7 @@ export const PEER_TURN_REFUSAL =
   "Reply in your final answer. A turn that answers another bot can only read: it cannot send messages, delegate, save memories or change tasks, agents, bots, schedules or settings.";
 
 const unknownOrigin = () =>
-  new TaskError({ message: "Up.computer couldn't tell what started this turn." });
+  new TaskError({ message: "Puku couldn't tell what started this turn." });
 
 export const continuedRunId = (run: OrchestrationV2Run) =>
   run.restartContinuationOfRunId ??

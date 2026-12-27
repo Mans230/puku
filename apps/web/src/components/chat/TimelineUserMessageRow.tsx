@@ -1134,7 +1134,7 @@ function UserTimelineRow({
           className="me-1 text-2xs text-muted-foreground/70"
           data-user-message-attribution="t3code"
         >
-          <T>Sent by Up.computer</T>
+          <T>Sent by Puku</T>
         </p>
       ) : null}
       {/* The row's heading already names the guest for screen readers. */}

@@ -1,6 +1,6 @@
 # Welcome page
 
-The Welcome page shows what Up.computer found on a computer, on one page: your
+The Welcome page shows what Puku found on a computer, on one page: your
 agents, and the projects and conversations you can import from your Claude Code, Codex, and Pi
 history. Only one ready agent is needed to start chatting.
 
@@ -11,7 +11,7 @@ history. Only one ready agent is needed to start chatting.
 
 ## First launch of the desktop app
 
-The Up.computer desktop app skips the Welcome page on a new installation and opens
+The Puku desktop app skips the Welcome page on a new installation and opens
 straight into a chat. While it sets up your first agent, the composer shows
 **Setting up your agent…**. The app downloads OpenCode by itself, about 50 MB,
 with no terminal and no account. New threads use OpenCode's automatic model, a free
@@ -28,15 +28,15 @@ another agent on the Welcome page instead.
 
 ## Hosted app
 
-The hosted app at app.up.computer does not open the page. With no computer connected,
-it asks you to sign in to UpComputer Connect, then to install Up.computer and run
-`up connect` on your computer. From home, it adds compatible computers linked to your account and
+The hosted app at app.zekohost.com does not open the page. With no computer connected,
+it asks you to sign in to Puku Connect, then to install Puku and run
+`puku connect` on your computer. From home, it adds compatible computers linked to your account and
 opens the app. To add more computers later, use **Settings → Environments**.
 
-If Up.computer cannot confirm the workspace during startup, it shows
+If Puku cannot confirm the workspace during startup, it shows
 **Still connecting** instead of opening the app. Select **Reload** to try again.
 
-If Up.computer cannot read your saved settings, it shows **Could not read settings**.
+If Puku cannot read your saved settings, it shows **Could not read settings**.
 Select **Retry** after storage becomes available. Setup does not replace
 unreadable settings with defaults.
 
@@ -55,17 +55,17 @@ Codex on another device shows a code instead: copy it, then enter it on the page
 - **Set up all**: Installs every agent that is not ready at the same time, then opens them one by one. When one is ready, the next one opens.
 - **Older servers**: When the computer cannot install or sign in for you, the step opens a terminal with the command typed in.
 - **Outdated or other agents**: **Update** or selecting the agent opens its page in **Settings → Providers**. **Browse** opens the ACP Registry.
-- **Desktop CLI**: Click **Add to PATH** if the `up` command isn't yet on your shell `PATH`.
+- **Desktop CLI**: Click **Add to PATH** if the `puku` command isn't yet on your shell `PATH`.
 - **From a chat**: When an agent is not installed or not signed in, its banner offers **Set up**, which opens this page with that agent's setup started.
 
 Projects and the phone open once one agent is ready. Click **Start** then, or **Start without an agent** to enter the app immediately.
 
 ## Projects and conversation import
 
-Up.computer scans directories used by Claude Code, Codex, and Pi (turn on Pi under **Add more agents** to include Pi sessions).
+Puku scans directories used by Claude Code, Codex, and Pi (turn on Pi under **Add more agents** to include Pi sessions).
 
 - Git repositories active in the last 30 days with at least three conversations are pre-selected (excluding already-added projects, Codex scratch directories, and `Downloads`). Use **Review all** to customize the selection.
-- Conversations active in the last 30 days are imported so you can continue them in Up.computer.
+- Conversations active in the last 30 days are imported so you can continue them in Puku.
 
 ### Import limits
 
