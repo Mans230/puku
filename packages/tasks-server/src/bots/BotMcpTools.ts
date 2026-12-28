@@ -155,11 +155,47 @@ const handlers = McpToolAccess.toLayer(
           }),
         ),
       ),
-      bot_wait: McpToolAccess.readsAsCaller(({ messageId }) =>
+      bot_wait: McpToolAccess.readsAsCaller(({ messageId, messageIds }) =>
         result(
           Effect.gen(function* () {
             const { bot } = yield* participant(false);
-            return yield* mentions.wait(bot, messageId);
+            if (messageId !== undefined && messageIds === undefined)
+              return yield* mentions.wait(bot, messageId);
+            if (!messageIds || messageId !== undefined)
+              return yield* new TaskError({
+                message: "Supply messageId or messageIds, one at a time.",
+              });
+            return yield* Effect.forEach(
+              [...new Set(messageIds)],
+              (id) =>
+                mentions.wait(bot, id).pipe(
+                  Effect.match({
+                    onSuccess: (outcome) => ({ messageId: id, ...outcome }),
+                    onFailure: () => ({
+                      messageId: id,
+                      status: "failed",
+                      reason: "No reply is available for this message.",
+                    }),
+                  }),
+                ),
+              { concurrency: 8 },
+            );
+          }),
+        ),
+      ),
+      bot_group_memory: McpToolAccess.readsAsCaller(() =>
+        result(
+          Effect.gen(function* () {
+            const { bot } = yield* participant(false);
+            return yield* mentions.groupMemory(bot.threadId);
+          }),
+        ),
+      ),
+      bot_group_remember: McpToolAccess.writes(({ text }) =>
+        result(
+          Effect.gen(function* () {
+            const { bot } = yield* participant(true);
+            return yield* mentions.groupMemory(bot.threadId, text);
           }),
         ),
       ),
@@ -279,6 +315,18 @@ const memoryTools = new Set(["bot_memory", "bot_memory_search", "bot_remember", 
 const memoryToolShown = (bots: BotService["Service"]) =>
   // Untraced: it runs once per tool on every list request.
   Effect.fnUntraced(function* (target: string) {
+    if (target === "bot_group_memory" || target === "bot_group_remember") {
+      const thread = Option.getOrUndefined(
+        yield* Effect.serviceOption(McpInvocationContext),
+      )?.thread;
+      return (
+        thread !== undefined &&
+        !thread.subagent &&
+        (target === "bot_group_memory"
+          ? isGroupThread(thread.threadId)
+          : thread.threadId.startsWith("bot-group:"))
+      );
+    }
     const memory = memoryTools.has(target);
     if (!memory && target !== "bot_history_search" && target !== "bot_introduce") return true;
     const scope = yield* Effect.serviceOption(McpInvocationContext);

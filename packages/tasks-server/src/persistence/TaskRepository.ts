@@ -63,6 +63,7 @@ import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { RunModes } from "../agents/runModes.ts";
 import type { TaskRepositoryError } from "./Errors.ts";
 
 export const PersistTaskInput = Schema.Struct({
@@ -83,17 +84,26 @@ export const PersistTaskInput = Schema.Struct({
   originThreadId: Schema.optional(Schema.NullOr(ThreadId)),
   /** Recorded on a status change. Only internal callers, such as automations, leave it out: the server. */
   actor: Schema.optional(TaskActor),
+  /**
+   * The broadest modes agents may start in on this task, null for none; absent for a person or
+   * the server. Stored until the next write that can start agents, so a start after notBefore
+   * or a restart keeps to it.
+   */
+  startCeiling: Schema.optional(Schema.NullOr(RunModes)),
 });
 export type PersistTaskInput = typeof PersistTaskInput.Type;
 
 /** A task update from a trusted caller, who is recorded on a status change. */
-export type UpdateTaskInput = TaskUpdateInput & { readonly actor: TaskActor };
+export type UpdateTaskInput = TaskUpdateInput &
+  Pick<PersistTaskInput, "startCeiling"> & { readonly actor: TaskActor };
 
 export interface SetTasksArchivedInput {
   readonly ids: ReadonlyArray<TaskId>;
   readonly archived: boolean;
   readonly reason?: string | undefined;
   readonly actor: TaskActor;
+  /** Stored by an unarchive (see PersistTaskInput); an archive starts nothing and keeps the old one. */
+  readonly startCeiling?: PersistTaskInput["startCeiling"];
 }
 
 /**
@@ -110,6 +120,8 @@ export interface RenameTaskStatusInput {
   /** Also rename it in automations' task templates (in the project, when one is given). */
   readonly automationTemplates?: boolean | undefined;
   readonly actor: TaskActor;
+  /** A caller's limit (see PersistTaskInput). A rename starts nothing, so it only narrows one. */
+  readonly startCeiling?: PersistTaskInput["startCeiling"];
   readonly dryRun?: boolean | undefined;
 }
 
@@ -118,6 +130,8 @@ export interface RenameTaskStatusResult {
   /** Person tasks only take To Do and Done. */
   readonly skipped: ReadonlyArray<{ readonly id: TaskId; readonly reason: string }>;
   readonly automations: ReadonlyArray<string>;
+  /** Automations with the status that an agent may not change (see automationToolWriteRefusal). */
+  readonly skippedAutomations: ReadonlyArray<{ readonly id: string; readonly reason: string }>;
 }
 
 /** Per requested id, in request order; `task` is set when this call changed it. */
@@ -258,6 +272,15 @@ export interface TaskRepositoryShape {
   readonly getById: (
     input: GetTaskInput,
   ) => Effect.Effect<Option.Option<Task>, TaskRepositoryError>;
+  /** The stored limit on starting agents (see PersistTaskInput), or undefined without one. */
+  readonly startCeiling: (
+    input: GetTaskInput,
+  ) => Effect.Effect<RunModes | null | undefined, TaskRepositoryError>;
+  /** Apply an additional restriction to future automatic runs without lifting an earlier one. */
+  readonly narrowStartCeiling: (input: {
+    readonly id: TaskId;
+    readonly ceiling: RunModes | null;
+  }) => Effect.Effect<void, TaskRepositoryError>;
   readonly search: (
     input: TaskSearchInput,
   ) => Effect.Effect<ReadonlyArray<Task>, TaskRepositoryError>;
@@ -393,6 +416,13 @@ export interface TaskRepositoryShape {
   readonly upsertAgent: (
     input: PersistTaskAgentInput,
   ) => Effect.Effect<TaskAgent, TaskRepositoryError>;
+  /**
+   * Saves an agent only under a free id; an archived agent still has its id. The stored agent
+   * comes back either way, and `created` tells whether this call saved it. Used by the tool path.
+   */
+  readonly insertAgent: (
+    input: PersistTaskAgentInput,
+  ) => Effect.Effect<{ readonly created: boolean; readonly agent: TaskAgent }, TaskRepositoryError>;
   readonly getAgentById: (
     input: GetTaskAgentInput,
   ) => Effect.Effect<Option.Option<TaskAgent>, TaskRepositoryError>;
@@ -400,7 +430,8 @@ export interface TaskRepositoryShape {
     input: TaskAgentSearchInput,
   ) => Effect.Effect<ReadonlyArray<TaskAgent>, TaskRepositoryError>;
   readonly listAllAgents: (filter?: {
-    readonly botsOnly: boolean;
+    readonly botsOnly?: boolean;
+    readonly allowedInProject?: Task["projectId"];
   }) => Effect.Effect<ReadonlyArray<TaskAgent>, TaskRepositoryError>;
   readonly deleteAgent: (input: TaskAgentDeleteInput) => Effect.Effect<void, TaskRepositoryError>;
   readonly createAgentRun: (
@@ -417,6 +448,8 @@ export interface TaskRepositoryShape {
   readonly startAgentRun: (
     input: PersistTaskAgentRunInput & {
       readonly startableAt: string | null;
+      /** The actual modes selected for an automatic start. Restricted tasks require them. */
+      readonly startModes?: RunModes;
       /**
        * When the run starts on an agent task in status `from`, the task moves
        * to `to` without moving triggerChangedAt.

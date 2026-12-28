@@ -748,7 +748,11 @@ export const TASK_TOOL_SPECS: ReadonlyArray<TaskToolSpec> = [
         ids: { type: "array", items: id, maxItems: TASK_STATUS_RENAME_IDS_LIMIT },
         projectId: id,
         tags,
-        automationTemplates: { type: "boolean" },
+        automationTemplates: {
+          type: "boolean",
+          description:
+            "Also rename matching statuses in draft automation templates. Only a person can edit reviewed automations.",
+        },
       },
       ["from", "to"],
     ),

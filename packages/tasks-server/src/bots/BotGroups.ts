@@ -152,14 +152,22 @@ export function makeBotGroups(
         JOIN bot_dispatches r ON r.message_id = d.root_message_id
         WHERE d.group_id = ${group.id} AND r.thread_id = ${group.threadId} AND m.status = 'pending'
       ) + (
-        SELECT COUNT(*) FROM tasks t WHERE t.source_thread_id = ${group.threadId}
-        AND t.audience = 'agent' AND t.archived_at IS NULL AND (
+        SELECT COUNT(*) FROM tasks t WHERE (
+          t.root_thread_id = ${group.threadId} OR
+          (t.root_thread_id IS NULL AND t.source_thread_id = ${group.threadId})
+        ) AND t.parent_task_id IS NULL AND t.archived_at IS NULL AND (
           EXISTS (SELECT 1 FROM task_agent_runs ar WHERE ar.task_id = t.id
             AND (ar.completed_at IS NULL ${includeUnreported ? sql`OR ar.source_wake_at IS NULL` : sql``}))
-          OR (t.status = 'To Do'
+          OR (t.audience = 'agent' AND t.status = 'To Do'
             AND NOT EXISTS (SELECT 1 FROM task_agent_runs ar WHERE ar.task_id = t.id))
         )
-      ) AS n`;
+      ) ${
+        includeUnreported
+          ? sql`+ (SELECT COUNT(*) FROM bot_group_addresses q
+          JOIN bot_dispatches r ON r.message_id=q.brief_id
+          WHERE r.group_id=${group.id} AND r.thread_id=${group.threadId} AND q.state='queued')`
+          : sql``
+      } AS n`;
     return active?.n ?? 0;
   }, Effect.mapError(asError));
 

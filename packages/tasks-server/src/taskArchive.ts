@@ -1,7 +1,6 @@
 import type { TaskArchiveResult, TaskId } from "@t3tools/tasks-contracts/v1";
 import * as Effect from "effect/Effect";
 
-import type { RunModes } from "./agents/runModes.ts";
 import type { TaskAgentServiceShape } from "./agents/TaskAgentService.ts";
 import type { TaskRepositoryError } from "./persistence/Errors.ts";
 import type { SetTasksArchivedInput, TaskRepositoryShape } from "./persistence/TaskRepository.ts";
@@ -18,7 +17,6 @@ export const setTasksArchived = Effect.fn("taskArchive.setTasksArchived")(functi
     readonly agents: Pick<TaskAgentServiceShape, "scheduleTaskChanged">;
   },
   input: SetTasksArchivedInput & {
-    readonly startCeiling?: RunModes | null;
     /**
      * Ids the caller may not change, with the reason. Runs in the same write
      * transaction as the change, so it sees the agents as stored when the
@@ -29,7 +27,7 @@ export const setTasksArchived = Effect.fn("taskArchive.setTasksArchived")(functi
     ) => Effect.Effect<ReadonlyMap<TaskId, string>, TaskRepositoryError>;
   },
 ) {
-  const { startCeiling, refusals: findRefusals, ...change } = input;
+  const { refusals: findRefusals, ...change } = input;
   const { refusals, results } = yield* deps.repository.withChangeTransaction(
     Effect.gen(function* () {
       const refusals: ReadonlyMap<TaskId, string> =
@@ -46,7 +44,7 @@ export const setTasksArchived = Effect.fn("taskArchive.setTasksArchived")(functi
       yield* deps.agents.scheduleTaskChanged({
         task,
         reason: input.archived ? "archived" : "unarchived",
-        ...(startCeiling !== undefined ? { startCeiling } : {}),
+        ...(change.startCeiling !== undefined ? { startCeiling: change.startCeiling } : {}),
       });
   }
   // Back in request order, with the refused ids in place.

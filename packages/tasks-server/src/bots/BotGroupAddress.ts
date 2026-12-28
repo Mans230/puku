@@ -1,6 +1,7 @@
 import {
   recipientMentionAt,
   sameComposerRecipientName,
+  startsMention,
 } from "@t3tools/tasks-contracts/recipientMentions";
 import type { TaskAgentId } from "@t3tools/tasks-contracts/v1";
 
@@ -11,43 +12,44 @@ export type GroupAddress = {
   readonly ids: ReadonlyArray<TaskAgentId>;
 };
 
-/** Match only the opening address. A name elsewhere can just be a topic.
- * The composer quotes multi-word names and uses the id for duplicate names. */
+/** Explicit mentions can appear anywhere. A bare name only addresses the
+ * opening of a message. The composer uses ids for names shared by two bots. */
 export function groupAddress(text: string, roster: ReadonlyArray<Member>): GroupAddress | null {
   const prompt = text.trimStart().normalize("NFC");
-  if (!prompt || prompt.startsWith('"')) return null;
-  const explicit = prompt.startsWith("@");
-  let rest = explicit ? prompt : `@${prompt}`;
+  if (!prompt) return null;
+  const ambiguous = (member: Member) =>
+    roster.some(
+      (other) => other.id !== member.id && sameComposerRecipientName(other.name, member.name),
+    );
   const ids = new Set<TaskAgentId>();
-  while (rest.startsWith("@")) {
-    if (explicit && recipientMentionAt(rest, 0, [{ name: "everyone" }])) {
+  let hint: GroupAddress | null = null;
+  if (!prompt.startsWith("@") && !prompt.startsWith('"')) {
+    const opening = recipientMentionAt(`@${prompt}`, 0, roster);
+    if (
+      opening &&
+      sameComposerRecipientName(prompt.slice(0, opening.end - 1), opening.recipient.name)
+    ) {
+      const rest = prompt.slice(opening.end - 1);
+      if (ambiguous(opening.recipient)) hint = { kind: "ambiguous", ids: [] };
+      else if (/^\s*(?:[,，:،?!？]|(?:are|can|could|would|will|did|do|have)\s+you\b)/iu.test(rest))
+        ids.add(opening.recipient.id);
+      else hint = { kind: "hint", ids: [opening.recipient.id] };
+    }
+  }
+  // Avoid starting calls from pasted examples, quoted replies, addresses and paths.
+  const tokens = /^[ \t]*>[^\n]*|```[\s\S]*?(?:```|(?![\s\S]))|`[^`\n]*`|"(?:\\.|[^"\\\n])*"|@/gmu;
+  for (let match = tokens.exec(prompt); match; match = tokens.exec(prompt)) {
+    const at = match.index;
+    if (match[0] !== "@" || !startsMention(prompt, at) || /[/\\@.#]/u.test(prompt.charAt(at - 1)))
+      continue;
+    if (recipientMentionAt(prompt, at, [{ name: "everyone" }])) {
       return { kind: "direct", ids: roster.map((member) => member.id) };
     }
-    const match = recipientMentionAt(rest, 0, roster);
-    if (
-      !match ||
-      (!explicit && !sameComposerRecipientName(rest.slice(1, match.end), match.recipient.name))
-    )
-      break;
-    if (
-      (!match.picked || !explicit) &&
-      roster.some(
-        (other) =>
-          other.id !== match.recipient.id &&
-          sameComposerRecipientName(other.name, match.recipient.name),
-      )
-    )
-      return { kind: "ambiguous", ids: [] };
-    ids.add(match.recipient.id);
-    rest = rest.slice(match.end);
-    // “Puku, …” and “puku are you …” address the member. “Puku reviewed
-    // it” might only be about that member, so leave it to the lead.
-    if (!explicit) {
-      const addressed =
-        /^\s*(?:[,，:،?!？]|(?:are|can|could|would|will|did|do|have)\s+you\b)/iu.test(rest);
-      return { kind: addressed ? "direct" : "hint", ids: [...ids] };
-    }
-    rest = rest.replace(/^(?:[\s,&]|and\b)+/iu, "");
+    const member = recipientMentionAt(prompt, at, roster);
+    if (!member) continue;
+    if (!member.picked && ambiguous(member.recipient)) return { kind: "ambiguous", ids: [] };
+    ids.add(member.recipient.id);
+    tokens.lastIndex = member.end;
   }
-  return ids.size === 0 ? null : { kind: "direct", ids: [...ids] };
+  return ids.size === 0 ? hint : { kind: "direct", ids: [...ids] };
 }

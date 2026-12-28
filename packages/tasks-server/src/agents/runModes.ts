@@ -2,9 +2,10 @@ import type { TaskAgent } from "@t3tools/tasks-contracts/v1";
 import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
-  type ProviderInteractionMode,
-  type RuntimeMode,
+  ProviderInteractionMode,
+  RuntimeMode,
 } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 
 const RUNTIME_MODE_RANK: Record<RuntimeMode, number> = {
   "approval-required": 0,
@@ -15,15 +16,30 @@ const RUNTIME_MODE_RANK: Record<RuntimeMode, number> = {
 const INTERACTION_MODE_RANK: Record<ProviderInteractionMode, number> = { plan: 0, default: 1 };
 
 /** The modes a run works in. */
-export interface RunModes {
-  readonly runtimeMode: RuntimeMode;
-  readonly interactionMode: ProviderInteractionMode;
-}
+export const RunModes = Schema.Struct({
+  runtimeMode: RuntimeMode,
+  interactionMode: ProviderInteractionMode,
+});
+export type RunModes = typeof RunModes.Type;
 
 export function agentRunModes(config: TaskAgent["config"]): RunModes {
   return {
     runtimeMode: config.runtimeMode ?? DEFAULT_RUNTIME_MODE,
     interactionMode: config.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
+  };
+}
+
+/** Keep the stricter choice on each axis, even if neither pair is strictly narrower. */
+export function intersectRunModes(a: RunModes, b: RunModes): RunModes {
+  return {
+    runtimeMode:
+      RUNTIME_MODE_RANK[a.runtimeMode] <= RUNTIME_MODE_RANK[b.runtimeMode]
+        ? a.runtimeMode
+        : b.runtimeMode,
+    interactionMode:
+      INTERACTION_MODE_RANK[a.interactionMode] <= INTERACTION_MODE_RANK[b.interactionMode]
+        ? a.interactionMode
+        : b.interactionMode,
   };
 }
 

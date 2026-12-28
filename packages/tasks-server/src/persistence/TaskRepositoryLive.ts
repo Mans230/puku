@@ -80,6 +80,9 @@ import {
   type FollowedTaskState,
 } from "../schedule/followTaskState.ts";
 import { makeScheduleQueries } from "./scheduleQueries.ts";
+import { broaderRunMode, intersectRunModes, RunModes } from "../agents/runModes.ts";
+import { automationToolWriteRefusal } from "../automations/automationToolPolicy.ts";
+import { changesStarts, triggerFieldsChanged } from "./taskTriggerChange.ts";
 import {
   CompleteTaskAutomationRunInput,
   ClaimTaskAgentRunFinalizationInput,
@@ -250,38 +253,6 @@ function attachTags(
   }));
 }
 
-/** Whether a write changes what agent triggers react to (see Task.triggerChangedAt). */
-function triggerFieldsChanged(
-  previous: Task,
-  next: Pick<
-    Task,
-    | "title"
-    | "description"
-    | "status"
-    | "tags"
-    | "notBefore"
-    | "archivedAt"
-    | "projectId"
-    | "audience"
-    | "kind"
-  >,
-): boolean {
-  const previousTags = new Set(previous.tags);
-  const nextTags = new Set(next.tags);
-  return (
-    previous.title !== next.title ||
-    previous.projectId !== next.projectId ||
-    previous.audience !== next.audience ||
-    previous.kind !== next.kind ||
-    previous.description !== next.description ||
-    previous.status !== next.status ||
-    previous.archivedAt !== next.archivedAt ||
-    previous.notBefore !== next.notBefore ||
-    previousTags.size !== nextTags.size ||
-    [...nextTags].some((tag) => !previousTags.has(tag))
-  );
-}
-
 const decodeTaskRows = Schema.decodeUnknownEffect(Schema.Array(TaskDbRow));
 const decodeTaskTagRows = Schema.decodeUnknownEffect(Schema.Array(TaskTagDbRow));
 
@@ -323,6 +294,9 @@ const ListConditionFields = Schema.Struct({
 });
 
 const decodeListSettings = Schema.decodeUnknownOption(Schema.fromJsonString(TaskListSettings));
+const decodeStartCeiling = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.NullOr(RunModes)),
+);
 
 /** A version a newer build stored reads as this build's newest workflow. */
 const workflowVersionOf = (stored: number | undefined): TaskWorkflowVersion =>
@@ -929,14 +903,15 @@ const makeTaskRepository = Effect.gen(function* () {
       `,
   });
 
-  // Runs before the tag write, so the EXISTS check sees the old tag set.
+  // Runs before the tag write, so the EXISTS check sees the old tag set. Only people
+  // change single tags, so it also lifts the limit an agent left on the task's starts.
   const markTagTriggerChange = (input: {
     readonly taskId: TaskId;
     readonly tag: TaskTag;
     readonly present: boolean;
     readonly changedAt: string;
   }) => sql`
-    UPDATE tasks SET trigger_changed_at = ${input.changedAt}
+    UPDATE tasks SET trigger_changed_at = ${input.changedAt}, start_ceiling_json = NULL
     WHERE id = ${input.taskId}
       AND ${input.present ? 1 : 0} = EXISTS (
         SELECT 1 FROM task_tags WHERE task_id = ${input.taskId} AND tag = ${input.tag}
@@ -952,6 +927,12 @@ const makeTaskRepository = Effect.gen(function* () {
         WHERE id = ${taskId}
       `,
   });
+
+  const writeStartCeiling = (id: TaskId, ceiling: RunModes | null | undefined) => sql`
+    UPDATE tasks
+    SET start_ceiling_json = ${ceiling === undefined ? null : stringifyJsonColumn(ceiling)}
+    WHERE id = ${id}
+  `;
 
   const getTaskRow = SqlSchema.findOneOption({
     Request: GetTaskInput,
@@ -1132,36 +1113,46 @@ const makeTaskRepository = Effect.gen(function* () {
       `,
   });
 
+  const agentInsert = (agent: typeof PersistTaskAgentInput.Encoded) => sql`
+    INSERT INTO task_agents (
+      id,
+      project_id,
+      name,
+      enabled,
+      start_statuses_json,
+      start_tags_json,
+      config_json,
+      start_run_statuses_json,
+      created_at,
+      updated_at,
+      archived_at
+    )
+    VALUES (
+      ${agent.id},
+      ${agent.projectId},
+      ${agent.name},
+      ${agent.enabled ? 1 : 0},
+      ${stringifyJsonColumn(agent.startStatuses)},
+      ${stringifyJsonColumn(agent.startTags)},
+      ${stringifyJsonColumn(agent.config)},
+      ${stringifyJsonColumn(agent.startRunStatuses)},
+      ${agent.createdAt},
+      ${agent.updatedAt},
+      ${agent.archivedAt}
+    )
+  `;
+
+  const insertAgentRow = SqlSchema.findAll({
+    Request: PersistTaskAgentInput,
+    Result: Schema.Struct({ id: TaskAgentId }),
+    execute: (agent) => sql`${agentInsert(agent)} ON CONFLICT (id) DO NOTHING RETURNING id`,
+  });
+
   const upsertAgentRow = SqlSchema.void({
     Request: PersistTaskAgentInput,
     execute: (agent) =>
       sql`
-        INSERT INTO task_agents (
-          id,
-          project_id,
-          name,
-          enabled,
-          start_statuses_json,
-          start_tags_json,
-          config_json,
-          start_run_statuses_json,
-          created_at,
-          updated_at,
-          archived_at
-        )
-        VALUES (
-          ${agent.id},
-          ${agent.projectId},
-          ${agent.name},
-          ${agent.enabled ? 1 : 0},
-          ${stringifyJsonColumn(agent.startStatuses)},
-          ${stringifyJsonColumn(agent.startTags)},
-          ${stringifyJsonColumn(agent.config)},
-          ${stringifyJsonColumn(agent.startRunStatuses)},
-          ${agent.createdAt},
-          ${agent.updatedAt},
-          ${agent.archivedAt}
-        )
+        ${agentInsert(agent)}
         ON CONFLICT (id)
         DO UPDATE SET
           project_id = excluded.project_id,
@@ -1231,9 +1222,12 @@ const makeTaskRepository = Effect.gen(function* () {
   });
 
   const listAllAgentRows = SqlSchema.findAll({
-    Request: Schema.Boolean,
+    Request: Schema.Struct({
+      botsOnly: Schema.Boolean,
+      allowedInProject: Schema.NullOr(Task.fields.projectId),
+    }),
     Result: TaskAgentDbRow,
-    execute: (botsOnly) =>
+    execute: ({ botsOnly, allowedInProject }) =>
       sql`
         SELECT
           id,
@@ -1248,7 +1242,17 @@ const makeTaskRepository = Effect.gen(function* () {
           updated_at AS "updatedAt",
           archived_at AS "archivedAt"
         FROM task_agents
-        ${botsOnly ? sql`WHERE id IN (SELECT agent_id FROM bots)` : sql``}
+        WHERE 1
+        ${botsOnly ? sql`AND id IN (SELECT agent_id FROM bots)` : sql``}
+        ${
+          allowedInProject === null
+            ? sql``
+            : sql`AND NOT EXISTS (
+          SELECT 1 FROM bots WHERE agent_id = task_agents.id AND NOT EXISTS (
+            SELECT 1 FROM json_each(bots.allowed_projects_json) WHERE value = ${allowedInProject}
+          )
+        )`
+        }
         ORDER BY updated_at DESC, created_at DESC, id ASC
       `,
   });
@@ -1987,6 +1991,25 @@ const makeTaskRepository = Effect.gen(function* () {
       ),
     );
 
+  const readStartCeiling = Effect.fn("TaskRepositoryLive.readStartCeiling")(function* (id: TaskId) {
+    const [row] = yield* sql<{ readonly ceiling: string | null }>`
+      SELECT start_ceiling_json AS ceiling FROM tasks WHERE id = ${id}`;
+    if (row === undefined || row.ceiling === null) return undefined;
+    // Failing here would stall every start behind this one, so an unreadable limit starts none.
+    return Option.getOrNull(decodeStartCeiling(row.ceiling));
+  });
+  const startCeiling: TaskRepositoryShape["startCeiling"] = ({ id }) =>
+    readStartCeiling(id).pipe(
+      Effect.mapError(toTaskPersistenceSqlError("TaskRepository.startCeiling")),
+    );
+  const narrowCeiling = Effect.fnUntraced(function* (id: TaskId, ceiling: RunModes | null) {
+    const stored = yield* readStartCeiling(id);
+    if (stored === null) return;
+    const next =
+      stored === undefined || ceiling === null ? ceiling : intersectRunModes(stored, ceiling);
+    yield* writeStartCeiling(id, next);
+  });
+
   const rebalanceTaskRows = (
     rows: ReadonlyArray<{ readonly id: TaskId }>,
     spacing: typeof rebalancedTaskRanks = rebalancedTaskRanks,
@@ -2034,7 +2057,7 @@ const makeTaskRepository = Effect.gen(function* () {
       }),
     );
 
-  const upsert: TaskRepositoryShape["upsert"] = ({ actor, ...task }) =>
+  const upsert: TaskRepositoryShape["upsert"] = ({ actor, startCeiling, ...task }) =>
     sql
       .withTransaction(
         Effect.gen(function* () {
@@ -2102,6 +2125,14 @@ const makeTaskRepository = Effect.gen(function* () {
                 : previous.triggerChangedAt,
           };
           yield* upsertTaskRow(persisted);
+          // A new task has no stored limit to clear. A caller's cosmetic edit
+          // must leave an earlier restriction on automatic starts intact.
+          if (
+            previous
+              ? startCeiling === undefined || changesStarts(previous, persisted)
+              : startCeiling !== undefined
+          )
+            yield* writeStartCeiling(task.id, startCeiling);
           if (previous)
             yield* followTask({
               taskId: task.id,
@@ -2438,7 +2469,7 @@ const makeTaskRepository = Effect.gen(function* () {
                   ...(input.notBefore !== undefined ? { notBefore: input.notBefore } : {}),
                   updatedAt,
                 } satisfies Task;
-                return upsert({ ...next, actor: input.actor });
+                return upsert({ ...next, actor: input.actor, startCeiling: input.startCeiling });
               }),
             ),
         }),
@@ -2474,6 +2505,7 @@ const makeTaskRepository = Effect.gen(function* () {
                 trigger_changed_at = ${timestamp}
               WHERE id = ${id}
             `;
+            if (!input.archived) yield* writeStartCeiling(id, input.startCeiling);
             yield* followTask({
               taskId: id,
               kind: existing.value.kind,
@@ -2543,6 +2575,7 @@ const makeTaskRepository = Effect.gen(function* () {
             renamed.push(id);
             if (input.dryRun) continue;
             yield* sql`UPDATE tasks SET status = ${input.to}, updated_at = ${timestamp} WHERE id = ${id}`;
+            if (input.startCeiling !== undefined) yield* narrowCeiling(id, input.startCeiling);
             yield* followTask({
               taskId: id,
               kind: task.kind,
@@ -2558,14 +2591,27 @@ const makeTaskRepository = Effect.gen(function* () {
             });
           }
           const automations: string[] = [];
+          const skippedAutomations: Array<RenameTaskStatusResult["skippedAutomations"][number]> =
+            [];
           if (input.automationTemplates) {
-            const rows = yield* sql<{ id: string; status: string }>`
-              SELECT id, json_extract(template_json, '$.status') AS status FROM task_automations
+            const rows = yield* sql<{
+              id: TaskAutomationId;
+              status: TaskAutomation["status"];
+              taskStatus: string | null;
+            }>`
+              SELECT id, status, json_extract(template_json, '$.status') AS "taskStatus"
+              FROM task_automations
               WHERE ${input.projectId ?? null} IS NULL OR project_id = ${input.projectId ?? null}
             `;
             for (const row of rows) {
-              if (typeof row.status !== "string" || !sameTaskStatus(row.status, input.from))
+              if (typeof row.taskStatus !== "string" || !sameTaskStatus(row.taskStatus, input.from))
                 continue;
+              const refusal =
+                input.startCeiling === undefined ? null : automationToolWriteRefusal(row);
+              if (refusal !== null) {
+                skippedAutomations.push({ id: row.id, reason: refusal });
+                continue;
+              }
               automations.push(row.id);
               if (input.dryRun) continue;
               yield* sql`UPDATE task_automations
@@ -2574,7 +2620,12 @@ const makeTaskRepository = Effect.gen(function* () {
                 WHERE id = ${row.id}`;
             }
           }
-          return { renamed, skipped, automations } satisfies RenameTaskStatusResult;
+          return {
+            renamed,
+            skipped,
+            automations,
+            skippedAutomations,
+          } satisfies RenameTaskStatusResult;
         }),
       )
       .pipe(
@@ -3332,6 +3383,30 @@ const makeTaskRepository = Effect.gen(function* () {
         Effect.tap(() => agentsChanged),
       );
 
+  const insertAgent: TaskRepositoryShape["insertAgent"] = (input) =>
+    sql
+      .withTransaction(
+        Effect.gen(function* () {
+          const created = (yield* insertAgentRow(input)).length > 0;
+          if (created) yield* rememberOwner("agent", input.id);
+          const agent = yield* Effect.fromOption(yield* getAgentById({ id: input.id })).pipe(
+            Effect.mapError(() =>
+              toTaskPersistenceSqlError("TaskRepository.insertAgent:reload")("Agent not found"),
+            ),
+          );
+          return { created, agent };
+        }),
+      )
+      .pipe(
+        Effect.mapError(
+          toSqlOrDecodeError(
+            "TaskRepository.insertAgent:query",
+            "TaskRepository.insertAgent:decodeRows",
+          ),
+        ),
+        Effect.tap(({ created }) => (created ? agentsChanged : Effect.void)),
+      );
+
   const searchAgents: TaskRepositoryShape["searchAgents"] = (input) => {
     const limit = Math.min(input.limit ?? 200, 500);
     return searchAgentRows({
@@ -3351,7 +3426,10 @@ const makeTaskRepository = Effect.gen(function* () {
   };
 
   const listAllAgents: TaskRepositoryShape["listAllAgents"] = (filter) =>
-    listAllAgentRows(filter?.botsOnly ?? false).pipe(
+    listAllAgentRows({
+      botsOnly: filter?.botsOnly ?? false,
+      allowedInProject: filter?.allowedInProject ?? null,
+    }).pipe(
       Effect.map((rows) => rows.map(mapAgentRow)),
       Effect.mapError(
         toSqlOrDecodeError(
@@ -3459,7 +3537,19 @@ const makeTaskRepository = Effect.gen(function* () {
     sql
       .withTransaction(
         Effect.gen(function* () {
-          const { reopenTaskStatus, ...row } = input;
+          const { reopenTaskStatus, startModes, ...row } = input;
+          if (input.startableAt !== null) {
+            // A restricted edit can land after the scheduler selected this worker. Read the
+            // durable limit in the transaction that claims the task, including on recovery.
+            const ceiling = yield* readStartCeiling(input.taskId);
+            if (
+              ceiling !== undefined &&
+              (ceiling === null ||
+                startModes === undefined ||
+                broaderRunMode(startModes, ceiling) !== null)
+            )
+              return Option.none<TaskAgentRun>();
+          }
           const inserted = yield* startAgentRunRow(row);
           if (inserted.length === 0) return Option.none<TaskAgentRun>();
           if (reopenTaskStatus !== undefined) {
@@ -4051,6 +4141,11 @@ const makeTaskRepository = Effect.gen(function* () {
     withChangeTransaction,
     upsert: (input) => withChanges(upsert(input), (task) => [task.id], false, input.id),
     getById,
+    startCeiling,
+    narrowStartCeiling: ({ id, ceiling }) =>
+      sql
+        .withTransaction(narrowCeiling(id, ceiling))
+        .pipe(Effect.mapError(toTaskPersistenceSqlError("TaskRepository.narrowStartCeiling"))),
     search,
     page,
     statusCounts,
@@ -4104,6 +4199,7 @@ const makeTaskRepository = Effect.gen(function* () {
     appendEvent,
     events: listTaskEvents,
     upsertAgent,
+    insertAgent,
     getAgentById,
     searchAgents,
     listAllAgents,

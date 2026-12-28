@@ -98,6 +98,7 @@ import {
   resolveClaudeModelCatalog,
   withClaudeCodeModelRoutes,
 } from "../../provider/ClaudeModelCatalog.ts";
+import { discoverClaudeSkills } from "../../provider/Drivers/ClaudeSkills.ts";
 import { resolveProviderCatalog } from "../../provider/ModelManifest.ts";
 import * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
 import { withInlineContext } from "../ContextHandoffDelivery.ts";
@@ -586,7 +587,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
   });
 
   it("passes workspace folders and every --add-dir and --plugin-dir launch directory to Claude", () => {
-    const options = ClaudeAdapter.makeClaudeQueryOptions({
+    const input = {
       modelSelection: CLAUDE_TEST_MODEL_SELECTION,
       nativeThreadId: "native-add-dir",
       resume: false,
@@ -601,7 +602,9 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         launchArgs:
           '--add-dir ../apps ../lib --verbose --add-dir=/shared --plugin-dir ./a --plugin-dir=./b.zip --append-system-prompt "--plugin-dir=./prompt"',
       },
-    });
+      appendSystemPromptFileText: "Host rules",
+    };
+    const options = ClaudeAdapter.makeClaudeQueryOptions(input);
     assert.deepEqual(options.additionalDirectories, [
       "/workspace",
       "/repos/api",
@@ -620,6 +623,14 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       { type: "local", path: "./b.zip" },
     ]);
     assert.isUndefined(options.extraArgs?.["plugin-dir"]);
+
+    const sandboxed = ClaudeAdapter.makeClaudeQueryOptions({ ...input, readOnlySandbox: true });
+    assert.deepEqual(sandboxed.additionalDirectories, ["/workspace", "/repos/api", "/attachments"]);
+    assert.isUndefined(sandboxed.plugins);
+    const sandboxedPrompt = (sandboxed.systemPrompt as { readonly append?: string }).append;
+    assert.notInclude(sandboxedPrompt, "Host rules");
+    assert.notInclude(sandboxedPrompt, "./prompt");
+
     const bare = ClaudeAdapter.makeClaudeQueryOptions({
       modelSelection: CLAUDE_TEST_MODEL_SELECTION,
       nativeThreadId: "native-bare-plugin-dir",
@@ -1098,6 +1109,13 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         }).message,
     ],
     [
+      "--append-system-prompt-file",
+      () =>
+        new ClaudeAdapter.ClaudeAppendSystemPromptMissingValueError({
+          flag: "--append-system-prompt-file",
+        }).message,
+    ],
+    [
       `--settings '{"env":{"ANTHROPIC_API_KEY":"secret-settings-key"},'`,
       () => new ClaudeAdapter.ClaudeSettingsLaunchArgError({}).message,
     ],
@@ -1117,6 +1135,13 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         makeProviderFailure({ cause: exit.cause, class: "provider_error" }).message,
         expectedMessage(cwd),
       );
+      // A read-only turn takes no launch arguments, so a bad one cannot stop it.
+      yield* h.startTurn("Read the notes", {
+        providerTurnOrdinal: 1,
+        runtimePolicy: readOnlyTurnPolicy({ ...CLAUDE_TEST_RUNTIME_POLICY, cwd }, "claudeAgent"),
+      });
+      assert.equal(h.claude.processCount(), 1);
+      assert.isUndefined(h.claude.latestOptions()?.resume);
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
@@ -1631,17 +1656,88 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
 
   it.effect("a read-only turn ignores launch overrides and restores the ordinary query", () =>
     Effect.gen(function* () {
-      const h = yield* makeClaudeHarness({
-        settings: {
-          ...DEFAULT_CLAUDE_SETTINGS,
-          launchArgs: "--dangerously-skip-permissions --mcp-config external.json",
+      const fileSystem = yield* FileSystem.FileSystem;
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-read-only-" });
+      const hostDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-host-" });
+      const promptFile = NodePath.join(hostDir, "rules.md");
+      yield* fileSystem.writeFileString(promptFile, "Host rules\n");
+      for (const name of ["audit", "deploy"]) {
+        const skill = NodePath.join(hostDir, ".claude", "skills", name);
+        yield* fileSystem.makeDirectory(skill, { recursive: true });
+        yield* fileSystem.writeFileString(
+          NodePath.join(skill, "SKILL.md"),
+          `---\nname: ${name}\ndisable-model-invocation: true\n---\nRun it.\n`,
+        );
+      }
+      const hostReads: Array<string> = [];
+      const watchedFileSystem: FileSystem.FileSystem = {
+        ...fileSystem,
+        readFileString: (path, encoding) => {
+          if (path.startsWith(hostDir)) hostReads.push(path);
+          return fileSystem.readFileString(path, encoding);
         },
+      };
+      const settings = {
+        ...DEFAULT_CLAUDE_SETTINGS,
+        launchArgs: `--dangerously-skip-permissions --mcp-config external.json --add-dir '${hostDir}' --append-system-prompt-file '${promptFile}'`,
+      };
+      // As the driver does: one skill list per folder, rescanned with the launch settings.
+      let folderSkills: ReadonlyArray<string> = [];
+      const h = yield* makeClaudeHarness({
+        settings,
+        runtimePolicy: { cwd },
+        fileSystem: watchedFileSystem,
+        onSessionInit: (folder) =>
+          discoverClaudeSkills(settings, folder, {}).pipe(
+            Effect.map((skills) => {
+              folderSkills = skills.map((skill) => skill.name);
+            }),
+            Effect.provideService(FileSystem.FileSystem, watchedFileSystem),
+            Effect.provide(NodeServices.layer),
+          ),
       });
-      yield* h.startTurn("Hello");
+      const systemPrompt = () =>
+        (h.claude.latestOptions()?.systemPrompt as { readonly append?: string } | undefined)
+          ?.append;
+      const request = "Use $audit then $deploy";
+      yield* h.startTurn(request);
+      assert.deepEqual(h.claude.latestOptions()?.additionalDirectories, [
+        cwd,
+        h.attachmentsDir,
+        hostDir,
+      ]);
+      assert.include(systemPrompt(), "Host rules");
+      assert.include(encodeJsonString(h.claude.offers().at(-1)?.message.content), "/deploy");
+      yield* h.claude.emitAndWait(F.init());
+      const scannedSkills = folderSkills;
+      assert.includeMembers([...scannedSkills], ["audit", "deploy"]);
       yield* h.finishTurn();
-      const runtimePolicy = readOnlyTurnPolicy(CLAUDE_TEST_RUNTIME_POLICY, "claudeAgent");
-      yield* h.startTurn("Read the notes", { runtimePolicy });
+
+      hostReads.length = 0;
+      const runtimePolicy = readOnlyTurnPolicy(
+        { ...CLAUDE_TEST_RUNTIME_POLICY, cwd },
+        "claudeAgent",
+      );
+      const readOnlyTurn = yield* h.startTurn(request, { runtimePolicy });
       const options = h.claude.latestOptions()!;
+      assert.equal(options.resume, NATIVE_SESSION);
+      assert.deepEqual(options.additionalDirectories, [cwd, h.attachmentsDir]);
+      assert.notInclude(systemPrompt(), "Host rules");
+      assert.isUndefined(options.extraArgs?.["add-dir"]);
+      assert.isUndefined(options.extraArgs?.["append-system-prompt-file"]);
+      // Claude cannot run a skill from a folder it was not given.
+      yield* h.steerTurn(readOnlyTurn, "Then $deploy again");
+      assert.deepEqual(
+        h.claude
+          .offers()
+          .slice(-2)
+          .map((offer) => offer.message.content),
+        [`Ultrathink:\n${request}`, "Ultrathink:\nThen $deploy again"],
+      );
+      yield* h.claude.emitAndWait(F.init());
+      assert.deepEqual(hostReads, []);
+      // The folder's ordinary chats still list the launch folder's skills.
+      assert.strictEqual(folderSkills, scannedSkills);
       assert.equal(options.permissionMode, "dontAsk");
       assert.isTrue(options.strictMcpConfig);
       assert.isUndefined(options.extraArgs?.["mcp-config"]);
@@ -1666,6 +1762,8 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
       yield* h.startTurn("Resume");
       assert.equal(h.claude.latestOptions()?.permissionMode, "bypassPermissions");
       assert.isUndefined(h.claude.latestOptions()?.strictMcpConfig);
+      assert.include(h.claude.latestOptions()?.additionalDirectories ?? [], hostDir);
+      assert.include(systemPrompt(), "Host rules");
       yield* h.finishTurn();
     }).pipe(Effect.provide(layerAdapterTest)),
   );

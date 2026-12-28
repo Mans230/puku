@@ -2822,6 +2822,8 @@ export function makeClaudeQueryOptions(input: {
   readonly readOnlySandbox?: boolean;
 }): ClaudeAgentSdkQueryOptions {
   const compiledSelection = compileClaudeModelSelection(input.modelSelection, input.modelCatalog);
+  // Launch arguments can add host folders, prompts and permissions, so a read-only sandbox gets none.
+  const launchArgs = input.readOnlySandbox ? "" : (input.settings?.launchArgs ?? "");
   const {
     // claudeLaunchArgDirectories reads every --add-dir into additionalDirectories.
     "add-dir": _launchArgAddDir,
@@ -2834,14 +2836,12 @@ export function makeClaudeQueryOptions(input: {
     // The SDK replaces this flag with options.settings, so it arrives read as sdkSettings.
     settings: _launchArgSettings,
     ...extraArgs
-  } = input.settings === undefined || input.readOnlySandbox
-    ? {}
-    : parseCliArgs(input.settings.launchArgs, claudeLaunchArgParseOptions).flags;
+  } = parseCliArgs(launchArgs, claudeLaunchArgParseOptions).flags;
   // Claude Code overwrites its CLI append text with the SDK's initialize
   // appendSystemPrompt, so launch-argument text has to travel in that value.
   // The CLI puts file text before inline text and trims one trailing newline.
   const launchAppendSystemPrompt = [
-    input.appendSystemPromptFileText?.replace(/\r?\n$/, ""),
+    input.readOnlySandbox ? undefined : input.appendSystemPromptFileText?.replace(/\r?\n$/, ""),
     launchArgAppendSystemPrompt,
   ].filter((text): text is string => typeof text === "string" && text.length > 0);
   const requestThinkingSummaries =
@@ -2850,10 +2850,7 @@ export function makeClaudeQueryOptions(input: {
   if (requestThinkingSummaries && extraArgs["thinking-display"] === undefined) {
     extraArgs["thinking-display"] = "summarized";
   }
-  const pluginDirectories =
-    input.settings === undefined || input.readOnlySandbox
-      ? []
-      : claudeLaunchArgPluginDirectories(input.settings.launchArgs);
+  const pluginDirectories = claudeLaunchArgPluginDirectories(launchArgs);
   // A bare --plugin-dir still reaches Claude, which reports the missing path.
   if (launchArgPluginDir === null) extraArgs["plugin-dir"] = null;
   const threadIdentity: ClaudeAgentSdkThreadIdentity = input.resume
@@ -3039,7 +3036,7 @@ export function makeClaudeQueryOptions(input: {
     ...(input.workspace?.extraRoots ?? []),
     ...(input.attachmentsDir === undefined ? [] : [input.attachmentsDir]),
     ...(input.additionalDirectories ?? []),
-    ...claudeLaunchArgDirectories(input.settings?.launchArgs),
+    ...claudeLaunchArgDirectories(launchArgs),
   ];
   const withDirectories =
     additionalDirectories.length === 0 ? options : { ...options, additionalDirectories };
@@ -6692,7 +6689,8 @@ export interface ClaudeAdapterOptions {
   readonly onUsageLimits?: ManagedServerProvider["applyUsageLimits"];
   /**
    * Called with the requested cwd on a process's first init message, after its synchronous
-   * SessionStart hooks have run, so cwd-keyed workspace scans can be refreshed.
+   * SessionStart hooks have run, so cwd-keyed workspace scans can be refreshed. Never called for a
+   * read-only sandbox: the scan reads launch folders, and every chat in the cwd shares its result.
    */
   readonly onSessionInit?: (cwd: string) => Effect.Effect<void>;
   /**
@@ -6968,10 +6966,13 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     return "";
   });
 
-  const userInvocableSkills = (cwd: string | null) =>
+  const userInvocableSkills = (runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy) =>
     discoverClaudeSkills(
-      adapterOptions.settings,
-      cwd ?? undefined,
+      // A read-only sandbox has no launch folders, so Claude could not run a skill from one.
+      sandboxPolicyKindForClaudeRuntimePolicy(runtimePolicy) === "readOnly"
+        ? { ...adapterOptions.settings, launchArgs: "" }
+        : adapterOptions.settings,
+      runtimePolicy.cwd ?? undefined,
       adapterOptions.environment,
     ).pipe(
       Effect.map(
@@ -15763,12 +15764,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           const [appendSystemPromptFileText, toolSearchOverride, claudeInChrome] =
             yield* Effect.all(
               [
-                readClaudeAppendSystemPromptFile({
-                  settings: adapterOptions.settings,
-                  cwd: turnInput.runtimePolicy.cwd,
-                  fileSystem,
-                  path,
-                }),
+                readOnlySandbox
+                  ? Effect.undefined
+                  : readClaudeAppendSystemPromptFile({
+                      settings: adapterOptions.settings,
+                      cwd: turnInput.runtimePolicy.cwd,
+                      fileSystem,
+                      path,
+                    }),
                 resolveToolSearchOverride(turnInput.runtimePolicy.cwd, launchArgSettings),
                 resolveClaudeInChrome(
                   mcpSession?.capabilities?.has("preview") === true,
@@ -16117,7 +16120,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                       !context.stopping && (yield* Ref.get(queryContext))?.query === querySession;
                     if (live) {
                       yield* markOpenedNativeThread(context.nativeThreadId);
-                      if (reportedCwd !== null && adapterOptions.onSessionInit) {
+                      if (
+                        !readOnlySandbox &&
+                        reportedCwd !== null &&
+                        adapterOptions.onSessionInit
+                      ) {
                         yield* adapterOptions.onSessionInit(reportedCwd);
                       }
                     }
@@ -16255,7 +16262,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             }
             // Plain prompts can launch Claude while skill discovery runs; promotion still needs the
             // installed names cached before the turn begins accepting steers.
-            const loadTurnSkills = userInvocableSkills(turnInput.runtimePolicy.cwd).pipe(
+            const loadTurnSkills = userInvocableSkills(turnInput.runtimePolicy).pipe(
               Effect.tap((loaded) =>
                 Effect.sync(() => {
                   runningTurnSkills.set(turnInput.providerThread.id, {
@@ -16854,7 +16861,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             // A skill expands only from a `/name` block, which Claude Code holds for a turn of its own,
             // so a steer naming one would sit unread until this turn ends. Declining runs it next.
             if (hasClaudeSkillMention(turnInput.message.text)) {
-              const skills = yield* userInvocableSkills(currentTurn.input.runtimePolicy.cwd);
+              const skills = yield* userInvocableSkills(currentTurn.input.runtimePolicy);
               if (planClaudeSkillDispatch(turnInput.message.text, skills) !== undefined) {
                 return yield* new ProviderAdapter.ProviderAdapterSteerDeclinedError({
                   driver: CLAUDE_PROVIDER,

@@ -156,6 +156,38 @@ it.layer(TestLayer)("renameTaskStatus", (it) => {
     }),
   );
 
+  it.effect("a tool can rename only draft automation templates, even in a preview", () =>
+    Effect.gen(function* () {
+      const repository = yield* TaskRepository;
+      const statuses = ["enabled", "disabled", "draft"] as const;
+      for (const status of statuses)
+        yield* repository.upsertAutomation({ ...automation(status, alpha, "Parked"), status });
+      for (const dryRun of [true, false]) {
+        const result = yield* repository.renameTaskStatus({
+          from: "Parked",
+          to: "To Do",
+          actor: { type: "server" },
+          startCeiling: { runtimeMode: "approval-required", interactionMode: "default" },
+          automationTemplates: true,
+          dryRun,
+        });
+        assert.deepStrictEqual(result.automations, ["draft"]);
+        assert.deepStrictEqual(result.skippedAutomations.map((item) => item.id).sort(), [
+          "disabled",
+          "enabled",
+        ]);
+        for (const item of result.skippedAutomations) assert.include(item.reason, "drafts");
+        for (const status of statuses) {
+          const found = yield* repository.getAutomationById({ id: TaskAutomationId.make(status) });
+          assert.strictEqual(
+            Option.getOrThrow(found).template.status,
+            status === "draft" && !dryRun ? "To Do" : "Parked",
+          );
+        }
+      }
+    }),
+  );
+
   it.effect("renames automation templates only when asked, within the project", () =>
     Effect.gen(function* () {
       const repository = yield* TaskRepository;

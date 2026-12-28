@@ -13,7 +13,7 @@ import {
   withRememberedModelOptions,
 } from "../../state/use-model-option-memory";
 import { ThreadSettingsPickerScreen } from "../threads/ThreadSettingsSheet";
-import { changeBotForm, useBotFormChanges } from "./botFormStore";
+import { changeBotForm, useBotFormValues } from "./botFormStore";
 
 export type BotModelParams = {
   /** The bot settings sheet whose form this picker edits. */
@@ -29,12 +29,12 @@ export type BotModelParams = {
 export function BotModelScreen({ route }: StaticScreenProps<BotModelParams>) {
   const navigation = useNavigation();
   const { formKey } = route.params;
-  const changes = useBotFormChanges(formKey);
+  const form = useBotFormValues(formKey);
   const environmentId = EnvironmentId.make(route.params.environmentId);
   const projectId =
-    changes.projectId ??
+    form.projectId ??
     (route.params.projectId === undefined ? null : ProjectId.make(route.params.projectId));
-  const selection = changes.selection ?? route.params.selection ?? null;
+  const selection = form.selection ?? route.params.selection ?? null;
   const serverConfig = useEnvironmentServerConfig(environmentId);
   const modelOptions = buildModelOptions(serverConfig, selection, undefined, projectId);
 
@@ -57,7 +57,7 @@ export function BotModelScreen({ route }: StaticScreenProps<BotModelParams>) {
         rememberModelOptions(selection.instanceId, selection.model, options ?? []);
         changeBotForm(formKey, { selection: { ...selection, options } });
       }}
-      runtimeMode={changes.runtimeMode ?? route.params.runtimeMode}
+      runtimeMode={form.runtimeMode ?? route.params.runtimeMode}
       onUpdateRuntimeMode={(runtimeMode) => changeBotForm(formKey, { runtimeMode })}
       onClose={() => navigation.goBack()}
     />

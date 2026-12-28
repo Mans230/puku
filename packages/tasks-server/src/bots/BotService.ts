@@ -52,12 +52,14 @@ import {
   makePauseThreadSchedules,
   ManagedProjectFolders,
   ProjectStoreV2,
+  TextGeneration,
   ThreadManagementService,
   ThreadWorkspaceService,
   TurnContextRefusal,
 } from "../../../../apps/server/src/extensionApi.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
 import { nextAgentArchivedAt, TaskAgentService } from "../agents/TaskAgentService.ts";
+import type { RunModes } from "../agents/runModes.ts";
 import type {
   TurnContext,
   TurnContextInput,
@@ -114,6 +116,8 @@ export const archivedBotRefusal = (name: string) =>
     `${name} is archived, so it starts no new work. Unarchive it in Settings, Archive first.`,
     "bot_archived",
   );
+export const botExistsRefusal = (id: string) =>
+  `Bot '${id}' already exists. Use bot_update to change it, or create a new bot.`;
 const isTurnContextRefusal = Schema.is(TurnContextRefusal);
 // The message is what people and agents read; the raw cause stays for Details and logs.
 const asError = (cause: unknown) =>
@@ -268,6 +272,8 @@ export class BotService extends Context.Service<
     readonly memoryModeChanges: Stream.Stream<void>;
     readonly recover: Effect.Effect<void, TaskError>;
     readonly save: (input: BotWriteInput) => Effect.Effect<Bot, TaskError>;
+    /** Saves a new bot; unlike `save` it never changes one that exists, archived or not. */
+    readonly create: (input: BotWriteInput) => Effect.Effect<Bot, TaskError>;
     readonly saveFallback: (
       previous: Bot,
       selection: ModelSelection,
@@ -391,6 +397,7 @@ export class BotService extends Context.Service<
       readonly sourceThreadId?: ThreadId;
       readonly sourceRunId?: RunId;
       readonly sourceMessageId?: MessageId;
+      readonly startCeiling?: RunModes;
       readonly requestId: string;
       readonly title: string;
       readonly description: string;
@@ -1062,12 +1069,17 @@ const make = Effect.gen(function* () {
     Effect.catchCause((cause) => Effect.logWarning("Could not send a bot's welcome", { cause })),
   );
 
-  const save = Effect.fn("BotService.save")(function* (raw: BotWriteInput) {
+  const save = Effect.fn("BotService.save")(function* (
+    raw: BotWriteInput,
+    { onlyNew = false }: { readonly onlyNew?: boolean } = {},
+  ) {
     const request = yield* decodeBotWrite(raw);
     const stored = yield* rows;
-    const existing = stored.find(
-      (row) => row.agentId === request.id || row.threadId === request.threadId,
-    );
+    const byId = stored.find((row) => row.agentId === request.id);
+    if (byId && request.threadId !== undefined && byId.threadId !== request.threadId)
+      return yield* fail("A bot has one permanent chat.");
+    const existing = byId ?? stored.find((row) => row.threadId === request.threadId);
+    if (onlyNew && existing) return yield* fail(botExistsRefusal(existing.agentId));
     if (
       request.settingsEdit &&
       (!existing ||
@@ -1089,8 +1101,6 @@ const make = Effect.gen(function* () {
     const threadId = existing
       ? ThreadId.make(existing.threadId)
       : (input.threadId ?? ThreadId.make(`bot-chat:${input.id}`));
-    if (existing && input.threadId !== undefined && input.threadId !== threadId)
-      return yield* fail("A bot has one permanent chat.");
     // A chat is created once per id, so a removed bot's id would come back without a chat.
     if (
       !existing &&
@@ -1198,8 +1208,8 @@ const make = Effect.gen(function* () {
         const oldAgent = yield* repository.getAgentById({ id: input.id });
         if (!existing && Option.isSome(oldAgent))
           return yield* fail("This agent already exists. Create a new bot identity.");
-        // An autosave cannot resume a bot that was paused while the form was open.
-        const enabled = !input.settingsEdit || Option.isNone(oldAgent) || oldAgent.value.enabled;
+        // The pause control owns this setting. Neither an autosave nor bot_update may resume it.
+        const enabled = Option.isNone(oldAgent) || oldAgent.value.enabled;
         // Settings autosave per field, so an unchanged agent or row is left untouched.
         const agentChanged =
           Option.isNone(oldAgent) ||
@@ -1356,15 +1366,31 @@ const make = Effect.gen(function* () {
     if (
       canonical &&
       input.createdBy === "user" &&
+      input.scheduledTaskId === undefined &&
       input.interactionMode !== "plan" &&
       explicit?.[1]
     ) {
+      const fact = explicit[1].trim();
+      if (fact.length > 2000)
+        return yield* new TurnContextRefusal({
+          code: "bot_memory_too_long",
+          title: "Memory not saved",
+          message:
+            "A memory can contain up to 2,000 characters. Shorten this note or split it into smaller memories.",
+        });
+      if (TextGeneration.looksLikeCredential(fact))
+        return yield* new TurnContextRefusal({
+          code: "bot_memory_sensitive",
+          title: "Memory not saved",
+          message:
+            "This note looks like it contains a credential. Remove the sensitive information before asking me to remember it.",
+        });
       const saved = yield* write(
         {
           agentId: bot.agent.id,
           id: `message:${input.messageId}`,
           projectId: null,
-          text: explicit[1].trim().slice(0, 2000),
+          text: fact,
           source: `chat:${bot.threadId}/message:${input.messageId}`,
         },
         "user",
@@ -1446,6 +1472,7 @@ const make = Effect.gen(function* () {
       const at = yield* now;
       const task = yield* repository.upsert({
         id,
+        ...(input.startCeiling && { startCeiling: input.startCeiling }),
         projectId: bot.projectId,
         title: input.title,
         description: input.description,
@@ -1464,7 +1491,11 @@ const make = Effect.gen(function* () {
         audience: "agent",
         kind: "task",
       });
-      yield* taskAgents.scheduleTaskChanged({ task, reason: "created" });
+      yield* taskAgents.scheduleTaskChanged({
+        task,
+        reason: "created",
+        ...(input.startCeiling && { startCeiling: input.startCeiling }),
+      });
       return task;
     },
     lock.withPermits(1),
@@ -1586,6 +1617,13 @@ const make = Effect.gen(function* () {
     save: Effect.fn("BotService.save")(
       function* (input) {
         return yield* save(input);
+      },
+      lock.withPermits(1),
+      Effect.mapError(asError),
+    ),
+    create: Effect.fn("BotService.create")(
+      function* (input) {
+        return yield* save(input, { onlyNew: true });
       },
       lock.withPermits(1),
       Effect.mapError(asError),

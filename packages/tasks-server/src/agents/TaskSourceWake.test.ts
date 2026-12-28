@@ -185,6 +185,21 @@ function fakeDispatch(fail: (threadId: string) => "transient" | "permanent" | nu
   }> = [];
   const attempts: string[] = [];
   const service = {
+    getThreadRecords: (threadId: string) =>
+      Effect.succeed({
+        runs: [
+          { threadId, id: "first", userMessageId: "brief-A" },
+          {
+            threadId,
+            id: "restart",
+            userMessageId: "restart-note",
+            restartContinuationOfRunId: "first",
+          },
+          { threadId, id: "second", userMessageId: "brief-B" },
+        ],
+      }),
+    getMessagesById: (_threadId: string, ids: ReadonlyArray<string>) =>
+      Effect.succeed(new Map(ids.map((id) => [id, { role: "user", createdBy: "user" }]))),
     dispatch: (command: OrchestrationV2ServerCommand) =>
       Effect.gen(function* () {
         if (command.type !== "message.dispatch" && command.type !== "thread.notification.record") {
@@ -359,6 +374,34 @@ const retryNow = Effect.gen(function* () {
 const WAKE_OFF = { wakeChatOnTaskCompletion: false };
 
 describe("TaskSourceWake settling", () => {
+  it.effect(
+    "separates reports for different group briefs and joins a restart to its parent",
+    () => {
+      const dispatch = fakeDispatch(() => null);
+      return withWake(
+        dispatch,
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const wake = yield* TaskSourceWake;
+          for (const id of ["first", "restart", "second"]) {
+            yield* startNow(id, "bot-group:team", { task: `bot-work:${id}`, agent: id });
+            yield* sql`UPDATE tasks SET source_run_id = ${id}, status = 'To Verify'
+          WHERE id = ${"bot-work:" + id}`;
+            yield* finishNow(id);
+          }
+          yield* TestClock.adjust(3000);
+          yield* wake.sweep;
+          assert.lengthOf(dispatch.delivered, 2);
+          const first = dispatch.delivered.find((d) => d.text.includes("Task first"));
+          assert.include(first?.text ?? "", "Task restart");
+          assert.notInclude(first?.text ?? "", "Task second");
+          assert.isTrue(dispatch.delivered.some((d) => d.text.includes("Task second")));
+          yield* wake.sweep;
+          assert.lengthOf(dispatch.delivered, 2);
+        }),
+      );
+    },
+  );
   it.effect(
     "finished group assignments report together promptly without speeding up ordinary chains",
     () => {

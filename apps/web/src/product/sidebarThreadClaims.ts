@@ -42,6 +42,10 @@ export function isSidebarThreadClaimed(
 ): boolean {
   return (
     claimed.has(threadKey) ||
+    // Group rooms and their private member sessions never become ordinary chats, even
+    // while a disconnected computer cannot supply the Groups section's current list.
+    threadKey.startsWith(`${environmentId}:bot-group:`) ||
+    threadKey.startsWith(`${environmentId}:bot-member:`) ||
     claimed.has(allSidebarThreadsClaimKey(environmentId)) ||
     claimed.has(allSidebarThreadsClaimKey(null))
   );

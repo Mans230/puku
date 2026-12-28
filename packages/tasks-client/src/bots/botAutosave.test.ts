@@ -25,6 +25,23 @@ const setup = (write: (value: Form) => Promise<void>) => {
 };
 
 describe("bot settings autosave", () => {
+  it("can save the original name after another device renamed an incomplete form", async () => {
+    const saved: Form[] = [];
+    const write = async (value: Form) => {
+      saved.push(value);
+    };
+    const autosave = createAutosave(start, write, start);
+    autosave.update(null, write, start);
+    const renamed = { ...start, name: "Nova" };
+    autosave.update(null, write, renamed);
+    await autosave.flush();
+    expect(saved).toEqual([]);
+    autosave.update(start, write, renamed);
+    await autosave.flush();
+    await autosave.flush();
+    expect(saved).toEqual([start]);
+  });
+
   it("stopping waits for a save already sent, and sends nothing more", async () => {
     vi.useFakeTimers();
     let finish = () => {};

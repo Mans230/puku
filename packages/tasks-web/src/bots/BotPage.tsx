@@ -118,6 +118,9 @@ import { pickerProjectFor, pickerProjects, taskProjectsOf } from "../ui/taskProj
 import { useSidebarProjectSnapshots } from "../ui/useWorkspaceData.ts";
 import { WorkspaceViewLayout } from "../ui/WorkspaceViewLayout.tsx";
 import {
+  type BotEditState,
+  type BotSaveReceipt,
+  botEditsToWrite,
   botProjectSaveEnded,
   botProjectSent,
   botProjectSynced,
@@ -126,9 +129,11 @@ import {
   botSettingsEdit,
   botWriteInput,
   DEFAULT_BOT_INSTRUCTIONS,
-  pendingBotEdits,
+  endBotEditSave,
+  reconcileBotEdits,
   placeholderBotName,
   randomBotAppearance,
+  shownBotText,
 } from "@t3tools/tasks-client/bots/botForm";
 import { isBotArchived, sameBotFact } from "@t3tools/tasks-client/bots/bots";
 import { isUnknownMethodError } from "@t3tools/tasks-client/rpc";
@@ -255,6 +260,18 @@ function BotRouteContent({
 
 type BotSettings = Omit<BotFormInput, "id" | "threadId" | "projectId" | "welcome">;
 
+/** A text field over a form that drops the spaces around its text (`shownBotText`). */
+function useBotTextField(text: string, onChange: (text: string) => void) {
+  const [typed, setTyped] = useState(text);
+  return {
+    value: shownBotText(typed, text),
+    onChange: (event: { readonly target: { readonly value: string } }) => {
+      setTyped(event.target.value);
+      onChange(event.target.value);
+    },
+  };
+}
+
 function BotForm({
   environmentId,
   bot,
@@ -294,7 +311,12 @@ function BotForm({
     memoryMode: bot?.memoryMode ?? "upcomputer",
     memoryReview: bot?.memoryReview,
   };
-  const [edits, setEdits] = useState<Partial<BotSettings>>({});
+  const [editState, setEditState] = useState<BotEditState>(() => ({
+    changes: {},
+    sent: {},
+    ...(bot ? { saved, savedAt: bot.agent.updatedAt } : {}),
+  }));
+  const edits = editState.changes;
   const {
     name,
     appearance,
@@ -314,21 +336,21 @@ function BotForm({
     sent: [],
     saving: false,
   });
-  const sentFrom = useRef<Bot | undefined>(undefined);
   const edit = (patch: Partial<BotSettings>) => {
-    // Typing and undoing a change leaves nothing to save. Keep a reversal if the earlier
-    // edit has already been sent and its refreshed bot has not arrived yet.
-    const awaitingSave = projectSync.saving || sentFrom.current === bot;
-    setEdits((current) => {
-      const next = { ...current, ...patch };
-      return bot && !awaitingSave ? pendingBotEdits(next, saved) : next;
-    });
+    setEditState((current) =>
+      reconcileBotEdits({
+        ...current,
+        changes: { ...current.changes, ...patch },
+      }),
+    );
   };
+  const nameField = useBotTextField(name, (name) => edit({ name }));
+  const instructionsField = useBotTextField(instructions, (instructions) => edit({ instructions }));
   // Each loaded bot list brings new bot objects.
   const [syncedBot, setSyncedBot] = useState(bot);
   if (bot && bot !== syncedBot) {
     setSyncedBot(bot);
-    if (!projectSync.saving) setEdits(pendingBotEdits(edits, saved));
+    setEditState(reconcileBotEdits(editState, saved, bot.agent.updatedAt));
     const next = botProjectSynced(projectSync, bot.projectId, projectId);
     setProjectSync(next.sync);
     if (next.picked !== projectId) setProjectId(next.picked);
@@ -404,26 +426,31 @@ function BotForm({
   );
   // The failure toast's Retry runs after render, once `autosave` exists.
   const retrySave = useRef(() => {});
+  const lastSave = useRef<BotSaveReceipt | null>(null);
   // An existing bot saves as it changes; a new one waits for Create.
-  const autosave = useAutosave(bot ? draft : null, async (input) => {
+  const autosave = useAutosave(bot ? draft : null, bot, async (input) => {
     if (!bot) return;
     const moving = input.projectId !== (projectSync.sent.at(-1) ?? bot.projectId);
-    if (Object.keys(edits).length === 0 && !moving) return;
+    const writing = botEditsToWrite(editState, lastSave.current);
+    if (Object.keys(writing).length === 0 && !moving) return;
     try {
-      sentFrom.current = bot;
+      setEditState((current) => ({ ...current, writing }));
       setProjectSync((sync) => botProjectSent(sync, input.projectId));
-      await client.save(
+      const savedBot = await client.save(
         botSettingsEdit(
           input,
           bot.threadId,
-          moving ? { ...edits, projectId: input.projectId } : edits,
+          moving ? { ...writing, projectId: input.projectId } : writing,
         ),
       );
+      const updatedAt = savedBot.agent.updatedAt;
+      lastSave.current = { writing, updatedAt };
+      setEditState((current) => endBotEditSave(current, writing, true, updatedAt));
       setProjectSync((sync) => botProjectSaveEnded(sync, input.projectId, true));
       setError(null);
       botsChanged();
     } catch (cause) {
-      sentFrom.current = undefined;
+      setEditState((current) => endBotEditSave(current, writing, false));
       setProjectSync((sync) => botProjectSaveEnded(sync, input.projectId, false));
       setError(cause);
       toastManager.add({
@@ -541,10 +568,9 @@ function BotForm({
               unstyled
               aria-label={gt`Name`}
               placeholder={gt`Name`}
-              value={name}
+              {...nameField}
               disabled={!editable}
               aria-invalid={name.trim() === ""}
-              onChange={(event) => edit({ name: event.target.value })}
               onBlur={saveNow}
             />
           </div>
@@ -565,10 +591,9 @@ function BotForm({
             unstyled
             aria-label={gt`Instructions`}
             placeholder={gt`What the bot does and how`}
-            value={instructions}
+            {...instructionsField}
             disabled={!editable}
             aria-invalid={instructions.trim() === ""}
-            onChange={(event) => edit({ instructions: event.target.value })}
             onBlur={saveNow}
           />
         </div>
@@ -601,6 +626,7 @@ function BotForm({
                   models={selectedProvider.models}
                   model={selection.model}
                   modelOptions={selection.options}
+                  disabled={!editable}
                   onPromptEdit={(update) => edit({ instructions: update(instructions) })}
                   onModelOptionsChange={(options) =>
                     edit({

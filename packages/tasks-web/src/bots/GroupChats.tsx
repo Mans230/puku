@@ -64,6 +64,14 @@ function GroupRows({ environmentId, bots }: BotSectionList) {
   const params = useParams({ strict: false });
   const scope = useSidebarProjectScope();
   const canManage = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const needsLead = (group: BotGroup) =>
+    !group.threadId &&
+    !activeBots(bots).some(
+      (bot) =>
+        bot.projectId === group.projectId &&
+        bot.agent.enabled &&
+        bot.agent.id === group.presidentId,
+    );
   const { groups = [], refresh, error } = useBotGroups(environmentId, true);
   const chat = useOpenGroup(environmentId, canManage);
   const [editing, edit] = useState<BotGroup>();
@@ -93,10 +101,8 @@ function GroupRows({ environmentId, bots }: BotSectionList) {
               aria-label={group.name}
               data-track="bots.group.open"
               onClick={() => {
-                const lead = activeBots(bots).find(
-                  (bot) => bot.agent.enabled && bot.agent.id === group.presidentId,
-                );
-                if (!lead && canManage) edit(group);
+                // Only a group's first chat needs a lead bot; the one it has still opens.
+                if (canManage && needsLead(group)) edit(group);
                 else void chat.open(group);
               }}
             >
@@ -135,7 +141,7 @@ function GroupRows({ environmentId, bots }: BotSectionList) {
           saved={(updated) => {
             edit(undefined);
             refresh();
-            if (updated?.presidentId) void chat.open(updated);
+            if (updated && !needsLead(updated)) void chat.open(updated);
           }}
         />
       )}

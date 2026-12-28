@@ -2,6 +2,7 @@ import {
   CommandId,
   DEFAULT_SERVER_SETTINGS,
   MessageId,
+  RunId,
   ThreadId,
   type OrchestrationV2Notification,
 } from "@t3tools/contracts";
@@ -22,6 +23,7 @@ import {
   ServerSettingsService,
   ThreadManagementService,
 } from "../../../../apps/server/src/extensionApi.ts";
+import { turnOrigin } from "../bots/BotTurnOrigin.ts";
 
 const SWEEP_INTERVAL = "2 seconds";
 const SWEEP_LIMIT = 200;
@@ -91,6 +93,7 @@ const PendingWakeRow = Schema.Struct({
   taskTitle: Schema.NullOr(Schema.String),
   taskStatus: Schema.NullOr(Schema.String),
   sourceThreadId: Schema.NullOr(Schema.String),
+  sourceRunId: Schema.optional(Schema.NullOr(RunId)),
   /** The source chat is itself a task-agent run thread. */
   sourceIsRunThread: Schema.Number,
   /** The task is archived now, possibly after the run finished. */
@@ -293,6 +296,7 @@ export const makeTaskSourceWake = Effect.gen(function* () {
     task.title AS "taskTitle",
     task.status AS "taskStatus",
     task.source_thread_id AS "sourceThreadId",
+    task.source_run_id AS "sourceRunId",
     EXISTS (
       SELECT 1 FROM task_agent_runs AS source_run
       WHERE source_run.thread_id = task.source_thread_id
@@ -467,7 +471,7 @@ export const makeTaskSourceWake = Effect.gen(function* () {
 
   /**
    * Stores the next batches from the due runs: runs no chat hears about are
-   * marked handled, the rest are grouped per source chat. Decided in one transaction on the stored
+   * marked handled, the rest are grouped per source chat and original group brief. Decided in one transaction on the stored
    * rows, so a run joins exactly one batch and a batch never changes.
    */
   const formBatches = sql.withTransaction(
@@ -490,12 +494,39 @@ export const makeTaskSourceWake = Effect.gen(function* () {
           WHERE ${sql.in("id", silent)} AND source_wake_at IS NULL
         `;
       }
-      const bySource = new Map<string, WakeRun[]>();
-      for (const row of rows) {
-        if (!wakesSourceChat(row)) continue;
-        bySource.set(row.sourceThreadId, [...(bySource.get(row.sourceThreadId) ?? []), row]);
+      const batches: WakeRun[][] = [];
+      for (const [source, pending] of Map.groupBy(
+        rows.filter(wakesSourceChat),
+        (row) => row.sourceThreadId,
+      )) {
+        if (!source.startsWith("bot-group:")) {
+          batches.push(pending);
+          continue;
+        }
+        const origins = new Map<RunId, MessageId>();
+        const ids = new Set(pending.flatMap((row) => (row.sourceRunId ? [row.sourceRunId] : [])));
+        if (ids.size) {
+          const threadId = ThreadId.make(source);
+          const { runs } = yield* threads
+            .getThreadRecords(threadId, ["runs"], { runIds: [...ids] })
+            .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
+          // A restart is still the same user request. If the origin is no
+          // longer available, keep each unknown source run separate.
+          for (const run of runs) {
+            if (run.threadId !== threadId || !ids.has(run.id)) continue;
+            const origin = yield* turnOrigin(threads, run).pipe(Effect.option);
+            if (Option.isSome(origin)) origins.set(run.id, origin.value);
+          }
+        }
+        const byBrief = Map.groupBy(pending, (row) => {
+          if (!row.sourceRunId) return null;
+          const brief = origins.get(row.sourceRunId);
+          return brief === undefined ? `run:${row.sourceRunId}` : `brief:${brief}`;
+        });
+        batches.push(...byBrief.values());
       }
-      for (const [sourceThreadId, runs] of bySource) {
+      for (const runs of batches) {
+        const sourceThreadId = runs[0]!.sourceThreadId;
         const batchId = runs[0]!.runId;
         yield* sql`
           INSERT INTO task_source_wake_batches (id, source_thread_id, attempts, retry_at, created_at)

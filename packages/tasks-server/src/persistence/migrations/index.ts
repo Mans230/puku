@@ -17,6 +17,8 @@ import { BotGroupsMigration } from "./048_BotGroups.ts";
 import { BotGroupChatsMigration } from "./053_BotGroupChats.ts";
 import { GroupTaskIndexMigration } from "./054_GroupTaskIndex.ts";
 import { BotGroupSessionsMigration } from "./055_BotGroupSessions.ts";
+import { TaskStartCeilingMigration } from "./056_TaskStartCeiling.ts";
+import { GroupQuestionsMigration } from "./057_GroupQuestions.ts";
 import { BotMemorySearchMigration } from "./049_BotMemorySearch.ts";
 import { BotIntroductionsMigration } from "./050_BotIntroductions.ts";
 import { BotMemoryReviewMigration } from "./051_BotMemoryReview.ts";
@@ -172,5 +174,7 @@ export const TASK_MIGRATION_CONTRIBUTION = {
     { version: 53, name: "BotGroupChats", run: BotGroupChatsMigration },
     { version: 54, name: "GroupTaskIndex", run: GroupTaskIndexMigration },
     { version: 55, name: "BotGroupSessions", run: BotGroupSessionsMigration },
+    { version: 56, name: "TaskStartCeiling", run: TaskStartCeilingMigration },
+    { version: 57, name: "GroupQuestions", run: GroupQuestionsMigration },
   ],
 } as const;

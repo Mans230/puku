@@ -6,6 +6,30 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { renderWebhookPrompt, type WebhookRequest } from "./webhookTemplate.ts";
 
+export interface CheckedWebhookRequest extends WebhookRequest {
+  /** Its place in the order requests arrived. */
+  readonly arrival: number;
+  /** The `webhookChecksKey` it passed. */
+  readonly checks: string;
+}
+
+/** Identifies what a request must pass to be accepted. Hashed because it covers two secrets. */
+export const webhookChecksKey = (
+  schedule: Extract<ScheduledTask["schedule"], { readonly type: "webhook" }>,
+  credentials: { readonly webhook_token: string | null; readonly webhook_secret: string | null },
+) =>
+  NodeCrypto.createHash("sha256")
+    .update(
+      JSON.stringify([
+        credentials.webhook_token,
+        credentials.webhook_secret,
+        schedule.signature,
+        schedule.maxDeliveryAgeMinutes ?? null,
+        schedule.filters ?? [],
+      ]),
+    )
+    .digest("hex");
+
 function key(template: string | undefined, request: WebhookRequest): string {
   if (template === undefined) return "";
   const rendered = renderWebhookPrompt(template, request, "", true);
@@ -44,7 +68,7 @@ const claimReplayKey = Effect.fn(function* (
 
 export const acceptWebhookDedupe = Effect.fn("ScheduledTaskService.acceptWebhookDedupe")(function* (
   task: ScheduledTask,
-  request: WebhookRequest,
+  request: CheckedWebhookRequest,
   deliveryId: string,
   now: number,
   reserve: Effect.Effect<void, "first_rejected" | "rejected">,
@@ -59,9 +83,17 @@ export const acceptWebhookDedupe = Effect.fn("ScheduledTaskService.acceptWebhook
   if (yield* hasReplayKey(task.id, replayKey, now)) return "duplicate" as const;
   const coalesceKey = key(dedupe.coalesceKey, request);
   if (coalesceKey === "") return "run" as const;
+  // The window runs the request that arrived last, so a slower, older one only joins it. That holds
+  // while the window still suits the task: its thread and checks are the ones this request found.
   const pending = yield* sql<{
     delivery_id: string;
-  }>`SELECT delivery_id FROM scheduled_task_webhook_pending
+    keeps_request: number | null;
+  }>`SELECT delivery_id, CASE WHEN json_valid(request_json) AND json_valid(task_json) THEN
+        json_extract(request_json, '$.arrival') > ${request.arrival}
+        AND json_extract(request_json, '$.checks') = ${request.checks}
+        AND json_extract(task_json, '$.threadId') IS ${task.threadId}
+      END AS keeps_request
+    FROM scheduled_task_webhook_pending
     WHERE task_id = ${task.id} AND coalesce_key = ${coalesceKey} AND state = 'pending' AND due_at > ${now}`;
   const logCoalesced = pending.length > 0 ? yield* reserveCoalescedLog : true;
   if (pending.length === 0) {
@@ -76,18 +108,23 @@ export const acceptWebhookDedupe = Effect.fn("ScheduledTaskService.acceptWebhook
     query: request.query,
     headers: request.headers,
     bodyText: request.bodyText,
+    arrival: request.arrival,
+    checks: request.checks,
   });
+  const taskJson = yield* encodePendingTask(task);
   if (pending.length > 0) {
-    yield* sql`UPDATE scheduled_task_webhook_pending SET request_json = ${requestJson},
+    const replaces = pending[0]!.keeps_request !== 1;
+    yield* sql`UPDATE scheduled_task_webhook_pending SET
+      ${replaces ? sql`request_json = ${requestJson}, task_json = ${taskJson},` : sql``}
       delivery_ids_json = json_insert(delivery_ids_json, '$[#]', ${deliveryId}) WHERE delivery_id = ${pending[0]!.delivery_id}`;
-    yield* replaceDeliveryRequest(pending[0]!.delivery_id);
+    if (replaces) yield* replaceDeliveryRequest(pending[0]!.delivery_id);
     return logCoalesced ? ("coalesced" as const) : ("coalesced_unlogged" as const);
   }
   // Expired windows are immutable, even if the scheduler has not dispatched them yet.
   yield* sql`UPDATE scheduled_task_webhook_pending SET state = 'dispatching'
     WHERE task_id = ${task.id} AND coalesce_key = ${coalesceKey} AND state = 'pending' AND due_at <= ${now}`;
   yield* sql`INSERT INTO scheduled_task_webhook_pending (delivery_id, task_id, coalesce_key, due_at, task_json, request_json, delivery_ids_json)
-    VALUES (${deliveryId}, ${task.id}, ${coalesceKey}, ${now + (dedupe.coalesceWindowSeconds ?? 120) * 1000}, ${yield* encodePendingTask(task)}, ${requestJson}, json_array(${deliveryId}))`;
+    VALUES (${deliveryId}, ${task.id}, ${coalesceKey}, ${now + (dedupe.coalesceWindowSeconds ?? 120) * 1000}, ${taskJson}, ${requestJson}, json_array(${deliveryId}))`;
   return "pending" as const;
 });
 
@@ -120,6 +157,9 @@ const PendingRequestJson = Schema.fromJsonString(
     query: Schema.String,
     headers: Schema.Record(Schema.String, Schema.String),
     bodyText: Schema.String,
+    // Absent from windows an older version saved.
+    arrival: Schema.optionalKey(Schema.Number),
+    checks: Schema.optionalKey(Schema.String),
   }),
 );
 const encodePendingRequest = Schema.encodeEffect(PendingRequestJson);

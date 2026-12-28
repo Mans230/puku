@@ -5,6 +5,9 @@ import {
   scopedThreadKey,
 } from "@t3tools/client-runtime/environment";
 import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  AuthStandardClientScopes,
   MessageId,
   ORCHESTRATION_V2_WS_METHODS,
   ThreadId,
@@ -12,6 +15,7 @@ import {
   type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { createModelCapabilities } from "@t3tools/shared/model";
 import type { Bot } from "@t3tools/tasks-contracts/v1";
 import type * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
@@ -29,12 +33,15 @@ import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/compo
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { environmentSession, sessionHasScope } from "~/state/session";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
 import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
 import { openThreadPopout, threadPopoutWindow } from "~/threadPopoutStore";
 import { bot } from "~/uiStates/sidebarRowFixtures";
 import { installBotServer } from "../../test/fakeBotServer";
 import {
+  CODEX_PROVIDER,
   ENVIRONMENT_ID,
   PROJECT_ID,
   answerRpc,
@@ -1466,14 +1473,20 @@ describe("A new bot", () => {
       using _timers = fakeTimers();
       await userEvent.fill(name, "Temporary");
       await userEvent.fill(name, initial.agent.name);
+      await userEvent.fill(name, initial.agent.name + " ");
+      await userEvent.fill(instructions, initial.agent.config.instructions + "\n");
       await vi.advanceTimersByTimeAsync(800);
+      expect((name.element() as HTMLInputElement).value).toBe(initial.agent.name + " ");
+      expect((instructions.element() as HTMLTextAreaElement).value).toBe(
+        initial.agent.config.instructions + "\n",
+      );
       expect(server.saved).toHaveLength(0);
     }
     server.bots = [updated];
     server.publishAgentsChanged();
     await expect.element(instructions).toHaveValue(updated.agent.config.instructions);
     await expect.element(name).toHaveValue(updated.agent.name);
-    await userEvent.fill(name, "Reviewer");
+    await userEvent.fill(name, "Reviewer ");
     await userEvent.click(page.getByRole("button", { name: "Introduce again" }));
     await vi.waitFor(() => expect(server.introduced).toHaveLength(1));
     expect(server.saved).toHaveLength(1);
@@ -1482,6 +1495,63 @@ describe("A new bot", () => {
       config: updated.agent.config,
       settingsEdit: { threadId: updated.threadId, fields: ["name"] },
     });
+  });
+
+  it("allows changing model options only with permission to edit bots", async () => {
+    let canEdit = true;
+    const chat = welcomeChat("nova-permission");
+    const capabilities = createModelCapabilities({
+      optionDescriptors: [
+        {
+          id: "effort",
+          role: "reasoning",
+          type: "select",
+          label: "Effort",
+          options: [
+            { id: "low", label: "Low" },
+            { id: "high", label: "High", isDefault: true },
+          ],
+          currentValue: "high",
+        },
+      ],
+    });
+    using _environment = installFakeEnvironment([chat], {
+      scopes: () =>
+        AuthStandardClientScopes.filter(
+          (scope) => canEdit || scope !== AuthOrchestrationOperateScope,
+        ),
+      providers: [
+        {
+          ...CODEX_PROVIDER,
+          models: CODEX_PROVIDER.models.map((model) => ({ ...model, capabilities })),
+        },
+      ],
+    });
+    using server = installBotServer([nova(chat.id)]);
+    const { app } = await openApp(`/bots?environment=${ENVIRONMENT_ID}&bot=nova`);
+    await using _app = app;
+    const effort = page.getByRole("button", { name: "High", exact: true });
+    await expect.element(effort).toBeEnabled();
+    // The app retains the session across mounts. Revalidate it on the same connection
+    // so this also exercises a permission change while the editor is open.
+    const session = environmentSession.sessionStateAtom(ENVIRONMENT_ID);
+    const setCanEdit = async (value: boolean) => {
+      canEdit = value;
+      appAtomRegistry.refresh(session);
+      await vi.waitFor(() => {
+        const current = appAtomRegistry.get(session);
+        expect(sessionHasScope(current, AuthOrchestrationReadScope)).toBe(true);
+        expect(sessionHasScope(current, AuthOrchestrationOperateScope)).toBe(value);
+      });
+    };
+    try {
+      await setCanEdit(false);
+      await expect.element(effort).toBeDisabled();
+    } finally {
+      await setCanEdit(true);
+    }
+    await expect.element(effort).toBeEnabled();
+    expect(server.saved).toEqual([]);
   });
 
   it("switches when a fact is included and restores an archived one", async () => {

@@ -1,6 +1,17 @@
 import "~/index.css";
-import { EnvironmentId, MessageId, ProjectId, ThreadId, TurnItemId } from "@t3tools/contracts";
-import type { BotGroup, BotGroupMessage } from "@t3tools/tasks-contracts/v1";
+import { RegistryContext } from "@effect/atom-react";
+import {
+  AuthStandardClientScopes,
+  type AuthSessionState,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts";
+import type { Bot, BotGroup, BotGroupMessage } from "@t3tools/tasks-contracts/v1";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { environmentSession } from "../state/session";
 import { installBotServer } from "../../test/fakeBotServer";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -35,6 +46,35 @@ function setup(id: string, canManage = true) {
 }
 
 const now = "2026-01-01T00:00:00.000Z";
+
+// The in-memory Tasks server answers bot RPCs. The sidebar also checks the host session.
+function editorSidebar(environmentId: EnvironmentId, available: readonly Bot[]) {
+  const session: AuthSessionState = {
+    authenticated: true,
+    auth: {
+      policy: "loopback-browser",
+      bootstrapMethods: ["one-time-token"],
+      sessionMethods: ["browser-session-cookie"],
+      sessionCookieName: "t3_session",
+    },
+    scopes: AuthStandardClientScopes,
+  };
+  const atom = environmentSession.sessionStateAtom(environmentId);
+  const registry = AtomRegistry.make({
+    initialValues: [Atom.initialValue(atom, AsyncResult.success(session))],
+  });
+  registry.mount(atom);
+  return {
+    view: (
+      <RegistryContext value={registry}>
+        <SidebarProvider>
+          <GroupChatsSection lists={[{ environmentId, bots: available, loaded: true }]} />
+        </SidebarProvider>
+      </RegistryContext>
+    ),
+    [Symbol.dispose]: () => registry.dispose(),
+  };
+}
 
 const group = (fields: Pick<BotGroup, "presidentId">): BotGroup => ({
   id: "team",
@@ -386,6 +426,77 @@ describe("Bot groups", () => {
     await vi.waitFor(() => expect(groupLists.read(environmentId).groups).toEqual([]));
     await expect.element(screen.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     expect(top()).toBe(before);
+  });
+
+  it.each(["disabled", "archived", "removed"] as const)(
+    "opens existing group history when its lead is %s",
+    async (state) => {
+      const lead = bots[2]!;
+      const others = bots.filter((item) => item !== lead);
+      const available =
+        state === "removed"
+          ? others
+          : state === "disabled"
+            ? bots
+            : [...others, { ...lead, agent: { ...lead.agent, enabled: true, archivedAt: now } }];
+      using data = installBotServer(available);
+      const environmentId = EnvironmentId.make("old-room-" + state);
+      data.groups = [
+        {
+          ...group({ presidentId: lead.agent.id }),
+          memberIds: [bots[0]!.agent.id, lead.agent.id],
+          threadId: ThreadId.make("bot-group:earlier"),
+        },
+      ];
+      using sidebar = editorSidebar(environmentId, available);
+      await using screen = await render(sidebar.view);
+      await expect.element(screen.getByRole("button", { name: "New group" })).toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: "Reviewers" }));
+      await vi.waitFor(() =>
+        expect(decodeURIComponent(screen.router!.state.location.pathname)).toBe(
+          "/" + environmentId + "/bot-group:earlier",
+        ),
+      );
+      expect(data.sent).toEqual([]);
+      expect(data.opened).toEqual([]);
+    },
+  );
+
+  it("asks for a new lead when the original lead moved before the first conversation", async () => {
+    using data = installBotServer(bots);
+    const environmentId = EnvironmentId.make("moved-lead");
+    data.groups = [
+      {
+        ...group({ presidentId: bots[1]!.agent.id }),
+        memberIds: [bots[0]!.agent.id, bots[1]!.agent.id],
+      },
+    ];
+    using sidebar = editorSidebar(environmentId, bots);
+    await using screen = await render(sidebar.view);
+    await expect.element(screen.getByRole("button", { name: "New group" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Reviewers" }));
+    await expect.element(page.getByRole("combobox", { name: "Lead bot" })).toBeVisible();
+    expect(data.opened).toEqual([]);
+  });
+
+  it("opens the new conversation returned by the group editor exactly once", async () => {
+    using data = installBotServer(bots);
+    const environmentId = EnvironmentId.make("restart-group");
+    const threadId = ThreadId.make("bot-group:previous");
+    data.groups = [{ ...group({ presidentId: bots[0]!.agent.id }), threadId }];
+    await using screen = await render(setup(environmentId));
+    await userEvent.click(screen.getByRole("button", { name: "Edit group" }));
+    await userEvent.click(page.getByRole("button", { name: "New conversation", exact: true }));
+    const confirm = page.getByRole("alertdialog", { name: "Start a new conversation?" });
+    await userEvent.click(confirm.getByRole("button", { name: "New conversation" }));
+    await vi.waitFor(() =>
+      expect(decodeURIComponent(screen.router!.state.location.pathname)).toBe(
+        "/restart-group/bot-group:team:1",
+      ),
+    );
+    expect(data.opened).toEqual([{ id: "team", action: { type: "new", threadId } }]);
+    expect(groupLists.read(environmentId).groups?.[0]?.threadId).toBe("bot-group:team:1");
+    expect(screen.router!.state.location.state.__TSR_index).toBe(0);
   });
 
   it("opens a group by name in the sidebar without a sender picker or an extra directory", async () => {

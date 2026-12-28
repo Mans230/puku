@@ -22,10 +22,15 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as Semaphore from "effect/Semaphore";
 import type * as SqlClient from "effect/sql/SqlClient";
-import type { ThreadManagementService } from "../../../../apps/server/src/extensionApi.ts";
+import {
+  TextGeneration,
+  type ThreadManagementService,
+} from "../../../../apps/server/src/extensionApi.ts";
 import type { TurnContextInput } from "../../../../apps/server/src/orchestration-v2/TurnContext.ts";
 import { agentRunModes, broaderRunMode } from "../agents/runModes.ts";
 import { makeBotGroups } from "./BotGroups.ts";
+import { makeGroupQueue } from "./BotGroupQueue.ts";
+import { makeGroupResume } from "./BotGroupResume.ts";
 import { makeBotGroupChats } from "./BotGroupChats.ts";
 import { groupTaskBrief } from "./BotGroupWork.ts";
 import type { TaskRepository } from "../persistence/TaskRepository.ts";
@@ -33,6 +38,7 @@ import { archivedBotRefusal, botWorkId, type BotService } from "./BotService.ts"
 import { BotWorkOwner } from "./BotWorkOwner.ts";
 import {
   activeTurn,
+  continuationChain,
   continuedRunId,
   isPeerRequest,
   isPresidentBrief,
@@ -75,6 +81,7 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
     threadId: ThreadId,
     run: OrchestrationV2Run,
   ) => Effect.Effect<{ readonly reply: string | undefined }, ReplyError>,
+  settleReply: (id: MessageId, run: OrchestrationV2Run) => Effect.Effect<void, TaskError>,
   showSent: (sender: Bot, target: Bot, id: MessageId, text: string) => Effect.Effect<void>,
 ) {
   const groups = makeBotGroups(sql, repository, schedules, uuid);
@@ -205,6 +212,76 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
       );
   });
 
+  // No caller-supplied group id or access to a bot's private memory. A note
+  // appends to the same shared text the user can edit in the group settings.
+  const groupMemory = Effect.fn("BotDispatches.groupMemory")(
+    function* (threadId: ThreadId, note?: string) {
+      const shared = yield* chats.forThread(threadId);
+      if (!shared) return yield* fail("Use the current shared group chat.");
+      const { group, bot } = shared;
+      const { thread } = yield* threads.getThreadRecords(threadId, []);
+      if (
+        thread.projectId !== group.projectId ||
+        thread.archivedAt ||
+        thread.deletedAt ||
+        !bot.agent.enabled ||
+        bot.agent.archivedAt ||
+        !group.memberIds.includes(bot.agent.id)
+      )
+        return yield* fail("The group chat is no longer available.");
+      const settings = group.settings ?? defaultBotGroupSettings;
+      const response = { groupId: group.id, memories: settings.memories };
+      if (note === undefined) return response;
+      if (
+        threadId !== group.threadId ||
+        group.presidentId !== bot.agent.id ||
+        thread.interactionMode === "plan"
+      )
+        return yield* fail("Only the lead can add a note during a user's group turn.");
+      const turn = yield* activeTurn(threads, threadId);
+      const user =
+        turn && (yield* threads.getMessagesById(threadId, [turn.origin])).get(turn.origin);
+      if (
+        !turn ||
+        !user ||
+        user.role !== "user" ||
+        user.createdBy !== "user" ||
+        user.notification ||
+        user.scheduledTaskId ||
+        user.senderThreadId ||
+        user.linkedSender ||
+        user.workflowScript ||
+        !(yield* sql`SELECT 1 FROM bot_dispatches WHERE message_id=${turn.origin} AND thread_id=${threadId}
+        AND project_id=${group.projectId} AND group_id=${group.id} AND recipient_id=${bot.agent.id}
+        AND sender_id IS NULL AND sent=1 AND fingerprint='group-chat'`).length
+      )
+        return yield* fail("Add shared notes only when a person asks in the current group chat.");
+      const fact = note.trim();
+      if (!fact || fact.length > 2000 || /[\r\n]/u.test(fact))
+        return yield* fail("Use a single line of up to 2,000 characters for this shared note.");
+      if (TextGeneration.looksLikeCredential(fact) || TextGeneration.looksLikeCredential(user.text))
+        return yield* fail("Do not save credentials in group memory.");
+      if (!user.text.normalize("NFC").includes(fact.normalize("NFC")))
+        return yield* fail(
+          "Use the exact words the user asked the group to remember in this message.",
+        );
+      if (settings.memories.split(/\r?\n/u).some((line) => line.trim() === fact)) return response;
+      const memories = [settings.memories.trimEnd(), fact].filter(Boolean).join("\n");
+      if (memories.length > 8000)
+        return yield* fail(
+          "Group memory is full. Edit the existing notes in group settings first.",
+        );
+      yield* groups.saveGroup({
+        ...group,
+        expectedUpdatedAt: group.updatedAt,
+        settings: { ...settings, memories },
+      });
+      return { ...response, memories };
+    },
+    lock.withPermits(1),
+    Effect.mapError(asError),
+  );
+
   const assign = Effect.fn("BotDispatches.assign")(
     function* (
       input: {
@@ -270,6 +347,8 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
           sourceThreadId: sender.threadId,
           sourceRunId: turn.runId,
           sourceMessageId: turn.origin,
+          // Retain the checked modes if the worker is edited before the scheduler runs.
+          startCeiling: modes,
           requestId: input.requestId,
           title: input.title,
           description: shared
@@ -378,6 +457,15 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
           AND d.sender_id = ${sender.agent.id} AND d.recipient_id = ${recipientId}
           AND m.origin_thread_id = ${root.threadId} AND d.sent = 1
           AND json_extract(m.context, '$.sender.initiatedBy') = 'user'`;
+        if (
+          !addressed &&
+          (yield* sql`SELECT 1 FROM bot_group_addresses
+          WHERE brief_id=${root.id} AND recipient_id=${recipientId} AND state='queued'`).length
+        )
+          return yield* fail(
+            "The server has queued this member's question. Do not send it again.",
+            "bot_group_busy",
+          );
         if (caller?.followUpTo && caller.followUpTo !== addressed?.messageId)
           return yield* fail("Use the original addressed messageId for this member and turn.");
         if (addressed && (!caller?.followUpTo || addressed.status !== "done")) {
@@ -530,14 +618,29 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
       // The link can also end while this waits.
       const lostMeanwhile = yield* lostReason(id);
       if (lostMeanwhile !== null) return gone(lostMeanwhile);
-      if (!run || run.id !== runId) break;
+      if (!run || run.threadId !== threadId) break;
+      if (run.id !== runId) {
+        // waitForThread may have followed one or more restart continuations.
+        // A steered message can also return a different run. Never share that turn.
+        const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
+        if (!continuationChain(run, runs).some((item) => item.id === runId)) break;
+        yield* sql`UPDATE bot_mentions SET run_id = ${run.id}
+          WHERE message_id = ${id} AND run_id = ${runId} AND status = 'pending'
+            AND bot_thread_id = ${threadId}`;
+      }
       if (run.status === "failed" || run.status === "cancelled" || run.status === "interrupted") {
         // A restart or account switch can continue the run before the relay updates the receipt.
         const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
         const [current] = yield* receipt;
-        const next =
-          runs.findLast((candidate) => continuedRunId(candidate) === run.id)?.id ??
-          (current?.runId !== run.id ? current?.runId : undefined);
+        const linked = runs.findLast(
+          (candidate) => candidate.threadId === threadId && continuedRunId(candidate) === run.id,
+        );
+        if (linked && current?.runId === run.id && current.status === "pending") {
+          yield* sql`UPDATE bot_mentions SET run_id = ${linked.id}
+            WHERE message_id = ${id} AND run_id = ${run.id} AND status = 'pending'
+              AND bot_thread_id = ${threadId}`;
+        }
+        const next = current?.runId !== run.id ? current?.runId : linked?.id;
         if (next) {
           runId = next;
           continue;
@@ -555,6 +658,16 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         if (current?.status === "pending") break;
         return gone("The bot finished without a written answer.");
       }
+      yield* settleReply(id, run);
+      const [settled] = yield* receipt;
+      const revoked = yield* lostReason(id);
+      if (revoked !== null) return gone(revoked);
+      if (settled?.runId !== run.id || settled.status !== "done") {
+        runId = settled?.runId ?? null;
+        continue;
+      }
+      yield* sql`UPDATE bot_mentions SET wake_lead=0 WHERE message_id=${id}
+        AND run_id=${run.id} AND wake_lead=1`;
       return {
         status: run.status,
         reply: reply.slice(0, 8000),
@@ -564,29 +677,37 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
     return { status: "pending" as const };
   }, Effect.mapError(asError));
 
+  const queue = makeGroupQueue(
+    sql,
+    threads,
+    (message, threadId, brief) =>
+      decodeMessage(message).pipe(
+        Effect.mapError(() => fail("Check the bot message and request id.")),
+        Effect.flatMap((body) => deliver(body, { threadId }, brief)),
+      ),
+    (sender, id, budgetMs) =>
+      wait(sender, id, budgetMs).pipe(
+        Effect.map((outcome) => ("reply" in outcome ? outcome.reply : undefined)),
+        Effect.orElseSucceed(() => undefined),
+      ),
+  );
+  const resume = makeGroupResume(sql, threads, chats, digest, lostReason, replyText);
+  const drainQuestions = queue.drain().pipe(
+    Effect.andThen(lock.withPermits(1)(resume())),
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Could not check the pending group questions.", { cause }),
+    ),
+  );
   return {
     groups: groups.groups,
     groupFeed: groups.groupFeed,
     openGroup: (...args: Parameters<typeof chats.openGroup>) =>
       lock.withPermits(1)(chats.openGroup(...args)),
     groupForThread: chats.forThread,
+    groupMemory,
     memberContext: chats.memberContext,
-    groupContext: (input: TurnContextInput) =>
-      chats.context(
-        input,
-        (message) =>
-          decodeMessage(message).pipe(
-            Effect.mapError(() => fail("Check the bot message and request id.")),
-            Effect.flatMap((body) => deliver(body, { threadId: input.threadId }, input.messageId)),
-          ),
-        (sender, id, budgetMs) =>
-          wait(sender, id, budgetMs).pipe(
-            Effect.map((outcome) =>
-              "reply" in outcome && !outcome.truncated ? outcome.reply : undefined,
-            ),
-            Effect.orElseSucceed(() => undefined),
-          ),
-      ),
+    groupContext: (input: TurnContextInput) => chats.context(input, queue),
+    drainQuestions,
     saveGroup: (input: Parameters<typeof chats.saveGroup>[0]) =>
       lock.withPermits(1)(chats.saveGroup(input)),
     removeGroup: (id: string) => lock.withPermits(1)(chats.removeGroup(id)),
@@ -602,6 +723,13 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         Effect.mapError(() => fail("Check the group brief and request id.")),
         Effect.flatMap((message) => deliver(message)),
       ),
-    wait,
+    wait: (bot: Bot, id: MessageId, budgetMs?: number) =>
+      wait(bot, id, budgetMs).pipe(
+        Effect.tap((outcome) =>
+          outcome.status === "completed" && bot.threadId.startsWith("bot-group:")
+            ? drainQuestions
+            : Effect.void,
+        ),
+      ),
   };
 }

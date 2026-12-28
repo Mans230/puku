@@ -38,9 +38,15 @@ export function forgetEnvironmentBots(environmentId: EnvironmentId) {
   );
 }
 
+const validThreadId = Schema.is(ThreadId);
+
+// Old or damaged local storage must not stop the rest of the sidebar from loading.
+// The external-store snapshot separates chat keys with a newline.
 export const botChatKeys = (environmentId: EnvironmentId, threadIds: ReadonlyArray<string>) =>
-  threadIds.map((threadId) =>
-    scopedThreadKey(scopeThreadRef(environmentId, ThreadId.make(threadId))),
+  threadIds.flatMap((id) =>
+    validThreadId(id) && !/[\r\n]/u.test(id)
+      ? [scopedThreadKey(scopeThreadRef(environmentId, id))]
+      : [],
   );
 
 /**

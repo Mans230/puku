@@ -8,6 +8,7 @@ import type {
   ProjectId,
   ProviderInteractionMode,
   ProviderThreadId,
+  ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -21,6 +22,8 @@ export interface TurnContextInput {
   readonly text: string;
   /** Who wrote the message; agents posting into a thread are not the person. */
   readonly createdBy: OrchestrationV2Actor;
+  /** Routines can run as the user, but their text is not a new personal memory request. */
+  readonly scheduledTaskId?: ScheduledTaskId;
   readonly interactionMode?: ProviderInteractionMode;
   /** The marker of the context the current native conversation already holds. */
   readonly deliveredMarker?: string;

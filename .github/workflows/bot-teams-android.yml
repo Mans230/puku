@@ -71,15 +71,28 @@ jobs:
           vp test run --maxWorkers=2 \
             apps/server/src/mcp/OpenCodeToolBudget.test.ts \
             apps/server/src/provider/AgentContextBudget.test.ts \
+            apps/server/src/scheduledTasks/ScheduledTaskService.test.ts \
+            apps/server/src/scheduledTasks/ScheduledTaskService.webhook.test.ts \
+            packages/tasks-server/src/agents/TaskAgentService.test.ts \
             packages/tasks-server/src/agents/TaskAgentService.v2.integration.test.ts \
+            packages/tasks-server/src/agents/TaskSourceWake.test.ts \
+            packages/tasks-server/src/agents/TaskTriggerSemantics.test.ts \
             packages/tasks-server/src/bots/BotMentions.test.ts \
             packages/tasks-server/src/bots/BotService.test.ts \
-            packages/tasks-web/src/bots/botRecipients.test.ts
+            packages/tasks-server/src/instructionUpdates/InstructionUpdateTools.test.ts \
+            packages/tasks-server/src/persistence/TaskStatusRename.test.ts \
+            packages/tasks-server/src/tools/TaskCreateBatch.test.ts \
+            packages/tasks-server/src/taskArchive.test.ts \
+            packages/tasks-client/src/bots/botAutosave.test.ts \
+            packages/tasks-client/src/bots/botForm.test.ts \
+            packages/tasks-web/src/bots/botRecipients.test.ts \
+            packages/tasks-web/src/bots/botSections.test.ts
       - name: Check Android navigation, groups, media and compiler coverage
         env:
           T3_MOBILE_TEST_PLATFORM: android
         run: |
           vp test run --maxWorkers=2 \
+            apps/mobile/src/features/bots/botFormStore.test.ts \
             apps/mobile/src/features/bots/botGroups.upcomputer.test.ts \
             apps/mobile/src/features/bots/botSubscriptions.upcomputer.test.ts \
             apps/mobile/src/lib/android-workspace-navigation.test.ts \
@@ -93,6 +106,7 @@ jobs:
             apps/web/src/components/Sidebar.shiftGuard.browser.test.ts \
             apps/web/src/components/settings/EnvironmentRoutesList.browser.test.tsx \
             apps/web/src/components/settings/SettingsSidebarNav.composition.browser.test.tsx \
+            apps/web/src/product/sidebarThreadClaims.test.ts \
             apps/web/src/product/botGroups.upcomputer.browser.test.tsx
 
   windows:

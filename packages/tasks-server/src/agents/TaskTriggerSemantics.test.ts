@@ -50,6 +50,7 @@ import { AllChatsInstructionsLive } from "../persistence/AllChatsInstructions.ts
 import { TaskRepository, type TaskRepositoryShape } from "../persistence/TaskRepository.ts";
 import { TaskRepositoryLive } from "../persistence/TaskRepositoryLive.ts";
 import { BotWorkOwner } from "../bots/BotWorkOwner.ts";
+import type { RunModes } from "./runModes.ts";
 import {
   TaskPromptSettingsStore,
   TaskPromptSettingsStoreLive,
@@ -659,6 +660,45 @@ const change = (harness: Harness, task: Task, releasedRunId?: TaskAgentRunId) =>
     reason: "updated",
     ...(releasedRunId ? { releasedRunId } : {}),
   });
+
+/** The task tools on this scheduler, writing through `repository` when one is given. */
+const toolsOn = ({ service, ...harness }: Harness, repository = harness.repository) =>
+  Effect.provide(
+    TaskToolService,
+    TaskToolServiceLive.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          Layer.succeed(TaskRepository, repository),
+          Layer.succeed(TaskAgentService, service),
+          Layer.succeed(TaskPromptSettingsStore, {} as never),
+          Layer.succeed(TaskToolContextResolver, {
+            resolve: () =>
+              Effect.succeed({
+                projects: [],
+                resolvedProject: { project: { id: project, title: "Project" } },
+              } as never),
+          }),
+          Layer.succeed(ThreadManagementService, {} as never),
+          Layer.succeed(ProjectStoreV2, {} as never),
+          Layer.succeed(InboxProject, {} as never),
+          Layer.succeed(TaskScheduleService, {} as never),
+          Layer.succeed(InstructionUpdatesService, {} as never),
+          Layer.succeed(BotService, {} as never),
+          deterministicCrypto(),
+        ),
+      ),
+    ),
+  );
+
+/** A chat with a live run, whose modes limit what its tool calls start. */
+const chatIn = (runtimeMode: "approval-required" | "full-access"): TaskToolInvocationContext => ({
+  source: "provider",
+  mutationPolicy: "allow",
+  threadId: ThreadId.make("thread-caller"),
+  live: true,
+  runtimeMode,
+  interactionMode: "default",
+});
 
 const turnsTo = (calls: ReadonlyArray<Call>, threadId: string) =>
   calls.flatMap((call) => (call.type === "turn" && call.threadId === threadId ? [call.text] : []));
@@ -1326,37 +1366,205 @@ test("an unarchive keeps its caller's ceiling until the agent starts", async () 
   );
 });
 
+test("a supervised chat's task writes start no broader agent, not after notBefore or a restart either", async () => {
+  await withScheduler((harness) =>
+    Effect.gen(function* () {
+      const { repository, service } = harness;
+      const broad = yield* repository.upsertAgent(agentInput("broad"));
+      yield* repository.upsertAgent(
+        agentInput("narrow", {
+          config: { ...agentInput("narrow").config, runtimeMode: "approval-required" },
+        }),
+      );
+      const tools = yield* toolsOn(harness);
+      const call = (name: string, args: Record<string, unknown>, mode = "approval-required") =>
+        tools
+          .call({ name, args, context: chatIn(mode as Parameters<typeof chatIn>[0]) })
+          .pipe(Effect.map((result) => NodeAssert.equal(result.isError, false, result.text)));
+      const item = (id: string, extra: Record<string, unknown> = {}) => ({
+        id,
+        title: id,
+        description: "",
+        status: "To Do",
+        audience: "agent",
+        ...extra,
+      });
+      const startedOn = (id: string, agentId: string) =>
+        waitFor(
+          `${agentId} on ${id}`,
+          runsOf(repository, id).pipe(
+            Effect.map((runs) => runs.find((run) => run.agentId === agentId)),
+          ),
+          8_000,
+        );
+
+      yield* call("task_create", item("single"));
+      yield* call("task_create", {
+        tasks: [
+          item("listed"),
+          item("later", { notBefore: new Date(Date.now() + 1_000).toISOString() }),
+        ],
+      });
+      yield* repository.upsert(taskInput("moved", { status: "Backlog" }));
+      yield* call("task_update", { id: "moved", status: "To Do" });
+      const limited = ["single", "listed", "later", "moved"];
+      for (const id of limited) yield* startedOn(id, "narrow");
+      // A rename starts nobody, so only the passes below can.
+      yield* repository.upsert(taskInput("renamed", { status: "Parked" }));
+      yield* call("task_status_rename", { from: "Parked", to: "To Do", ids: ["renamed"] });
+      limited.push("renamed");
+
+      // None of these passes has a caller, and a broader chat's note is no go-ahead.
+      yield* service.recover;
+      yield* service.scheduleAgentChanged({ agent: broad, reason: "upserted" });
+      yield* call("task_update", { id: "single", output: "Looks fine." }, "full-access");
+      // Jobs run in order: once the broad agent starts here, the jobs above are done.
+      const open = yield* repository.upsert(taskInput("open"));
+      yield* service.scheduleTaskChanged({ task: open, reason: "created" });
+      yield* startedOn("open", "broad");
+      for (const id of limited) {
+        NodeAssert.deepEqual(
+          (yield* runsOf(repository, id)).map(({ agentId }) => agentId),
+          ["narrow"],
+          id,
+        );
+        const { events } = yield* repository.events({
+          taskId: TaskId.make(id),
+          kinds: ["task.agent-not-started"],
+        });
+        NodeAssert.equal(events.length, 1, `${id}'s history says once why the agent waits`);
+        NodeAssert.match(JSON.stringify(events[0]!.payload), /fewer permissions/);
+      }
+
+      // A person's change lifts the limit, and so does a broader chat that hands the task on.
+      yield* change(
+        harness,
+        yield* repository.update({ actor, id: TaskId.make("single"), priority: "high" }),
+      );
+      yield* startedOn("single", "broad");
+      yield* call("task_update", { id: "listed", description: "Checked." }, "full-access");
+      yield* startedOn("listed", "broad");
+    }),
+  );
+});
+
+test("a narrower edit between scheduling and claiming stops the broader worker", async () => {
+  const layer = await database();
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const repository = yield* TaskRepository;
+      const agent = yield* repository.upsertAgent(agentInput("worker"));
+      const task = yield* repository.upsert(taskInput("scheduled"));
+      const start = { ...runInput("run", task.id, agent.id), startableAt: isoNow() };
+      const restricted = { runtimeMode: "approval-required", interactionMode: "plan" } as const;
+      yield* repository.update({ actor, id: task.id, title: "Plan", startCeiling: restricted });
+      for (const attempt of [
+        start,
+        { ...start, startModes: { ...restricted, runtimeMode: "full-access" as const } },
+        { ...start, startModes: { ...restricted, interactionMode: "default" as const } },
+      ]) {
+        NodeAssert.equal(Option.isNone(yield* repository.startAgentRun(attempt)), true);
+      }
+      NodeAssert.equal((yield* runsOf(repository, task.id)).length, 0);
+      NodeAssert.equal(
+        Option.isSome(yield* repository.startAgentRun({ ...start, startModes: restricted })),
+        true,
+      );
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+test("a task keeps the start limit of the last change that can start agents", async () => {
+  const layer = await database();
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const repository = yield* TaskRepository;
+      const id = TaskId.make("t");
+      const supervised = {
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+      } as const;
+      const full = { ...supervised, runtimeMode: "full-access" } as const;
+      const limit = repository.startCeiling({ id });
+      let title = 0;
+      /** An agent's change of what triggers react to, so the task carries its modes. */
+      const limitTo = (startCeiling: typeof supervised | typeof full | null) =>
+        repository.update({ actor, id, title: `${++title}`, startCeiling });
+
+      yield* repository.upsert({ ...taskInput("t"), startCeiling: supervised });
+      NodeAssert.deepEqual(yield* limit, supervised);
+      yield* repository.update({ actor, id, output: "note", startCeiling: full });
+      NodeAssert.deepEqual(yield* limit, supervised, "a note starts nothing, so it lifts nothing");
+      yield* limitTo(full);
+      NodeAssert.deepEqual(yield* limit, full);
+      yield* repository.update({
+        actor,
+        id,
+        metadata: { botId: "bot:a" },
+        startCeiling: supervised,
+      });
+      NodeAssert.deepEqual(yield* limit, supervised, "naming another bot can start it");
+      yield* limitTo(null);
+      NodeAssert.equal(yield* limit, null);
+      // The server's own writes hand the task to nobody new, and neither does an agent's rename.
+      yield* repository.setArchived({ ids: [id], archived: true, actor });
+      yield* repository.renameTaskStatus({ from: "To Do", to: "Queued", actor });
+      NodeAssert.equal(yield* limit, null);
+      let status = "Queued";
+      const renameIn = (startCeiling: RunModes | null) => {
+        const from = status;
+        status = `${from}.`;
+        return repository.renameTaskStatus({ from, to: status, actor, startCeiling });
+      };
+      yield* renameIn(full);
+      NodeAssert.equal(yield* limit, null, "a rename widens no limit");
+      yield* repository.update({ actor, id, priority: "low" });
+      for (const mode of [full, supervised] as const) {
+        yield* renameIn(mode);
+        NodeAssert.deepEqual(yield* limit, mode, "a rename limits the task to its caller");
+      }
+      yield* renameIn(full);
+      NodeAssert.deepEqual(yield* limit, supervised);
+      yield* renameIn({ ...full, interactionMode: "plan" });
+      NodeAssert.deepEqual(yield* limit, { ...supervised, interactionMode: "plan" });
+      yield* renameIn(null);
+      NodeAssert.equal(yield* limit, null);
+      yield* repository.setArchived({ ids: [id], archived: false, actor, startCeiling: full });
+      NodeAssert.deepEqual(yield* limit, full);
+
+      const at = isoNow();
+      const byPerson: ReadonlyArray<readonly [string, Effect.Effect<unknown, unknown>]> = [
+        ["update", repository.update({ actor, id, priority: "high" })],
+        ["re-create", repository.upsert(taskInput("t"))],
+        ["add a tag", repository.addTag({ taskId: id, tag: "a", updatedAt: at })],
+        ["remove a tag", repository.removeTag({ taskId: id, tag: "a", updatedAt: at })],
+        [
+          "unarchive",
+          repository
+            .setArchived({ ids: [id], archived: true, actor })
+            .pipe(Effect.andThen(repository.setArchived({ ids: [id], archived: false, actor }))),
+        ],
+      ];
+      for (const [label, write] of byPerson) {
+        yield* limitTo(supervised);
+        yield* write;
+        NodeAssert.equal(yield* limit, undefined, `a person's ${label} lifts the limit`);
+      }
+
+      // Modes this build does not know, as after a downgrade, start nothing.
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE tasks SET start_ceiling_json = '{"runtimeMode":"new"}' WHERE id = 't'`;
+      NodeAssert.equal(yield* limit, null);
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
 test("task_create with a tasks list starts one run per task created in a start status", async () => {
   await withScheduler((harness) =>
     Effect.gen(function* () {
       const { repository, service, calls } = harness;
       yield* repository.upsertAgent(agentInput("dev"));
-      const tools = yield* Effect.provide(
-        TaskToolService,
-        TaskToolServiceLive.pipe(
-          Layer.provide(
-            Layer.mergeAll(
-              Layer.succeed(TaskRepository, repository),
-              Layer.succeed(TaskAgentService, service),
-              Layer.succeed(TaskPromptSettingsStore, {} as never),
-              Layer.succeed(TaskToolContextResolver, {
-                resolve: () =>
-                  Effect.succeed({
-                    projects: [],
-                    resolvedProject: { project: { id: project, title: "Project" } },
-                  } as never),
-              }),
-              Layer.succeed(ThreadManagementService, {} as never),
-              Layer.succeed(ProjectStoreV2, {} as never),
-              Layer.succeed(InboxProject, {} as never),
-              Layer.succeed(TaskScheduleService, {} as never),
-              Layer.succeed(InstructionUpdatesService, {} as never),
-              Layer.succeed(BotService, {} as never),
-              deterministicCrypto(),
-            ),
-          ),
-        ),
-      );
+      const tools = yield* toolsOn(harness);
       const result = yield* tools.call({
         name: "task_create",
         args: {
@@ -1368,7 +1576,7 @@ test("task_create with a tasks list starts one run per task created in a start s
             audience: "agent",
           })),
         },
-        context: { source: "provider", mutationPolicy: "allow", threadId: ThreadId.make("chat") },
+        context: chatIn("full-access"),
       });
       NodeAssert.equal(result.isError, false, result.text);
 
@@ -1401,34 +1609,8 @@ test("an agent made broader just before an agent's unarchive commits keeps the t
             .upsertAgent(withMode("full-access"))
             .pipe(Effect.andThen(repository.withChangeTransaction(effect))),
       };
-      const tools = yield* Effect.provide(
-        TaskToolService,
-        TaskToolServiceLive.pipe(
-          Layer.provide(
-            Layer.mergeAll(
-              Layer.succeed(TaskRepository, racing),
-              Layer.succeed(TaskAgentService, service),
-              Layer.succeed(TaskPromptSettingsStore, {} as never),
-              Layer.succeed(TaskToolContextResolver, {} as never),
-              Layer.succeed(ThreadManagementService, {} as never),
-              Layer.succeed(ProjectStoreV2, {} as never),
-              Layer.succeed(InboxProject, {} as never),
-              Layer.succeed(TaskScheduleService, {} as never),
-              Layer.succeed(InstructionUpdatesService, {} as never),
-              Layer.succeed(BotService, {} as never),
-              deterministicCrypto(),
-            ),
-          ),
-        ),
-      );
-      const caller: TaskToolInvocationContext = {
-        source: "provider",
-        mutationPolicy: "allow",
-        threadId: ThreadId.make("thread-caller"),
-        live: true,
-        runtimeMode: "approval-required",
-        interactionMode: "default",
-      };
+      const tools = yield* toolsOn(harness, racing);
+      const caller = chatIn("approval-required");
       const unarchive = (context: TaskToolInvocationContext) =>
         tools
           .call({ name: "task_unarchive", args: { ids: [task.id] }, context })
@@ -1448,8 +1630,8 @@ test("an agent made broader just before an agent's unarchive commits keeps the t
       const next = yield* repository.upsert(taskInput("u"));
       yield* service.scheduleTaskChanged({ task: next, reason: "created" });
       yield* waitFor("run on u", runsOf(repository, "u").pipe(Effect.map((runs) => runs[0])));
-      // A restart reconciles every task without a ceiling: it starts the
-      // full-access agent on an active task, but not on the archived one.
+      // A restart reconciles every task: it starts the full-access agent on
+      // an active task nobody limited, but not on the archived one.
       yield* repository.upsert(taskInput("w"));
       yield* service.recover;
       NodeAssert.equal((yield* runsOf(repository, "w")).length, 1);
@@ -2097,6 +2279,16 @@ test("an archive, postponement, agent archive or agent deletion between the star
             id: "agent-deleted-meanwhile",
             cancel: () => repository.deleteAgent({ id: TaskAgentId.make("dev") }),
           },
+          {
+            id: "restricted-meanwhile",
+            cancel: (taskId: TaskId) =>
+              repository.update({
+                actor,
+                id: taskId,
+                description: "Wait for approval.",
+                startCeiling: { runtimeMode: "approval-required", interactionMode: "default" },
+              }),
+          },
         ] as const;
         for (const { id, cancel } of cases) {
           yield* repository.upsertAgent(agentInput("dev"));
@@ -2116,6 +2308,16 @@ test("an archive, postponement, agent archive or agent deletion between the star
           pause.release();
           yield* Effect.sleep("200 millis");
           NodeAssert.equal((yield* runsOf(repository, id)).length, 0, id);
+          const { events } = yield* repository.events({
+            taskId: task.id,
+            kinds: ["task.agent-not-started"],
+          });
+          if (id === "restricted-meanwhile") {
+            NodeAssert.equal(events.length, 1);
+            NodeAssert.match(JSON.stringify(events[0]!.payload), /fewer permissions/);
+          } else {
+            NodeAssert.equal(events.length, 0, id);
+          }
           void released;
         }
         NodeAssert.equal(calls.filter((call) => call.type === "thread.create").length, 0);

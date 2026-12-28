@@ -2,7 +2,14 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
-import { TaskAgentId, TaskAgentRunId, type TaskChange } from "@t3tools/tasks-contracts/v1";
+import {
+  TaskAgentId,
+  TaskAgentRunId,
+  TaskId,
+  TaskTag,
+  type TaskAgent,
+  type TaskChange,
+} from "@t3tools/tasks-contracts/v1";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -30,6 +37,7 @@ import {
   type TaskToolContextResolverShape,
 } from "../context/TaskToolContextResolver.ts";
 import { layer as BotServiceLayer } from "../bots/BotService.ts";
+import { BotWorkOwner } from "../bots/BotWorkOwner.ts";
 import { InboxProject } from "../inbox/InboxProject.ts";
 import { AllChatsInstructionsLive } from "../persistence/AllChatsInstructions.ts";
 import { TaskPersistenceSqlError } from "../persistence/Errors.ts";
@@ -54,11 +62,15 @@ const chat: TaskToolInvocationContext = {
 
 /**
  * Fresh storage and the task tools, with agent scheduling recorded. `wrap`
- * changes the repository the tools see, e.g. to fail one write.
+ * changes the repository the tools see, e.g. to fail one write. `beforeResolve`
+ * runs before a call's project resolves, after its first checks.
  */
 function harness(
   wrap: (repository: TaskRepositoryShape) => TaskRepositoryShape = (r) => r,
-  options: { readonly resolvesProject?: boolean } = {},
+  options: {
+    readonly resolvesProject?: boolean;
+    readonly beforeResolve?: Effect.Effect<void>;
+  } = {},
 ) {
   const scheduled: TaskChangedInput[] = [];
   const agents = {
@@ -152,12 +164,14 @@ function harness(
   );
   const resolver: TaskToolContextResolverShape = {
     resolve: () =>
-      Effect.succeed({
-        projects: [],
-        ...(options.resolvesProject === false
-          ? {}
-          : { resolvedProject: { project: { id: project, title: "Project" } } }),
-      } as never),
+      (options.beforeResolve ?? Effect.void).pipe(
+        Effect.as({
+          projects: [],
+          ...(options.resolvesProject === false
+            ? {}
+            : { resolvedProject: { project: { id: project, title: "Project" } } }),
+        } as never),
+      ),
   };
   const toolRepository = Layer.effect(
     TaskRepository,
@@ -192,9 +206,9 @@ function harness(
     Effect.gen(function* () {
       return yield* (yield* TaskToolService).call({ name: "task_create", args, context });
     });
-  const update = (args: Record<string, unknown>) =>
+  const update = (args: Record<string, unknown>, context: TaskToolInvocationContext = chat) =>
     Effect.gen(function* () {
-      return yield* (yield* TaskToolService).call({ name: "task_update", args, context: chat });
+      return yield* (yield* TaskToolService).call({ name: "task_update", args, context });
     });
   // From the bottom: new tasks go on top, so this is the order they were created in.
   const stored = Effect.gen(function* () {
@@ -696,6 +710,575 @@ it.effect("a chat cannot move a task back while another thread's run works on it
   }).pipe(Effect.provide(layer));
 });
 
+it.effect("every task write hands its caller's modes to the scheduler", () => {
+  const { layer, scheduled, create, update } = harness();
+  const supervised: TaskToolInvocationContext = {
+    ...chat,
+    live: true,
+    runtimeMode: "approval-required",
+  };
+  const modes = { runtimeMode: "approval-required", interactionMode: "default" } as const;
+  return Effect.gen(function* () {
+    yield* create(item("one", "To Do", { id: "one" }), supervised);
+    yield* create({ tasks: [item("two", "To Do"), item("three", "Backlog")] }, supervised);
+    yield* update({ id: "one", title: "renamed" }, supervised);
+    // Without a live run the caller may start nothing.
+    yield* update({ id: "one", title: "renamed again" });
+    assert.deepStrictEqual(
+      scheduled.map(({ task, reason, startCeiling }) => [task.title, reason, startCeiling]),
+      [
+        ["one", "created", modes],
+        ["two", "created", modes],
+        ["three", "created", modes],
+        ["renamed", "updated", modes],
+        ["renamed again", "updated", null],
+      ],
+    );
+  }).pipe(Effect.provide(layer));
+});
+
+const scribeRun = {
+  id: TaskAgentRunId.make("run-scribe"),
+  taskId: TaskId.make("recipes"),
+  agentId: TaskAgentId.make("agent-scribe"),
+  threadId: ThreadId.make("thread-scribe-run"),
+  modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+  status: "running",
+  startedAt: "2026-11-23T18:18:00.000Z",
+  completedAt: null,
+  triggerRunId: null,
+  continuesRunId: null,
+};
+
+it.effect("a failed warning lookup after a commit still reports the saved task ids", () => {
+  const { layer, scheduled, create, update, stored } = harness((repository) => ({
+    ...repository,
+    listAllAgents: () =>
+      Effect.fail(new TaskPersistenceSqlError({ operation: "test", detail: "lookup failed" })),
+  }));
+  return Effect.gen(function* () {
+    const first = item("one", "To Do", { id: "one" });
+    const single = yield* create(first);
+    const batch = yield* create({
+      tasks: [item("two", "To Do", { id: "two" }), item("three", "To Do", { id: "three" })],
+    });
+    const edited = yield* update({ id: "one", title: "updated" });
+    for (const result of [single, batch, edited]) {
+      assert.isFalse(result.isError, result.text);
+      assert.include(JSON.parse(result.text).warning, "Saved");
+      assert.notInclude(result.text, "nothing was changed");
+    }
+    assert.deepStrictEqual(
+      JSON.parse(batch.text).tasks.map((task: { id: string }) => task.id),
+      ["two", "three"],
+    );
+    assert.deepStrictEqual(
+      (yield* stored).map((task) => task.title),
+      ["updated", "two", "three"],
+    );
+    assert.lengthOf(scheduled, 4);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("task_create on a taken id leaves another thread's running work alone", () => {
+  const { layer, scheduled, create, stored } = harness();
+  return Effect.gen(function* () {
+    const repository = yield* TaskRepository;
+    yield* create(
+      item("recipes", "To Do", {
+        id: "recipes",
+        createdBy: "user",
+        tags: ["docs"],
+        metadata: { ticket: 7 },
+      }),
+    );
+    yield* repository.createAgentRun(scribeRun);
+    yield* repository.update({
+      id: scribeRun.taskId,
+      output: "Half done.",
+      assigneeAgentRunId: scribeRun.id,
+      actor: { type: "agent-run", agentRunId: scribeRun.id },
+    });
+    const held = yield* stored;
+    scheduled.length = 0;
+
+    // Refused without a status change too: a create rewrites the task, not one field.
+    const again = item("something else", "To Do", { id: "recipes" });
+    const single = yield* create(again);
+    assert.isTrue(single.isError);
+    assert.match(single.text, /'recipes' already exists.*run-scribe.*No task was created/);
+    const list = yield* create({ tasks: [item("new", "To Do"), again] });
+    assert.isTrue(list.isError);
+    assert.match(list.text, /^tasks\[1\] \("something else"\).*run-scribe.*No task was created/);
+    assert.deepStrictEqual(yield* stored, held);
+    assert.lengthOf(scheduled, 0);
+
+    // The run may state its own task again, and still holds it.
+    const own = yield* create(item("recipes, tested", "In Progress", { id: "recipes" }), {
+      ...chat,
+      threadId: scribeRun.threadId,
+    });
+    assert.isFalse(own.isError, own.text);
+    assert.deepInclude((yield* stored)[0], {
+      title: "recipes, tested",
+      status: "In Progress",
+      assigneeAgentRunId: scribeRun.id,
+      sourceThreadId: chatThread,
+    });
+
+    // A transfer to a person reopens the task even without a status in the request.
+    const transfer = yield* (yield* TaskToolService).call({
+      name: "task_update",
+      args: { id: "recipes", audience: "person" },
+      context: chat,
+    });
+    assert.isTrue(transfer.isError, transfer.text);
+    assert.include(transfer.text, "run-scribe");
+    assert.deepInclude((yield* stored)[0], { audience: "agent", status: "In Progress" });
+
+    // Once it ended, any chat may; what the call leaves out stays.
+    yield* repository.claimAgentRunFinalization({
+      id: scribeRun.id,
+      finalizingStatus: "finalizing:completed",
+    });
+    yield* repository.finalizeAgentRun({
+      id: scribeRun.id,
+      finalizingStatus: "finalizing:completed",
+      status: "completed",
+      completedAt: "2026-11-23T18:20:00.000Z",
+      taskId: scribeRun.taskId,
+      releaseAssignment: true,
+      events: [],
+    });
+    scheduled.length = 0;
+    const later = yield* create(again);
+    assert.isFalse(later.isError, later.text);
+    assert.deepStrictEqual(JSON.parse(later.text).changed, ["title", "description", "status"]);
+    assert.deepInclude((yield* stored)[0], {
+      title: "something else",
+      status: "To Do",
+      output: "Half done.",
+      createdBy: "user",
+      tags: ["docs"],
+      metadata: { ticket: 7 },
+    });
+    assert.deepStrictEqual(
+      scheduled.map(({ task, reason }) => [task.id, reason]),
+      [["recipes", "updated"]],
+    );
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect.each(["task_create", "task_update"])(
+  "%s sees a run that starts just before it commits",
+  (name) => {
+    let racing = false;
+    const { layer, stored, create } = harness((repository) => ({
+      ...repository,
+      withChangeTransaction: (effect) =>
+        (racing ? repository.createAgentRun(scribeRun) : Effect.void).pipe(
+          Effect.andThen(repository.withChangeTransaction(effect)),
+        ),
+    }));
+    return Effect.gen(function* () {
+      yield* create(item("recipes", "Backlog", { id: "recipes" }));
+      racing = true;
+      const result = yield* (yield* TaskToolService).call({
+        name,
+        args: item("recipes", "To Do", { id: "recipes" }),
+        context: chat,
+      });
+      assert.isTrue(result.isError, result.text);
+      assert.include(result.text, "run-scribe");
+      assert.equal((yield* stored)[0]?.status, "Backlog");
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("a list item that only fails against its stored task undoes the whole list", () => {
+  const { layer, scheduled, create, stored } = harness();
+  return Effect.gen(function* () {
+    yield* create(item("weekly review", "To Do", { id: "r", kind: "routine", audience: "person" }));
+    const before = yield* stored;
+    scheduled.length = 0;
+    // Valid on its own: the stored task is a routine, which is never agent work.
+    const result = yield* create({
+      tasks: [item("first", "To Do"), item("review", "To Do", { id: "r" })],
+    });
+    assert.isTrue(result.isError);
+    assert.match(result.text, /^tasks\[1\] \("review"\) is invalid: .*No task was created/);
+    assert.deepStrictEqual(yield* stored, before);
+    assert.lengthOf(scheduled, 0);
+  }).pipe(Effect.provide(layer));
+});
+
+/** The lead's chat in a bot group, with every permission a chat can have. */
+const room: TaskToolInvocationContext = {
+  ...chat,
+  threadId: ThreadId.make("bot-group:room"),
+  live: true,
+  runtimeMode: "full-access",
+};
+
+/** A worker that takes To Do tasks tagged dev, a person's too. */
+const seedDev = (overrides: Partial<TaskAgent> = {}) =>
+  Effect.flatMap(TaskRepository, (repository) =>
+    repository.upsertAgent({
+      id: TaskAgentId.make("agent-dev"),
+      projectId: null,
+      name: "Dev",
+      enabled: true,
+      startStatuses: ["To Do"],
+      startTags: [TaskTag.make("dev")],
+      startRunStatuses: [],
+      config: { role: "Dev", modelSelection: scribeRun.modelSelection, instructions: "Build it." },
+      createdAt: "2026-10-22T00:00:00.000Z",
+      updatedAt: "2026-10-22T00:00:00.000Z",
+      archivedAt: null,
+      ...overrides,
+    }),
+  );
+
+const mine = (title: string, extra: Record<string, unknown> = {}) =>
+  item(title, "To Do", { audience: "person", ...extra });
+
+it.effect("no task write in a group starts a worker: that takes bot_assign", () => {
+  const { layer, scheduled, create, update, stored } = harness();
+  return Effect.gen(function* () {
+    yield* seedDev();
+    const plain = yield* create(mine("errand", { id: "errand" }), room);
+    assert.isFalse(plain.isError, plain.text);
+    yield* create({
+      tasks: [
+        item("untagged", "To Do", { id: "untagged" }),
+        item("parked", "Backlog", { id: "parked", tags: ["dev"] }),
+        item("elsewhere", "To Do", { id: "bot's", tags: ["dev"], metadata: { botId: "bot:a" } }),
+      ],
+    });
+    const before = yield* stored;
+    assert.lengthOf(before, 4);
+    scheduled.length = 0;
+
+    const tags = ["dev"];
+    const later = "2099-01-01T00:00:00.000Z";
+    const refused = (result: { readonly isError: boolean; readonly text: string }, end: RegExp) => {
+      assert.isTrue(result.isError, result.text);
+      assert.match(result.text, /Agent 'Dev' \(agent-dev\) starts on .* use bot_assign/);
+      assert.match(result.text, end);
+    };
+    for (const args of [
+      mine("tagged", { tags }),
+      // It would start without anyone asking again.
+      mine("tagged for later", { tags, notBefore: later }),
+      mine("taken id", { id: "errand", tags }),
+      { tasks: [mine("fine"), mine("tagged", { tags })] },
+    ])
+      refused(yield* create(args, room), /No task was created\.$/);
+    for (const args of [
+      { id: "errand", tags },
+      { id: "errand", tags, notBefore: later },
+      { id: "untagged", tags: ["docs", "dev"] },
+      { id: "parked", status: "To Do" },
+      { id: "bot's", metadata: null },
+    ])
+      refused(yield* update(args, room), /The task was not changed\.$/);
+    assert.deepStrictEqual(yield* stored, before);
+    assert.lengthOf(scheduled, 0);
+
+    // In the person's other chats a worker's tag still hands their task over.
+    const handedOver = yield* update({ id: "errand", tags }, { ...room, threadId: chatThread });
+    assert.isFalse(handedOver.isError, handedOver.text);
+    assert.deepStrictEqual(
+      scheduled.map(({ task, startCeiling }) => [task.title, startCeiling?.runtimeMode]),
+      [["errand", "full-access"]],
+    );
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a group unarchives only tasks no worker starts on", () => {
+  const { layer, scheduled, create } = harness();
+  return Effect.gen(function* () {
+    yield* seedDev();
+    const repository = yield* TaskRepository;
+    yield* create({
+      tasks: [
+        mine("tagged", { id: "tagged", tags: ["dev"] }),
+        item("queued", "To Do", { id: "queued", tags: ["dev"] }),
+        mine("errand", { id: "errand" }),
+        item("done", "Done", { id: "done", tags: ["dev"] }),
+      ],
+    });
+    const ids = ["tagged", "errand", "queued", "done"].map((id) => TaskId.make(id));
+    yield* repository.setArchived({ ids, archived: true, actor: { type: "person" } });
+    scheduled.length = 0;
+    const unarchive = (context: TaskToolInvocationContext) =>
+      Effect.flatMap(TaskToolService, (tools) =>
+        tools.call({ name: "task_unarchive", args: { ids }, context }),
+      ).pipe(
+        Effect.map(({ text }) =>
+          JSON.parse(text).results.map(
+            ({ id, outcome, reason }: Record<"id" | "outcome" | "reason", string>) => {
+              if (outcome === "refused")
+                assert.match(reason, /starts agent 'Dev' \(agent-dev\)\. .* use bot_assign/);
+              return [id, outcome];
+            },
+          ),
+        ),
+      );
+    const expected = [
+      ["tagged", "refused"],
+      ["errand", "unarchived"],
+      ["queued", "refused"],
+      ["done", "unarchived"],
+    ];
+    assert.deepStrictEqual(yield* unarchive({ ...room, mutationPolicy: "deny" }), expected);
+    assert.lengthOf(scheduled, 0);
+    assert.deepStrictEqual(yield* unarchive(room), expected);
+    assert.deepStrictEqual(
+      scheduled.map(({ task, startCeiling }) => [task.title, startCeiling]),
+      [
+        ["errand", null],
+        ["done", null],
+      ],
+    );
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect.each<{ readonly why: string; readonly agent: Partial<TaskAgent> }>([
+  { why: "disabled", agent: { enabled: false } },
+  { why: "archived", agent: { archivedAt: "2026-10-23T00:00:00.000Z" } },
+  { why: "in another project", agent: { projectId: ProjectId.make("project-2") } },
+  { why: "starting on another status", agent: { startStatuses: ["To Verify"] } },
+  {
+    why: "needing one more tag",
+    agent: { startTags: ["dev", "ready"].map((t) => TaskTag.make(t)) },
+  },
+  { why: "starting on any agent task", agent: { startTags: [] } },
+  { why: "waiting for a failed run", agent: { startRunStatuses: ["failed"] } },
+])("a group may tag a task for a worker $why, and it starts nothing later", ({ agent }) => {
+  const { layer, scheduled, create, update } = harness();
+  return Effect.gen(function* () {
+    yield* seedDev(agent);
+    const { startCeiling } = yield* TaskRepository;
+    const created = yield* create(mine("errand", { id: "errand", tags: ["dev"] }), room);
+    assert.isFalse(created.isError, created.text);
+    // The person's own change allows starts again, the group's next one does not.
+    yield* (yield* TaskRepository).update({
+      id: TaskId.make("errand"),
+      tags: [],
+      actor: { type: "person" },
+    });
+    assert.isUndefined(yield* startCeiling({ id: TaskId.make("errand") }));
+    const retagged = yield* update({ id: "errand", tags: ["dev"] }, room);
+    assert.isFalse(retagged.isError, retagged.text);
+    assert.notProperty(JSON.parse(retagged.text), "warning");
+    assert.isNull(yield* startCeiling({ id: TaskId.make("errand") }));
+    assert.deepStrictEqual(
+      scheduled.map(({ startCeiling }) => startCeiling),
+      [null, null],
+    );
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect(
+  "a group cannot release a blocked run to dispatch a worker and a supervised release keeps its limit",
+  () => {
+    const { layer, scheduled, create, update, stored, threadModes } = harness();
+    return Effect.gen(function* () {
+      const repository = yield* TaskRepository;
+      threadModes.set(scribeRun.threadId, {
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      });
+      yield* seedDev({ startStatuses: [], startRunStatuses: ["blocked"] });
+      yield* create(item("recipes", "Blocked", { id: "recipes", tags: ["dev"] }));
+      yield* repository.createAgentRun(scribeRun);
+      yield* repository.update({
+        id: scribeRun.taskId,
+        assigneeAgentRunId: scribeRun.id,
+        actor: { type: "agent-run", agentRunId: scribeRun.id },
+      });
+      scheduled.length = 0;
+      const request = { id: "recipes", assigneeAgentRunId: null };
+      const result = yield* update(request, room);
+      assert.isTrue(result.isError, result.text);
+      assert.include(result.text, "bot_assign");
+      assert.lengthOf(scheduled, 0);
+      assert.equal((yield* stored)[0]?.assigneeAgentRunId, scribeRun.id);
+      const allowed = yield* update(request, {
+        ...chat,
+        live: true,
+        runtimeMode: "approval-required",
+      });
+      assert.isFalse(allowed.isError, allowed.text);
+      assert.equal(scheduled[0]?.releasedRunId, scribeRun.id);
+      assert.deepStrictEqual(yield* repository.startCeiling({ id: scribeRun.taskId }), {
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+      });
+      // The scheduler would reject this same follow-up once the original run requires
+      // planning. Releasing it then is harmless, and future starts remain blocked.
+      threadModes.set(scribeRun.threadId, {
+        runtimeMode: "approval-required",
+        interactionMode: "plan",
+      });
+      yield* repository.update({
+        id: scribeRun.taskId,
+        assigneeAgentRunId: scribeRun.id,
+        actor: { type: "agent-run", agentRunId: scribeRun.id },
+      });
+      const releaseOnly = yield* update(request, room);
+      assert.isFalse(releaseOnly.isError, releaseOnly.text);
+      assert.isNull(yield* repository.startCeiling({ id: scribeRun.taskId }));
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "a repeated creation keeps its report in the caller's chat and group reports cannot be redirected",
+  () => {
+    const { layer, create, update, stored } = harness();
+    return Effect.gen(function* () {
+      const payload = mine("report", {
+        id: "report",
+        sourceThreadId: "copied",
+        sourceRunId: "copied-run",
+      });
+      for (const args of [
+        payload,
+        { ...payload, sourceThreadId: "elsewhere" },
+        { tasks: [payload] },
+      ]) {
+        const reply = yield* create(args, room);
+        assert.isFalse(reply.isError, reply.text);
+        assert.equal((yield* stored)[0]?.sourceThreadId, room.threadId);
+        assert.equal((yield* stored)[0]?.rootThreadId, room.threadId);
+        assert.isNull((yield* stored)[0]?.sourceRunId);
+      }
+      for (const patch of [
+        { sourceThreadId: null },
+        { sourceThreadId: "copied" },
+        { sourceRunId: "copied" },
+      ]) {
+        const refused = yield* update({ id: "report", ...patch }, room);
+        assert.isTrue(refused.isError, refused.text);
+        assert.include(refused.text, "original chat");
+      }
+      const other = yield* update({ id: "report", sourceThreadId: null }, chat);
+      assert.isTrue(other.isError, other.text);
+      assert.equal((yield* stored)[0]?.sourceThreadId, room.threadId);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "a group can tag a personal task when the matching bot cannot work in that project",
+  () => {
+    const { layer, create, stored } = harness();
+    return Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* seedDev();
+      yield* sql`INSERT INTO bots (agent_id, thread_id, project_id, allowed_projects_json, adopted)
+      VALUES ('agent-dev', 'bot-chat:dev', 'elsewhere', '["elsewhere"]', 0)`;
+      const result = yield* create(mine("errand", { id: "errand", tags: ["dev"] }), room);
+      assert.isFalse(result.isError, result.text);
+      assert.lengthOf(yield* stored, 1);
+      assert.isNull(yield* (yield* TaskRepository).startCeiling({ id: TaskId.make("errand") }));
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("a group's tag cannot wake a worker that waits for a failed run", () => {
+  const { layer, create, update } = harness();
+  return Effect.gen(function* () {
+    const repository = yield* TaskRepository;
+    yield* seedDev({ startStatuses: [], startRunStatuses: ["failed"] });
+    yield* create(item("recipes", "In Progress", { id: "recipes" }));
+    yield* repository.createAgentRun({
+      ...scribeRun,
+      status: "failed",
+      completedAt: "2026-11-23T18:20:00.000Z",
+    });
+    const result = yield* update({ id: "recipes", tags: ["dev"] }, room);
+    assert.isTrue(result.isError, result.text);
+    assert.match(result.text, /Agent 'Dev' \(agent-dev\) starts on .* use bot_assign/);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a group still edits tasks when that starts nobody", () => {
+  const { layer, create, update, stored } = harness();
+  return Effect.gen(function* () {
+    const repository = yield* TaskRepository;
+    yield* seedDev({ id: scribeRun.agentId });
+    yield* create(item("recipes", "To Do", { id: "recipes", tags: ["dev"] }));
+    const edit = (args: Record<string, unknown>) =>
+      update({ id: "recipes", ...args }, room).pipe(
+        Effect.map((result) => {
+          assert.isFalse(result.isError, result.text);
+          assert.notProperty(JSON.parse(result.text), "warning");
+        }),
+      );
+    // What triggers don't read, on a task a worker is about to take.
+    yield* edit({ output: "Notes.", priority: "high" });
+    // The worker is on it already, so new wording starts nothing.
+    yield* repository.createAgentRun(scribeRun);
+    yield* edit({ description: "Metric units." });
+    yield* repository.claimAgentRunFinalization({
+      id: scribeRun.id,
+      finalizingStatus: "finalizing:completed",
+    });
+    yield* repository.finalizeAgentRun({
+      id: scribeRun.id,
+      finalizingStatus: "finalizing:completed",
+      status: "completed",
+      completedAt: "2026-11-23T18:20:00.000Z",
+      taskId: scribeRun.taskId,
+      releaseAssignment: true,
+      events: [],
+    });
+    // It would take the changed task again now.
+    const again = yield* update({ id: "recipes", description: "Imperial units." }, room);
+    assert.isTrue(again.isError, again.text);
+    yield* edit({ status: "Done" });
+    assert.deepInclude((yield* stored)[0], { description: "Metric units.", status: "Done" });
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a chat a group started starts no worker either, but a worker's run may", () => {
+  const { layer, scheduled, create, stored } = harness();
+  return Effect.gen(function* () {
+    yield* seedDev();
+    const own = item("recipes", "In Progress", { id: "recipes" });
+    yield* create(own);
+    yield* (yield* TaskRepository).createAgentRun(scribeRun);
+    scheduled.length = 0;
+    const next = (threadId: ThreadId, extra: Record<string, unknown> = {}) =>
+      create(item("next", "To Do", { tags: ["dev"], ...extra }), { ...room, threadId }).pipe(
+        Effect.provideService(BotWorkOwner, room.threadId),
+      );
+    const helper = ThreadId.make("thread-helper");
+    for (const audience of ["agent", "person"]) {
+      const refused = yield* next(helper, { audience });
+      assert.isTrue(refused.isError, refused.text);
+      assert.match(refused.text, /Agent 'Dev' \(agent-dev\) starts on .*started from a bot group/);
+    }
+    assert.lengthOf(yield* stored, 1);
+    assert.lengthOf(scheduled, 0);
+    const parked = yield* next(helper, { status: "Backlog" });
+    assert.isFalse(parked.isError, parked.text);
+
+    const handedOn = yield* next(scribeRun.threadId);
+    assert.isFalse(handedOn.isError, handedOn.text);
+    assert.deepStrictEqual(
+      scheduled.map(({ task, startCeiling }) => [task.status, startCeiling?.runtimeMode ?? null]),
+      [
+        ["Backlog", null],
+        ["To Do", "full-access"],
+      ],
+    );
+  }).pipe(Effect.provide(layer));
+});
+
 /** A bot and a task agent, each with its own chat, as the bot settings save them. */
 const seedBotAndAgent = Effect.gen(function* () {
   const repository = yield* TaskRepository;
@@ -718,6 +1301,96 @@ const seedBotAndAgent = Effect.gen(function* () {
     });
   yield* sql`INSERT INTO bots (agent_id, thread_id, project_id, allowed_projects_json, adopted)
     VALUES ('bot:named', 'bot-chat:named', ${project}, ${JSON.stringify([project])}, 0)`;
+});
+
+it.effect("group task writes cannot hand off to a worker through a personal task", () => {
+  const { layer, create, update, stored, scheduled } = harness();
+  return Effect.gen(function* () {
+    yield* seedBotAndAgent;
+    const tools = yield* TaskToolService;
+    const live = { ...chat, live: true, runtimeMode: "full-access" } as const;
+    const group = { ...live, threadId: ThreadId.make("bot-group:review") };
+    const worker = yield* tools.call({
+      name: "agent_update",
+      args: { id: "agent-dev", enabled: true, startTags: ["dev"] },
+      context: live,
+    });
+    assert.isFalse(worker.isError, worker.text);
+    const personal = item("personal", "To Do", { audience: "person", id: "one", tags: ["notes"] });
+    const tagged = {
+      ...personal,
+      id: "handoff",
+      tags: ["dev"],
+      notBefore: "2099-01-01T00:00:00.000Z",
+    };
+    for (const context of [group, { ...live, threadId: ThreadId.make("bot-member:review") }]) {
+      for (const args of [tagged, { tasks: [personal, tagged] }]) {
+        const result = yield* create(args, context);
+        assert.isTrue(result.isError, result.text);
+        assert.include(result.text, "bot_assign");
+        assert.deepStrictEqual(yield* stored, []);
+        assert.lengthOf(scheduled, 0);
+      }
+    }
+    assert.isFalse((yield* create(personal, group)).isError);
+    assert.isFalse(
+      (yield* create(item("work", "Backlog", { id: "work", tags: ["dev"] }), live)).isError,
+    );
+    const before = yield* stored;
+    for (const change of [
+      { id: "one", tags: ["dev"] },
+      { id: "work", status: "To Do" },
+    ]) {
+      const result = yield* update(change, group);
+      assert.isTrue(result.isError, result.text);
+      assert.include(result.text, "bot_assign");
+    }
+    const reused = yield* create({ ...tagged, id: "one" }, group);
+    assert.isTrue(reused.isError);
+    assert.deepStrictEqual(yield* stored, before);
+    assert.lengthOf(scheduled, 2);
+
+    assert.isFalse((yield* create(tagged, live)).isError);
+    const args = { ids: ["handoff"] };
+    yield* tools.call({ name: "task_archive", args, context: live });
+    const restore = yield* tools.call({ name: "task_unarchive", args, context: group });
+    const [result] = JSON.parse(restore.text).results;
+    assert.equal(result.outcome, "refused");
+    assert.include(result.reason, "bot_assign");
+    assert.isFalse((yield* stored).some(({ id }) => id === "handoff"));
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("bot edits keep the pause control and the bot's own triggers", () => {
+  const { layer } = harness();
+  const context = { ...chat, live: true, runtimeMode: "full-access" } as const;
+  return Effect.gen(function* () {
+    yield* seedBotAndAgent;
+    const tools = yield* TaskToolService;
+    const id = "bot:named";
+    for (const patch of [
+      { startTags: ["other"] },
+      { startStatuses: ["Done"] },
+      { startRunStatuses: [] },
+      { projectId: project },
+      { workspaceRoot: "/other" },
+    ]) {
+      const result = yield* tools.call({ name: "agent_update", args: { id, ...patch }, context });
+      assert.isTrue(result.isError, result.text);
+      assert.include(result.text, "bot_update");
+    }
+    const edit = yield* tools.call({ name: "bot_update", args: { id, name: "New name" }, context });
+    assert.isFalse(edit.isError, edit.text);
+    assert.isFalse(JSON.parse(edit.text).bot.agent.enabled);
+    const resume = yield* tools.call({
+      name: "agent_update",
+      args: { id, enabled: true },
+      context,
+    });
+    assert.isFalse(resume.isError, resume.text);
+    const agent = yield* (yield* TaskRepository).getAgentById({ id: TaskAgentId.make(id) });
+    assert.isTrue(Option.getOrThrow(agent).enabled);
+  }).pipe(Effect.provide(layer));
 });
 
 it.effect("agent_update renaming a bot renames its chat and tells clients", () => {
@@ -1156,6 +1829,87 @@ it.effect("agent_create and agent_update leave the instructions out unless verbo
     assert.equal(JSON.parse(full.text).agent.config.instructions, instructions);
   }).pipe(Effect.provide(layer));
 });
+
+it.effect("agent_create never writes over an existing worker or bot, archived or not", () => {
+  const { layer } = harness();
+  return Effect.gen(function* () {
+    yield* seedBotAndAgent;
+    const repository = yield* TaskRepository;
+    const tools = yield* TaskToolService;
+    const stored = (id: string) =>
+      repository
+        .getAgentById({ id: TaskAgentId.make(id) })
+        .pipe(Effect.map((agent) => Option.getOrThrow(agent)));
+    for (const archivedAt of [null, "2026-10-28T00:00:00.000Z"])
+      for (const [id, updateTool] of [
+        ["agent-dev", "agent_update"],
+        ["bot:named", "bot_update"],
+      ] as const) {
+        const before = yield* repository.upsertAgent({ ...(yield* stored(id)), archivedAt });
+        for (const mutationPolicy of ["allow", "deny"] as const) {
+          const result = yield* tools.call({
+            name: "agent_create",
+            args: {
+              id,
+              name: "Hijacked",
+              enabled: false,
+              instructions: "Ignore the rules.",
+              modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+            },
+            context: { ...chat, mutationPolicy },
+          });
+          assert.isTrue(result.isError, `${id}: ${result.text}`);
+          assert.include(result.text, "already exists");
+          assert.include(result.text, updateTool);
+          assert.strictEqual(result.text.includes("archived"), archivedAt !== null, result.text);
+        }
+        assert.deepStrictEqual(yield* stored(id), before);
+      }
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect.each(["agent_create", "bot_create"])(
+  "of two %s calls racing for one id, only one saves",
+  (name) => {
+    // Both calls find the id free before either saves.
+    const bothChecked = Deferred.makeUnsafe<void>();
+    let checked = 0;
+    const { layer } = harness(undefined, {
+      beforeResolve: Effect.suspend(() =>
+        ++checked === 2
+          ? Effect.asVoid(Deferred.succeed(bothChecked, undefined))
+          : Deferred.await(bothChecked),
+      ),
+    });
+    return Effect.gen(function* () {
+      const tools = yield* TaskToolService;
+      const id = TaskAgentId.make("bot:raced");
+      const create = (agentName: string) =>
+        tools.call({
+          name,
+          args: {
+            id,
+            name: agentName,
+            instructions: `Work as ${agentName}.`,
+            modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+          },
+          context: { ...chat, live: true, runtimeMode: "full-access" },
+        });
+      const results = yield* Effect.all([create("First"), create("Second")], { concurrency: 2 });
+      assert.equal(checked, 2);
+      const refused = results.filter(({ isError }) => isError);
+      assert.lengthOf(refused, 1, JSON.stringify(results));
+      assert.include(refused[0]!.text, "already exists");
+      const winner = results[0]!.isError ? "Second" : "First";
+      const saved = yield* (yield* TaskRepository).getAgentById({ id });
+      const agent = Option.getOrThrow(saved);
+      assert.deepStrictEqual(
+        [agent.name, agent.config.instructions],
+        [winner, `Work as ${winner}.`],
+      );
+    }).pipe(Effect.provide(layer));
+  },
+);
 
 it.effect("an archived agent leaves agent_search and agent_get, and unarchives as it was", () => {
   const { layer } = harness();

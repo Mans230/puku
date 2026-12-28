@@ -3,7 +3,9 @@ import * as NodeCrypto from "node:crypto";
 
 import { assert, it } from "@effect/vitest";
 import {
+  EventId,
   type ManagedPolicyDocument,
+  ProjectId,
   ScheduledTaskUpsertInput,
   ScheduledTaskWebhookDeliveryId,
   SecretRequestError,
@@ -14,13 +16,17 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 
+import * as EventSink from "../orchestration-v2/EventSink.ts";
 import type * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
+import { makeThread } from "../../testkit/PersistenceFixtures.ts";
 import {
   makeScheduledTaskServiceLayer,
   makeStubLaunchResult,
@@ -89,6 +95,21 @@ const requestFor = (
   ...overrides,
 });
 
+const seedThreads = (threadIds: ReadonlyArray<ThreadId>) =>
+  Effect.gen(function* () {
+    const eventSink = yield* EventSink.EventSinkV2;
+    const now = yield* DateTime.now;
+    yield* eventSink.write({
+      events: threadIds.map((threadId) => ({
+        id: EventId.make(`seed:thread:${threadId}`),
+        type: "thread.created" as const,
+        threadId,
+        occurredAt: now,
+        payload: makeThread(threadId, now, { projectId: ProjectId.make("project-webhook") }),
+      })),
+    });
+  });
+
 const withService = <A, E>(
   body: (input: {
     readonly service: ScheduledTaskService.ScheduledTaskService["Service"];
@@ -104,6 +125,12 @@ const withService = <A, E>(
     /** Collects the product events the service records. */
     readonly events?: Array<{ readonly event: string; readonly properties: unknown }>;
     readonly policy?: ManagedPolicyDocument;
+    /** Collects where prompts for a bound thread go. The send then fails unless `threads` has it. */
+    readonly sends?: Queue.Queue<ThreadId>;
+    /** Threads that exist in the task's project. */
+    readonly threads?: ReadonlyArray<ThreadId>;
+    /** Runs once, after the service next reads a task's row and before it uses it. */
+    readonly afterRead?: Ref.Ref<Effect.Effect<void>>;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -145,6 +172,13 @@ const withService = <A, E>(
             );
           }),
       }),
+      decorateThreadManagement: (real) => ({
+        ...real,
+        sendToThread: (input) =>
+          (options.sends ? Queue.offer(options.sends, input.threadId) : Effect.void).pipe(
+            Effect.andThen(real.sendToThread(input)),
+          ),
+      }),
       decorateSecretRequests: (real) => ({
         ...real,
         consume: ({ ref }) => {
@@ -155,7 +189,17 @@ const withService = <A, E>(
             : Effect.succeed(value);
         },
       }),
-    });
+    }).pipe(
+      Layer.provide(
+        Layer.succeed(
+          ScheduledTaskService.ScheduledTaskWebhookOrigin,
+          (options.afterRead
+            ? Effect.flatten(Ref.getAndSet(options.afterRead, Effect.void))
+            : Effect.void
+          ).pipe(Effect.as({ relayHookBaseUrl: null })),
+        ),
+      ),
+    );
     // The service records product events only when analytics is present.
     const layerTest =
       options.events === undefined
@@ -188,9 +232,43 @@ const withService = <A, E>(
     return yield* Effect.gen(function* () {
       const service = yield* ScheduledTaskService.ScheduledTaskService;
       const sql = yield* SqlClient.SqlClient;
+      if (options.threads !== undefined) yield* seedThreads(options.threads);
       return yield* body({ service, launches, sql, secretsByRef });
     }).pipe(Effect.provide(Layer.fresh(layerTest)));
   });
+
+/** Runs `before` once, ahead of the next transaction. A webhook request is checked by then, not yet accepted. */
+const withStepBeforeTransaction = (
+  sql: SqlClient.SqlClient,
+  before: Ref.Ref<Effect.Effect<void>>,
+): SqlClient.SqlClient =>
+  new Proxy(sql, {
+    get: (target, property) =>
+      property === "withTransaction"
+        ? <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+            Effect.flatten(Ref.getAndSet(before, Effect.void)).pipe(
+              Effect.andThen(target.withTransaction(effect)),
+            )
+        : Reflect.get(target, property),
+  });
+
+const makeReplaceThread = (
+  service: ScheduledTaskService.ScheduledTaskService["Service"],
+  sql: SqlClient.SqlClient,
+) =>
+  ScheduledTaskService.makeThreadScheduleActions.pipe(
+    Effect.provideService(SqlClient.SqlClient, sql),
+    Effect.provideService(ScheduledTaskService.ScheduledTaskService, service),
+    Effect.map(
+      ({ replace }) =>
+        (from: ThreadId, to: ThreadId) =>
+          sql
+            .withTransaction(
+              replace(from, to, ProjectId.make("project-webhook"), "2026-10-04T10:00:00.000Z"),
+            )
+            .pipe(Effect.flatten),
+    ),
+  );
 
 it.effect("dispatches exactly the rendered prompt and logs the delivery", () =>
   withService(({ service, launches }) =>
@@ -573,6 +651,301 @@ it.effect("a delivery queued behind a run does not start once the task is paused
     ).pipe(Effect.withTracer(tracer));
   }),
 );
+
+it.effect.each([
+  { meanwhile: "nothing changes", sentTo: ["thread-1"] },
+  { meanwhile: "another thread is chosen", sentTo: [] },
+] as const)(
+  "a delivery queued behind its task's first run joins only the thread that opens ($meanwhile)",
+  (row) =>
+    Effect.gen(function* () {
+      const sends = yield* Queue.unbounded<ThreadId>();
+      const gate = yield* Deferred.make<void>();
+      const other = ThreadId.make("thread-2");
+      yield* withService(
+        ({ service, launches }) =>
+          Effect.gen(function* () {
+            const input = yield* webhookTaskInput({ threadMode: "continue" });
+            const { task } = yield* service.upsert(input);
+            yield* service.triggerWebhook(requestFor(task));
+            yield* Queue.take(launches);
+            yield* waitForSpan(
+              service
+                .triggerWebhook(requestFor(task))
+                .pipe(
+                  Effect.andThen(
+                    row.meanwhile === "nothing changes"
+                      ? Effect.void
+                      : service.upsert({ ...input, threadId: other }),
+                  ),
+                  Effect.andThen(Deferred.succeed(gate, undefined)),
+                ),
+              "ScheduledTaskService.runWebhookDelivery",
+            );
+            assert.deepEqual<ReadonlyArray<string>>(yield* Queue.clear(sends), row.sentTo);
+            assert.equal(yield* Queue.size(launches), 0);
+          }),
+        { gate, sends, threads: [ThreadId.make("thread-1"), other] },
+      );
+    }),
+);
+
+it.effect.each([
+  {
+    change: "thread is replaced",
+    error: "The task's thread changed before this delivery ran.",
+    resent: "accepted",
+  },
+  {
+    change: "filters are edited",
+    error: "The task's trigger changed before this delivery ran.",
+    resent: "filtered",
+  },
+  { change: "prompt is edited", error: null, resent: null },
+] as const)(
+  "a delivery runs only for the thread and trigger that accepted it when its task's $change as it starts",
+  (row) =>
+    Effect.gen(function* () {
+      const sends = yield* Queue.unbounded<ThreadId>();
+      const afterRead = yield* Ref.make<Effect.Effect<void>>(Effect.void);
+      const previous = ThreadId.make("thread-1");
+      const next = ThreadId.make("thread-2");
+      yield* withService(
+        ({ service, sql }) =>
+          Effect.gen(function* () {
+            const { task } = yield* service.upsert(yield* webhookTaskInput());
+            yield* sql`UPDATE scheduled_tasks SET thread_id = ${previous} WHERE task_id = ${task.id}`;
+            const replaceThread = yield* makeReplaceThread(service, sql);
+            const change = {
+              "thread is replaced": replaceThread(previous, next),
+              "filters are edited": service.upsert(
+                yield* webhookTaskInput({
+                  threadId: previous,
+                  schedule: { type: "webhook", filters: [{ path: "headers.event", op: "exists" }] },
+                }),
+              ),
+              "prompt is edited": service.upsert(
+                yield* webhookTaskInput({ threadId: previous, prompt: "Review it" }),
+              ),
+            }[row.change];
+            const trigger = service.triggerWebhook(
+              requestFor(task, { relayDeliveryId: "relay-1" }),
+            );
+            yield* Ref.set(afterRead, change.pipe(Effect.orDie, Effect.asVoid));
+            yield* waitForSpan(trigger, "ScheduledTaskService.runWebhookDelivery");
+            if (row.error === null) {
+              assert.deepEqual(yield* Queue.clear(sends), [previous]);
+              return;
+            }
+            assert.deepEqual(yield* Queue.clear(sends), []);
+            const [delivery] = (yield* service.listWebhookDeliveries({ id: task.id })).deliveries;
+            assert.equal(delivery?.outcome, "dispatch_failed");
+            assert.equal(delivery?.error, row.error);
+            // The sender can try again, and that request is for the task as it is now.
+            if (row.resent === "filtered") {
+              assert.deepInclude(yield* trigger, { _tag: "accepted", outcome: "filtered" });
+              return;
+            }
+            yield* waitForSpan(trigger, "ScheduledTaskService.runWebhookDelivery");
+            assert.deepEqual(yield* Queue.clear(sends), [next]);
+          }),
+        { sends, afterRead },
+      );
+    }),
+);
+
+it.effect.each([{ laterRequest: false }, { laterRequest: true }])(
+  "a waiting delivery holds its thread until the task is paused (later request: $laterRequest)",
+  ({ laterRequest }) => {
+    const workers = new Map<string, Effect.Effect<void>>();
+    return Effect.gen(function* () {
+      const sends = yield* Queue.unbounded<ThreadId>();
+      const previous = ThreadId.make("thread-1");
+      const next = ThreadId.make("thread-2");
+      yield* withService(
+        ({ service, sql }) =>
+          Effect.gen(function* () {
+            const { task } = yield* service.upsert(
+              yield* webhookTaskInput({
+                schedule: {
+                  type: "webhook",
+                  dedupe: { coalesceKey: "{{headers.content-type}}", coalesceWindowSeconds: 10 },
+                },
+              }),
+            );
+            yield* sql`UPDATE scheduled_tasks SET thread_id = ${previous} WHERE task_id = ${task.id}`;
+            const replaceThread = yield* makeReplaceThread(service, sql);
+            yield* service.triggerWebhook(requestFor(task));
+            const refused = yield* replaceThread(previous, next).pipe(Effect.flip);
+            assert.equal(
+              refused.message,
+              "A webhook request is waiting for the group's routine. Let it run, or pause the routine first.",
+            );
+
+            yield* service.setEnabled({ id: task.id, enabled: false });
+            yield* replaceThread(previous, next);
+            yield* service.setEnabled({ id: task.id, enabled: true });
+            // It joins the waiting delivery, which is then for the new thread.
+            if (laterRequest) yield* service.triggerWebhook(requestFor(task));
+            yield* TestClock.adjust("10 seconds");
+            yield* drainPendingDispatch(workers);
+            assert.deepEqual(yield* Queue.clear(sends), laterRequest ? [next] : []);
+          }),
+        { workers, sends },
+      );
+    });
+  },
+);
+
+/** Requests with a `group` header wait 10 seconds for others in it; the rest run at once. */
+const waitByGroup = {
+  type: "webhook",
+  dedupe: { coalesceKey: "{{headers.group}}", coalesceWindowSeconds: 10 },
+};
+
+it.effect("a delivery accepted before binding cannot open a chat in a different project", () => {
+  const workers = new Map<string, Effect.Effect<void>>();
+  return withService(
+    ({ service }) =>
+      Effect.gen(function* () {
+        const input = yield* webhookTaskInput({ threadMode: "continue", schedule: waitByGroup });
+        const { task } = yield* service.upsert(input);
+        yield* service.triggerWebhook(requestFor(task, { headers: { group: "A" } }));
+        yield* service.upsert({ ...input, projectId: ProjectId.make("different-project") });
+        yield* TestClock.adjust("10 seconds");
+        yield* drainPendingDispatch(workers);
+        const [delivery] = (yield* service.listWebhookDeliveries({ id: task.id })).deliveries;
+        assert.equal(delivery?.outcome, "dispatch_failed");
+        assert.equal(delivery?.error, "The task's project changed before this delivery ran.");
+        assert.isNull((yield* service.list()).tasks[0]?.threadId);
+      }),
+    { workers },
+  );
+});
+
+it.effect.each([
+  { change: "nothing else changes", sentTo: ["thread-1"], error: null },
+  { change: "the prompt is edited", sentTo: ["thread-1"], error: null },
+  {
+    change: "the chat is replaced",
+    sentTo: [],
+    error: "The task's thread changed before this delivery ran.",
+  },
+  {
+    change: "another thread is chosen",
+    sentTo: [],
+    error: "The task's thread changed before this delivery ran.",
+  },
+  {
+    change: "the URL is replaced",
+    sentTo: [],
+    error: "The task's trigger changed before this delivery ran.",
+  },
+] as const)(
+  "a delivery waiting when its task's first thread opens belongs to it ($change)",
+  (row) => {
+    const workers = new Map<string, Effect.Effect<void>>();
+    return Effect.gen(function* () {
+      const sends = yield* Queue.unbounded<ThreadId>();
+      const opened = ThreadId.make("thread-1");
+      const other = ThreadId.make("thread-2");
+      yield* withService(
+        ({ service, sql }) =>
+          Effect.gen(function* () {
+            const input = yield* webhookTaskInput({
+              threadMode: "continue",
+              schedule: waitByGroup,
+            });
+            const { task } = yield* service.upsert(input);
+            yield* service.triggerWebhook(requestFor(task, { headers: { group: "A" } }));
+            const waiting = (yield* service.listWebhookDeliveries({ id: task.id })).deliveries[0]!;
+            yield* waitForSpan(
+              service.triggerWebhook(requestFor(task)),
+              "ScheduledTaskService.recordRunOutcome",
+            );
+            assert.equal((yield* service.list()).tasks[0]?.threadId, opened);
+
+            const replaceThread = yield* makeReplaceThread(service, sql);
+            yield* {
+              "nothing else changes": Effect.void,
+              "the prompt is edited": service.upsert({ ...input, prompt: "Review it" }),
+              // The chat of a task with a waiting delivery is only replaced while the task is off.
+              "the chat is replaced": service
+                .setEnabled({ id: task.id, enabled: false })
+                .pipe(
+                  Effect.andThen(replaceThread(opened, other)),
+                  Effect.andThen(service.setEnabled({ id: task.id, enabled: true })),
+                ),
+              "another thread is chosen": service.upsert({ ...input, threadId: other }),
+              "the URL is replaced": service.rotateWebhookToken({ id: task.id }),
+            }[row.change];
+            yield* TestClock.adjust("10 seconds");
+            yield* drainPendingDispatch(workers);
+            assert.deepEqual<ReadonlyArray<string>>(yield* Queue.clear(sends), row.sentTo);
+            const { delivery } = yield* service.getWebhookDelivery({
+              id: task.id,
+              deliveryId: waiting.id,
+            });
+            assert.equal(delivery.error, row.error);
+          }),
+        { workers, sends, threads: [opened, other] },
+      );
+    });
+  },
+);
+
+it.effect.each([
+  { meanwhile: "the chat is replaced and a newer request waits", runs: "newer", in: "thread-2" },
+  { meanwhile: "the first run opens the thread", runs: "slow", in: "thread-1" },
+] as const)("a slow request joins a window for the task as it is by then ($meanwhile)", (row) => {
+  const workers = new Map<string, Effect.Effect<void>>();
+  return Effect.gen(function* () {
+    const sends = yield* Queue.unbounded<ThreadId>();
+    const beforeTransaction = yield* Ref.make<Effect.Effect<void>>(Effect.void);
+    const sql = withStepBeforeTransaction(yield* SqlClient.SqlClient, beforeTransaction);
+    const opened = ThreadId.make("thread-1");
+    const other = ThreadId.make("thread-2");
+    const replaced = row.runs === "newer";
+    yield* withService(
+      ({ service }) =>
+        Effect.gen(function* () {
+          const { task } = yield* service.upsert(
+            yield* webhookTaskInput({
+              prompt: "{{headers.version}}",
+              threadMode: "continue",
+              ...(replaced ? { threadId: opened } : {}),
+              schedule: waitByGroup,
+            }),
+          );
+          const trigger = (version: string) =>
+            service.triggerWebhook(requestFor(task, { headers: { group: "A", version } }));
+          const replaceThread = yield* makeReplaceThread(service, sql);
+          if (!replaced) yield* trigger("older");
+          yield* Ref.set(
+            beforeTransaction,
+            (replaced
+              ? replaceThread(opened, other).pipe(Effect.andThen(trigger("newer")))
+              : waitForSpan(
+                  service.triggerWebhook(requestFor(task)),
+                  "ScheduledTaskService.runWebhookDelivery",
+                )
+            ).pipe(Effect.orDie, Effect.asVoid),
+          );
+          assert.deepInclude(yield* trigger("slow"), { _tag: "accepted", outcome: "coalesced" });
+
+          yield* TestClock.adjust("10 seconds");
+          yield* drainPendingDispatch(workers);
+          assert.deepEqual<ReadonlyArray<string>>(yield* Queue.clear(sends), [row.in]);
+          const prompts = yield* sql<{ rendered_prompt: string }>`
+            SELECT rendered_prompt FROM scheduled_task_webhook_deliveries
+            WHERE outcome = 'accepted' AND headers_json LIKE '%"group":"A"%'`;
+          assert.equal(prompts.length, 1);
+          assert.include(prompts[0]?.rendered_prompt, `>${row.runs}<`);
+        }),
+      { sql, workers, sends, threads: [opened, other] },
+    );
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory));
+});
 
 it.effect("a held request already delivered directly runs only once", () =>
   withService(({ service, launches }) =>

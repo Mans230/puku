@@ -45,6 +45,7 @@ import {
 import { randomUUID } from "../../../../apps/web/src/lib/utils.ts";
 import { readTasksWebClient } from "../environmentApi.ts";
 import { BotAvatar, botPage, errorText } from "./botData.tsx";
+import { groupLists } from "./groupData.ts";
 
 interface BotDialogProps {
   readonly environmentId: EnvironmentId;
@@ -173,6 +174,7 @@ export function BotGroupEditor({
   saved,
 }: BotDialogProps & {
   readonly projectId: ProjectId;
+  /** Gets no group after a deletion. An action opens the chat itself and calls only `close`. */
   readonly saved: (updated?: BotGroup) => void;
 }) {
   const gt = useGT();
@@ -285,7 +287,8 @@ export function BotGroupEditor({
     void run(async () => {
       if (!group) return;
       const threadId = await client.openGroup({ id, action: request });
-      saved({ ...group, threadId });
+      close();
+      groupLists.opened(environmentId, group, threadId);
       await navigate({
         to: "/$environmentId/$threadId",
         params: { environmentId, threadId },

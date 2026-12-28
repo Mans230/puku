@@ -68,13 +68,19 @@ an updated server.
 4. Open the group and write normally. Try “Bro, ask Puku to check the settings screen, then assign
    the fixes and tell me what still needs my decision.”
 
-Your messages, files, work details and replies stay in the group. Tap a sent or reply entry to
-read what the bots said. Type `@` to choose a member. Use `@everyone` to ask the lead to collect
-input from the group. A group mention stays in the shared conversation.
+Tap a sent or reply entry to read what the bots said. Type `@` anywhere in a question to choose
+a member. Try “Does this fit on a small phone, @Bea?” or use `@everyone` to ask the whole group.
+Puku sends the question to the members you picked as slots open. You can leave the chat while
+they work. A late reply can bring the lead back to summarize the answers if you haven’t moved on
+to another request. Stopping the turn also cancels questions still in the queue.
 
 The lead can ask for advice or assign a task. Each member answers in a session dedicated to this
-group. Members see recent group messages and shared facts. Their personal chats and private bot
-memories stay separate.
+group. Members see recent group messages, peer replies and shared facts. Their personal chats and
+private bot memories stay separate.
+
+To share a fact with the group, tell the lead “Remember for the group: We test on a small
+Android phone.” The lead can save a line from your message. Everyone in the group can read it.
+Keep passwords and other secrets out of group messages and shared notes.
 
 A member answering a question can consult another member. The group sees the question and reply.
 A member can’t send a question back up the chain. A single request can start up to eight such
@@ -133,9 +139,11 @@ model or project.
 
 - **The bot saves facts by itself** during its turns, when it learns something useful that will
   last. Each saved fact shows as a **Saved** card in the chat.
-- **You can tell it what to remember**: start a message with **Remember:** followed by the fact.
-  The colon is required. Only your own messages save this way, not messages agents post into the
-  chat.
+- **Tell the bot what to remember** by starting your message with **Remember:** followed by the
+  fact. Include the colon. Only messages you send yourself can save a fact this way. Scheduled
+  prompts and messages from agents skip this step. Keep each fact within 2,000 characters and
+  leave out credentials. If Puku refuses the note, shorten it or remove sensitive details and
+  try again.
 
 - **Puku reviews the chat in the background** and saves facts the bot missed, after 20 of
   your messages, or after a quiet period with at least three. It can correct or remove only facts

@@ -33,9 +33,11 @@ export function useOpenGroup(environmentId: EnvironmentId, canManage: boolean) {
     setError(null);
     const earlier = () => navigate(botPage(environmentId, { groups: true, group: group.id }));
     try {
-      const threadId = canManage
-        ? await readTasksWebClient(environmentId).bots.openGroup({ id: group.id })
-        : group.threadId;
+      // Reading history must work even when no member can start a new conversation.
+      const threadId =
+        canManage && !group.threadId
+          ? await readTasksWebClient(environmentId).bots.openGroup({ id: group.id })
+          : group.threadId;
       if (threadId) {
         groupLists.opened(environmentId, group, threadId);
         await navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } });

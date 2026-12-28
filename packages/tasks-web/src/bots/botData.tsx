@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { describeError } from "@t3tools/client-runtime/errors";
-import { ThreadId, type EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { msg, type useGT } from "gt-react";
 import { gtFallback } from "@t3tools/client-runtime/gtFallback";
 import {
@@ -88,6 +89,18 @@ export function rememberedBotChatKeys(environmentIds: ReadonlyArray<EnvironmentI
     // At startup the Tasks check often runs before the connection, so it is held through it.
     return [allSidebarThreadsClaimKey(environmentId)];
   });
+}
+
+const validEnvironmentId = Schema.is(EnvironmentId);
+
+/** Adopted chats have ordinary thread ids. Keep their owners while the computer is offline. */
+export function offlineBotChatKeys(connected: ReadonlyArray<EnvironmentId>): string[] {
+  const online = new Set<string>(connected);
+  return Object.entries(readRememberedBotChats()).flatMap(([id, threads]) =>
+    !online.has(id) && validEnvironmentId(id) && !/[\r\n]/u.test(id)
+      ? botChatKeys(id, threads)
+      : [],
+  );
 }
 
 /**
