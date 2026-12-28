@@ -410,6 +410,16 @@ describe("bot mentions", () => {
   const route = (draft: string, hasAttachments = false, threadId = thread) =>
     botMentionMessage({ draft, hasAttachments, bots: [nova, release], threadId });
 
+  it("keeps group mentions in the room and hides private choices in member sessions", () => {
+    const member = ThreadId.make("bot-member:hidden");
+    const room = ThreadId.make("bot-group:review");
+    expect(matchMentionBots([nova, release], member, "")).toEqual([]);
+    expect(matchMentionBots([nova], room, "nov")).toEqual([nova]);
+    expect(route("@Nova review this", false, member)).toBeNull();
+    expect(route("@Nova review this", true, room)).toBeNull();
+    expect(route("@Nova review this", false, room)).toBeNull();
+  });
+
   it("offers every bot but the chat's own", () => {
     expect(matchMentionBots([nova, release], thread, "")).toEqual([nova, release]);
     expect(matchMentionBots([nova, release], nova.threadId, "")).toEqual([release]);

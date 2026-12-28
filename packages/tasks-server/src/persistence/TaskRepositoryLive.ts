@@ -1223,11 +1223,12 @@ const makeTaskRepository = Effect.gen(function* () {
 
   const listAllAgentRows = SqlSchema.findAll({
     Request: Schema.Struct({
+      id: Schema.NullOr(TaskAgentId),
       botsOnly: Schema.Boolean,
       allowedInProject: Schema.NullOr(Task.fields.projectId),
     }),
     Result: TaskAgentDbRow,
-    execute: ({ botsOnly, allowedInProject }) =>
+    execute: ({ id, botsOnly, allowedInProject }) =>
       sql`
         SELECT
           id,
@@ -1243,6 +1244,7 @@ const makeTaskRepository = Effect.gen(function* () {
           archived_at AS "archivedAt"
         FROM task_agents
         WHERE 1
+        ${id === null ? sql`` : sql`AND id = ${id}`}
         ${botsOnly ? sql`AND id IN (SELECT agent_id FROM bots)` : sql``}
         ${
           allowedInProject === null
@@ -3427,6 +3429,7 @@ const makeTaskRepository = Effect.gen(function* () {
 
   const listAllAgents: TaskRepositoryShape["listAllAgents"] = (filter) =>
     listAllAgentRows({
+      id: filter?.id ?? null,
       botsOnly: filter?.botsOnly ?? false,
       allowedInProject: filter?.allowedInProject ?? null,
     }).pipe(

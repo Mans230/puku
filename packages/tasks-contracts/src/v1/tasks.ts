@@ -544,7 +544,17 @@ export const TaskAppendEventInput = Schema.Struct({
   taskId: TaskId,
   kind: TrimmedNonEmptyString,
   payload: Schema.optional(Schema.Unknown),
-});
+}).check(
+  // The host writes these events when a run ends. Neither a public RPC nor an
+  // agent's note may claim a worker's result or take its deterministic event id.
+  Schema.makeFilter(({ id, kind }) =>
+    kind === "task.agent-result" ||
+    kind.startsWith("task.agent-result.") ||
+    (id !== undefined && /:task-agent-result(?::[0-9]+)?$/u.test(id))
+      ? "Only the server can record a task agent result."
+      : true,
+  ),
+);
 export type TaskAppendEventInput = typeof TaskAppendEventInput.Type;
 
 /**

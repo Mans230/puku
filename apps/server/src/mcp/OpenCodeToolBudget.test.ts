@@ -238,6 +238,39 @@ describe("OpenCode session tools", () => {
     }),
   );
 
+  it.effect(
+    "keeps requested mouse and screenshot tools when the browser fills the last slots",
+    () =>
+      Effect.gen(function* () {
+        const visible = API_TOOL_LIMIT - OPENCODE_OWN_TOOLS_ALLOWANCE;
+        const catalog = Array.from({ length: visible - 3 }, (_, index) => ({
+          name: `core_${index}`,
+          description: "",
+        }));
+        const controls = ["computer_screenshot", "computer_click", "preview_open"];
+        for (const name of [...controls, "preview_other", "preview_dialog"]) {
+          catalog.push({ name, description: "" });
+        }
+        const exposure = McpToolExposure.make(
+          () => catalog,
+          () => Effect.void,
+        );
+        const search = (query: string) => exposure.search(SESSION, query, { mode: "core" });
+        expect(exposure.isListed(SESSION, "computer_click", "core")).toBe(false);
+        yield* search("computer");
+        yield* search("preview");
+        for (const name of controls) expect(exposure.isListed(SESSION, name, "core")).toBe(true);
+        expect(exposure.isListed(SESSION, "preview_other", "core")).toBe(false);
+        // An exact request must still be able to displace a control.
+        expect((yield* search("preview_dialog")).map((tool) => tool.name)).toEqual([
+          "preview_dialog",
+        ]);
+        expect(catalog.filter(({ name }) => exposure.isListed(SESSION, name, "core"))).toHaveLength(
+          visible,
+        );
+      }),
+  );
+
   it.effect("stay within the limit after a long session searched for every tool", () =>
     Effect.gen(function* () {
       const exposure = exposureFor();

@@ -290,8 +290,18 @@ interface MentionableBot {
   readonly bot: Bot;
 }
 
+/** Group rooms and their hidden member sessions never route a mention to a private chat. */
+export const isBotGroupThread = (id: ThreadId) =>
+  id.startsWith("bot-group:") || id.startsWith("bot-member:");
+
 const mentionable = (bots: ReadonlyArray<Bot>, threadId: ThreadId): MentionableBot[] =>
-  addressableBots(bots, threadId).map((bot) => ({ id: bot.agent.id, name: bot.agent.name, bot }));
+  threadId.startsWith("bot-member:")
+    ? []
+    : addressableBots(bots, threadId).map((bot) => ({
+        id: bot.agent.id,
+        name: bot.agent.name,
+        bot,
+      }));
 
 /** The bots an `@` query in this thread's composer offers, best match first. */
 export function matchMentionBots(
@@ -342,6 +352,7 @@ export function botMentionMessage(input: {
   readonly bots: ReadonlyArray<Bot>;
   readonly threadId: ThreadId;
 }): BotMentionMessage | null {
+  if (isBotGroupThread(input.threadId)) return null;
   const message = parseComposerRecipientMessage(
     input.draft,
     mentionable(input.bots, input.threadId),

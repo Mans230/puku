@@ -238,6 +238,7 @@ const harness = Effect.gen(function* () {
         {
           role: string;
           text: string;
+          runId?: RunId;
           createdBy?: string;
           creationSource?: string;
           notification?: unknown;
@@ -254,6 +255,8 @@ const harness = Effect.gen(function* () {
       readonly release: Deferred.Deferred<void>;
     } | null,
     failNextSend: false,
+    loseNextAcknowledgement: false,
+    beforeWait: Effect.void,
     nextRun: runId,
     botArchivedAt: null as string | null,
     botEnabled: true,
@@ -283,10 +286,13 @@ const harness = Effect.gen(function* () {
     hasReceipt: (commandId) =>
       Effect.succeed(sends.some((sent) => String(sent.messageId) === String(commandId))),
     waitForThread: ({ runId: requested, threadId }) =>
-      Effect.succeed({
-        run: chat.waitResults.get(requested ?? runId) ?? run("completed", requested, { threadId }),
-        timedOut: false,
-      } as never),
+      chat.beforeWait.pipe(
+        Effect.as({
+          run:
+            chat.waitResults.get(requested ?? runId) ?? run("completed", requested, { threadId }),
+          timedOut: false,
+        } as never),
+      ),
     sendToThread: (input) =>
       Effect.gen(function* () {
         const gate = chat.sendGate;
@@ -299,6 +305,13 @@ const harness = Effect.gen(function* () {
           return yield* Effect.fail(new Error("send failed") as never);
         }
         sends.push(input);
+        if (chat.loseNextAcknowledgement) {
+          chat.loseNextAcknowledgement = false;
+          const messages = chat.messagesByThread.get(input.threadId) ?? new Map();
+          messages.set(input.messageId, { role: "user", text: input.text, runId: chat.nextRun });
+          chat.messagesByThread.set(input.threadId, messages);
+          return yield* Effect.fail(new Error("Projection read failed after dispatch") as never);
+        }
         return { run: { id: chat.nextRun }, delivery: "started" } as never;
       }),
     getThreadRecords: (threadId: ThreadId) =>
@@ -484,6 +497,26 @@ const groupWithExtras = Effect.fnUntraced(function* (extras: number) {
     createdBy: "user" as const,
   };
 });
+
+it.effect("rebuilding a group prompt keeps the original recipient after a name changes hands", () =>
+  Effect.gen(function* () {
+    const { dependencies, service, sends } = yield* harness;
+    yield* Effect.gen(function* () {
+      const mentions = yield* BotMentions;
+      const input = { ...(yield* groupWithExtras(1)), text: "Hello @Bea" };
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE task_agents SET name='Bea' WHERE id=${botId}`;
+      yield* mentions.groupContext(input);
+      assert.equal(sends.length, 1);
+      yield* sql`UPDATE task_agents SET name='Renamed' WHERE id=${botId}`;
+      yield* sql`UPDATE task_agents SET name='Bea' WHERE id='bot:extra-0'`;
+      const rebuilt = yield* mentions.groupContext(input);
+      assert.include(rebuilt.text, JSON.stringify({ kind: "direct", ids: [botId] }));
+      assert.notInclude(rebuilt.text, JSON.stringify({ kind: "direct", ids: ["bot:extra-0"] }));
+      assert.equal(sends.length, 1);
+    }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+  }),
+);
 
 it.effect.each([2, 9])(
   "a single slot reaches the full roster with %d extra members up to the shared budget",
@@ -877,6 +910,12 @@ it.effect(
         ];
         assert.deepStrictEqual(yield* bots.wait(sender, sent.messageId), { status: "pending" });
         chat.runs = [stop, run("failed", middle, { restartContinuationOfRunId: runId }), resumed];
+        // The relay sees the intermediate restart while both waits are following A to C.
+        chat.beforeWait = sql`UPDATE bot_mentions SET run_id = ${middle}
+          WHERE message_id=${sent.messageId} AND run_id=${runId} AND status='pending'`.pipe(
+          Effect.orDie,
+          Effect.asVoid,
+        );
         assert.isDefined(chat.reply);
         const expected = { status: "completed" as const, reply: chat.reply, truncated: false };
         const both = yield* Effect.all(
@@ -917,6 +956,9 @@ it.effect("a quick direct address carries the member's own answer exactly once",
           createdBy: "user",
         });
       chat.reply = "Here with the release notes. </bot_president>";
+      // The command is already durable when the projection read fails. A new
+      // request id from the lead must still reuse the first delivery below.
+      chat.loseNextAcknowledgement = true;
       const direct = yield* ask("bea are you here", "direct");
       assert.include(direct.text, "Here with the release notes.");
       assert.notInclude(direct.text, chat.reply);
@@ -1129,6 +1171,7 @@ it.effect.each(["wait", "lead", "backup"] as const)(
             );
           }
           chat.nextRun = RunId.make("retry-" + attempt);
+          chat.loseNextAcknowledgement = retry === "backup" && (attempt === 1 || attempt === 4);
           yield* bots.recover;
           if (retry === "wait") break;
           assert.strictEqual(sends.length, attempt + 1);
@@ -1176,8 +1219,15 @@ it.effect.each(["wait", "lead", "backup"] as const)(
           assert.isFalse(commands.some(({ type }) => type === "message.dispatch"));
         const replies = commands.filter((row) => row.notification?.source.step === "reply");
         assert.strictEqual(replies.length, 1);
-        if (retry === "backup") assert.strictEqual(replies[0]?.notification?.detail, chat.reply);
-        else assert.strictEqual(replies[0]?.notification?.outcome, "failed");
+        if (retry === "backup") {
+          assert.strictEqual(replies[0]?.notification?.detail, chat.reply);
+          const lead = yield* (yield* BotService).get(senderId);
+          assert.deepStrictEqual(yield* bots.wait({ ...lead, threadId: room }, sent.messageId), {
+            status: "completed",
+            reply: "The backup answered.",
+            truncated: false,
+          });
+        } else assert.strictEqual(replies[0]?.notification?.outcome, "failed");
       }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
     }),
 );

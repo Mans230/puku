@@ -29,6 +29,7 @@ import {
 import type { TurnContextInput } from "../../../../apps/server/src/orchestration-v2/TurnContext.ts";
 import { agentRunModes, broaderRunMode } from "../agents/runModes.ts";
 import { makeBotGroups } from "./BotGroups.ts";
+import { sendBotMessage } from "./BotDelivery.ts";
 import { makeGroupQueue } from "./BotGroupQueue.ts";
 import { makeGroupResume } from "./BotGroupResume.ts";
 import { makeBotGroupChats } from "./BotGroupChats.ts";
@@ -537,35 +538,27 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
       const prefix = sender
         ? `${initiatedByBot ? "From bot" : "Sent by the user via bot"} ${botMemoryData(sender.agent.name)}${group ? " in " + botMemoryData(group.name) : ""}`
         : `For the president of ${botMemoryData(group?.name ?? "")}`;
-      const sent = yield* threads
-        .sendToThread({
-          projectId,
-          threadId,
-          messageId,
-          commandId: CommandId.make(messageId),
-          ...(root && { modelSelection: thread.modelSelection }),
-          text: `${prefix}\n\n${input.text}`,
-          attachments: [],
-          mode: "queue",
-          ...(sender
-            ? { createdBy: "agent" as const, senderThreadId: sender.threadId }
-            : { createdBy: "user" as const }),
-          creationSource: initiatedByBot ? "mcp" : "web",
-        })
-        .pipe(
-          Effect.tapError(() =>
-            Effect.gen(function* () {
-              // A lost acknowledgement can follow a committed send. Only release the
-              // slot when both the recipient and the run ledger have no delivery.
-              const messages = yield* threads.getMessagesById(threadId, [messageId]);
-              if (messages.has(messageId)) return;
-              yield* sql`DELETE FROM bot_mentions
-                WHERE message_id = ${messageId} AND run_id IS NULL`;
-            }).pipe(Effect.ignore),
-          ),
-        );
+      const sentRun = yield* sendBotMessage(threads, {
+        projectId,
+        threadId,
+        messageId,
+        commandId: CommandId.make(messageId),
+        ...(root && { modelSelection: thread.modelSelection }),
+        text: `${prefix}\n\n${input.text}`,
+        attachments: [],
+        mode: "queue",
+        ...(sender
+          ? { createdBy: "agent" as const, senderThreadId: sender.threadId }
+          : { createdBy: "user" as const }),
+        creationSource: initiatedByBot ? "mcp" : "web",
+      }).pipe(
+        Effect.tapError(() =>
+          sql`DELETE FROM bot_mentions
+              WHERE message_id = ${messageId} AND run_id IS NULL`.pipe(Effect.ignore),
+        ),
+      );
       if (sender) {
-        yield* sql`UPDATE bot_mentions SET run_id = ${sent.run.id}
+        yield* sql`UPDATE bot_mentions SET run_id = ${sentRun}
         WHERE message_id = ${messageId} AND run_id IS NULL`;
         const recipient = { ...target, threadId };
         yield* showSent(sender, recipient, messageId, input.text);
@@ -623,9 +616,12 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         // waitForThread may have followed one or more restart continuations.
         // A steered message can also return a different run. Never share that turn.
         const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
-        if (!continuationChain(run, runs).some((item) => item.id === runId)) break;
+        const chain = continuationChain(run, runs).map((item) => item.id);
+        if (!chain.includes(runId)) break;
+        // The relay can advance A to B while the wait on A returns C. Only
+        // advance a receipt that still belongs to this verified chain.
         yield* sql`UPDATE bot_mentions SET run_id = ${run.id}
-          WHERE message_id = ${id} AND run_id = ${runId} AND status = 'pending'
+          WHERE message_id = ${id} AND ${sql.in("run_id", chain)} AND status = 'pending'
             AND bot_thread_id = ${threadId}`;
       }
       if (run.status === "failed" || run.status === "cancelled" || run.status === "interrupted") {

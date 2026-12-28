@@ -566,7 +566,7 @@ const make = Effect.gen(function* () {
   const pendingFor = (run: OrchestrationV2Run) =>
     sql<MentionRow>`SELECT ${columns} FROM bot_mentions WHERE status = 'pending'
       AND bot_thread_id = ${run.threadId}
-      AND (run_id = ${run.id} OR (run_id IS NULL AND message_id = ${run.userMessageId}))`;
+      AND (run_id = ${run.id} OR (run_id IS NULL AND COALESCE(retry_message_id, message_id) = ${run.userMessageId}))`;
 
   const onRunCreated = Effect.fn("BotMentions.onRunCreated")(function* (run: OrchestrationV2Run) {
     // A continuation picks up a run that stopped; its answer still belongs to the mention.
@@ -746,7 +746,9 @@ const make = Effect.gen(function* () {
         ? runs.find((candidate) => candidate.userMessageId === row.retryMessageId)
         : undefined) ??
       runs.find((candidate) =>
-        row.runId === null ? candidate.userMessageId === row.messageId : candidate.id === row.runId,
+        row.runId === null
+          ? candidate.userMessageId === (row.retryMessageId ?? row.messageId)
+          : candidate.id === row.runId,
       );
     // Follow continuations to the latest run that is answering now; guard against cycles.
     const visited = new Set<string>();
@@ -762,6 +764,13 @@ const make = Effect.gen(function* () {
       );
     }
     if (run === undefined) {
+      // The command can be durable before its run is projected. Do not mark a
+      // retry done against the previous failed attempt while the new run loads.
+      if (row.runId === null) {
+        const id = MessageId.make(row.retryMessageId ?? row.messageId);
+        const messages = yield* threads.getMessagesById(ThreadId.make(row.botThreadId), [id]);
+        if (messages.has(id)) return;
+      }
       const name = yield* botName(row);
       yield* record(row, name, `${row.messageId}\nlost`, "reply", {
         outcome: "failed",

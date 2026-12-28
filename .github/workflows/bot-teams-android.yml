@@ -81,10 +81,12 @@ jobs:
             packages/tasks-server/src/bots/BotService.test.ts \
             packages/tasks-server/src/instructionUpdates/InstructionUpdateTools.test.ts \
             packages/tasks-server/src/persistence/TaskStatusRename.test.ts \
+            packages/tasks-server/src/rpc/firstUse.test.ts \
             packages/tasks-server/src/tools/TaskCreateBatch.test.ts \
             packages/tasks-server/src/taskArchive.test.ts \
             packages/tasks-client/src/bots/botAutosave.test.ts \
             packages/tasks-client/src/bots/botForm.test.ts \
+            packages/tasks-contracts/src/v1/tasks.test.ts \
             packages/tasks-web/src/bots/botRecipients.test.ts \
             packages/tasks-web/src/bots/botSections.test.ts
       - name: Check Android navigation, groups, media and compiler coverage
@@ -94,6 +96,7 @@ jobs:
           vp test run --maxWorkers=2 \
             apps/mobile/src/features/bots/botFormStore.test.ts \
             apps/mobile/src/features/bots/botGroups.upcomputer.test.ts \
+            apps/mobile/src/features/bots/botState.test.ts \
             apps/mobile/src/features/bots/botSubscriptions.upcomputer.test.ts \
             apps/mobile/src/lib/android-workspace-navigation.test.ts \
             apps/mobile/src/lib/filePreview.test.ts \

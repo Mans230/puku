@@ -17,6 +17,7 @@ import type {
 } from "../../../../apps/server/src/extensionApi.ts";
 import { broaderRunMode } from "../agents/runModes.ts";
 import { fallbackSelections } from "./BotAccountFallback.ts";
+import { sendBotMessage } from "./BotDelivery.ts";
 import type { BotService } from "./BotService.ts";
 import { continuationChain, continuedRunId } from "./BotTurnOrigin.ts";
 
@@ -174,7 +175,7 @@ export function makeGroupRetry(
       const changed = yield* sql`UPDATE bot_mentions SET retry_message_id = ${id}
       WHERE ${stillCurrent} RETURNING message_id`;
       if (!changed.length) return false;
-      const sent = yield* threads.sendToThread({
+      const sentRun = yield* sendBotMessage(threads, {
         projectId: group.projectId,
         threadId: run.threadId,
         senderThreadId: ThreadId.make(row.originThreadId),
@@ -187,7 +188,7 @@ export function makeGroupRetry(
         creationSource: "server",
         mode: "queue",
       });
-      yield* sql`UPDATE bot_mentions SET run_id = ${sent.run.id}
+      yield* sql`UPDATE bot_mentions SET run_id = ${sentRun}
       WHERE message_id = ${original} AND retry_message_id = ${id} AND status = 'pending'
         AND (run_id = ${run.id} OR run_id IS NULL)`;
       return true;

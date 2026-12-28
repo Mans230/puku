@@ -191,16 +191,19 @@ export function makeGroupQueue(
       }
     }
     const sent = yield* read;
-    const remaining = yield* sql<{
+    const addresses = yield* sql<{
       recipientId: TaskAgentId;
       state: string;
       reason: string | null;
     }>`
       SELECT recipient_id AS "recipientId",state,reason FROM bot_group_addresses
-      WHERE brief_id=${brief} AND state<>'sent' ORDER BY position`;
+      WHERE brief_id=${brief} ORDER BY position`;
     const delivered = new Set(sent.map(({ recipientId }) => recipientId));
-    const pending = remaining.filter(({ recipientId }) => !delivered.has(recipientId));
+    const pending = addresses.filter(
+      ({ recipientId, state }) => state !== "sent" && !delivered.has(recipientId),
+    );
     return {
+      addressed: addresses.map(({ recipientId }) => recipientId),
       receipts: fitGroupAnswers(sent, replies),
       queued: pending.flatMap((row) => (row.state === "queued" ? [row.recipientId] : [])),
       undelivered: pending.flatMap((row) =>

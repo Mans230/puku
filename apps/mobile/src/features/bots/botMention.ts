@@ -8,7 +8,7 @@ import { uuidv4 } from "../../lib/uuid";
 import { getComposerDraftSnapshot } from "../../state/use-composer-drafts";
 import { readTasksClient } from "../tasks/tasksRpc";
 import { readShownBots } from "./botsData";
-import { botMentionMessage } from "./botState";
+import { botMentionMessage, isBotGroupThread } from "./botState";
 
 const sendingThreads = new Set<string>();
 
@@ -107,7 +107,7 @@ export async function routeBotMention(input: {
   readonly onSent: () => void;
 }): Promise<boolean> {
   // A group mention stays in the shared thread, including attachments and follow-up work.
-  if (input.threadId.startsWith("bot-group:")) return false;
+  if (isBotGroupThread(input.threadId)) return false;
   if (input.blocked || !getComposerDraftSnapshot(input.draftKey).text.includes("@")) return false;
   await input.flushInput();
   const draft = getComposerDraftSnapshot(input.draftKey).text;
