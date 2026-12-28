@@ -41,6 +41,7 @@ import { makeBotDispatches } from "./BotDispatches.ts";
 import { makeGroupRetry } from "./BotGroupRetry.ts";
 import { recentGroupWork } from "./BotGroupWork.ts";
 import {
+  continuedRunId,
   isGroupThread,
   isPeerRequest,
   isPresidentBrief,
@@ -70,6 +71,23 @@ const clip = (text: string, length: number) =>
     ? `${text.slice(0, length)}\n[Puku shortened this message for the excerpt: ${text.length - length} more characters not shown. The original message is complete.]`
     : text;
 const isTaskError = Schema.is(TaskError);
+
+/** Follow only explicit links in the recipient's chat. The projection can be
+ * several continuations ahead of an end event still waiting on the relay. */
+function latestContinuation(start: OrchestrationV2Run, runs: ReadonlyArray<OrchestrationV2Run>) {
+  const next = new Map<RunId, OrchestrationV2Run>();
+  for (const candidate of runs) {
+    const from = continuedRunId(candidate);
+    if (from && candidate.threadId === start.threadId) next.set(from, candidate);
+  }
+  const seen = new Set<RunId>([start.id]);
+  let latest = start;
+  for (let child = next.get(latest.id); child && !seen.has(child.id); child = next.get(latest.id)) {
+    seen.add(child.id);
+    latest = child;
+  }
+  return latest;
+}
 
 const asError = (cause: unknown) =>
   isTaskError(cause)
@@ -519,12 +537,14 @@ const make = Effect.gen(function* () {
    */
   const answer = Effect.fn("BotMentions.answer")(function* (
     row: MentionRow,
-    run: OrchestrationV2Run | null,
+    ended: OrchestrationV2Run | null,
   ) {
+    let run = ended;
     const [open] = yield* sql<{
       readonly runId: string | null;
     }>`SELECT run_id AS "runId" FROM bot_mentions
-      WHERE message_id = ${row.messageId} AND status = 'pending'`;
+      WHERE message_id = ${row.messageId} AND status = 'pending'
+        AND retry_message_id IS ${row.retryMessageId}`;
     // A continuation can already own the same message when the prior run's end arrives.
     if (!open || (run && open.runId !== null && open.runId !== run.id)) return;
     const botThreadId = ThreadId.make(row.botThreadId);
@@ -543,10 +563,26 @@ const make = Effect.gen(function* () {
       return;
     }
     if (run === null) return;
-    const { reply, failure } =
+    if (peer) {
+      yield* sql`UPDATE bot_dispatches SET sent = 1
+        WHERE message_id = ${row.messageId} AND thread_id = ${run.threadId} AND sent = 0`;
+    }
+    let { reply, failure } =
       run.status === "completed" || run.status === "failed"
         ? yield* replyText(botThreadId, run)
         : { reply: undefined, failure: undefined };
+    if (peer && (run.status !== "completed" || !reply)) {
+      const { runs } = yield* threads.getThreadRecords(botThreadId, ["runs"]);
+      const latest = latestContinuation(run, runs);
+      if (latest.id !== run.id) {
+        const claimed = yield* sql`UPDATE bot_mentions SET run_id = ${latest.id}
+          WHERE message_id = ${row.messageId} AND status = 'pending' AND run_id IS ${open.runId}
+            AND retry_message_id IS ${row.retryMessageId} RETURNING message_id`;
+        if (!claimed.length || isActiveRun(latest) || latest.status === "queued") return;
+        run = latest;
+        ({ reply, failure } = yield* replyText(botThreadId, run));
+      }
+    }
     const name = yield* botName(row);
     const notification = mentionReply(
       name,
@@ -569,6 +605,10 @@ const make = Effect.gen(function* () {
       AND (run_id = ${run.id} OR (run_id IS NULL AND COALESCE(retry_message_id, message_id) = ${run.userMessageId}))`;
 
   const onRunCreated = Effect.fn("BotMentions.onRunCreated")(function* (run: OrchestrationV2Run) {
+    if (isPeerRequest(run.userMessageId) || isPresidentBrief(run.userMessageId)) {
+      yield* sql`UPDATE bot_dispatches SET sent = 1
+        WHERE message_id = ${run.userMessageId} AND thread_id = ${run.threadId} AND sent = 0`;
+    }
     // A continuation picks up a run that stopped; its answer still belongs to the mention.
     const continued = [
       run.restartContinuationOfRunId,
@@ -580,7 +620,7 @@ const make = Effect.gen(function* () {
         WHERE bot_thread_id = ${run.threadId} AND ${sql.in("run_id", continued)}`;
     yield* sql`UPDATE bot_mentions SET run_id = ${run.id}
       WHERE bot_thread_id = ${run.threadId}
-      AND ((message_id = ${run.userMessageId} AND run_id IS NULL)
+      AND ((message_id = ${run.userMessageId} AND run_id IS NULL AND retry_message_id IS NULL)
         OR (retry_message_id = ${run.userMessageId} AND status = 'pending'))`;
   });
 
@@ -719,18 +759,16 @@ const make = Effect.gen(function* () {
   );
 
   const recoverRow = Effect.fn("BotMentions.recoverRow")(function* (row: MentionRow) {
-    const origin = yield* threads
-      .getThreadRecords(ThreadId.make(row.originThreadId), [])
-      .pipe(Effect.option);
-    if (Option.isNone(origin) || origin.value.thread.deletedAt !== null) {
+    // Let the per-row error handler preserve uncertain receipts. A transient
+    // projection failure is not evidence that either chat was deleted.
+    const origin = yield* threads.getThreadRecords(ThreadId.make(row.originThreadId), []);
+    if (origin.thread.deletedAt !== null) {
       yield* sql`UPDATE bot_mentions SET status = 'done' WHERE message_id = ${row.messageId}`;
       return;
     }
     if ((yield* lostReason(row.messageId)) !== null) return yield* answer(row, null);
-    const botChat = yield* threads
-      .getThreadRecords(ThreadId.make(row.botThreadId), ["runs"])
-      .pipe(Effect.option);
-    if (Option.isNone(botChat) || botChat.value.thread.deletedAt !== null) {
+    const botChat = yield* threads.getThreadRecords(ThreadId.make(row.botThreadId), ["runs"]);
+    if (botChat.thread.deletedAt !== null) {
       const name = yield* botName(row);
       yield* record(row, name, `${row.messageId}\nlost`, "reply", {
         outcome: "failed",
@@ -740,8 +778,8 @@ const make = Effect.gen(function* () {
       yield* sql`UPDATE bot_mentions SET status = 'done' WHERE message_id = ${row.messageId}`;
       return;
     }
-    const runs = botChat.value.runs.filter((run) => run.threadId === row.botThreadId);
-    let run =
+    const runs = botChat.runs.filter((run) => run.threadId === row.botThreadId);
+    const start =
       (row.retryMessageId
         ? runs.find((candidate) => candidate.userMessageId === row.retryMessageId)
         : undefined) ??
@@ -750,20 +788,7 @@ const make = Effect.gen(function* () {
           ? candidate.userMessageId === (row.retryMessageId ?? row.messageId)
           : candidate.id === row.runId,
       );
-    // Follow continuations to the latest run that is answering now; guard against cycles.
-    const visited = new Set<string>();
-    for (let next = run; next !== undefined && !visited.has(next.id);) {
-      visited.add(next.id);
-      run = next;
-      const from = next.id;
-      next = runs.findLast(
-        (candidate) =>
-          candidate.restartContinuationOfRunId === from ||
-          candidate.usageLimitContinuationOfRunId === from ||
-          candidate.manualContinuationOfRunId === from,
-      );
-    }
-    if (run === undefined) {
+    if (start === undefined) {
       // The command can be durable before its run is projected. Do not mark a
       // retry done against the previous failed attempt while the new run loads.
       if (row.runId === null) {
@@ -780,6 +805,7 @@ const make = Effect.gen(function* () {
       yield* sql`UPDATE bot_mentions SET status = 'done' WHERE message_id = ${row.messageId}`;
       return;
     }
+    const run = latestContinuation(start, runs);
     if (run.id !== row.runId)
       yield* sql`UPDATE bot_mentions SET run_id = ${run.id}
           WHERE message_id = ${row.messageId} AND run_id IS ${row.runId} AND status = 'pending'`;

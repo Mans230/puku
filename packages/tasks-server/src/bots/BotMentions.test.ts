@@ -255,6 +255,8 @@ const harness = Effect.gen(function* () {
       readonly release: Deferred.Deferred<void>;
     } | null,
     failNextSend: false,
+    failNextReply: false,
+    waitTimedOut: false,
     loseNextAcknowledgement: false,
     beforeWait: Effect.void,
     nextRun: runId,
@@ -280,8 +282,13 @@ const harness = Effect.gen(function* () {
               interactionMode: "default",
             } as never),
       ),
-    dispatch: (command) =>
-      Queue.offer(dispatched, command as Dispatched).pipe(Effect.as({} as never)),
+    dispatch: (command) => {
+      if (chat.failNextReply && (command as Dispatched).notification?.source.step === "reply") {
+        chat.failNextReply = false;
+        return Effect.fail(new Error("Notification write failed") as never);
+      }
+      return Queue.offer(dispatched, command as Dispatched).pipe(Effect.as({} as never));
+    },
     isProviderInstanceEnabledForProject: () => Effect.succeed(true),
     hasReceipt: (commandId) =>
       Effect.succeed(sends.some((sent) => String(sent.messageId) === String(commandId))),
@@ -289,8 +296,9 @@ const harness = Effect.gen(function* () {
       chat.beforeWait.pipe(
         Effect.as({
           run:
-            chat.waitResults.get(requested ?? runId) ?? run("completed", requested, { threadId }),
-          timedOut: false,
+            chat.waitResults.get(requested ?? runId) ??
+            run(chat.waitTimedOut ? "running" : "completed", requested, { threadId }),
+          timedOut: chat.waitTimedOut,
         } as never),
       ),
     sendToThread: (input) =>
@@ -470,7 +478,10 @@ const seedSchedules = Effect.gen(function* () {
     enabled INTEGER, next_run_at TEXT, updated_at TEXT, last_run_status TEXT, pending_outcome_thread_id TEXT)`;
 });
 
-const groupWithExtras = Effect.fnUntraced(function* (extras: number) {
+const groupWithExtras = Effect.fnUntraced(function* (
+  extras: number,
+  retry = defaultBotGroupSettings.retry,
+) {
   const mentions = yield* BotMentions;
   const original = yield* seedGroup;
   const sql = yield* SqlClient.SqlClient;
@@ -486,7 +497,7 @@ const groupWithExtras = Effect.fnUntraced(function* (extras: number) {
   const group = yield* mentions.saveGroup({
     ...original,
     memberIds: ids,
-    settings: { ...defaultBotGroupSettings, maxConcurrent: 1 },
+    settings: { ...defaultBotGroupSettings, maxConcurrent: 1, retry },
   });
   const threadId = yield* mentions.openGroup(group.id);
   return {
@@ -583,12 +594,12 @@ it.effect.each(["completed", "cancelled", "cancelled-then-newer", "superseded"])
             [later, { role: "user", createdBy: "user", text: "Change direction" }],
           ]),
         );
-        chat.replyPhase = "commentary";
+        chat.waitTimedOut = true;
         const prompt = yield* mentions.groupContext(input);
         assert.include(prompt.text, '"queued":["bot:extra-0"]');
         assert.notInclude(prompt.text, "Skip bot_wait");
         assert.lengthOf(sends, 1);
-        chat.replyPhase = undefined;
+        chat.waitTimedOut = false;
         const lead = run(
           state.startsWith("cancelled") ? "cancelled" : "completed",
           RunId.make("lead-run"),
@@ -936,6 +947,136 @@ it.effect(
         );
       }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
     }),
+);
+
+it.effect.each([botAThread, botThread])(
+  "keeps a delivered question pending while the projection for %s is unreadable",
+  (unavailable) =>
+    Effect.gen(function* () {
+      const { chat, sends, dependencies, service, dispatched } = yield* harness;
+      yield* Effect.gen(function* () {
+        const bots = yield* BotMentions;
+        const sql = yield* SqlClient.SqlClient;
+        const question = { senderId, recipientId: botId, requestId: "recover", text: "Any news?" };
+        chat.loseNextAcknowledgement = true;
+        const sent = yield* bots.sendMessage(question);
+        yield* sql`UPDATE bot_mentions SET run_id = NULL WHERE message_id=${sent.messageId}`;
+        chat.missingThreads.add(unavailable);
+        yield* bots.recover;
+        assert.deepStrictEqual(
+          yield* sql`SELECT status, run_id FROM bot_mentions WHERE message_id=${sent.messageId}`,
+          [{ status: "pending", run_id: null }],
+        );
+        assert.isFalse(
+          (yield* Queue.takeAll(dispatched)).some(
+            (item) => item.notification?.source.step === "reply",
+          ),
+        );
+        chat.missingThreads.clear();
+        assert.deepStrictEqual(yield* bots.sendMessage(question), sent);
+        chat.runs = [run("completed", runId, { userMessageId: sent.messageId })];
+        yield* bots.recover;
+        assert.lengthOf(sends, 1);
+        assert.deepStrictEqual(
+          yield* sql`SELECT status, run_id FROM bot_mentions WHERE message_id=${sent.messageId}`,
+          [{ status: "done", run_id: runId }],
+        );
+        assert.deepStrictEqual(
+          (yield* Queue.takeAll(dispatched)).map((item) => item.notification?.detail),
+          [chat.reply],
+        );
+      }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+    }),
+);
+
+it.effect("a late failure follows an already completed group continuation without retrying", () =>
+  Effect.gen(function* () {
+    const { chat, sends, dependencies, service, dispatched, domainEvents, notifications } =
+      yield* harness;
+    yield* Effect.gen(function* () {
+      const bots = yield* BotMentions;
+      const sql = yield* SqlClient.SqlClient;
+      const input = yield* groupWithExtras(0, "backup");
+      chat.waitTimedOut = true;
+      yield* bots.groupContext(input);
+      assert.lengthOf(sends, 1);
+      const sent = sends[0]!;
+      yield* Queue.takeAll(dispatched);
+      chat.waitTimedOut = false;
+      chat.messagesByThread.set(
+        ThreadId.make(sent.threadId),
+        new Map([[sent.messageId, { role: "user", text: sent.text }]]),
+      );
+      const failed = run("failed", runId, {
+        threadId: sent.threadId,
+        userMessageId: sent.messageId,
+      });
+      const next = RunId.make("new-account");
+      chat.replyRunId = next;
+      chat.runs = [
+        failed,
+        run("completed", next, { threadId: sent.threadId, usageLimitContinuationOfRunId: runId }),
+        run("completed", RunId.make("private"), {
+          threadId: botThread,
+          manualContinuationOfRunId: runId,
+        }),
+      ];
+      // Delivery committed, but the original confirmation was lost.
+      yield* sql`UPDATE bot_dispatches SET sent=0 WHERE message_id=${sent.messageId}`;
+      const relay = yield* Effect.forkChild(bots.relay);
+      yield* Queue.offer(domainEvents, runEvent("run.updated", failed));
+      const reply = yield* notifications;
+      assert.isDefined(chat.reply);
+      assert.strictEqual(reply.notification?.detail, chat.reply);
+      const lead = yield* (yield* BotService).get(senderId);
+      assert.deepStrictEqual(
+        yield* bots.wait({ ...lead, threadId: input.threadId }, sent.messageId),
+        {
+          status: "completed",
+          reply: chat.reply,
+          truncated: false,
+        },
+      );
+      yield* Fiber.interrupt(relay);
+      assert.deepStrictEqual(
+        yield* sql`SELECT m.status, m.run_id, d.sent FROM bot_mentions m
+          JOIN bot_dispatches d USING(message_id) WHERE m.message_id=${sent.messageId}`,
+        [{ status: "done", run_id: next, sent: 1 }],
+      );
+      assert.lengthOf(sends, 1);
+    }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+  }),
+);
+
+it.effect("bot_wait retries a failed empty-answer notice and frees the only group slot", () =>
+  Effect.gen(function* () {
+    const { chat, sends, dependencies, service, dispatched } = yield* harness;
+    yield* Effect.gen(function* () {
+      const bots = yield* BotMentions;
+      const input = yield* groupWithExtras(0);
+      yield* seedSchedules;
+      chat.reply = undefined;
+      chat.failNextReply = true;
+      yield* bots.groupContext(input);
+      assert.isFalse(chat.failNextReply);
+      const reset = bots.openGroup("team", { type: "new", threadId: input.threadId });
+      assert.strictEqual((yield* Effect.flip(reset)).code, "bot_group_busy");
+      const lead = yield* (yield* BotService).get(senderId);
+      const wait = bots.wait({ ...lead, threadId: input.threadId }, sends[0]!.messageId);
+      assert.deepStrictEqual(yield* wait, {
+        status: "failed",
+        reason: "The bot finished without a written answer.",
+      });
+      assert.strictEqual((yield* wait).status, "failed");
+      assert.lengthOf(
+        (yield* Queue.takeAll(dispatched)).filter(
+          (item) => item.notification?.source.step === "reply",
+        ),
+        1,
+      );
+      assert.notStrictEqual(yield* reset, input.threadId);
+    }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+  }),
 );
 
 it.effect("a quick direct address carries the member's own answer exactly once", () =>

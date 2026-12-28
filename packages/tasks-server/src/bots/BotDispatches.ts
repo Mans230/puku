@@ -645,15 +645,8 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
       }
       if (run.status !== "completed") return { status: run.status };
       const { reply } = yield* replyText(threadId, run);
-      if (!reply) {
-        const [current] = yield* receipt;
-        if (current?.runId && current.runId !== run.id) {
-          runId = current.runId;
-          continue;
-        }
-        if (current?.status === "pending") break;
-        return gone("The bot finished without a written answer.");
-      }
+      // An empty final turn also needs to release its slot or start the group's
+      // configured retry. A previous notification write may have failed.
       yield* settleReply(id, run);
       const [settled] = yield* receipt;
       const revoked = yield* lostReason(id);
@@ -662,6 +655,7 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         runId = settled?.runId ?? null;
         continue;
       }
+      if (!reply) return gone("The bot finished without a written answer.");
       yield* sql`UPDATE bot_mentions SET wake_lead=0 WHERE message_id=${id}
         AND run_id=${run.id} AND wake_lead=1`;
       return {

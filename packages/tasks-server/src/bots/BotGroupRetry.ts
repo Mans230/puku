@@ -104,7 +104,11 @@ export function makeGroupRetry(
       )
         return false;
       const { thread: room } = yield* threads.getThreadRecords(group.threadId, []);
-      const { thread: recipient } = yield* threads.getThreadRecords(run.threadId, []);
+      const { thread: recipient, runs } = yield* threads.getThreadRecords(run.threadId, ["runs"]);
+      // A continuation may have started during backoff. Its event follows
+      // this one in the relay and will take over the pending receipt.
+      if (runs.some((next) => next.threadId === run.threadId && continuedRunId(next) === run.id))
+        return true;
       const own = group.memberSession
         ? (yield* threads.getThreadRecords(member.threadId, [])).thread
         : recipient;

@@ -311,7 +311,21 @@ export const makeTaskSourceWake = Effect.gen(function* () {
     LEFT JOIN tasks AS task ON task.id = run.task_id
     LEFT JOIN task_agents AS agent ON agent.id = run.agent_id
     LEFT JOIN task_events AS result ON result.id = run.id || ':task-agent-result'
+      AND result.task_id = run.task_id AND result.kind = 'task.agent-result'
+      AND run.status IN ('completed', 'blocked') AND json_valid(result.payload_json)
+      AND (json_extract(result.payload_json, '$.source') = 'task_agent_result'
+        OR (run.status = 'blocked' AND json_extract(result.payload_json, '$.source') = 'task_update'))
+      AND json_extract(result.payload_json, '$.agentRunId') = run.id
+      AND json_extract(result.payload_json, '$.agentId') = run.agent_id
+      AND json_extract(result.payload_json, '$.threadId') = run.thread_id
+      AND json_type(result.payload_json, '$.summary') = 'text'
     LEFT JOIN task_events AS ending ON ending.id = run.id || ':task-agent-' || run.status
+      AND ending.task_id = run.task_id AND ending.kind = 'task.agent-' || run.status
+      AND run.status IN ('failed', 'interrupted') AND json_valid(ending.payload_json)
+      AND json_extract(ending.payload_json, '$.agentRunId') = run.id
+      AND json_extract(ending.payload_json, '$.agentId') = run.agent_id
+      AND json_extract(ending.payload_json, '$.threadId') = run.thread_id
+      AND json_type(ending.payload_json, '$.reason') = 'text'
   `;
 
   /** Runs the chat may need to act on come first, in a batch and in the sweep window. */

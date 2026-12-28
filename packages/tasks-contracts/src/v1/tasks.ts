@@ -550,7 +550,8 @@ export const TaskAppendEventInput = Schema.Struct({
   Schema.makeFilter(({ id, kind }) =>
     kind === "task.agent-result" ||
     kind.startsWith("task.agent-result.") ||
-    (id !== undefined && /:task-agent-result(?::[0-9]+)?$/u.test(id))
+    /^task\.agent-(?:failed|interrupted|stopped)$/u.test(kind) ||
+    (id !== undefined && /:task-agent-(?:result(?::[0-9]+)?|failed|interrupted|stopped)$/u.test(id))
       ? "Only the server can record a task agent result."
       : true,
   ),

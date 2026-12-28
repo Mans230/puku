@@ -22,10 +22,22 @@ test("public task events cannot claim a worker's result or occupy its event id",
   const note = { id: "my-note", taskId: "task-1", kind: "comment", payload: { summary: "Ready" } };
   assert.ok(Result.isSuccess(decode(note)));
   assert.ok(Result.isSuccess(decode({ taskId: "task-1", kind: "finding" })));
-  for (const id of ["run-1:task-agent-result", "run-1:task-agent-result:0"]) {
+  for (const id of [
+    "run-1:task-agent-result",
+    "run-1:task-agent-result:0",
+    "run-1:task-agent-failed",
+    "run-1:task-agent-interrupted",
+    "run-1:task-agent-stopped",
+  ]) {
     assert.ok(Result.isFailure(decode({ ...note, id })));
   }
-  for (const kind of ["task.agent-result", "task.agent-result.note"]) {
+  for (const kind of [
+    "task.agent-result",
+    "task.agent-result.note",
+    "task.agent-failed",
+    "task.agent-interrupted",
+    "task.agent-stopped",
+  ]) {
     assert.ok(Result.isFailure(decode({ ...note, kind })));
   }
 });
