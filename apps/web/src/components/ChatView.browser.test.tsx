@@ -1468,18 +1468,34 @@ describe("A new bot", () => {
     const instructions = page.getByRole("textbox", { name: "Instructions" });
     await expect.element(instructions).toHaveValue(initial.agent.config.instructions);
     const name = page.getByRole("textbox", { name: "Name", exact: true });
+    await userEvent.click(name);
     {
-      // The undo has to precede the autosave even on a slow browser runner.
+      // Browser provider commands advance fake timers while waiting for the
+      // driver. Dispatch the edit and undo locally to keep them 799 ms apart.
       using _timers = fakeTimers();
-      await userEvent.fill(name, "Temporary");
-      await userEvent.fill(name, initial.agent.name);
-      await userEvent.fill(name, initial.agent.name + " ");
-      await userEvent.fill(instructions, initial.agent.config.instructions + "\n");
+      const input = name.element() as HTMLInputElement;
+      const description = instructions.element() as HTMLTextAreaElement;
+      const fill = (field: HTMLInputElement | HTMLTextAreaElement, value: string) =>
+        act(() => {
+          field.focus();
+          const prototype =
+            field instanceof HTMLInputElement
+              ? HTMLInputElement.prototype
+              : HTMLTextAreaElement.prototype;
+          Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(field, value);
+          field.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      await fill(input, "Temporary");
+      expect(input.value).toBe("Temporary");
+      await vi.advanceTimersByTimeAsync(799);
+      expect(server.saved).toHaveLength(0);
+      await fill(input, initial.agent.name);
+      expect(input.value).toBe(initial.agent.name);
+      await fill(input, initial.agent.name + " ");
+      await fill(description, initial.agent.config.instructions + "\n");
       await vi.advanceTimersByTimeAsync(800);
-      expect((name.element() as HTMLInputElement).value).toBe(initial.agent.name + " ");
-      expect((instructions.element() as HTMLTextAreaElement).value).toBe(
-        initial.agent.config.instructions + "\n",
-      );
+      expect(input.value).toBe(initial.agent.name + " ");
+      expect(description.value).toBe(initial.agent.config.instructions + "\n");
       expect(server.saved).toHaveLength(0);
     }
     server.bots = [updated];
