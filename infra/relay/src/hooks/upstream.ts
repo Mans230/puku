@@ -15,21 +15,26 @@ const RELAY_DELIVERY_ID_HEADER = "x-t3-relay-delivery-id";
 const RELAY_RECEIVED_AT_HEADER = "x-t3-relay-received-at";
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const RELAY_HOOK_UPSTREAM_TIMEOUT_MS = 8_000;
+// Leave time to return the challenge response within the vendor's three-second window.
+const BOT_HOOK_UPSTREAM_TIMEOUT_MS = 2_500;
 // Cloudflare answers 530 when the tunnel for a hostname has no connected origin.
 export const TUNNEL_OFFLINE_STATUS = 530;
 
-export interface UpstreamHook {
+interface HookDelivery {
   readonly id: string;
   readonly receivedAt: string;
   readonly method: string;
   /** Path segments exactly as the sender sent them; the environment decodes them. */
   readonly rawHookId: string;
-  readonly rawToken: string;
   /** Without the leading `?`. */
   readonly query: string;
   readonly headers: Readonly<Record<string, string>>;
   readonly body: Uint8Array;
 }
+
+// Existing scheduled deliveries read from the offline inbox have no kind field.
+export type UpstreamHook = HookDelivery &
+  ({ readonly kind: "bot" } | { readonly kind?: "scheduled"; readonly rawToken: string });
 
 export interface UpstreamResponse {
   readonly status: number;
@@ -94,8 +99,12 @@ export const sendUpstream = Effect.fn("upstream.sendUpstream")(function* (
     [RELAY_DELIVERY_ID_HEADER]: hook.id,
     [RELAY_RECEIVED_AT_HEADER]: hook.receivedAt,
   };
+  const path =
+    hook.kind === "bot"
+      ? `api/extensions/upcomputer.tasks/bot-hooks/${hook.rawHookId}`
+      : `api/hooks/${hook.rawHookId}/${hook.rawToken}`;
   let request = HttpClientRequest.make(hook.method as "GET" | "POST" | "PUT" | "PATCH")(
-    `${base}api/hooks/${hook.rawHookId}/${hook.rawToken}${hook.query ? `?${hook.query}` : ""}`,
+    `${base}${path}${hook.query ? `?${hook.query}` : ""}`,
     { headers },
   );
   if (HttpMethod.hasBody(request.method)) {
@@ -122,6 +131,10 @@ export const sendUpstream = Effect.fn("upstream.sendUpstream")(function* (
     }),
     // The client span would record url.full, which carries the token.
     Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
-    Effect.timeoutOption(Duration.millis(RELAY_HOOK_UPSTREAM_TIMEOUT_MS)),
+    Effect.timeoutOption(
+      Duration.millis(
+        hook.kind === "bot" ? BOT_HOOK_UPSTREAM_TIMEOUT_MS : RELAY_HOOK_UPSTREAM_TIMEOUT_MS,
+      ),
+    ),
   );
 });

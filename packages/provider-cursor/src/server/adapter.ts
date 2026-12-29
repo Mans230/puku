@@ -63,7 +63,7 @@ import {
   hasCursorSkillMention,
   rewriteCursorSkillMentions,
 } from "./skills.ts";
-import { cursorWorkspaceMcpServers } from "./workspaceMcpServers.ts";
+import { cursorInheritsMcpServers, cursorWorkspaceMcpServers } from "./workspaceMcpServers.ts";
 import { t3OrchestrationPrompt } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -249,6 +249,7 @@ function cursorLoadsProjectConfig(
 
 export function makeCursorAgentOptions(input: {
   readonly apiKey?: string;
+  readonly mcpPolicy?: McpProviderSession.McpProviderSessionPolicy;
   readonly modelSelection: ModelSelection;
   readonly models?: ReadonlyArray<ServerProviderModel>;
   readonly sdkModels?: ReadonlyArray<SDKModel>;
@@ -268,9 +269,12 @@ export function makeCursorAgentOptions(input: {
         ? {}
         : { dirs: [...input.runtimePolicy.workspace.extraRoots] }),
       autoReview: policy.autoReview,
-      settingSources: cursorLoadsProjectConfig(input.runtimePolicy, input.platform)
-        ? [...CURSOR_AGENT_SETTING_SOURCES]
-        : CURSOR_AGENT_SETTING_SOURCES.filter((source) => source !== "project"),
+      // The SDK starts file-defined servers independently of our inline workspace expansion.
+      settingSources: !cursorInheritsMcpServers(input.mcpPolicy)
+        ? []
+        : cursorLoadsProjectConfig(input.runtimePolicy, input.platform)
+          ? [...CURSOR_AGENT_SETTING_SOURCES]
+          : CURSOR_AGENT_SETTING_SOURCES.filter((source) => source !== "project"),
       sandboxOptions: {
         enabled: policy.sandboxEnabled,
       },
@@ -992,6 +996,7 @@ const addCursorTurnUsage = (
 
 interface CursorLiveAgent {
   readonly nativeThreadId: string;
+  readonly mcpPolicy: McpProviderSession.McpProviderSessionPolicy;
   readonly storeCwd: string;
   readonly session: CursorAgentSdk.CursorAgentSdkSession;
 }
@@ -2754,11 +2759,13 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
 
         const resolveWorkspaceMcpServers = (
           runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
+          mcpPolicy: McpProviderSession.McpProviderSessionPolicy,
         ) => {
           const { cwd } = runtimePolicy;
           return cwd === null
             ? Effect.succeed({})
             : cursorWorkspaceMcpServers(cwd, adapterOptions.environment, {
+                mcpPolicy,
                 includeProject: cursorLoadsProjectConfig(runtimePolicy, platform),
               }).pipe(
                 Effect.provideService(FileSystem.FileSystem, fileSystem),
@@ -2784,6 +2791,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
           readonly reportLaunch?: boolean;
         }) {
           const existing = yield* Ref.get(liveAgent);
+          const mcpSession = yield* mcpSessions.read(openInput.threadId);
           const cwd = openInput.runtimePolicy.cwd ?? process.cwd();
           const storeCwd =
             openInput.storeCwd ??
@@ -2797,15 +2805,18 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
             existing !== null &&
             openInput.operation === "resume" &&
             existing.nativeThreadId === openInput.agentId &&
+            McpProviderSession.sameMcpSessionPolicy(mcpSession, existing.mcpPolicy) &&
             existing.session.isAlive?.() !== false
           ) {
-            return existing;
+            return { ...existing, mcpSession };
           }
           if (existing !== null) {
             yield* existing.session.close.pipe(Effect.ignore);
             yield* Ref.set(liveAgent, null);
           }
+          const mcpPolicy = McpProviderSession.mcpSessionPolicy(mcpSession);
           const options = makeCursorAgentOptions({
+            mcpPolicy,
             ...(apiKey === undefined ? {} : { apiKey }),
             modelSelection: openInput.modelSelection,
             models: adapterOptions.getModels?.() ?? [],
@@ -2845,6 +2856,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
             );
           const next = {
             nativeThreadId: sdkSession.agentId,
+            mcpPolicy,
             storeCwd,
             session: sdkSession,
           } satisfies CursorLiveAgent;
@@ -2855,7 +2867,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               Effect.forkIn(sessionScope),
             );
           }
-          return next;
+          return { ...next, mcpSession };
         });
 
         let cursorSkills: ReadonlyMap<string, ServerProviderSkill> | undefined;
@@ -3014,7 +3026,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               runtimePolicy: turnInput.runtimePolicy,
               reportLaunch: true,
             });
-            const mcpSession = yield* mcpSessions.read(turnInput.threadId);
+            const { mcpSession } = agent;
             const known = yield* Ref.get(told);
             // A conversation this process has not sent to was told on its first run.
             const delivered =
@@ -3095,7 +3107,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               // Every inline server goes only here, read again each turn: Cursor checks an agent's own
               // servers against team MCP policy on every run, even when a send replaces them.
               const turnMcpServers: Record<string, McpServerConfig> = {
-                ...(yield* resolveWorkspaceMcpServers(turnInput.runtimePolicy)),
+                ...(yield* resolveWorkspaceMcpServers(turnInput.runtimePolicy, agent.mcpPolicy)),
                 ...mcpServers,
               };
               for (const name of blocked) delete turnMcpServers[name];

@@ -126,6 +126,22 @@ you change its **Model**. If no other account can take over, the chat shows the 
 To keep bots off an account, turn that account off in **Settings → Providers**. This covers a bot's
 own chat, not its background tasks, and only usage limits, not other errors.
 
+## Apps and MCP
+
+Under **Apps & MCP** on the bot's page, a bot can get its own accounts in other apps and its own
+MCP servers, separate from the workspace servers in **Settings → Tools**. Add Slack, Discord,
+Telegram, GitHub, Linear, Jira, Notion or Google accounts, or call an HTTP API or MCP server
+through operations you declare. Incoming events such as Slack mentions can land in the bot's
+private chat or post automatic replies to the bound channel.
+
+Each bot has an access policy: **Inherit** keeps the workspace MCP servers and provider's own
+servers it would normally get, **Dedicated only** hides them so the bot uses only its own
+connections, and **Dedicated + selected workspace servers** links individual workspace servers
+pinned to the configuration you approved. You choose where each connection may be used and
+whether writes are denied, ask for approval, or are allowed.
+
+See [Bot connections](./bot-connections.md) for setup steps, policies and isolation details.
+
 ## Memory
 
 Memory is a list of facts that belongs to the bot. It stays the same when you change the bot's

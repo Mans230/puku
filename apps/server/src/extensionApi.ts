@@ -18,6 +18,14 @@ export { McpInvocationContext, hiddenFromOutsideClients } from "./mcp/McpInvocat
 export * as McpToolAccess from "./mcp/McpToolAccess.ts";
 export { registerToolSearchFilter } from "./mcp/McpToolExposure.ts";
 export {
+  AgentToolPolicyRegistry,
+  AgentToolPolicyRegistryLive,
+  DEFAULT_AGENT_TOOL_POLICY_DECISION,
+  type AgentToolPolicyContext,
+  type AgentToolPolicyDecision,
+  type AgentToolPolicyResolver,
+} from "./mcp/AgentToolPolicy.ts";
+export {
   makePauseThreadSchedules,
   makeThreadScheduleActions,
 } from "./scheduledTasks/ScheduledTaskService.ts";
@@ -45,6 +53,9 @@ export {
   type RestartContinuationGate,
 } from "./orchestration-v2/RestartContinuationGate.ts";
 export { ServerSettingsService } from "./serverSettings.ts";
+export { ServerSecretStore } from "./auth/ServerSecretStore.ts";
+export { SecretResolver } from "@t3tools/secret-provider-core/server/SecretResolver";
+export { constantTimeEquals } from "./scheduledTasks/webhookVerification.ts";
 export { AnalyticsService, type TelemetryMilestone } from "./telemetry/AnalyticsService.ts";
 export { registerHeartbeatCounts } from "./telemetry/HeartbeatCounts.ts";
 export { registerTurnContextResolver, TurnContextRefusal } from "./orchestration-v2/TurnContext.ts";

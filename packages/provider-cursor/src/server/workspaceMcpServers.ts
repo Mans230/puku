@@ -6,6 +6,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as ChildProcess from "effect/process/ChildProcess";
+import type { McpProviderSessionPolicy } from "@t3tools/provider-core/server/mcpSession";
 import { spawnAndCollect } from "@t3tools/provider-core/server/snapshotProbe";
 import { parse as parseJsonc, type ParseError } from "jsonc-parser";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -80,12 +81,17 @@ function cursorProjectSlug(projectRoot: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+export function cursorInheritsMcpServers(policy: McpProviderSessionPolicy | undefined): boolean {
+  return !policy?.suppressNativeServers && !policy?.requireStrictIsolation;
+}
+
 export const cursorWorkspaceMcpServers = Effect.fn("cursorWorkspaceMcpServers")(function* (
   cwd: string,
   environment: NodeJS.ProcessEnv,
   // The project file is the checkout's own; a restricted turn must not start its commands.
-  options: { readonly includeProject: boolean },
+  options: { readonly includeProject: boolean; readonly mcpPolicy?: McpProviderSessionPolicy },
 ) {
+  if (!cursorInheritsMcpServers(options.mcpPolicy)) return {};
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const readJsonc = (file: string) =>

@@ -7,6 +7,10 @@ import { BotGroupChatScreen } from "../bots/BotGroupChatScreen";
 import { BotMemoryScreen } from "../bots/BotMemoryScreen";
 import { BotModelScreen } from "../bots/BotModelScreen";
 import { BotSettingsScreen } from "../bots/BotSettingsScreen";
+import { BotConnectionActivityScreen } from "../bots/connections/BotConnectionActivityScreen";
+import { BotConnectionBindingsScreen } from "../bots/connections/BotConnectionBindingsScreen";
+import { BotConnectionEditorScreen } from "../bots/connections/BotConnectionEditorScreen";
+import { BotConnectionsScreen } from "../bots/connections/BotConnectionsScreen";
 import { pageRoute, sheetRoute } from "../layout/route-options";
 import { AutomationRouteScreen } from "./automations/AutomationRouteScreen";
 import { TaskCreateScreen } from "./TaskCreateScreen";
@@ -69,6 +73,22 @@ export const TASK_SCREENS = {
   BotSettings: createNativeStackScreen({
     screen: BotSettingsScreen,
     // Android: a Material bottom sheet sized to the form, like New task's.
+    options: sheetRoute({ detent: "full", androidFit: true }),
+  }),
+  BotConnections: createNativeStackScreen({
+    screen: BotConnectionsScreen,
+    options: sheetRoute({ detent: "full", androidFit: true }),
+  }),
+  BotConnectionEditor: createNativeStackScreen({
+    screen: BotConnectionEditorScreen,
+    options: sheetRoute({ detent: "full", androidFit: true }),
+  }),
+  BotConnectionBindings: createNativeStackScreen({
+    screen: BotConnectionBindingsScreen,
+    options: sheetRoute({ detent: "full", androidFit: true }),
+  }),
+  BotConnectionActivity: createNativeStackScreen({
+    screen: BotConnectionActivityScreen,
     options: sheetRoute({ detent: "full", androidFit: true }),
   }),
   // As the thread settings sheet: its own stack reaches the sheet's top.

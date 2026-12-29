@@ -1,4 +1,8 @@
-import type { ArtifactChange, TaskChange } from "@t3tools/tasks-contracts/v1";
+import type {
+  ArtifactChange,
+  BotConnectionChangeEvent,
+  TaskChange,
+} from "@t3tools/tasks-contracts/v1";
 import * as Schema from "effect/Schema";
 
 import { isUnknownMethodError } from "./unknownMethod.ts";
@@ -23,6 +27,30 @@ type SubscribeChanges<Change> = (
 ) => () => void;
 export type SubscribeTaskChanges = SubscribeChanges<TaskChange>;
 export type SubscribeArtifactChanges = SubscribeChanges<ArtifactChange>;
+export type BotConnectionChange =
+  | BotConnectionChangeEvent
+  | {
+      readonly kind: "sync";
+      readonly agentId: null;
+      readonly connectionId: null;
+      readonly timestamp: null;
+    };
+export type SubscribeBotConnectionChanges = SubscribeChanges<BotConnectionChange>;
+
+/** Unsequenced invalidations have no replay cursor. Refresh all bots on a replacement session. */
+export const createBotConnectionChangeSubscription = (
+  open: (
+    signal: AbortSignal,
+    listener: (change: BotConnectionChangeEvent) => void,
+    onReady: () => void,
+  ) => Promise<void>,
+  retryDelay?: number,
+): SubscribeBotConnectionChanges =>
+  createChangeSubscription<BotConnectionChange>(
+    open,
+    () => ({ kind: "sync", agentId: null, connectionId: null, timestamp: null }),
+    retryDelay,
+  );
 
 /** One stream per environment, shared by the list and selected task details. */
 export const createTaskChangeSubscription = (
@@ -60,17 +88,22 @@ export const createArtifactChangeSubscription = (
   );
 
 function createChangeSubscription<
-  Change extends { readonly kind: string; readonly sequence: number },
+  Change extends { readonly kind: string; readonly sequence?: number },
 >(
-  open: (signal: AbortSignal, listener: (change: Change) => void) => Promise<void>,
+  open: (
+    signal: AbortSignal,
+    listener: (change: Change) => void,
+    onReady: () => void,
+  ) => Promise<void>,
   /** "Read everything again", with what `missed`, the event after a gap, says only once. */
   sync: (sequence: number, missed?: Change) => Change,
   retryDelay = 1_000,
 ): SubscribeChanges<Change> {
-  type Listener = (change: Change) => void;
-  const listeners = new Map<Listener, ((error: unknown) => void) | undefined>();
-  // Listeners that have had an event since subscribing; a drop is silent only for them.
-  const served = new Set<Listener>();
+  const listeners = new Set<{
+    readonly listener: (change: Change) => void;
+    readonly onError: ((error: unknown) => void) | undefined;
+    served: boolean;
+  }>();
   let controller: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let lastSequence: number | undefined;
@@ -78,32 +111,42 @@ function createChangeSubscription<
   let attempts = 0;
   const start = () => {
     const active = new AbortController();
+    const reconnecting = controller !== undefined;
     controller = active;
-    void open(active.signal, (event) => {
+    const deliver = (event: Change, fromStream = true) => {
       if (active.signal.aborted) return;
-      const gap =
-        event.kind !== "sync" &&
-        (lastSequence === undefined || event.sequence !== lastSequence + 1);
-      if (event.kind !== "sync" && lastSequence !== undefined && event.sequence <= lastSequence)
-        return;
-      lastSequence = event.sequence;
-      connected = true;
-      attempts = 0;
-      const delivered = gap ? sync(event.sequence, event) : event;
-      for (const listener of listeners.keys()) {
-        served.add(listener);
-        listener(delivered);
+      let delivered = event;
+      if (event.sequence !== undefined) {
+        if (event.kind !== "sync") {
+          if (lastSequence !== undefined && event.sequence <= lastSequence) return;
+          if (lastSequence === undefined || event.sequence !== lastSequence + 1)
+            delivered = sync(event.sequence, event);
+        }
+        lastSequence = event.sequence;
       }
+      connected = true;
+      if (fromStream) attempts = 0;
+      for (const entry of listeners) {
+        entry.served = true;
+        entry.listener(delivered);
+      }
+    };
+    void open(active.signal, deliver, () => {
+      if (reconnecting) deliver(sync(0), false);
     }).then(
       () => retry(new TaskChangeStreamEnded()),
       (error) => retry(error),
     );
     function retry(error: unknown) {
       if (active.signal.aborted || listeners.size === 0) return;
+      active.abort();
       connected = false;
-      // A served listener resyncs on reconnect and keeps its data; one still waiting for its first
-      // load hears the failure, so it stops waiting.
-      for (const [listener, onError] of listeners) if (!served.has(listener)) onError?.(error);
+      // Only a served, sequenced listener can recover silently. Unsequenced readers
+      // need to know their view may be stale until the reconnect invalidation.
+      for (const entry of listeners) {
+        if (!entry.served || lastSequence === undefined) entry.onError?.(error);
+      }
+      if (controller !== active) return;
       // Backoff only on connection failures, never periodic data polling.
       timer = setTimeout(
         start,
@@ -114,19 +157,20 @@ function createChangeSubscription<
     }
   };
   return (listener, onError) => {
-    listeners.set(listener, onError);
+    const entry = { listener, onError, served: false };
+    listeners.add(entry);
     if (listeners.size === 1) start();
     else if (connected)
       queueMicrotask(() => {
-        if (!listeners.has(listener) || !connected) return;
-        served.add(listener);
-        listener(sync(lastSequence!));
+        if (!listeners.has(entry) || !connected) return;
+        entry.served = true;
+        listener(sync(lastSequence ?? 0));
       });
     return () => {
-      listeners.delete(listener);
-      served.delete(listener);
+      listeners.delete(entry);
       if (listeners.size === 0) {
         controller?.abort();
+        controller = undefined;
         clearTimeout(timer);
         connected = false;
         lastSequence = undefined;

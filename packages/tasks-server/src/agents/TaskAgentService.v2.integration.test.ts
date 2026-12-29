@@ -88,17 +88,21 @@ import * as IdAllocator from "../../../provider-core/src/server/IdAllocator.ts";
 import { limitRecoveryCommand } from "../../../../apps/server/src/orchestration-v2/usageLimitRecovery.ts";
 import { checkpointWorkspace } from "../../../provider-testing/src/replayWorkspace.ts";
 import {
+  AgentToolPolicyRegistryLive,
   composeExperimentalServerFeatures,
   productFeatureLayer,
   productMcpToolsLayer,
   rpcContributionHandlersLayer,
   rpcContributionScopes,
+  SecretResolver,
   ServerProduct,
+  ServerSecretStore,
 } from "../../../../apps/server/src/extensionApi.ts";
 import { TASK_MIGRATION_CONTRIBUTION } from "../persistence/migrations/index.ts";
 import { TASK_TOOL_SPECS } from "../tools/TaskToolDefinitions.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
 import { ArtifactToolkit } from "../artifacts/ArtifactToolDefinitions.ts";
+import { BOT_APP_TOOL_NAMES } from "../botConnections/BotConnectionToolDefinitions.ts";
 import { TASKS_SERVER_FEATURE } from "../serverFeature.ts";
 import { TaskAgentService } from "./TaskAgentService.ts";
 import { BotService } from "../bots/BotService.ts";
@@ -564,6 +568,29 @@ function makeLayer(
         FetchHttpClient.layer,
         ThreadViewers.layer,
         McpProviderSessions.layer,
+        AgentToolPolicyRegistryLive,
+        Layer.sync(ServerSecretStore, () => {
+          const secrets = new Map<string, Uint8Array>();
+          return ServerSecretStore.of({
+            get: (key) => Effect.sync(() => Option.fromNullishOr(secrets.get(key))),
+            set: (key, value) => Effect.sync(() => void secrets.set(key, new Uint8Array(value))),
+            create: (key, value) => Effect.sync(() => void secrets.set(key, new Uint8Array(value))),
+            getOrCreateRandom: (key, bytes) =>
+              Effect.sync(() => {
+                const existing = secrets.get(key);
+                if (existing !== undefined) return new Uint8Array(existing);
+                const created = new Uint8Array(bytes);
+                secrets.set(key, created);
+                return new Uint8Array(created);
+              }),
+            remove: (key) => Effect.sync(() => void secrets.delete(key)),
+          });
+        }),
+        Layer.mock(SecretResolver)({
+          read: (references) => Effect.succeed(references.map(() => undefined)),
+          invalidate: () => Effect.void,
+          label: (provider) => Effect.succeed(provider),
+        }),
       ),
     ),
   );
@@ -2284,6 +2311,7 @@ it.live(
             "bot_message",
             "bot_wait",
             "bot_introduce",
+            ...BOT_APP_TOOL_NAMES,
             ...Object.keys(ArtifactToolkit.tools),
           ]),
         );

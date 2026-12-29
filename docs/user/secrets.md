@@ -19,6 +19,22 @@ Credential fields in Settings (provider env vars, source control tokens, usage k
 - Puku reads secrets on demand (e.g. when starting a provider). If 1Password is locked, unlock it on the server and click **Refresh** in **Settings → Providers**.
 - Removing a secret provider clears fields referencing it in Puku without touching 1Password.
 
+## Bot connection secrets
+
+A bot's dedicated app and MCP connections have their own secret slots, such as a Slack bot token
+or a Custom HTTP API key. They are stored in Puku's secret store for that bot only. Each slot can
+hold a literal value or a 1Password reference like `op://vault/item/field`, and OAuth connections
+keep the bot's own grant instead.
+
+- The **Apps & MCP** page shows only whether a slot is set, its source and when it changed. Saved
+  values are never shown again.
+- Secrets belong to one bot and are not shared with other bots, threads, workers or group
+  members. Other connected apps receive the token on the server each time it calls them; the bot
+  never sees the secret itself.
+- Clearing a slot, removing the connection or removing the bot deletes its stored secrets and
+  grants from Puku. Disconnecting or removing does not revoke a token at the provider. Revoke it
+  there if the token may have been exposed.
+
 ## When an agent asks for a secret
 
 When an agent calls `request_secret`, Puku displays a private card in the thread (web, desktop, and mobile) instead of asking you to paste into chat.

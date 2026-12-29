@@ -7,6 +7,10 @@
       "types": "./src/rpc/index.ts",
       "import": "./src/rpc/index.ts"
     },
+    "./botConnections": {
+      "types": "./src/botConnections/index.ts",
+      "import": "./src/botConnections/index.ts"
+    },
     "./state/recent": {
       "types": "./src/state/recent.ts",
       "import": "./src/state/recent.ts"

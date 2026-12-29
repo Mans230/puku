@@ -2791,6 +2791,7 @@ export function makeClaudeQueryOptions(input: {
   readonly sdkSettings?: string | ClaudeSdkSettings;
   readonly environment?: NodeJS.ProcessEnv;
   readonly mcpServers?: ClaudeQueryOptions["mcpServers"];
+  readonly mcpPolicy?: McpProviderSession.McpProviderSessionPolicy | undefined;
   /** False keeps the orchestration block out even with the T3 MCP server attached. */
   readonly orchestrationInstructions?: boolean;
   readonly agentFeedback?: AgentFeedbackMode;
@@ -2837,6 +2838,17 @@ export function makeClaudeQueryOptions(input: {
   } = input.settings === undefined || input.readOnlySandbox
     ? {}
     : parseCliArgs(input.settings.launchArgs, claudeLaunchArgParseOptions).flags;
+  const strictMcpConfig =
+    input.readOnlySandbox ||
+    input.mcpPolicy?.suppressNativeServers ||
+    input.mcpPolicy?.requireStrictIsolation;
+  if (strictMcpConfig) {
+    // Strict mode still accepts servers passed explicitly on the command line.
+    delete extraArgs["mcp-config"];
+    delete extraArgs["strict-mcp-config"];
+    delete extraArgs.chrome;
+    extraArgs["no-chrome"] = null;
+  }
   // Claude Code overwrites its CLI append text with the SDK's initialize
   // appendSystemPrompt, so launch-argument text has to travel in that value.
   // The CLI puts file text before inline text and trims one trailing newline.
@@ -2915,7 +2927,10 @@ export function makeClaudeQueryOptions(input: {
     input.mcpServers !== undefined && input.browserToolsAvailable === true;
   const deviceInstructions = input.mcpServers !== undefined && input.deviceToolsAvailable === true;
   const environment =
-    input.claudeInChrome === true && browserInstructions && input.environment !== undefined
+    !strictMcpConfig &&
+    input.claudeInChrome === true &&
+    browserInstructions &&
+    input.environment !== undefined
       ? { ...input.environment, CLAUDE_CODE_ENABLE_CFC: "1" }
       : input.environment;
   const agentFeedback = input.mcpServers === undefined ? "off" : (input.agentFeedback ?? "off");
@@ -2924,7 +2939,7 @@ export function makeClaudeQueryOptions(input: {
     // T3 names threads; a supplied title skips Claude's redundant naming request.
     ...(input.title === undefined ? {} : { title: input.title }),
     tools: claudeAgentSdkQueryToolsForSdk(selectedTools),
-    ...(input.readOnlySandbox ? { strictMcpConfig: true } : {}),
+    ...(strictMcpConfig ? { strictMcpConfig: true } : {}),
     permissionMode:
       (launchArgPermissionMode as PermissionMode | null | undefined) ??
       (launchArgSkipPermissions === null || launchArgSkipPermissions === "true"
@@ -3133,6 +3148,7 @@ export function claudeMcpQueryOverrides(input: {
 }): {
   readonly allowedTools?: ReadonlyArray<string>;
   readonly mcpServers?: ClaudeQueryOptions["mcpServers"];
+  readonly mcpPolicy?: McpProviderSession.McpProviderSessionPolicy;
   readonly orchestrationInstructions?: boolean;
   readonly sdkSettings?: ClaudeSdkSettings;
 } {
@@ -3141,10 +3157,12 @@ export function claudeMcpQueryOverrides(input: {
     return input.allowedTools === undefined ? {} : { allowedTools: input.allowedTools };
   }
   const tools = session.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
+  const mcpPolicy = McpProviderSession.mcpSessionPolicy(session);
   const mcpAllowedTools = input.readOnlySandbox ? readOnlyT3Tools() : [CLAUDE_T3_MCP_TOOL_WILDCARD];
   // The user's servers are not pre-approved: full access already skips the
   // prompt, so an allow rule would only bypass the modes that ask to approve.
   return {
+    ...(McpProviderSession.sameMcpSessionPolicy(undefined, mcpPolicy) ? {} : { mcpPolicy }),
     allowedTools: Array.from(new Set([...(input.allowedTools ?? []), ...mcpAllowedTools])),
     mcpServers: {
       ...(input.readOnlySandbox ? {} : claudeUserMcpServers(tools.servers)),
@@ -4370,12 +4388,7 @@ function claudeRuntimeQueryPolicyKey(policy: ClaudeRuntimeQueryPolicy): string {
 // Live-query reuse must include MCP pre-approvals, which can differ for the same policy key.
 export function claudeEffectiveQueryPolicyKey(
   queryPolicy: ClaudeRuntimeQueryPolicy,
-  mcpOverrides: {
-    readonly allowedTools?: ReadonlyArray<string>;
-    readonly mcpServers?: ClaudeQueryOptions["mcpServers"];
-    readonly orchestrationInstructions?: boolean;
-    readonly sdkSettings?: ClaudeSdkSettings;
-  },
+  mcpOverrides: ReturnType<typeof claudeMcpQueryOverrides>,
   // Folders are fixed when a query starts, so a changed list needs a new one.
   workspace?: ProviderAdapter.ProviderAdapterRuntimePolicy["workspace"],
 ): string {
@@ -4387,6 +4400,7 @@ export function claudeEffectiveQueryPolicyKey(
         ? {}
         : { allowedTools: mcpOverrides.allowedTools }),
     }),
+    mcpPolicy: mcpOverrides.mcpPolicy,
     mcpServers: mcpOverrides.mcpServers,
     // The system prompt is fixed when the process opens.
     orchestrationInstructions: mcpOverrides.orchestrationInstructions,
@@ -15597,7 +15611,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             !existing.stopping &&
             existing.queryPolicy.tools === queryPolicy.tools &&
             existing.queryPolicy.readOnlyTurn === queryPolicy.readOnlyTurn &&
-            isClaudeProviderContinuationTurn(turnInput)
+            isClaudeProviderContinuationTurn(turnInput) &&
+            // A wake can keep the process's mode and folders, but never a stale MCP registration.
+            existing.queryPolicyKeyWithoutWorkspace ===
+              claudeEffectiveQueryPolicyKey(existing.queryPolicy, mcpOverrides)
           ) {
             const continuationSelection = compileClaudeModelSelection(
               turnInput.modelSelection,
@@ -15849,6 +15866,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ),
             tools: queryPolicy.tools ?? CLAUDE_CODE_PRESET_TOOLS,
             readOnlySandbox,
+            mcpPolicy: mcpOverrides.mcpPolicy,
             ...(mcpOverrides.allowedTools === undefined
               ? {}
               : { allowedTools: mcpOverrides.allowedTools }),

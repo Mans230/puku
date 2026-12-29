@@ -1,5 +1,6 @@
 import {
   ArtifactsRpcGroup,
+  BotConnectionsRpcGroup,
   TaskAgentsRpcGroup,
   BotsRpcGroup,
   TaskAutomationsRpcGroup,
@@ -12,6 +13,7 @@ import type * as RpcGroup from "effect/rpc/RpcGroup";
 export const TasksWebRpcGroup = TasksRpcGroup.merge(TaskAgentsRpcGroup)
   .merge(TaskAutomationsRpcGroup)
   .merge(BotsRpcGroup)
+  .merge(BotConnectionsRpcGroup)
   .merge(ArtifactsRpcGroup);
 
 /** The session client as the Tasks UI sees it: only the Tasks methods. */

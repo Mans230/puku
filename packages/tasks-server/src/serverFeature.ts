@@ -35,6 +35,13 @@ import * as BotMentions from "./bots/BotMentions.ts";
 import * as BotMemoryReview from "./bots/BotMemoryReview.ts";
 import { BotContextLive, BOTS_RPC_CONTRIBUTION } from "./bots/contributions.ts";
 import { BotMcpToolsLive } from "./bots/BotMcpTools.ts";
+import {
+  BOT_CONNECTIONS_HTTP_ROUTES,
+  BOT_CONNECTIONS_RPC_CONTRIBUTION,
+  BotConnectionsActivationLive,
+  BotConnectionsServicesLive,
+} from "./botConnections/contributions.ts";
+import { BotConnectionMcpToolsLive } from "./botConnections/BotConnectionMcpTools.ts";
 import { ArtifactMcpToolsLive } from "./artifacts/ArtifactMcpTools.ts";
 import * as Artifacts from "./artifacts/ArtifactService.ts";
 import * as ArtifactThumbnails from "./artifacts/ArtifactThumbnails.ts";
@@ -97,6 +104,7 @@ export const TASKS_SERVER_FEATURE = defineExperimentalServerFeature({
           TaskAgentOrchestrationInstructionsLive,
           TaskChatToolHintsLive,
           BotContextLive.pipe(Layer.provide(BotMemoryReview.layer)),
+          BotConnectionsActivationLive.pipe(Layer.provideMerge(BotConnectionsServicesLive)),
           TaskFeatureCountsLive,
         ).pipe(Layer.provideMerge(TaskServicesLive)),
       ),
@@ -108,9 +116,20 @@ export const TASKS_SERVER_FEATURE = defineExperimentalServerFeature({
       ownerId: TASKS_FEATURE_ID,
       version: 1,
       layer: eraseExperimentalServerLayer(
-        Layer.mergeAll(TaskMcpToolsLive, BotMcpToolsLive, ArtifactMcpToolsLive),
+        Layer.mergeAll(
+          TaskMcpToolsLive,
+          BotMcpToolsLive,
+          BotConnectionMcpToolsLive,
+          ArtifactMcpToolsLive,
+        ),
       ),
     },
   ],
-  rpc: [...TASK_RPC_CONTRIBUTIONS, BOTS_RPC_CONTRIBUTION, ARTIFACTS_RPC_CONTRIBUTION],
+  rpc: [
+    ...TASK_RPC_CONTRIBUTIONS,
+    BOTS_RPC_CONTRIBUTION,
+    BOT_CONNECTIONS_RPC_CONTRIBUTION,
+    ARTIFACTS_RPC_CONTRIBUTION,
+  ],
+  httpRoutes: BOT_CONNECTIONS_HTTP_ROUTES,
 });

@@ -23,10 +23,10 @@ const SCRUBBERS: ReadonlyArray<readonly [RegExp, string]> = [
   [/-----BEGIN [A-Z ]+-----[\s\S]*?-----END [A-Z ]+-----/gu, "[redacted-pem]"],
   [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu, "[redacted-email]"],
   [
-    /("?(?:[A-Za-z0-9_.-]*(?:token|secret|password|credential|authorization|cookie|apikey|api_key)[A-Za-z0-9_.-]*)"?\s*[:=]\s*)"(?:[^"\\]|\\.)*"/giu,
+    /("?(?:[A-Za-z0-9_.-]*(?:token|secret|signature|hook[-_]?id|password|credential|authorization|cookie|apikey|api_key)[A-Za-z0-9_.-]*)"?\s*[:=]\s*)"(?:[^"\\]|\\.)*"/giu,
     '$1"[redacted]"',
   ],
-  [/(\/hooks\/[A-Za-z0-9_-]+)\/[^\s"?]+/gu, "$1/[redacted]"],
+  [/(\/(?:hooks\/[A-Za-z0-9_-]+|bot-hooks))\/[^\s"?]+/giu, "$1/[redacted]"],
   // Query strings carry webhook tokens and sign-in codes, and say nothing the path does not.
   [/((?:https?:\/\/|\/)[^\s"'?#\\]*)\?[^\s"'\\]+/gu, "$1?[redacted]"],
 ];

@@ -753,14 +753,23 @@ const requestPath = (url: string) => {
   return queryIndex === -1 ? url : url.slice(0, queryIndex);
 };
 
-// Webhook URLs carry their secret token in the path.
-const isWebhookPath = (path: string) => path.startsWith(`${WEBHOOK_ROUTE_PREFIX}/`);
+// The router folds case, repeated slashes and escaped static path segments before matching.
+const BOT_CONNECTION_PATH =
+  /^(?:https?:\/\/[^/]+)?\/+api\/+extensions\/+upcomputer\.tasks\/+bot-(?:hooks|oauth)(?:\/|$)/i;
+const isSensitiveRequestPath = (path: string) => {
+  if (path.startsWith(`${WEBHOOK_ROUTE_PREFIX}/`) || BOT_CONNECTION_PATH.test(path)) return true;
+  if (!path.includes("%")) return false;
+  try {
+    return BOT_CONNECTION_PATH.test(decodeURI(path));
+  } catch {
+    return false;
+  }
+};
 
 // HttpRouter.serve builds routes privately; provide the server-wide TracerDisabledWhen to the served layer.
 const layerUntracedRequests = Layer.succeed(HttpMiddleware.TracerDisabledWhen)((request) => {
   const path = requestPath(request.url);
-  // Puku: webhook paths stay untraced, also when they match no route and so get no redaction.
-  return UNTRACED_REQUEST_PATHS.has(path) || isWebhookPath(path);
+  return UNTRACED_REQUEST_PATHS.has(path) || isSensitiveRequestPath(path);
 });
 
 // Signed URLs carry their bearer token in the path; spans and request logs record it as REDACTED.
@@ -769,14 +778,13 @@ const SIGNED_URL_ROUTE_OPTIONS = { redactedParams: ["*"] };
 export const withUntracedRequests = Layer.provide(layerUntracedRequests);
 
 /**
- * Keeps webhook requests out of the request log (`--log-websocket-events`),
- * which records each request's path and so a webhook's token. Global, so a
- * webhook path that matches no route is left out too.
+ * Keep webhook tokens, bot hook IDs and OAuth callback queries out of the request log
+ * (`--log-websocket-events`), including requests that match no route.
  */
 export const layerUnloggedWebhookRequests = HttpRouter.middleware(
   (httpEffect) =>
     Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-      isWebhookPath(requestPath(request.url))
+      isSensitiveRequestPath(requestPath(request.url))
         ? HttpMiddleware.withLoggerDisabled(httpEffect)
         : httpEffect,
     ),
