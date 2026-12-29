@@ -231,6 +231,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   AddProject: msg("Add project"),
   ThreadFiles: msg("Files"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
+  BotsHub: msg("Bots"),
   SettingsLegal: msg("Legal"),
   ConnectOnboarding: msg`Set up ${{ product: "Puku Connect" }}`,
   Connections: msg("Environments"),

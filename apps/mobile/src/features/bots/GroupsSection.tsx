@@ -126,7 +126,7 @@ function ComputerGroups(props: {
   );
 }
 
-function GroupRow(props: {
+export function GroupRow(props: {
   readonly group: BotGroup;
   readonly environmentId: EnvironmentId;
   readonly selected: boolean;

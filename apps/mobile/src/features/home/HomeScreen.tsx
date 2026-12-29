@@ -732,7 +732,15 @@ export function HomeScreen(props: HomeScreenProps) {
       return <ThreadListShelfSpacer store={shelfAnchor.store} />;
     }
     const sidebarRow = sidebar.renderItem(item);
-    if (sidebarRow !== null || item.type === "sidebar-group" || item.type === "sidebar-bot")
+    if (
+      sidebarRow !== null ||
+      item.type === "sidebar-group" ||
+      item.type === "sidebar-bot" ||
+      item.type === "sidebar-project" ||
+      item.type === "sidebar-project-thread" ||
+      item.type === "sidebar-project-empty" ||
+      item.type === "sidebar-project-more"
+    )
       return sidebarRow;
     if (item.type === "list-pending") {
       const pendingScopeKey = scopedProjectKey(

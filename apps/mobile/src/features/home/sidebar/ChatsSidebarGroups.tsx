@@ -1,31 +1,19 @@
 import type { EnvironmentId, ScopedProjectRef } from "@t3tools/contracts";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 
-import { GroupsSection } from "../../bots/GroupsSection";
-import { BotsSection } from "../../bots/BotsSection";
+import { BotsStripSection } from "../../bots/BotsStripSection";
 import type { BotSection } from "../../bots/botState";
-import {
-  SidebarComputersGroup,
-  SidebarProjectsGroup,
-  type SidebarComputer,
-  type SidebarProject,
-} from "./SidebarPickGroups";
+import { SidebarComputersGroup, type SidebarComputer } from "./SidebarPickGroups";
 
 /**
- * The desktop sidebar's groups above the threads, in its order: Computers (from a second
- * computer on), Projects, Groups and Bots. Pinned and Threads head the list's own rows.
+ * The top header above the virtualized Projects and Threads list:
+ * Computers (when 2+ computers exist) and the unified 4-across Bots & Groups strip.
  */
 export function ChatsSidebarGroups(props: {
   readonly computers: ReadonlyArray<SidebarComputer>;
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
-  readonly projects: ReadonlyArray<SidebarProject>;
-  readonly selectedProjectKey: string | null;
-  readonly onProjectChange: (key: string | null) => void;
-  readonly onNewChat: (project: EnvironmentProject) => void;
   readonly botSections: ReadonlyArray<BotSection>;
   readonly selectedThreadKey: string | null;
-  readonly shownBotCount: number;
   readonly botProjectRefs: ReadonlyArray<ScopedProjectRef> | null;
   readonly query: string;
 }) {
@@ -36,23 +24,11 @@ export function ChatsSidebarGroups(props: {
         selectedEnvironmentId={props.selectedEnvironmentId}
         onSelect={props.onEnvironmentChange}
       />
-      <SidebarProjectsGroup
-        projects={props.projects}
-        selectedKey={props.selectedProjectKey}
-        onSelect={props.onProjectChange}
-        onNewChat={props.onNewChat}
-      />
-      <GroupsSection
+      <BotsStripSection
         sections={props.botSections}
         projectRefs={props.botProjectRefs}
         query={props.query}
         selectedThreadKey={props.selectedThreadKey}
-      />
-      <BotsSection
-        sections={props.botSections}
-        shownCount={props.shownBotCount}
-        projectRefs={props.botProjectRefs}
-        query={props.query}
       />
     </>
   );

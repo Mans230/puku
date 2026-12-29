@@ -2,6 +2,7 @@ import { createNativeStackScreen } from "@react-navigation/native-stack";
 
 import { ArtifactRouteScreen } from "../artifacts/ArtifactRouteScreen";
 import { ArtifactVersionsScreen } from "../artifacts/ArtifactVersionsScreen";
+import { BotsHubScreen } from "../bots/BotsHubScreen";
 import { BotGroupsScreen } from "../bots/BotGroupsScreen";
 import { BotGroupChatScreen } from "../bots/BotGroupChatScreen";
 import { BotMemoryScreen } from "../bots/BotMemoryScreen";
@@ -51,6 +52,11 @@ export const TASK_SCREENS = {
   Workers: createNativeStackScreen({
     screen: WorkersScreen,
     linking: "workers",
+    options: pageRoute({ duoMinimize: "never" }),
+  }),
+  BotsHub: createNativeStackScreen({
+    screen: BotsHubScreen,
+    linking: "bots",
     options: pageRoute({ duoMinimize: "never" }),
   }),
   BotGroups: createNativeStackScreen({

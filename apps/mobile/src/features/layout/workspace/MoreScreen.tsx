@@ -38,6 +38,12 @@ export function MoreScreen() {
       >
         <ListSection>
           <SettingsRow
+            icon="up.users"
+            label={gt`Bots & groups`}
+            onPress={() => navigation.navigate("BotsHub")}
+            track="nav.bots"
+          />
+          <SettingsRow
             icon="up.robot"
             label={gt`Workers`}
             onPress={() => navigation.navigate("Workers")}
