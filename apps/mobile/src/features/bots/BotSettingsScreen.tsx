@@ -62,7 +62,14 @@ import {
   BOT_SHAPE_LABELS,
 } from "./character/appearanceLabels";
 import { botColors, botShapes } from "./character/catalog";
-import { changeBotForm, forgetBotForm, syncBotForm, useBotFormChanges } from "./botFormStore";
+import {
+  changeBotForm,
+  forgetBotForm,
+  saveBotForm,
+  syncBotForm,
+  useBotFormChanges,
+  useBotTextField,
+} from "./botFormStore";
 import { botLists, useBotSections } from "./botsData";
 import { createBotIntroduction, newBotIdentity } from "./botState";
 import { useBotArchive } from "./useBotArchive";
@@ -95,10 +102,14 @@ const errorCode = (cause: unknown) =>
   typeof cause === "object" && cause !== null && "code" in cause ? cause.code : undefined;
 
 /** Saves a saved bot's settings as they change, as the desktop's bot page does. */
-function useAutosave(value: BotWriteInput | null, write: (value: BotWriteInput) => Promise<void>) {
-  const [autosave] = useState(() => createAutosave(value, write));
+function useAutosave(
+  value: BotWriteInput | null,
+  snapshot: object | undefined,
+  write: (value: BotWriteInput) => Promise<void>,
+) {
+  const [autosave] = useState(() => createAutosave(value, write, snapshot));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands this render's form to the autosaver before the scheduling effects run
-  useEffect(() => autosave.update(value, write));
+  useEffect(() => autosave.update(value, write, snapshot));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a change still waiting to save goes out when the sheet closes
   useEffect(
     () => () => {
@@ -222,6 +233,10 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
     memoryReview:
       bot?.memoryReview === undefined ? undefined : (changes.memoryReview ?? bot.memoryReview),
   };
+  const nameField = useBotTextField(form.name, (name) => change({ name }));
+  const instructionsField = useBotTextField(form.instructions, (instructions) =>
+    change({ instructions }),
+  );
   const draft = botWriteInput(
     creating ? { ...form, ...newBotIdentity(form.name, form.instructions, locale) } : form,
     bot?.agent,
@@ -234,14 +249,15 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
   const editable = canWrite && !busy && !missing && !waitingForBots;
   const saveFailed = useRef(false);
   const closed = useRef(false);
-  const lastLoaded = useRef(bot);
 
   // A saved bot saves as it changes; a new one waits for Create bot.
-  const autosave = useAutosave(bot && loaded ? draft : null, async (input) => {
+  const autosave = useAutosave(bot && loaded ? draft : null, bot, async (input) => {
     // A cold load, reconnect, or edit made on Windows can also change the form.
     if (!bot || Object.keys(changes).length === 0) return;
     try {
-      await client.save(botSettingsEdit(input, bot.threadId, changes));
+      await saveBotForm(formKey, changes, (fields) =>
+        client.save(botSettingsEdit(input, bot.threadId, fields)),
+      );
     } catch (cause) {
       saveFailed.current = true;
       const message = gt`Couldn't save ${{ name: input.name }}'s settings: ${{ reason: errorMessage(cause) }}. Try again.`;
@@ -249,16 +265,13 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
       else setError(message);
       throw cause;
     }
-    const refreshed = lastLoaded.current;
-    if (refreshed && refreshed !== bot) syncBotForm(formKey, refreshed);
     setError(null);
     botLists.refreshEnvironment(environmentId);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reconciles the external form store shared with the model picker after a server refresh
   useEffect(() => {
-    lastLoaded.current = loaded ? bot : undefined;
-    if (loaded && bot && !autosave.isSaving()) syncBotForm(formKey, bot);
-  }, [autosave, bot, formKey, loaded]);
+    if (loaded && bot) syncBotForm(formKey, bot);
+  }, [bot, formKey, loaded]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a save sent as the sheet closes has no sheet left to show its error
   useEffect(() => {
     closed.current = false;
@@ -567,8 +580,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
                 placeholder={creating ? gt`Name (optional)` : gt`Name`}
                 placeholderTextColorClassName="accent-foreground-muted"
                 editable={editable}
-                value={form.name}
-                onChangeText={(name) => change({ name })}
+                {...nameField}
                 onBlur={saveNow}
                 className="min-h-11 w-full border-0 bg-transparent py-1 text-center text-xl font-t3-bold text-foreground"
               />
@@ -633,8 +645,7 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
                   placeholder={gt`What the bot does and how`}
                   placeholderTextColorClassName="accent-foreground-muted"
                   editable={editable}
-                  value={form.instructions}
-                  onChangeText={(instructions) => change({ instructions })}
+                  {...instructionsField}
                   onBlur={saveNow}
                   className="min-h-24 border-0 bg-transparent px-0 py-1 text-base text-foreground"
                   style={{ textAlignVertical: "top" }}

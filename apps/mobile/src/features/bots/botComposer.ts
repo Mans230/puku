@@ -11,7 +11,7 @@ import { useProjects } from "../../state/entities";
 import { projectBots } from "./botGroups";
 import { useThreadGroup } from "./useBotGroups";
 import { useComposerBots } from "./botsData";
-import { botMentionText, botsSharingName, matchMentionBots } from "./botState";
+import { botMentionText, botsSharingName, isBotGroupThread, matchMentionBots } from "./botState";
 
 /** A bot in the composer's `@` menu; picking it writes the mention that addresses it. */
 export interface BotComposerItem {
@@ -41,7 +41,7 @@ export function useBotComposerItems(
   const group = useThreadGroup(environmentId, threadId);
   const participants = group
     ? projectBots(bots, group.projectId, group)
-    : threadId?.startsWith("bot-group:")
+    : threadId && isBotGroupThread(threadId)
       ? []
       : bots;
   const shells = useMemo(

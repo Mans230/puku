@@ -2,7 +2,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-/** Separate from 057, which development databases already ran. */
+/** Separate from 059, which development databases already ran. */
 export const SharedMemoryHardeningMigration = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const now = DateTime.formatIso(yield* DateTime.now);
@@ -40,7 +40,7 @@ export const SharedMemoryHardeningMigration = Effect.gen(function* () {
   yield* sql`DROP INDEX shared_memory_one_current_active`;
   yield* sql`DROP INDEX shared_memory_current_lookup`;
   yield* sql`DROP INDEX shared_memory_subject_history`;
-  yield* sql`ALTER TABLE shared_memory_versions RENAME TO shared_memory_versions_057`;
+  yield* sql`ALTER TABLE shared_memory_versions RENAME TO shared_memory_versions_059`;
   yield* sql`CREATE TABLE shared_memory_versions (
     id TEXT PRIMARY KEY,
     slot TEXT NOT NULL CHECK (slot IN (
@@ -92,12 +92,12 @@ export const SharedMemoryHardeningMigration = Effect.gen(function* () {
         ROW_NUMBER() OVER subject AS position,
         LEAD(id) OVER subject AS next_id,
         LEAD(valid_from) OVER subject AS next_from
-      FROM shared_memory_versions_057
+      FROM shared_memory_versions_059
       WHERE subject_key <> ''
       WINDOW subject AS (PARTITION BY slot, subject_key, COALESCE(project_id, '')
         ORDER BY version_number, valid_from, id)
     )`;
-  yield* sql`DROP TABLE shared_memory_versions_057`;
+  yield* sql`DROP TABLE shared_memory_versions_059`;
   yield* sql`CREATE UNIQUE INDEX shared_memory_one_current_active
     ON shared_memory_versions(slot, subject_key, COALESCE(project_id, ''))
     WHERE is_current = 1`;

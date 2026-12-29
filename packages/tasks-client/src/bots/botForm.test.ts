@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createAutosave } from "./botAutosave.ts";
 import {
+  botEditsToWrite,
+  endBotEditSave,
+  reconcileBotEdits,
   botProjectSaveEnded,
   botProjectSent,
   botProjectSynced,
@@ -13,6 +16,7 @@ import {
   type BotProjectSync,
   DEFAULT_BOT_INSTRUCTIONS,
   randomBotAppearance,
+  shownBotText,
   type BotForm,
 } from "./botForm.ts";
 
@@ -28,6 +32,54 @@ const form: BotForm = {
 };
 
 describe("botWriteInput", () => {
+  it("omits a completed rename from a queued write before the editor renders again", () => {
+    const writing = { name: "Nova" };
+    const changes = { ...writing, instructions: "Review files." };
+    const state = { saved: form, writing, changes, sent: {} };
+    const receipt = { writing, updatedAt: "2026-03-01T10:00:00.000Z" };
+    expect(botEditsToWrite(state, receipt)).toEqual({ instructions: changes.instructions });
+    const stillTyping = { ...state, changes: { ...changes, name: "Nova editor" } };
+    expect(botEditsToWrite(stillTyping, receipt)).toEqual(stillTyping.changes);
+    // A later save may contain the same name but has its own identity.
+    const newer = { ...state, writing: { ...writing } };
+    expect(botEditsToWrite(newer, receipt)).toEqual(changes);
+  });
+
+  it.each([true, false])(
+    "follows a newer rename even if the response is delayed (list first %s)",
+    (listFirst) => {
+      const writing = { name: "Nova" };
+      const state = {
+        saved: form,
+        writing,
+        changes: { ...writing, instructions: "Keep typing." },
+        sent: {},
+      };
+      const refresh = (current: Parameters<typeof reconcileBotEdits>[0]) =>
+        reconcileBotEdits(current, { ...form, name: "Zed" }, "2026-03-01T10:01:00.000Z");
+      const received = endBotEditSave(
+        listFirst ? refresh(state) : state,
+        writing,
+        true,
+        "2026-03-01T10:00:00.000Z",
+      );
+      const shown = refresh(received);
+      expect(shown.changes).toEqual({ instructions: "Keep typing." });
+      expect(shown.saved?.name).toBe("Zed");
+      expect(shown.sent).toEqual({});
+    },
+  );
+
+  it("keeps local typing when an older list arrives after saving", () => {
+    const writing = { name: "Nova" };
+    const current = { saved: form, writing, changes: { name: "Nova editor" }, sent: {} };
+    const finished = endBotEditSave(current, writing, true, "2026-03-01T10:01:00.000Z");
+    const older = reconcileBotEdits(finished, form, "2026-03-01T10:00:00.000Z");
+    expect(older.sent).toEqual(writing);
+    const latest = reconcileBotEdits(older, { ...form, name: "Zed" }, "2026-03-01T10:02:00.000Z");
+    expect(botEditsToWrite(latest)).toEqual({ name: "Nova editor" });
+  });
+
   it("releases acknowledged edits so another device can change a setting while this form stays open", () => {
     const edits = pendingBotEdits(
       { name: "Still typing", selection: { ...form.selection! }, runtimeMode: form.runtimeMode },
@@ -44,6 +96,42 @@ describe("botWriteInput", () => {
       fields: ["name"],
     });
     expect(pendingBotEdits(edits, { ...form, name: "Still typing" })).toEqual({});
+  });
+
+  it("keeps a space-only name edit out of the next instructions save", () => {
+    const writing = { instructions: "Review." };
+    const changes = { name: form.name + " ", instructions: "Review again." };
+    const typed = reconcileBotEdits({ changes, saved: form, writing, sent: {} });
+    const next = endBotEditSave(typed, writing, true);
+    const draft = botWriteInput({ ...form, ...changes })!;
+    const request = botSettingsEdit(draft, ThreadId.make("chat"), botEditsToWrite(next));
+    expect(request.settingsEdit?.fields).toEqual(["instructions"]);
+    const remote = reconcileBotEdits(next, { ...form, ...writing, name: "Renamed" });
+    expect(remote.changes).toEqual({ instructions: "Review again." });
+    // A legacy cache might contain an unnormalized id. Only text fields use trimmed equality.
+    expect(pendingBotEdits({ projectId: "project-1 " as ProjectId }, form)).toHaveProperty(
+      "projectId",
+    );
+  });
+
+  it("holds no edit for spaces around the name or instructions, which the server drops", () => {
+    const typed = { name: " Iris ", instructions: `${form.instructions}\n` };
+    expect(pendingBotEdits(typed, form)).toEqual({});
+    expect(
+      pendingBotEdits({ instructions: "List  tasks." }, { instructions: "List tasks." }),
+    ).toEqual({ instructions: "List  tasks." });
+    // The same request as the saved bot's, so the autosave has nothing to send.
+    expect(botWriteInput({ ...form, ...typed })).toEqual(botWriteInput(form));
+
+    const renamed = { name: "Iris Two " };
+    expect(pendingBotEdits(renamed, form)).toEqual(renamed);
+    expect(botWriteInput({ ...form, ...renamed })?.name).toBe("Iris Two");
+    expect(pendingBotEdits(renamed, { ...form, name: "Iris Two" })).toEqual({});
+  });
+
+  it("keeps a space in the field while a longer name is typed, until the name changes elsewhere", () => {
+    expect(shownBotText("Iris ", "Iris")).toBe("Iris ");
+    expect(shownBotText("Iris ", "Nova")).toBe("Nova");
   });
 
   it("waits for a name, instructions, a model and a project", () => {

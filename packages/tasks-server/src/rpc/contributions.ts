@@ -58,6 +58,10 @@ function taskError(message: string, cause?: unknown) {
 const read = AuthOrchestrationReadScope;
 const operate = AuthOrchestrationOperateScope;
 
+const changesTrigger = (next: readonly string[] | undefined, current: readonly string[]) =>
+  next !== undefined &&
+  (next.length !== current.length || next.some((value, index) => value !== current[index]));
+
 function asTaskRpc<A, E, R>(effect: Effect.Effect<A, E, R>) {
   return effect.pipe(
     Effect.mapError((cause) =>
@@ -437,24 +441,46 @@ const TASK_AGENTS_RPC_CONTRIBUTION = defineNamespacedRpcContribution({
               const crypto = yield* SecureRandom.SecureRandom;
               const timestamp = yield* now;
               const id = input.id ?? TaskAgentId.make(`task-agent-${yield* crypto.uuidV4()}`);
-              const existing = yield* repository.getAgentById({ id });
-              const agent = yield* repository.upsertAgent({
-                id,
-                projectId: input.projectId ?? null,
-                name: input.name,
-                enabled: input.enabled ?? true,
-                startStatuses: input.startStatuses ?? [],
-                startTags: input.startTags ?? [],
-                startRunStatuses: input.startRunStatuses ?? [],
-                config: input.config,
-                createdAt: Option.isSome(existing) ? existing.value.createdAt : timestamp,
-                updatedAt: timestamp,
-                archivedAt: nextAgentArchivedAt(
-                  Option.isSome(existing) ? existing.value.archivedAt : null,
-                  input.archived,
-                  timestamp,
-                ),
-              });
+              // Worker edits can pause a bot, but its project, archive state and
+              // task triggers belong to the bot. Check ownership in the write transaction.
+              const { existing, agent } = yield* repository.withChangeTransaction(
+                Effect.gen(function* () {
+                  const existing = yield* repository.getAgentById({ id });
+                  const [bot] = Option.isSome(existing)
+                    ? yield* repository.listAllAgents({ id, botsOnly: true })
+                    : [];
+                  if (
+                    bot &&
+                    ((input.projectId !== undefined && input.projectId !== bot.projectId) ||
+                      (input.archived !== undefined &&
+                        input.archived !== (bot.archivedAt !== null)) ||
+                      changesTrigger(input.startTags, bot.startTags) ||
+                      changesTrigger(input.startStatuses, bot.startStatuses) ||
+                      changesTrigger(input.startRunStatuses, bot.startRunStatuses))
+                  )
+                    return yield* taskError(
+                      "Use the bot's settings to change its project or archive it. Its task triggers are managed automatically.",
+                    );
+                  const agent = yield* repository.upsertAgent({
+                    id,
+                    projectId: input.projectId ?? bot?.projectId ?? null,
+                    name: input.name,
+                    enabled: input.enabled ?? bot?.enabled ?? true,
+                    startStatuses: input.startStatuses ?? bot?.startStatuses ?? [],
+                    startTags: input.startTags ?? bot?.startTags ?? [],
+                    startRunStatuses: input.startRunStatuses ?? bot?.startRunStatuses ?? [],
+                    config: input.config,
+                    createdAt: Option.isSome(existing) ? existing.value.createdAt : timestamp,
+                    updatedAt: timestamp,
+                    archivedAt: nextAgentArchivedAt(
+                      Option.isSome(existing) ? existing.value.archivedAt : null,
+                      input.archived,
+                      timestamp,
+                    ),
+                  });
+                  return { existing, agent };
+                }),
+              );
               yield* taskAgents.scheduleAgentChanged({ agent, reason: "upserted" });
               if (Option.isSome(existing) && existing.value.name !== agent.name)
                 yield* (yield* BotService).nameChat(agent.id);

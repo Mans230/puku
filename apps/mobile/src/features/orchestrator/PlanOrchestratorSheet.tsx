@@ -92,20 +92,16 @@ export function PlanOrchestratorSheet({ route }: StaticScreenProps<PlanOrchestra
   const apply = async (change: OrchestratorChange) => {
     if (!editable) return;
     setBusy(true);
-    try {
-      await setThreadPlanOrchestrator(
-        environmentId,
-        orchestratorSetInput(
-          threadId,
-          change,
-          { thread: threadSnapshot, defaults: defaultsSnapshot },
-          fallback,
-        ),
-        gt`Could not update orchestrator`,
-      );
-    } finally {
-      setBusy(false);
-    }
+    await setThreadPlanOrchestrator(
+      environmentId,
+      orchestratorSetInput(
+        threadId,
+        change,
+        { thread: threadSnapshot, defaults: defaultsSnapshot },
+        fallback,
+      ),
+      gt`Could not update orchestrator`,
+    ).finally(() => setBusy(false));
   };
 
   const openPicker = (role: "planner" | "executor", current: ModelSelection | null) => {

@@ -118,6 +118,7 @@ import {
   BotAvatar,
   botPage,
   errorReason,
+  offlineBotChatKeys,
   readBotsUnsupported,
   readShownBots,
   useBots,
@@ -147,8 +148,12 @@ function useBotLists() {
   const remembered = useRememberedBotChatKeys(environmentIds);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- take over the loading section's claim before the thread rows paint
   useLayoutEffect(
-    () => claimSidebarThreads("bots:remembered", remembered ? remembered.split("\n") : []),
-    [remembered],
+    () =>
+      claimSidebarThreads("bots:remembered", [
+        ...(remembered ? remembered.split("\n") : []),
+        ...offlineBotChatKeys(connected),
+      ]),
+    [connected, remembered],
   );
   return { lists, rememberedCount: useRememberedBotCount(environmentIds) };
 }

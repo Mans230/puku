@@ -34,7 +34,7 @@ import {
   type CapturedTurn,
   makeCapturingCodexAdapter,
 } from "../../testkit/CapturingCodexAdapter.ts";
-import { makeRun, makeThread } from "../../testkit/PersistenceFixtures.ts";
+import { makeMessage, makeRun, makeThread } from "../../testkit/PersistenceFixtures.ts";
 import {
   makeScheduledTaskServiceLayer,
   makeStubLaunchResult,
@@ -1536,6 +1536,102 @@ it.effect.each([
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
+it.effect.each([
+  { change: "chat was replaced", reader: "Run now" },
+  { change: "chat was replaced", reader: "the run" },
+  { change: "prompt was edited", reader: "the run" },
+  { change: "trigger became a webhook", reader: "the run" },
+] as const)("a task whose $change right after $reader read it does not start", (row) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const projectId = ProjectId.make("project:test");
+    const previous = ThreadId.make("thread:previous-chat");
+    const next = ThreadId.make("thread:next-chat");
+    const afterRead = yield* Ref.make<Effect.Effect<void>>(Effect.void);
+    const duringSend = yield* Ref.make<Effect.Effect<void>>(Effect.void);
+    const sends = yield* Ref.make<ReadonlyArray<string>>([]);
+    const layer = makeScheduledTaskServiceLayer({
+      sql,
+      scheduler: { register: () => Effect.void },
+      decorateThreadManagement: (real) => ({
+        ...real,
+        sendToThread: (input) =>
+          Ref.update(sends, (all) => [...all, input.threadId]).pipe(
+            Effect.andThen(Effect.flatten(Ref.get(duringSend))),
+            Effect.andThen(real.sendToThread(input)),
+          ),
+      }),
+    }).pipe(
+      // The service asks for this between reading a task's row and using it.
+      Layer.provide(
+        Layer.succeed(
+          ScheduledTaskService.ScheduledTaskWebhookOrigin,
+          Ref.getAndSet(afterRead, Effect.void).pipe(
+            Effect.flatten,
+            Effect.as({ relayHookBaseUrl: null }),
+          ),
+        ),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      yield* seedThread(previous, projectId);
+      yield* seedThread(next, projectId);
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const input = {
+        id: ScheduledTaskId.make("task:changed-before-start"),
+        title: "Check progress",
+        prompt: "Check progress",
+        enabled: true,
+        schedule: { type: "interval", everyMs: 60_000 },
+        projectId,
+        threadId: previous,
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      } as const;
+      const { task } = yield* service.upsert(input);
+      const { replace } = yield* ScheduledTaskService.makeThreadScheduleActions;
+      const replaceChat = (from: ThreadId, to: ThreadId) =>
+        sql.withTransaction(replace(from, to, projectId, task.updatedAt)).pipe(Effect.flatten);
+      const replaced = row.change === "chat was replaced";
+      // All in the millisecond of the last save, so no timestamp gives the change away.
+      const change = {
+        "chat was replaced": replaceChat(previous, next),
+        "prompt was edited": service.upsert({ ...input, prompt: "Check the build" }),
+        "trigger became a webhook": service.upsert({ ...input, schedule: { type: "webhook" } }),
+      }[row.change].pipe(Effect.orDie, Effect.asVoid);
+      yield* Ref.set(afterRead, row.reader === "Run now" ? change : Ref.set(afterRead, change));
+
+      const refused = yield* service.runNow({ id: task.id }).pipe(Effect.flip);
+      assert.equal(
+        refused.message,
+        '"Check progress" couldn\'t run now: the task changed before this run started. Try again in a moment.',
+      );
+      assert.deepEqual(yield* Ref.get(sends), []);
+      const chat = replaced ? next : previous;
+      const [stored] = (yield* service.list()).tasks;
+      assert.equal(stored?.threadId, chat);
+      assert.equal(stored?.lastRunStatus, "never");
+      if (stored?.schedule.type === "webhook") return;
+
+      // Once a run has the task, its chat stays until that run is over.
+      const kept = yield* Ref.make("");
+      yield* Ref.set(
+        duringSend,
+        replaceChat(chat, ThreadId.make("thread:third-chat")).pipe(
+          Effect.flip,
+          Effect.flatMap((error) => Ref.set(kept, error.message)),
+          Effect.orDie,
+        ),
+      );
+      yield* service.runNow({ id: task.id });
+      assert.deepEqual(yield* Ref.get(sends), [chat]);
+      assert.equal(yield* Ref.get(kept), "Wait for the group's routine to finish first.");
+    }).pipe(Effect.provide(layer));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
 it.effect("refuses saving an enabled task above the policy ceiling", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -1679,98 +1775,136 @@ it.effect("checks a task's destination thread only when the destination changes"
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
-it.effect("a task paused while the scheduler checks for a queued run does not start", () =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const projectId = ProjectId.make("project:test");
-    const dueWork = yield* Ref.make<Effect.Effect<void> | null>(null);
-    const lookupStarted = yield* Deferred.make<void>();
-    const releaseLookup = yield* Deferred.make<void>();
-    const runTaskFinished = yield* Deferred.make<void>();
-    const sends = yield* Ref.make(0);
-    const threadId = ThreadId.make("thread:paused-during-lookup");
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options);
-        const end = span.end.bind(span);
-        span.end = (...args) => {
-          end(...args);
-          if (span.name === "ScheduledTaskService.runTask") {
-            Deferred.doneUnsafe(runTaskFinished, Effect.void);
-          }
-        };
-        return span;
-      },
-    });
-    const layer = makeScheduledTaskServiceLayer({
-      sql,
-      scheduler: {
-        register: <E, R>(name: string, work: Effect.Effect<void, E, R>) =>
-          name === "scheduled-tasks"
-            ? Effect.context<R>().pipe(
-                Effect.flatMap((context) =>
-                  Ref.set(dueWork, work.pipe(Effect.orDie, Effect.provideContext(context))),
-                ),
-              )
-            : Effect.void,
-      },
-      decorateThreadManagement: (real) => ({
-        ...real,
-        getThreadRecords: (id, fields, filter) =>
-          Deferred.succeed(lookupStarted, undefined).pipe(
-            Effect.andThen(Deferred.await(releaseLookup)),
-            Effect.andThen(real.getThreadRecords(id, fields, filter)),
-          ),
-        sendToThread: (input) =>
-          Ref.update(sends, (n) => n + 1).pipe(Effect.andThen(real.sendToThread(input))),
-      }),
-    });
-    yield* Effect.gen(function* () {
-      yield* seedThread(threadId, projectId);
-      const service = yield* ScheduledTaskService.ScheduledTaskService;
-      const { task } = yield* service.upsert({
-        id: ScheduledTaskId.make("task:paused-during-lookup"),
-        title: "Check progress",
-        prompt: "Check progress",
-        enabled: true,
-        schedule: { type: "interval", everyMs: 60_000 },
-        projectId,
-        threadId,
-        workspaceStrategy: { type: "root" },
-        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
-        runtimeMode: "full-access",
-        interactionMode: "default",
+it.effect.each([{ queued: false }, { queued: true }])(
+  "a task paused during lookup neither starts nor steers a waiting copy (queued $queued)",
+  ({ queued }) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const projectId = ProjectId.make("project:test");
+      const dueWork = yield* Ref.make<Effect.Effect<void> | null>(null);
+      const lookupStarted = yield* Deferred.make<void>();
+      const releaseLookup = yield* Deferred.make<void>();
+      const runTaskFinished = yield* Deferred.make<void>();
+      const sends = yield* Ref.make(0);
+      const threadId = ThreadId.make("thread:paused-during-lookup");
+      const steers = yield* Ref.make(0);
+      const tracer = Tracer.make({
+        span: (options) => {
+          const span = new Tracer.NativeSpan(options);
+          const end = span.end.bind(span);
+          span.end = (...args) => {
+            end(...args);
+            if (span.name === "ScheduledTaskService.runTask") {
+              Deferred.doneUnsafe(runTaskFinished, Effect.void);
+            }
+          };
+          return span;
+        },
       });
-      yield* TestClock.adjust("61 seconds");
-      const work = yield* Ref.get(dueWork);
-      assert.isNotNull(work);
-      yield* work!;
-      yield* Deferred.await(lookupStarted);
-
-      const pause = yield* ScheduledTaskService.makePauseThreadSchedules;
-      const subscribed = yield* Deferred.make<void>();
-      const paused = yield* Deferred.make<void>();
-      yield* service.subscribeList().pipe(
-        Stream.runForEach(({ tasks }) => {
-          const current = tasks.find((candidate) => candidate.id === task.id);
-          return Deferred.succeed(current?.enabled === false ? paused : subscribed, undefined);
+      const layer = makeScheduledTaskServiceLayer({
+        sql,
+        scheduler: {
+          register: <E, R>(name: string, work: Effect.Effect<void, E, R>) =>
+            name === "scheduled-tasks"
+              ? Effect.context<R>().pipe(
+                  Effect.flatMap((context) =>
+                    Ref.set(dueWork, work.pipe(Effect.orDie, Effect.provideContext(context))),
+                  ),
+                )
+              : Effect.void,
+        },
+        decorateThreadManagement: (real) => ({
+          ...real,
+          getThreadRecords: (id, fields, filter) =>
+            Deferred.succeed(lookupStarted, undefined).pipe(
+              Effect.andThen(Deferred.await(releaseLookup)),
+              Effect.andThen(real.getThreadRecords(id, fields, filter)),
+            ),
+          steerQueuedRun: () => Ref.update(steers, (n) => n + 1).pipe(Effect.as(true)),
+          sendToThread: (input) =>
+            Ref.update(sends, (n) => n + 1).pipe(Effect.andThen(real.sendToThread(input))),
         }),
-        Effect.forkChild,
-      );
-      yield* Deferred.await(subscribed);
-      const notify = yield* sql.withTransaction(pause(threadId, "2026-10-04T10:00:00.000Z"));
-      yield* notify;
-      yield* Deferred.await(paused);
-      assert.deepEqual(yield* ScheduledTaskService.listDueTasks(yield* DateTime.now), []);
+      });
+      yield* Effect.gen(function* () {
+        yield* seedThread(threadId, projectId);
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        const { task } = yield* service.upsert({
+          id: ScheduledTaskId.make("task:paused-during-lookup"),
+          title: "Check progress",
+          prompt: "Check progress",
+          sendMode: "auto",
+          threadMode: "continue",
+          enabled: true,
+          schedule: { type: "interval", everyMs: 60_000 },
+          projectId,
+          threadId,
+          workspaceStrategy: { type: "root" },
+          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        });
+        yield* TestClock.adjust("61 seconds");
+        const work = yield* Ref.get(dueWork);
+        assert.isNotNull(work);
+        if (queued) {
+          const now = yield* DateTime.now;
+          const runId = RunId.make("run:waiting");
+          const messageId = MessageId.make("message:waiting");
+          yield* (yield* EventSink.EventSinkV2).write({
+            events: [
+              {
+                id: EventId.make("seed:waiting:run"),
+                type: "run.created",
+                threadId,
+                occurredAt: now,
+                payload: makeRun(threadId, runId, now, {
+                  status: "queued",
+                  userMessageId: messageId,
+                }),
+              },
+              {
+                id: EventId.make("seed:waiting:message"),
+                type: "message.updated",
+                threadId,
+                occurredAt: now,
+                payload: makeMessage(threadId, messageId, now, {
+                  role: "user",
+                  runId,
+                  scheduledTaskId: task.id,
+                }),
+              },
+            ],
+          });
+        }
+        yield* work!;
+        yield* Deferred.await(lookupStarted);
 
-      yield* Deferred.succeed(releaseLookup, undefined);
-      yield* Deferred.await(runTaskFinished);
-      assert.equal(yield* Ref.get(sends), 0);
-      const after = (yield* service.list()).tasks.find((candidate) => candidate.id === task.id);
-      assert.isFalse(after?.enabled);
-      assert.equal(after?.lastRunStatus, "never");
-    }).pipe(Effect.provide(layer), Effect.withTracer(tracer));
-  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+        const pause = yield* ScheduledTaskService.makePauseThreadSchedules;
+        const subscribed = yield* Deferred.make<void>();
+        const paused = yield* Deferred.make<void>();
+        yield* service.subscribeList().pipe(
+          Stream.runForEach(({ tasks }) => {
+            const current = tasks.find((candidate) => candidate.id === task.id);
+            return Deferred.succeed(current?.enabled === false ? paused : subscribed, undefined);
+          }),
+          Effect.forkChild,
+        );
+        yield* Deferred.await(subscribed);
+        // The pause shares the previous write's timestamp.
+        const notify = yield* sql.withTransaction(pause(threadId, task.updatedAt));
+        yield* notify;
+        yield* Deferred.await(paused);
+        assert.deepEqual(yield* ScheduledTaskService.listDueTasks(yield* DateTime.now), []);
+
+        yield* Deferred.succeed(releaseLookup, undefined);
+        yield* Deferred.await(runTaskFinished);
+        assert.equal(yield* Ref.get(sends), 0);
+        assert.equal(yield* Ref.get(steers), 0);
+        const after = (yield* service.list()).tasks.find((candidate) => candidate.id === task.id);
+        assert.isFalse(after?.enabled);
+        assert.equal(after?.lastRunStatus, "never");
+      }).pipe(Effect.provide(layer), Effect.withTracer(tracer));
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
 it.effect(

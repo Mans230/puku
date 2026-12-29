@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-/** Separate from 056, which development databases already ran. */
+/** Separate from 058, which development databases already ran. */
 export const PlanApprovalMigration = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`ALTER TABLE thread_plan_orchestrators ADD COLUMN pending_approval_id TEXT`;

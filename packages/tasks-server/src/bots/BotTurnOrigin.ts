@@ -37,6 +37,24 @@ export const continuedRunId = (run: OrchestrationV2Run) =>
   run.usageLimitContinuationOfRunId ??
   run.manualContinuationOfRunId;
 
+/** Follow explicit links only. A different run on the same thread can be a
+ * private conversation, even when a queued message was steered into it. */
+export function continuationChain(
+  run: OrchestrationV2Run,
+  runs: ReadonlyArray<OrchestrationV2Run>,
+) {
+  const chain: OrchestrationV2Run[] = [];
+  const seen = new Set<RunId>();
+  const byId = new Map(runs.filter((r) => r.threadId === run.threadId).map((r) => [r.id, r]));
+  for (let current: OrchestrationV2Run | undefined = run; current && !seen.has(current.id);) {
+    seen.add(current.id);
+    chain.push(current);
+    const id = continuedRunId(current);
+    current = id === undefined ? undefined : byId.get(id);
+  }
+  return chain;
+}
+
 const MESSAGES_READ = 50;
 
 /**

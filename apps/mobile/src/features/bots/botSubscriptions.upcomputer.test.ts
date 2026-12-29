@@ -3,10 +3,13 @@ import { PrimaryConnectionTarget } from "@t3tools/client-runtime/connection";
 import { createEnvironmentThreadShellAtoms } from "@t3tools/client-runtime/state/threads";
 import {
   EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
   RuntimeRequestId,
   ThreadId,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
+import { TaskAgentId, type Bot } from "@t3tools/tasks-contracts/v1";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { act, createElement, useLayoutEffect } from "react";
@@ -19,6 +22,71 @@ import {
   v2ThreadShell,
 } from "../../../../../packages/client-runtime/src/state/orchestrationV2TestFixtures";
 import { botRowStatusAtom, groupTurnsAtom } from "./botState";
+import {
+  changeBotForm,
+  forgetBotForm,
+  syncBotForm,
+  useBotFormChanges,
+  useBotFormValues,
+  useBotTextField,
+  type BotFormChanges,
+} from "./botFormStore";
+
+it("releases a reverted phone edit before another setting is saved", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const key = "test.settings";
+  const saved = {
+    agent: {
+      id: TaskAgentId.make("bot:ivy"),
+      name: "Ivy",
+      config: {
+        instructions: "Review it.",
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test" },
+      },
+    },
+    projectId: ProjectId.make("project"),
+  } as Bot;
+  const root = createRoot(document.createElement("div"));
+  const states: BotFormChanges[] = [];
+  const names: ReturnType<typeof useBotTextField>[] = [];
+  function Sheet() {
+    const edits = useBotFormChanges(key);
+    const form = useBotFormValues(key);
+    const field = useBotTextField(form.name ?? "", (name) => changeBotForm(key, { name }));
+    useLayoutEffect(() => {
+      names.push(field);
+    }, [field]);
+    useLayoutEffect(() => {
+      states.push(edits);
+    }, [edits]);
+    return null;
+  }
+  try {
+    await act(() => root.render(createElement(Sheet)));
+    await act(() => syncBotForm(key, saved));
+    await act(() => changeBotForm(key, { memoryMode: "agent" }));
+    await act(() => names.at(-1)!.onChangeText("Ivy "));
+    expect(names.at(-1)?.value).toBe("Ivy ");
+    expect(states.at(-1)).toEqual({ memoryMode: "agent" });
+    await act(() => names.at(-1)!.onChangeText(names.at(-1)!.value + "Two"));
+    expect(names.at(-1)?.value).toBe("Ivy Two");
+    expect(states.at(-1)?.name).toBe("Ivy Two");
+    await act(() => names.at(-1)!.onChangeText("Ivy"));
+    expect(states.at(-1)).toEqual({ memoryMode: "agent" });
+    await act(() => changeBotForm(key, { instructions: "  Review it.\n" }));
+    await act(() => syncBotForm(key, { ...saved, memoryMode: "agent" }));
+    expect(states.at(-1)).toEqual({});
+    await act(() => syncBotForm(key, { ...saved, agent: { ...saved.agent, name: "Desktop" } }));
+    expect(names.at(-1)?.value).toBe("Desktop");
+    await act(() => changeBotForm(key, { name: "Still typing" }));
+    await act(() => syncBotForm(key, saved));
+    expect(states.at(-1)).toEqual({ name: "Still typing" });
+  } finally {
+    await act(() => root.unmount());
+    forgetBotForm(key);
+    vi.unstubAllGlobals();
+  }
+});
 
 it("keeps streaming ticks out of bot rows and group refreshes without losing requests", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

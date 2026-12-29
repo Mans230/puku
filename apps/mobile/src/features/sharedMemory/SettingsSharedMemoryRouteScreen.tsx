@@ -162,15 +162,11 @@ function SharedMemorySettings({ environmentId }: { readonly environmentId: Envir
 
   const saveSettings = async (patch: Parameters<typeof updateSharedMemorySettings>[1]) => {
     setBusy(true);
-    try {
-      await updateSharedMemorySettings(
-        environmentId,
-        patch,
-        gt`Could not save shared memory settings`,
-      );
-    } finally {
-      setBusy(false);
-    }
+    await updateSharedMemorySettings(
+      environmentId,
+      patch,
+      gt`Could not save shared memory settings`,
+    ).finally(() => setBusy(false));
   };
 
   const toggleHistory = async (item: SharedMemoryProfileItem) => {
@@ -202,24 +198,22 @@ function SharedMemorySettings({ environmentId }: { readonly environmentId: Envir
   const learnNow = async () => {
     setExtracting(true);
     setLearned(null);
-    try {
-      setLearned(
-        await extractSharedMemoryNow(environmentId, gt`Could not learn from recent chats`),
-      );
-    } finally {
-      setExtracting(false);
-    }
+    const result = await extractSharedMemoryNow(
+      environmentId,
+      gt`Could not learn from recent chats`,
+    ).finally(() => setExtracting(false));
+    setLearned(result);
   };
 
   const saveInput = draft && sharedMemorySaveInput(draft);
   const submitDraft = async (input: SharedMemorySaveInput) => {
     setBusy(true);
-    try {
-      const saved = await saveSharedMemory(environmentId, input, gt`Could not save shared memory`);
-      if (saved) setDraft(null);
-    } finally {
-      setBusy(false);
-    }
+    const saved = await saveSharedMemory(
+      environmentId,
+      input,
+      gt`Could not save shared memory`,
+    ).finally(() => setBusy(false));
+    if (saved) setDraft(null);
   };
 
   const confirmForget = (item: SharedMemoryProfileItem) => {

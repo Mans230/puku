@@ -88,15 +88,11 @@ function OrchestratorSettings({ environmentId }: { readonly environmentId: Envir
 
   const save = async (patch: Parameters<typeof updatePlanOrchestratorDefaults>[1]) => {
     setSaving(true);
-    try {
-      await updatePlanOrchestratorDefaults(
-        environmentId,
-        patch,
-        gt`Could not save orchestrator settings`,
-      );
-    } finally {
-      setSaving(false);
-    }
+    await updatePlanOrchestratorDefaults(
+      environmentId,
+      patch,
+      gt`Could not save orchestrator settings`,
+    ).finally(() => setSaving(false));
   };
 
   const openModelPicker = (role: "planner" | "executor", current: ModelSelection | null) => {

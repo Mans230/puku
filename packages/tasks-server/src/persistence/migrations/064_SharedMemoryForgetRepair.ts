@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-/** Repair databases that ran 059 before it purged earlier versions of a forgotten subject. */
+/** Repair databases that ran 061 before it purged earlier versions of a forgotten subject. */
 export const SharedMemoryForgetRepairMigration = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`INSERT INTO shared_memory_forgotten (slot, subject_key, project_key, forgotten_at)

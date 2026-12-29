@@ -7,7 +7,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { readTasksAccess, readTasksClient, subscribeTasksAccess } from "../tasks/tasksRpc";
-import { botChatKeys, botSectionOf, type BotSection } from "./botState";
+import { botChatKeys, botSectionOf, isBotGroupThread, type BotSection } from "./botState";
 import { savedBotLists } from "./savedBotLists";
 
 /** Each computer's bot list, shared by the Bots section and the composer's `@` menu. */
@@ -136,7 +136,7 @@ export function useWithoutBotChats(
     () =>
       threads.filter(
         (thread) =>
-          !thread.id.startsWith("bot-group:") &&
+          !isBotGroupThread(thread.id) &&
           !chats.has(scopedThreadKey(thread.environmentId, thread.id)),
       ),
     [chats, threads],

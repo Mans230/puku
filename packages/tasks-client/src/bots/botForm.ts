@@ -41,14 +41,124 @@ export function botSettingsEdit(
   return { ...input, settingsEdit: { threadId, fields } };
 }
 
+// The server trims a bot's name and instructions, so it never shows the spaces typed around them.
+const sameSetting = (key: keyof BotEdits, left: unknown, right: unknown) =>
+  (key === "name" || key === "instructions") &&
+  typeof left === "string" &&
+  typeof right === "string"
+    ? left.trim() === right.trim()
+    : JSON.stringify(left) === JSON.stringify(right);
+
 /** Once a refreshed bot acknowledges an edit, later changes on another device should be visible. */
 export function pendingBotEdits(edits: BotEdits, saved: BotEdits) {
   const pending = { ...edits };
   for (const key of Object.keys(edits) as Array<keyof BotEdits>) {
-    if (JSON.stringify(edits[key]) === JSON.stringify(saved[key])) delete pending[key];
+    if (sameSetting(key, edits[key], saved[key])) delete pending[key];
   }
   return pending;
 }
+
+/** Sent changes await a list refresh. A second save can still fail independently. */
+export interface BotEditState {
+  readonly changes: BotEdits;
+  readonly saved?: BotEdits;
+  readonly savedAt?: string | undefined;
+  readonly sent: BotEdits;
+  readonly sentAt?: string | undefined;
+  readonly writing?: BotEdits | undefined;
+  /** Settings that appeared in a list before the save RPC returned. */
+  readonly observed?: BotEdits | undefined;
+}
+
+/** Drop an undo only when no outstanding save of that field can still change its value. */
+export function reconcileBotEdits(
+  state: BotEditState,
+  refreshed?: BotEdits,
+  savedAt = state.savedAt,
+): BotEditState {
+  const saved = refreshed ?? state.saved;
+  if (!saved) return state;
+  const newer = savedAt !== undefined && state.sentAt !== undefined && savedAt > state.sentAt;
+  const sent = newer ? {} : refreshed ? pendingBotEdits(state.sent, saved) : state.sent;
+  let observed = state.observed;
+  if (refreshed && state.writing) {
+    const confirmed = { ...state.writing };
+    for (const key of Object.keys(state.writing) as Array<keyof BotEdits>) {
+      // Repeating the snapshot from before a pending undo does not acknowledge the undo.
+      if (
+        sameSetting(key, state.saved?.[key], saved[key]) ||
+        !sameSetting(key, state.writing[key], saved[key])
+      ) {
+        delete confirmed[key];
+      }
+    }
+    if (Object.keys(confirmed).length) observed = { ...observed, ...confirmed };
+  }
+  const changes = { ...state.changes };
+  let dropped = false;
+  for (const key of Object.keys(changes) as Array<keyof BotEdits>) {
+    if (key in sent || (state.writing && key in state.writing)) continue;
+    if (
+      sameSetting(key, changes[key], saved[key]) ||
+      (newer && key in state.sent && sameSetting(key, changes[key], state.sent[key]))
+    ) {
+      delete changes[key];
+      dropped = true;
+    }
+  }
+  return { ...state, saved, savedAt, sent, observed, changes: dropped ? changes : state.changes };
+}
+
+export interface BotSaveReceipt {
+  readonly writing: BotEdits;
+  readonly updatedAt: string;
+}
+
+/** A field still displayed while awaiting a refresh need not be sent again. */
+export function botEditsToWrite(state: BotEditState, completed?: BotSaveReceipt | null): BotEdits {
+  // A queued write can run before React has rendered the preceding save's result.
+  const { changes, sent } = completed
+    ? endBotEditSave(state, completed.writing, true, completed.updatedAt)
+    : state;
+  const fields = { ...changes };
+  for (const key of Object.keys(sent) as Array<keyof BotEdits>) {
+    if (sameSetting(key, fields[key], sent[key])) delete fields[key];
+  }
+  return fields;
+}
+
+export function endBotEditSave(
+  state: BotEditState,
+  writing: BotEdits,
+  succeeded: boolean,
+  updatedAt?: string,
+): BotEditState {
+  if (state.writing !== writing) return state;
+  const sent = { ...state.sent, ...(succeeded ? writing : {}) };
+  let changes = state.changes;
+  if (succeeded && state.observed) {
+    // The list may already show a different device's edit after acknowledging ours.
+    for (const key of Object.keys(state.observed) as Array<keyof BotEdits>) {
+      delete sent[key];
+    }
+    changes = pendingBotEdits(changes, state.observed);
+  }
+  return reconcileBotEdits({
+    ...state,
+    changes,
+    writing: undefined,
+    observed: undefined,
+    sent,
+    sentAt: succeeded ? updatedAt : state.sentAt,
+  });
+}
+
+/**
+ * What a text field shows for a form that drops the spaces around its text: the text as typed,
+ * so the space before the next word stays, until the form holds another text.
+ */
+export const shownBotText = (typed: string, text: string) =>
+  typed.trim() === text.trim() ? typed : text;
 
 /** Shown until a bot the person did not name picks its own name: the description's first words. */
 export function placeholderBotName(description: string): string {
@@ -74,7 +184,7 @@ export function botWriteInput(
     projectId: form.projectId,
     // The bot lives in one project; its memory is global or that project's.
     allowedProjectIds: [form.projectId],
-    name: form.name,
+    name: form.name.trim(),
     appearance: form.appearance,
     memoryMode: form.memoryMode,
     ...(form.memoryReview ? { memoryReview: form.memoryReview } : {}),
@@ -83,7 +193,7 @@ export function botWriteInput(
       ...saved?.config,
       // Task agents require a role; bots describe themselves through instructions.
       role: saved?.config.role ?? "Personal assistant",
-      instructions: form.instructions,
+      instructions: form.instructions.trim(),
       modelSelection: form.selection,
       runtimeMode: form.runtimeMode,
     },

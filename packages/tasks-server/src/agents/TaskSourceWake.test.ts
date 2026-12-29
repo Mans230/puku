@@ -10,6 +10,7 @@ import { TaskAgentId, TaskAgentRunId, TaskId } from "@t3tools/tasks-contracts/v1
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -185,6 +186,21 @@ function fakeDispatch(fail: (threadId: string) => "transient" | "permanent" | nu
   }> = [];
   const attempts: string[] = [];
   const service = {
+    getThreadRecords: (threadId: string) =>
+      Effect.succeed({
+        runs: [
+          { threadId, id: "first", userMessageId: "brief-A" },
+          {
+            threadId,
+            id: "restart",
+            userMessageId: "restart-note",
+            restartContinuationOfRunId: "first",
+          },
+          { threadId, id: "second", userMessageId: "brief-B" },
+        ],
+      }),
+    getMessagesById: (_threadId: string, ids: ReadonlyArray<string>) =>
+      Effect.succeed(new Map(ids.map((id) => [id, { role: "user", createdBy: "user" }]))),
     dispatch: (command: OrchestrationV2ServerCommand) =>
       Effect.gen(function* () {
         if (command.type !== "message.dispatch" && command.type !== "thread.notification.record") {
@@ -357,8 +373,118 @@ const retryNow = Effect.gen(function* () {
 });
 
 const WAKE_OFF = { wakeChatOnTaskCompletion: false };
+const encodeEventPayload = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 describe("TaskSourceWake settling", () => {
+  it.effect.each([
+    ["wake", {}],
+    ["card", WAKE_OFF],
+  ] as const)("only reports a matching worker result in a %s", ([kind, settings]) => {
+    const dispatch = fakeDispatch(() => null);
+    return withWake(
+      dispatch,
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const wake = yield* TaskSourceWake;
+        for (const id of [
+          "real",
+          "task",
+          "comment",
+          "run",
+          "agent",
+          "thread",
+          "source",
+          "number",
+          "malformed",
+        ]) {
+          yield* finishedRun(id, "chat");
+          const payload = yield* encodeEventPayload({
+            source: id === "source" ? "task_update" : "task_agent_result",
+            agentId: id === "agent" ? "other" : "agent",
+            agentRunId: id === "run" ? "other" : id,
+            threadId: id === "thread" ? "other" : "thread-" + id,
+            summary: id === "real" ? "Verified output" : id === "number" ? 42 : "Unrelated output",
+          });
+          yield* sql`INSERT INTO task_events (id, task_id, kind, payload_json, created_at)
+            VALUES (${id + ":task-agent-result"}, ${id === "task" ? "task-real" : "task-" + id},
+              ${id === "comment" ? "comment" : "task.agent-result"}, ${id === "malformed" ? "{" : payload}, ${at})`;
+        }
+        yield* wake.sweep;
+        assert.lengthOf(dispatch.delivered, 1);
+        const report = dispatch.delivered[0]!;
+        assert.strictEqual(report.kind, kind);
+        assert.include(report.text, "Verified output");
+        assert.notInclude(report.text, "Unrelated output");
+        assert.notInclude(report.text, "Summary: 42");
+        assert.lengthOf(reportedRuns(report.text), 9);
+      }),
+      settings,
+    );
+  });
+
+  it.effect("verifies failure reasons and keeps an authentic blocked task update", () => {
+    const dispatch = fakeDispatch(() => null);
+    return withWake(
+      dispatch,
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const wake = yield* TaskSourceWake;
+        for (const id of ["real", "other", "blocked"]) {
+          yield* finishedRun(id, "chat", "failed");
+          if (id === "blocked") {
+            yield* sql`UPDATE task_agent_runs SET status = 'blocked' WHERE id = 'blocked'`;
+          }
+          const suffix = id === "blocked" ? "result" : "failed";
+          const payload = yield* encodeEventPayload({
+            agentId: "agent",
+            agentRunId: id,
+            threadId: "thread-" + id,
+            ...(id === "blocked"
+              ? { source: "task_update", summary: "Waiting for review" }
+              : { reason: id === "real" ? "Worker stopped" : "Unrelated reason" }),
+          });
+          yield* sql`INSERT INTO task_events (id, task_id, kind, payload_json, created_at)
+            VALUES (${id + ":task-agent-" + suffix}, ${id === "other" ? "task-real" : "task-" + id},
+              ${"task.agent-" + suffix}, ${payload}, ${at})`;
+        }
+        yield* wake.sweep;
+        assert.lengthOf(dispatch.delivered, 1);
+        const report = dispatch.delivered[0]!;
+        assert.include(report.text, "Worker stopped");
+        assert.include(report.text, "Waiting for review");
+        assert.notInclude(report.text, "Unrelated reason");
+      }),
+    );
+  });
+
+  it.effect(
+    "separates reports for different group briefs and joins a restart to its parent",
+    () => {
+      const dispatch = fakeDispatch(() => null);
+      return withWake(
+        dispatch,
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const wake = yield* TaskSourceWake;
+          for (const id of ["first", "restart", "second"]) {
+            yield* startNow(id, "bot-group:team", { task: `bot-work:${id}`, agent: id });
+            yield* sql`UPDATE tasks SET source_run_id = ${id}, status = 'To Verify'
+          WHERE id = ${"bot-work:" + id}`;
+            yield* finishNow(id);
+          }
+          yield* TestClock.adjust(3000);
+          yield* wake.sweep;
+          assert.lengthOf(dispatch.delivered, 2);
+          const first = dispatch.delivered.find((d) => d.text.includes("Task first"));
+          assert.include(first?.text ?? "", "Task restart");
+          assert.notInclude(first?.text ?? "", "Task second");
+          assert.isTrue(dispatch.delivered.some((d) => d.text.includes("Task second")));
+          yield* wake.sweep;
+          assert.lengthOf(dispatch.delivered, 2);
+        }),
+      );
+    },
+  );
   it.effect(
     "finished group assignments report together promptly without speeding up ordinary chains",
     () => {

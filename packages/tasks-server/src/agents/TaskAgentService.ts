@@ -35,6 +35,7 @@ import {
 import { retryOperational } from "../retryOperational.ts";
 import { agentRunModes, broaderRunMode, type RunModes } from "./runModes.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
+import { namedBot } from "../persistence/taskTriggerChange.ts";
 import { BotWorkOwner } from "../bots/BotWorkOwner.ts";
 import {
   composeTaskPromptSettings,
@@ -277,13 +278,8 @@ export function nextAgentArchivedAt(
  * starts also depends on its previous runs (see `startAgent`).
  */
 export function startsForTask(agent: TaskAgent, task: Task, nowMs: number): boolean {
-  if (
-    typeof task.metadata === "object" &&
-    task.metadata !== null &&
-    "botId" in task.metadata &&
-    task.metadata.botId !== agent.id
-  )
-    return false;
+  const bot = namedBot(task);
+  if (bot !== undefined && bot !== agent.id) return false;
   if (!agentMayTakeTask(agent, task)) return false;
   if (!agentWorks(agent) || (agent.projectId !== null && agent.projectId !== task.projectId)) {
     return false;
@@ -294,6 +290,19 @@ export function startsForTask(agent: TaskAgent, task: Task, nowMs: number): bool
   if (agent.startTags.length === 0) return true;
   const tags = new Set(task.tags);
   return agent.startTags.every((tag) => tags.has(tag));
+}
+
+/** Why the agent may not start within a caller's modes (see TaskChangedInput.startCeiling), or null. */
+function startCeilingRefusal(
+  agent: TaskAgent,
+  startCeiling: RunModes | null | undefined,
+): string | null {
+  if (startCeiling === undefined) return null;
+  if (startCeiling === null)
+    return `${agent.name} didn't start: the chat that changed this task can't start agents right now. Change the task yourself in Tasks to start it.`;
+  return broaderRunMode(agentRunModes(agent.config), startCeiling) === null
+    ? null
+    : `${agent.name} didn't start: the chat that changed this task has fewer permissions than the agent needs. Change the task yourself in Tasks to start it.`;
 }
 
 /**
@@ -1145,17 +1154,10 @@ const make = Effect.gen(function* () {
     } else if (previousRun !== undefined && !runsAgain(agent, task, previousRun)) {
       return;
     }
-    if (
-      startCeiling !== undefined &&
-      (startCeiling === null || broaderRunMode(agentRunModes(agent.config), startCeiling) !== null)
-    ) {
-      yield* recordNotStarted(
-        task,
-        agent,
-        startCeiling === null
-          ? `${agent.name} didn't start: the chat that changed this task can't start agents right now. Change the task yourself in Tasks to start it.`
-          : `${agent.name} didn't start: the chat that changed this task has fewer permissions than the agent needs. Change the task yourself in Tasks to start it.`,
-      );
+    // The claim checks the durable limit too, even on passes without a caller.
+    const refusal = startCeilingRefusal(agent, startCeiling);
+    if (refusal !== null) {
+      yield* recordNotStarted(task, agent, refusal);
       return;
     }
 
@@ -1182,6 +1184,7 @@ const make = Effect.gen(function* () {
         triggerRunId: trigger?.run.id ?? null,
         continuesRunId: null,
         startableAt: timestamp,
+        startModes: { runtimeMode, interactionMode },
       })
       .pipe(
         Effect.map(Option.getOrNull),
@@ -1196,13 +1199,14 @@ const make = Effect.gen(function* () {
         ),
       );
     if (run === null) {
-      // A change committed since the checks above wins silently. A task that still
-      // matches was refused for the one rule not checked above: a bot works only in
-      // its own projects.
+      // Re-read both sides of the claim. An archived or deleted worker is no longer
+      // a match, so telling the user to add the project to a bot would be misleading.
       const latest = yield* repository.getById({ id: task.id });
+      const current = yield* repository.getAgentById({ id: agent.id });
       if (
         Option.isSome(latest) &&
-        startsForTask(agent, latest.value, Date.parse(yield* now)) &&
+        Option.isSome(current) &&
+        startsForTask(current.value, latest.value, Date.parse(yield* now)) &&
         Option.isNone(
           yield* repository.findActiveAgentRunForTaskAgent({
             taskId: task.id,
@@ -1213,7 +1217,8 @@ const make = Effect.gen(function* () {
         yield* recordNotStarted(
           latest.value,
           agent,
-          "This is a bot, and this task's project is not one of its projects. Add the project in the bot's settings, or create the task in one of its projects.",
+          startCeilingRefusal(current.value, yield* repository.startCeiling({ id: task.id })) ??
+            "This is a bot, and this task's project is not one of its projects. Add the project in the bot's settings, or create the task in one of its projects.",
         );
       return;
     }

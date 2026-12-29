@@ -74,13 +74,20 @@ export const recentGroupWork = (
 ) => sql<GroupWork>`
   SELECT t.id, m.agent_id AS owner, substr(t.title, 1, 120) AS title, t.status,
     COALESCE(r.status, 'not started') AS run, t.updated_at AS "updatedAt",
-    CASE WHEN r.status = 'completed' AND t.updated_at >= r.started_at
-      THEN substr(t.output, 1, 500) || CASE WHEN length(t.output) > 500 THEN '…' ELSE '' END
+    CASE WHEN r.status = 'completed' AND json_type(e.payload_json, '$.summary') = 'text'
+      THEN substr(json_extract(e.payload_json, '$.summary'), 1, 500) ||
+        CASE WHEN length(json_extract(e.payload_json, '$.summary')) > 500 THEN '…' ELSE '' END
     END AS result
   FROM tasks t JOIN bot_groups g ON g.chat_thread_id = t.source_thread_id AND g.project_id = t.project_id
   LEFT JOIN task_agent_runs r ON r.id = (
     SELECT id FROM task_agent_runs WHERE task_id = t.id ORDER BY started_at DESC, id DESC LIMIT 1
   )
+  LEFT JOIN task_events e ON e.id = r.id || ':task-agent-result'
+    AND e.task_id = t.id AND e.kind = 'task.agent-result'
+    AND json_extract(e.payload_json, '$.source') = 'task_agent_result'
+    AND json_extract(e.payload_json, '$.agentRunId') = r.id
+    AND json_extract(e.payload_json, '$.agentId') = r.agent_id
+    AND json_extract(e.payload_json, '$.threadId') = r.thread_id
   JOIN bot_group_members m ON m.group_id = g.id AND m.agent_id = COALESCE(
     r.agent_id, json_extract(t.metadata_json, '$.targetAgentId')
   )

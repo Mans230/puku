@@ -12,7 +12,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import type { BotService } from "../bots/BotService.ts";
-import type { TaskRepositoryShape } from "../persistence/TaskRepository.ts";
+import type { PersistTaskInput, TaskRepositoryShape } from "../persistence/TaskRepository.ts";
 import type { TaskToolCallResult, TaskToolInvocationContext } from "../tools/TaskToolTypes.ts";
 import type { InstructionUpdatesServiceShape } from "./InstructionUpdatesService.ts";
 
@@ -47,7 +47,13 @@ export interface InstructionUpdateToolDeps {
     name: string,
     context: TaskToolInvocationContext,
   ) => Effect.Effect<string | null, unknown>;
-  readonly actor: (context: TaskToolInvocationContext) => Effect.Effect<TaskActor, unknown>;
+  /** Who a task write acts as, and the broadest modes agents may start in because of it. */
+  readonly caller: (
+    context: TaskToolInvocationContext,
+  ) => Effect.Effect<
+    { readonly actor: TaskActor } & Pick<PersistTaskInput, "startCeiling">,
+    unknown
+  >;
 }
 
 /**
@@ -128,9 +134,11 @@ export const callInstructionUpdateTool = Effect.fn("InstructionUpdateTools.call"
     }
     case "task_status_rename": {
       const request = yield* decoders.task_status_rename(args);
+      const { actor, startCeiling } = yield* deps.caller(context);
       const renamed = yield* deps.repository.renameTaskStatus({
         ...request,
-        actor: yield* deps.actor(context),
+        actor,
+        startCeiling,
         dryRun,
       });
       return result({
@@ -140,6 +148,9 @@ export const callInstructionUpdateTool = Effect.fn("InstructionUpdateTools.call"
         ids: renamed.renamed,
         skipped: renamed.skipped,
         automations: renamed.automations,
+        ...(renamed.skippedAutomations.length > 0
+          ? { skippedAutomations: renamed.skippedAutomations }
+          : {}),
         ...(renamed.renamed.length > 0
           ? { undo: `task_status_rename from "${request.to}" to "${request.from}" with these ids.` }
           : {}),

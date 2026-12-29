@@ -33,7 +33,7 @@ import {
   turnContextFor,
 } from "../../../../apps/server/src/orchestration-v2/TurnContext.ts";
 import { TASK_MIGRATION_CONTRIBUTION } from "../persistence/migrations/index.ts";
-import { SharedMemoryForgetRepairMigration } from "../persistence/migrations/062_SharedMemoryForgetRepair.ts";
+import { SharedMemoryForgetRepairMigration } from "../persistence/migrations/064_SharedMemoryForgetRepair.ts";
 import { SHARED_MEMORY_RPC_CONTRIBUTION } from "./contributions.ts";
 import { SharedMemoryExtractor } from "./SharedMemoryExtractor.ts";
 import { SharedMemoryMcpToolsLive } from "./SharedMemoryMcpTools.ts";
@@ -701,7 +701,7 @@ it.effect("gives the tools to a person's chat and refuses background work and su
 });
 
 it.effect(
-  "062 purges pre-fix history through a recorded forget and keeps later saves in scope",
+  "064 purges pre-fix history through a recorded forget and keeps later saves in scope",
   () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -728,7 +728,7 @@ it.effect(
         yield* sql`SELECT forgotten_at FROM shared_memory_forgotten ORDER BY forgotten_at`,
         [{ forgotten_at: "2026-01-04" }, { forgotten_at: "2026-01-07" }],
       );
-    }).pipe(Effect.provide(sharedMemoryLayer(undefined, 59))),
+    }).pipe(Effect.provide(sharedMemoryLayer(undefined, 61))),
 );
 
 it.effect("a surviving deletion row orders same-time saves by version during repair", () =>
@@ -750,7 +750,7 @@ it.effect("a surviving deletion row orders same-time saves by version during rep
     assert.deepEqual(yield* sql`SELECT forgotten_at FROM shared_memory_forgotten`, [
       { forgotten_at: "2026-01-03" },
     ]);
-  }).pipe(Effect.provide(sharedMemoryLayer(undefined, 58))),
+  }).pipe(Effect.provide(sharedMemoryLayer(undefined, 60))),
 );
 
 it.effect("upgrading keeps facts and history, finishes old forgets and starts learning now", () =>
@@ -763,7 +763,20 @@ it.effect("upgrading keeps facts and history, finishes old forgets and starts le
           migrations: TASK_MIGRATION_CONTRIBUTION.migrations.filter((item) => item.version <= last),
         },
       ]);
-    for (const version of [55, 56, 57, 58]) yield* upTo(version);
+    yield* upTo(55);
+    const upgrade = Effect.fnUntraced(function* (version: number, name: string) {
+      const applied = yield* upTo(version);
+      assert.deepEqual(
+        applied.map(({ version, name }) => ({ version, name })),
+        [{ version, name }],
+      );
+      assert.deepEqual(yield* upTo(version), []);
+    });
+    yield* upgrade(56, "TaskStartCeiling");
+    yield* upgrade(57, "GroupQuestions");
+    yield* upgrade(58, "PlanOrchestrator");
+    yield* upgrade(59, "SharedMemory");
+    yield* upgrade(60, "PlanApproval");
     yield* sql`INSERT INTO shared_memory_settings (id, updated_at, last_error)
       VALUES (1, 'old', 'one for every chat')`;
     const add = (
@@ -820,7 +833,12 @@ it.effect("upgrading keeps facts and history, finishes old forgets and starts le
     }
 
     yield* TestClock.adjust("1 hour");
-    for (const version of [59, 60, 61, 62, 62]) yield* upTo(version);
+    yield* upgrade(61, "SharedMemoryHardening");
+    yield* upgrade(62, "PlanReadOnlyRun");
+    yield* upgrade(63, "SharedMemoryCursors");
+    yield* upgrade(64, "SharedMemoryForgetRepair");
+    yield* upgrade(65, "SharedMemoryProjectMoves");
+    yield* upgrade(66, "BotMemoryReviewCursors");
     assert.deepEqual(
       yield* sql`SELECT id, version_number AS version, is_current AS current,
         superseded_by AS next, reason FROM shared_memory_versions ORDER BY id`,

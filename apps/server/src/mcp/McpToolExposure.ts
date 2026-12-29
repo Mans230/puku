@@ -97,6 +97,9 @@ const MAX_PROXY_SCHEMA_BYTES = 8_000;
 const MAX_LOADED = 60;
 // OpenCode adds its own tools to each request. Leave room for 24 of them.
 const CORE_TOOL_BUDGET = 128 - 24;
+// Browser and desktop control are often used together. Keep the primary controls
+// once requested, behind the newest best match, before secondary search results.
+const PRIMARY_CONTROLS = new Set(["computer_screenshot", "computer_click", "preview_open"]);
 // Threads that ended are never reported here, so keep only the newest.
 const MAX_THREADS = 256;
 
@@ -220,7 +223,13 @@ export const make = (
       if (name !== TOOL_CALL && !isSearchOnly(name)) core.add(name);
     }
     const room = Math.max(0, CORE_TOOL_BUDGET - core.size);
-    const searchOnly = new Set([...listed].reverse().filter(isSearchOnly).slice(0, room));
+    const recent = [...listed].reverse().filter(isSearchOnly);
+    const priority = new Set([
+      ...recent.slice(0, 1),
+      ...recent.filter((name) => PRIMARY_CONTROLS.has(name)),
+      ...recent,
+    ]);
+    const searchOnly = new Set([...priority].slice(0, room));
     loaded.delete(threadId);
     loaded.set(threadId, { all: listed, searchOnly });
     for (const oldest of loaded.keys()) {

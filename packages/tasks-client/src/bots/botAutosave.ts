@@ -3,7 +3,11 @@
  * meanwhile saves after it. A value equal to the last saved one sends nothing,
  * and a failed save is retried with the next change.
  */
-export function createAutosave<T>(initial: T | null, initialWrite: (value: T) => Promise<void>) {
+export function createAutosave<T>(
+  initial: T | null,
+  initialWrite: (value: T) => Promise<void>,
+  serverSnapshot?: object,
+) {
   const keyOf = (value: T) => JSON.stringify(value);
   let saved = initial === null ? null : keyOf(initial);
   let latest = initial;
@@ -47,7 +51,13 @@ export function createAutosave<T>(initial: T | null, initialWrite: (value: T) =>
       return running;
     },
     /** The current form, or null while it is invalid. */
-    update(value: T | null, nextWrite: (value: T) => Promise<void>) {
+    update(value: T | null, nextWrite: (value: T) => Promise<void>, snapshot?: object) {
+      // The same text can be a new edit after another device changed the bot. The
+      // field filter in the writer still skips a refresh with no local changes.
+      if (snapshot !== serverSnapshot) {
+        serverSnapshot = snapshot;
+        saved = null;
+      }
       latest = value;
       write = nextWrite;
     },

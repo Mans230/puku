@@ -5,6 +5,9 @@ import {
   scopedThreadKey,
 } from "@t3tools/client-runtime/environment";
 import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  AuthStandardClientScopes,
   MessageId,
   ORCHESTRATION_V2_WS_METHODS,
   ThreadId,
@@ -12,6 +15,7 @@ import {
   type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { createModelCapabilities } from "@t3tools/shared/model";
 import type { Bot } from "@t3tools/tasks-contracts/v1";
 import type * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
@@ -29,12 +33,15 @@ import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/compo
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { environmentSession, sessionHasScope } from "~/state/session";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
 import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
 import { openThreadPopout, threadPopoutWindow } from "~/threadPopoutStore";
 import { bot } from "~/uiStates/sidebarRowFixtures";
 import { installBotServer } from "../../test/fakeBotServer";
 import {
+  CODEX_PROVIDER,
   ENVIRONMENT_ID,
   PROJECT_ID,
   answerRpc,
@@ -1461,19 +1468,41 @@ describe("A new bot", () => {
     const instructions = page.getByRole("textbox", { name: "Instructions" });
     await expect.element(instructions).toHaveValue(initial.agent.config.instructions);
     const name = page.getByRole("textbox", { name: "Name", exact: true });
+    await userEvent.click(name);
     {
-      // The undo has to precede the autosave even on a slow browser runner.
+      // Browser provider commands advance fake timers while waiting for the
+      // driver. Dispatch the edit and undo locally to keep them 799 ms apart.
       using _timers = fakeTimers();
-      await userEvent.fill(name, "Temporary");
-      await userEvent.fill(name, initial.agent.name);
+      const input = name.element() as HTMLInputElement;
+      const description = instructions.element() as HTMLTextAreaElement;
+      const fill = (field: HTMLInputElement | HTMLTextAreaElement, value: string) =>
+        act(() => {
+          field.focus();
+          const prototype =
+            field instanceof HTMLInputElement
+              ? HTMLInputElement.prototype
+              : HTMLTextAreaElement.prototype;
+          Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(field, value);
+          field.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      await fill(input, "Temporary");
+      expect(input.value).toBe("Temporary");
+      await vi.advanceTimersByTimeAsync(799);
+      expect(server.saved).toHaveLength(0);
+      await fill(input, initial.agent.name);
+      expect(input.value).toBe(initial.agent.name);
+      await fill(input, initial.agent.name + " ");
+      await fill(description, initial.agent.config.instructions + "\n");
       await vi.advanceTimersByTimeAsync(800);
+      expect(input.value).toBe(initial.agent.name + " ");
+      expect(description.value).toBe(initial.agent.config.instructions + "\n");
       expect(server.saved).toHaveLength(0);
     }
     server.bots = [updated];
     server.publishAgentsChanged();
     await expect.element(instructions).toHaveValue(updated.agent.config.instructions);
     await expect.element(name).toHaveValue(updated.agent.name);
-    await userEvent.fill(name, "Reviewer");
+    await userEvent.fill(name, "Reviewer ");
     await userEvent.click(page.getByRole("button", { name: "Introduce again" }));
     await vi.waitFor(() => expect(server.introduced).toHaveLength(1));
     expect(server.saved).toHaveLength(1);
@@ -1482,6 +1511,63 @@ describe("A new bot", () => {
       config: updated.agent.config,
       settingsEdit: { threadId: updated.threadId, fields: ["name"] },
     });
+  });
+
+  it("allows changing model options only with permission to edit bots", async () => {
+    let canEdit = true;
+    const chat = welcomeChat("nova-permission");
+    const capabilities = createModelCapabilities({
+      optionDescriptors: [
+        {
+          id: "effort",
+          role: "reasoning",
+          type: "select",
+          label: "Effort",
+          options: [
+            { id: "low", label: "Low" },
+            { id: "high", label: "High", isDefault: true },
+          ],
+          currentValue: "high",
+        },
+      ],
+    });
+    using _environment = installFakeEnvironment([chat], {
+      scopes: () =>
+        AuthStandardClientScopes.filter(
+          (scope) => canEdit || scope !== AuthOrchestrationOperateScope,
+        ),
+      providers: [
+        {
+          ...CODEX_PROVIDER,
+          models: CODEX_PROVIDER.models.map((model) => ({ ...model, capabilities })),
+        },
+      ],
+    });
+    using server = installBotServer([nova(chat.id)]);
+    const { app } = await openApp(`/bots?environment=${ENVIRONMENT_ID}&bot=nova`);
+    await using _app = app;
+    const effort = page.getByRole("button", { name: "High", exact: true });
+    await expect.element(effort).toBeEnabled();
+    // The app retains the session across mounts. Revalidate it on the same connection
+    // so this also exercises a permission change while the editor is open.
+    const session = environmentSession.sessionStateAtom(ENVIRONMENT_ID);
+    const setCanEdit = async (value: boolean) => {
+      canEdit = value;
+      appAtomRegistry.refresh(session);
+      await vi.waitFor(() => {
+        const current = appAtomRegistry.get(session);
+        expect(sessionHasScope(current, AuthOrchestrationReadScope)).toBe(true);
+        expect(sessionHasScope(current, AuthOrchestrationOperateScope)).toBe(value);
+      });
+    };
+    try {
+      await setCanEdit(false);
+      await expect.element(effort).toBeDisabled();
+    } finally {
+      await setCanEdit(true);
+    }
+    await expect.element(effort).toBeEnabled();
+    expect(server.saved).toEqual([]);
   });
 
   it("switches when a fact is included and restores an archived one", async () => {

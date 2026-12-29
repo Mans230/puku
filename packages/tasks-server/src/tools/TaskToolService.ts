@@ -72,6 +72,7 @@ import {
   CUSTOM_INSTRUCTIONS_MAX_CHARS,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   ProjectId,
+  ThreadId,
   type ModelSelection,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
@@ -85,11 +86,13 @@ import type { TaskToolInvocationContext } from "./TaskToolTypes.ts";
 import { agentRunModes, broaderRunMode, type RunModes } from "../agents/runModes.ts";
 import {
   agentWorks,
+  isBlockedTaskStatus,
   nextAgentArchivedAt,
   noMatchingAgentReason,
   releasedRunId,
   startsForTask,
   TaskAgentService,
+  type TaskChangedInput,
 } from "../agents/TaskAgentService.ts";
 import { parseAutomationCron } from "../automations/automationSchedule.ts";
 import { automationToolWriteRefusal } from "../automations/automationToolPolicy.ts";
@@ -100,7 +103,9 @@ import {
   TaskToolContextResolver,
 } from "../context/TaskToolContextResolver.ts";
 import { InboxProject } from "../inbox/InboxProject.ts";
-import { BotService } from "../bots/BotService.ts";
+import { botExistsRefusal, BotService } from "../bots/BotService.ts";
+import { isGroupThread } from "../bots/BotTurnOrigin.ts";
+import { BotWorkOwner } from "../bots/BotWorkOwner.ts";
 import {
   callInstructionUpdateTool,
   isInstructionUpdateTool,
@@ -108,6 +113,7 @@ import {
 import { InstructionUpdatesService } from "../instructionUpdates/InstructionUpdatesService.ts";
 import { TaskScheduleService } from "../schedule/TaskScheduleService.ts";
 import { TaskRepository, type PersistTaskInput } from "../persistence/TaskRepository.ts";
+import { changesStarts } from "../persistence/taskTriggerChange.ts";
 import {
   composeTaskPromptSettings,
   TaskPromptSettingsStore,
@@ -390,6 +396,26 @@ function callerRunModes(context: TaskToolInvocationContext): RunModes | null {
   };
 }
 
+/** Fails a task write inside its transaction, so nothing the call wrote is kept. */
+class TaskWriteRefused extends Schema.TaggedError<TaskWriteRefused>()("TaskWriteRefused", {
+  reason: Schema.String,
+}) {}
+const isTaskWriteRefused = Schema.is(TaskWriteRefused);
+
+/** A task write that committed: the task before it, null for a new one, and what to schedule. */
+interface TaskWrite {
+  readonly before: Task | null;
+  readonly change: TaskChangedInput;
+}
+
+/** Whether a write can start an agent at all: the task is new, or changed what triggers read. */
+const canStart = (before: Task | null, task: Task) =>
+  before === null || changesStarts(before, task);
+
+/** What a caller does about the run holding a task it may not change. */
+const RUN_OPTIONS =
+  "Read the task with task_get; message the run with agent_run_message, or stop it with agent_run_stop first.";
+
 /** Who a tool call acts as in task history: the calling task-agent run, else the calling thread. */
 function toolActor(context: TaskToolInvocationContext, callerRun: TaskAgentRun | null): TaskActor {
   if (callerRun !== null) return { type: "agent-run", agentRunId: callerRun.id };
@@ -422,7 +448,9 @@ function newTask(
     // caller passes may be copied from history, as in a fork of the chat that
     // created earlier tasks, and would send the reports there. null opts out.
     sourceThreadId: item.sourceThreadId === null ? null : (threadId ?? item.sourceThreadId ?? null),
-    sourceRunId: item.sourceRunId ?? null,
+    // A run named here would move the task's origin to that run's chat, but a group's work is
+    // counted by where it started.
+    sourceRunId: threadId !== null && isGroupThread(threadId) ? null : (item.sourceRunId ?? null),
     metadata: item.metadata ?? null,
     tags: item.tags ?? [],
     notBefore: item.notBefore ?? null,
@@ -448,9 +476,14 @@ const lacksAudience = (raw: unknown) =>
 // and retry checks even when the caller knows a worker's tag or targetAgentId.
 const GROUP_ASSIGNMENT =
   "In a group use bot_assign with a member's recipientId and a stable requestId for agent work. Use task_create only for the person's own tasks.";
+/** The same rule for a chat a group started, which has no bot_assign. */
+const GROUP_HELPER_ASSIGNMENT =
+  "This chat was started from a bot group, where only bot_assign starts agents. Report what needs doing instead, so the group can assign it. A person can also start it in the Tasks view.";
 
-const groupAssignmentError = (context: TaskToolInvocationContext, audience: TaskAudience) =>
-  audience === "agent" && context.threadId?.startsWith("bot-group:") ? GROUP_ASSIGNMENT : null;
+const groupAssignmentError = ({ threadId }: TaskToolInvocationContext, audience: TaskAudience) =>
+  audience === "agent" && threadId !== undefined && isGroupThread(threadId)
+    ? GROUP_ASSIGNMENT
+    : null;
 
 /** Where task_create's tasks show, so a caller sees at once whose task it made. */
 const SHOWN_IN: Record<TaskAudience, string> = {
@@ -578,6 +611,13 @@ const make = Effect.gen(function* () {
             : `Bot '${id}' was not found.`,
         ),
       );
+  const agentExistsRefusal = Effect.fn("TaskToolService.agentExistsRefusal")(function* (
+    agent: TaskAgent,
+  ) {
+    const isBot = (yield* bots.removal(agent.id)) !== null;
+    const archived = agent.archivedAt === null ? "" : "archived ";
+    return `Agent '${agent.id}' already exists: the ${archived}${isBot ? "bot" : "worker"} ${agent.name}. Use ${isBot ? "bot_update" : "agent_update"} to change it, or create a new agent with another id.`;
+  });
   /**
    * Same rule as `instructionsWriteAccess`: unattended task-agent runs read
    * untrusted content and cannot create or edit bots unless explicitly opted in.
@@ -670,22 +710,32 @@ const make = Effect.gen(function* () {
    * Archived tasks an agent may not unarchive, with the reason: unarchiving
    * would start an enabled agent that this caller may not start (see
    * `runStartRefusal`). Checked as if notBefore had passed, since a postponed
-   * task starts its agents later without asking again. Outside a dry run it
-   * runs inside the unarchive's transaction (see `setTasksArchived`).
+   * task starts its agents later without asking again. A bot group may start
+   * none this way. Outside a dry run it runs inside the unarchive's
+   * transaction (see `setTasksArchived`).
    */
   const unarchiveRefusals = Effect.fn("TaskToolService.unarchiveRefusals")(function* (
     ids: ReadonlyArray<TaskId>,
-    context: TaskToolInvocationContext,
+    { context, groupRule }: TaskCaller,
   ) {
     const refusals = new Map<TaskId, string>();
-    const agents = (yield* repository.listAllAgents()).filter(agentWorks);
-    if (agents.length === 0) return refusals;
+    const agentsFor = projectAgents();
     for (const id of new Set(ids)) {
       const task = Option.getOrNull(yield* repository.getById({ id }));
       if (task === null || task.archivedAt === null) continue;
+      const unarchived = { ...task, archivedAt: null };
+      const agents = (yield* agentsFor(task.projectId)).filter(agentWorks);
+      if (groupRule !== null) {
+        const [agent] = yield* startedOn(unarchived, agents);
+        if (agent !== undefined)
+          refusals.set(
+            id,
+            `Unarchiving it starts agent '${agent.name}' (${agent.id}). ${groupRule}`,
+          );
+        continue;
+      }
       for (const agent of agents) {
-        if (!startsForTask(agent, { ...task, archivedAt: null }, Number.POSITIVE_INFINITY))
-          continue;
+        if (!startsForTask(agent, unarchived, Number.POSITIVE_INFINITY)) continue;
         const refusal = runStartRefusal(
           context,
           agentRunModes(agent.config),
@@ -701,11 +751,284 @@ const make = Effect.gen(function* () {
   });
 
   /**
+   * Why the caller's task writes may start no agent at all, or null. A bot group hands out work
+   * with bot_assign only, and a chat it started acts for it. A worker's run does not: it cannot
+   * call bot_assign, and starting the next task in its queue is part of its job.
+   */
+  const groupStartRule = Effect.fn("TaskToolService.groupStartRule")(function* ({
+    threadId,
+  }: TaskToolInvocationContext) {
+    if (threadId === undefined) return null;
+    if (isGroupThread(threadId)) return GROUP_ASSIGNMENT;
+    const owner = yield* BotWorkOwner;
+    if (owner == null || !isGroupThread(ThreadId.make(owner))) return null;
+    const run = yield* repository.findLatestAgentRunByThreadId({ threadId });
+    return Option.isSome(run) ? null : GROUP_HELPER_ASSIGNMENT;
+  });
+
+  /** The caller of a task write, read in the write's transaction. */
+  const taskCaller = Effect.fn("TaskToolService.taskCaller")(function* (
+    context: TaskToolInvocationContext,
+  ) {
+    const run = context.threadId
+      ? Option.getOrNull(
+          yield* repository.findActiveAgentRunByThreadId({ threadId: context.threadId }),
+        )
+      : null;
+    const groupRule = yield* groupStartRule(context);
+    return {
+      context,
+      run,
+      actor: toolActor(context, run),
+      groupRule,
+      // A worker that can take the task only later, once enabled, must not start on it then.
+      startCeiling: groupRule === null ? callerRunModes(context) : null,
+    };
+  });
+  type TaskCaller = Effect.Success<ReturnType<typeof taskCaller>>;
+
+  // Use the same allowed projects as the run claim. Cache per operation, never across writes.
+  function projectAgents() {
+    const byProject = new Map<Task["projectId"], ReadonlyArray<TaskAgent>>();
+    return Effect.fnUntraced(function* (projectId: Task["projectId"]) {
+      const known = byProject.get(projectId);
+      if (known) return known;
+      const agents = yield* repository.listAllAgents({ allowedInProject: projectId });
+      byProject.set(projectId, agents);
+      return agents;
+    });
+  }
+
+  /**
+   * The agents a write starts on the task it stored, at once or when notBefore passes: their
+   * triggers match and they are not on it already. An agent that reacts to run statuses also
+   * needs an ended run to react to.
+   */
+  const startedOn = Effect.fn("TaskToolService.startedOn")(function* (
+    task: Task,
+    agents: ReadonlyArray<TaskAgent>,
+  ) {
+    const matching = agents.filter((agent) => startsForTask(agent, task, Number.POSITIVE_INFINITY));
+    if (matching.length === 0) return matching;
+    const active = yield* repository.listActiveAgentRunsForTask({ id: task.id });
+    const started: TaskAgent[] = [];
+    for (const agent of matching) {
+      if (active.some(({ agentId }) => agentId === agent.id)) continue;
+      if (agent.startRunStatuses.length > 0) {
+        const ended = yield* repository.findRunStatusTriggers({
+          taskId: task.id,
+          agentId: agent.id,
+          statuses: agent.startRunStatuses,
+          completedAfter: agent.createdAt,
+        });
+        if (ended.length === 0) continue;
+      }
+      started.push(agent);
+    }
+    return started;
+  });
+
+  /** Fails a bot group's write that would start an agent, which undoes the write. */
+  const refuseGroupStart = Effect.fn("TaskToolService.refuseGroupStart")(function* (
+    before: Task | null,
+    task: Task,
+    groupRule: string | null,
+  ) {
+    if (groupRule === null || !canStart(before, task)) return;
+    const [agent] = yield* startedOn(
+      task,
+      yield* repository.listAllAgents({ allowedInProject: task.projectId }),
+    );
+    if (agent !== undefined)
+      return yield* new TaskWriteRefused({
+        reason: `Agent '${agent.name}' (${agent.id}) starts on a task with this status and these tags. ${groupRule}`,
+      });
+  });
+
+  /** A run of another thread working on the task; null when the caller's own run is on it too. */
+  const foreignRun = (id: TaskId, { threadId }: TaskToolInvocationContext) =>
+    repository
+      .listActiveAgentRunsForTask({ id })
+      .pipe(
+        Effect.map((active) =>
+          active.some((run) => run.threadId === threadId) ? null : (active[0] ?? null),
+        ),
+      );
+
+  /**
+   * Changes a stored task for an agent. Runs in the write's transaction, so what it checks
+   * still holds when the change commits.
+   */
+  const updateTask = Effect.fn("TaskToolService.updateTask")(function* (
+    before: Task,
+    input: TaskUpdateInput,
+    { context, run, actor, groupRule, startCeiling }: TaskCaller,
+  ) {
+    const audience = input.audience ?? before.audience;
+    // A status set with the update must suit the audience it ends with;
+    // a task handed to a person without one reopens (see upsert).
+    const invalid =
+      (before.audience === "person" ? groupAssignmentError(context, audience) : null) ??
+      taskKindAudienceError(input.kind ?? before.kind, audience) ??
+      (input.status !== undefined ? personTaskStatusError(audience, input.status) : null);
+    if (invalid !== null) return yield* new TaskWriteRefused({ reason: invalid });
+    if (
+      (input.sourceThreadId !== undefined && input.sourceThreadId !== before.sourceThreadId) ||
+      (input.sourceRunId !== undefined && input.sourceRunId !== before.sourceRunId)
+    )
+      return yield* new TaskWriteRefused({
+        reason: "A task must keep the original chat and request for its reports.",
+      });
+    // A run a person's message continued was told only the earlier runs'
+    // ids of its thread; claiming with one of them claims for itself.
+    const requestedRun =
+      run !== null && input.assigneeAgentRunId != null && input.assigneeAgentRunId !== run.id
+        ? Option.getOrNull(
+            yield* repository.getAgentRunById({
+              id: TaskAgentRunId.make(input.assigneeAgentRunId),
+            }),
+          )
+        : null;
+    const update =
+      run !== null && requestedRun?.threadId === run.threadId
+        ? { ...input, assigneeAgentRunId: run.id }
+        : input;
+    const task = yield* repository.update({ ...update, actor, startCeiling });
+    // An audience change can normalize the status without an explicit status field.
+    // Refusing here rolls back the task, its history and the rest of the batch.
+    const working = task.status !== before.status ? yield* foreignRun(before.id, context) : null;
+    if (working !== null)
+      return yield* new TaskWriteRefused({
+        reason: `Task '${before.id}' is being worked on by run ${working.id}, started ${working.startedAt}, so its status cannot change now. ${RUN_OPTIONS}`,
+      });
+    const released = releasedRunId({
+      before,
+      after: task,
+      requestedAssignee: update.assigneeAgentRunId,
+      callerRun: run,
+    });
+    if (released !== null && isBlockedTaskStatus(task.status)) {
+      // Releasing an already blocked run publishes a new run-status trigger even
+      // when no ordinary trigger fields changed. Persist its limit before finalization.
+      if (groupRule !== null) {
+        const active = yield* repository.listActiveAgentRunsForTask({ id: task.id });
+        const blocked = active.find((item) => item.id === released && item.triggerRunId === null);
+        if (blocked) {
+          // A follow-up cannot use broader modes than the run that reported the blocker.
+          const shell = yield* threads
+            .getThreadShell(blocked.threadId)
+            .pipe(Effect.orElseSucceed(() => null));
+          const agents = yield* repository.listAllAgents({ allowedInProject: task.projectId });
+          const next = agents.find(
+            (agent) =>
+              agent.startRunStatuses.includes("blocked") &&
+              shell !== null &&
+              broaderRunMode(agentRunModes(agent.config), shell) === null &&
+              !active.some((running) => running.agentId === agent.id) &&
+              startsForTask(agent, task, Number.POSITIVE_INFINITY),
+          );
+          if (next)
+            return yield* new TaskWriteRefused({
+              reason: `Releasing a blocked run starts '${next.name}'. ${groupRule}`,
+            });
+        }
+      }
+      yield* repository.narrowStartCeiling({ id: task.id, ceiling: startCeiling });
+    }
+    yield* refuseGroupStart(before, task, groupRule);
+    return {
+      before,
+      change: {
+        task,
+        reason: "updated",
+        startCeiling,
+        releasedRunId: released,
+      },
+    } satisfies TaskWrite;
+  });
+
+  /**
+   * Stores a new task. An id that is taken updates its task instead, under the same checks and
+   * keeping what the call leaves out, unless another thread's run is working on it.
+   */
+  const createTask = Effect.fn("TaskToolService.createTask")(function* (
+    item: TaskToolCreateItem,
+    task: PersistTaskInput,
+    caller: TaskCaller,
+  ) {
+    const { actor, groupRule, startCeiling } = caller;
+    const before = Option.getOrNull(yield* repository.getById({ id: task.id }));
+    if (before === null) {
+      const saved = yield* repository.upsert({ ...task, actor, startCeiling });
+      yield* refuseGroupStart(before, saved, groupRule);
+      return {
+        before,
+        change: { task: saved, reason: "created", startCeiling },
+      } satisfies TaskWrite;
+    }
+    const working = yield* foreignRun(before.id, caller.context);
+    if (working !== null)
+      return yield* new TaskWriteRefused({
+        reason: `Task '${before.id}' already exists, and run ${working.id}, started ${working.startedAt}, is working on it. ${RUN_OPTIONS}`,
+      });
+    // Repeating a create may update the task, but never changes where it reports.
+    return yield* updateTask(
+      before,
+      {
+        ...item,
+        id: before.id,
+        projectId: task.projectId,
+        sourceThreadId: before.sourceThreadId,
+        sourceRunId: before.sourceRunId,
+      },
+      caller,
+    );
+  });
+
+  /** For a write's reply: the agents it would start if the caller had their modes, or null. */
+  const startWarning = Effect.fn("TaskToolService.startWarning")(
+    function* (
+      context: TaskToolInvocationContext,
+      writes: ReadonlyArray<TaskWrite>,
+      checkWaiting = false,
+    ) {
+      const agentsFor = projectAgents();
+      const single = checkWaiting ? writes[0]?.change.task : undefined;
+      if (single) {
+        const waiting = noMatchingAgentReason(
+          yield* agentsFor(single.projectId),
+          single,
+          Date.parse(yield* now),
+        );
+        if (waiting !== null) return waiting;
+      }
+      const tasks = writes.flatMap(({ before, change: { task } }) =>
+        canStart(before, task) ? [task] : [],
+      );
+      if (tasks.length === 0) return null;
+      const started = new Map<TaskAgentId, TaskAgent>();
+      for (const task of tasks)
+        for (const agent of yield* startedOn(task, yield* agentsFor(task.projectId)))
+          started.set(agent.id, agent);
+      const refusals = [...started.values()].flatMap(
+        (agent) =>
+          runStartRefusal(context, agentRunModes(agent.config), `Starting ${agent.name} on it`) ??
+          [],
+      );
+      return refusals.length === 0 ? null : refusals.join(" ");
+    },
+    Effect.orElseSucceed(
+      () => "Saved. Couldn't check which agents will start. Check the task before retrying.",
+    ),
+  );
+
+  /**
    * task_create with a tasks list. Every item is checked before anything is
    * written, then all tasks are stored in one transaction in list order, so
    * each goes to the top above the one before it: the first ends lowest, and
-   * a queue, which runs from the bottom, takes them in list order. Agents
-   * are scheduled per task after the commit, as for single creates.
+   * a queue, which runs from the bottom, takes them in list order. An item
+   * refused against its stored task undoes the ones before it. Agents are
+   * scheduled per task after the commit, as for single creates.
    */
   const createTasks = Effect.fn("TaskToolService.createTasks")(function* (
     args: Record<string, unknown>,
@@ -724,30 +1047,30 @@ const make = Effect.gen(function* () {
         text: `tasks takes 1 to ${TASK_CREATE_BATCH_LIMIT} tasks; got ${input.tasks.length}. No task was created.`,
       };
     const items: TaskToolCreateItem[] = [];
-    for (const [index, raw] of input.tasks.entries()) {
+    const invalidItem = (index: number, reason: string) => {
+      const raw = input.tasks[index];
       const title =
         typeof raw === "object" && raw !== null && "title" in raw ? raw.title : undefined;
-      const named = `tasks[${index}]${typeof title === "string" ? ` (${JSON.stringify(title)})` : ""}`;
+      return `tasks[${index}]${typeof title === "string" ? ` (${JSON.stringify(title)})` : ""} is invalid: ${reason}`;
+    };
+    for (const [index, raw] of input.tasks.entries()) {
       if (lacksAudience(raw))
         return {
           isError: true,
-          text: `${named} is invalid: ${AUDIENCE_REQUIRED}\nNo task was created.`,
+          text: `${invalidItem(index, AUDIENCE_REQUIRED)}\nNo task was created.`,
         };
       const item = yield* Effect.result(decoders.task_create_item(raw));
       if (Result.isFailure(item))
         return {
           isError: true,
-          text: `${named} is invalid: ${item.failure.message}\nNo task was created.`,
+          text: `${invalidItem(index, item.failure.message)}\nNo task was created.`,
         };
       const invalid =
         groupAssignmentError(context, item.success.audience) ??
         taskKindAudienceError(item.success.kind ?? "task", item.success.audience) ??
         personTaskStatusError(item.success.audience, item.success.status);
       if (invalid !== null)
-        return {
-          isError: true,
-          text: `${named} is invalid: ${invalid}\nNo task was created.`,
-        };
+        return { isError: true, text: `${invalidItem(index, invalid)}\nNo task was created.` };
       items.push(item.success);
     }
     const ids = items.flatMap((item) => (item.id === undefined ? [] : [item.id]));
@@ -795,31 +1118,37 @@ const make = Effect.gen(function* () {
         isError: false,
         text: json({ dryRun: true, tasks, resolution: compactTaskToolContext(resolution) }),
       };
-    const callerRun = context.threadId
-      ? Option.getOrNull(
-          yield* repository.findActiveAgentRunByThreadId({ threadId: context.threadId }),
-        )
-      : null;
-    const actor = toolActor(context, callerRun);
-    const saved = yield* repository.withChangeTransaction(
-      Effect.forEach(tasks, (task) => repository.upsert({ ...task, actor })),
+    const writes = yield* repository.withChangeTransaction(
+      Effect.flatMap(taskCaller(context), (caller) =>
+        Effect.forEach(items, (item, index) =>
+          createTask(item, tasks[index]!, caller).pipe(
+            Effect.catchTags({
+              TaskWriteRefused: ({ reason }) =>
+                Effect.fail(new TaskWriteRefused({ reason: invalidItem(index, reason) })),
+            }),
+          ),
+        ),
+      ),
     );
-    for (const task of saved) yield* taskAgents.scheduleTaskChanged({ task, reason: "created" });
+    for (const { change } of writes) yield* taskAgents.scheduleTaskChanged(change);
     yield* recordFirstUse("app.first_task_created", { via: "agent" });
+    const warning = yield* startWarning(context, writes);
     // The caller wrote the descriptions; echoing them back would only cost tokens.
-    const audiences = [...new Set(saved.map(({ audience }) => audience))];
+    const audiences = [...new Set(writes.map(({ change }) => change.task.audience))];
     return {
       isError: false,
       text: json({
         shownIn: Object.fromEntries(audiences.map((audience) => [audience, SHOWN_IN[audience]])),
-        tasks: saved.map(({ id, rank, title, status, audience, tags, notBefore }) => ({
-          id,
-          rank,
-          title,
-          status,
-          audience,
-          tags,
-          notBefore,
+        ...(warning === null ? {} : { warning }),
+        tasks: writes.map(({ before, change: { task } }) => ({
+          id: task.id,
+          rank: task.rank,
+          title: task.title,
+          status: task.status,
+          audience: task.audience,
+          tags: task.tags,
+          notBefore: task.notBefore,
+          ...(before === null ? {} : { changed: changedTaskFields(before, task) }),
         })),
       }),
     };
@@ -854,9 +1183,10 @@ const make = Effect.gen(function* () {
               ...(project === undefined ? {} : yield* projectAgentQueues(repository, project.id)),
               // Creating tasks is the common case; the other texts come on request.
               promptGuidance: {
-                taskCreation: context.threadId?.startsWith("bot-group:")
-                  ? `${GROUP_ASSIGNMENT}\n${guidance.taskCreation}`
-                  : guidance.taskCreation,
+                taskCreation:
+                  context.threadId !== undefined && isGroupThread(context.threadId)
+                    ? `${GROUP_ASSIGNMENT}\n${guidance.taskCreation}`
+                    : guidance.taskCreation,
                 ...(include.includes("agentCreation")
                   ? { agentCreation: guidance.agentCreation, taskExecution: guidance.taskExecution }
                   : {}),
@@ -936,27 +1266,22 @@ const make = Effect.gen(function* () {
                 resolution: compactTaskToolContext(resolution),
               }),
             };
-          // An existing id updates that task; a status change is the caller's.
-          const callerRun = context.threadId
-            ? Option.getOrNull(
-                yield* repository.findActiveAgentRunByThreadId({ threadId: context.threadId }),
-              )
-            : null;
-          const saved = yield* repository.upsert({ ...task, actor: toolActor(context, callerRun) });
-          yield* taskAgents.scheduleTaskChanged({ task: saved, reason: "created" });
-          yield* recordFirstUse("app.first_task_created", { via: "agent" });
-          const waiting = noMatchingAgentReason(
-            yield* repository.listAllAgents(),
-            saved,
-            Date.parse(yield* now),
+          const write = yield* repository.withChangeTransaction(
+            Effect.flatMap(taskCaller(context), (caller) => createTask(input, task, caller)),
           );
+          yield* taskAgents.scheduleTaskChanged(write.change);
+          yield* recordFirstUse("app.first_task_created", { via: "agent" });
+          const saved = write.change.task;
+          const waiting = yield* startWarning(context, [write], true);
+          const changed =
+            write.before === null ? undefined : changedTaskFields(write.before, saved);
           return {
             isError: false,
             text: json({
               audience: saved.audience,
               shownIn: SHOWN_IN[saved.audience],
               ...(waiting === null ? {} : { warning: waiting }),
-              ...(full ? { task: saved } : shortTaskReply(saved)),
+              ...(full ? { task: saved } : shortTaskReply(saved, changed)),
             }),
           };
         }
@@ -977,75 +1302,24 @@ const make = Effect.gen(function* () {
               }),
             };
           }
-          const before = yield* repository.getById({ id: input.id });
-          if (Option.isNone(before))
-            return { isError: true, text: `Task '${input.id}' was not found.` };
-          // A status set with the update must suit the audience it ends with;
-          // a task handed to a person without one reopens (see upsert).
-          const invalid =
-            (before.value.audience === "person" && input.audience
-              ? groupAssignmentError(context, input.audience)
-              : null) ??
-            taskKindAudienceError(
-              input.kind ?? before.value.kind,
-              input.audience ?? before.value.audience,
-            ) ??
-            (input.status !== undefined
-              ? personTaskStatusError(input.audience ?? before.value.audience, input.status)
-              : null);
-          if (invalid !== null)
-            return { isError: true, text: `${invalid} The task was not changed.` };
-          // A chat acting on a stale report (a failed run it wants to retry) must not
-          // relabel a task that a newer run, such as a person's Continue, already works on.
-          if (input.status !== undefined && input.status !== before.value.status) {
-            const active = yield* repository.listActiveAgentRunsForTask({ id: input.id });
-            const run = active[0];
-            if (run !== undefined && !active.some((each) => each.threadId === context.threadId))
-              return {
-                isError: true,
-                text: `Task '${input.id}' is being worked on by run ${run.id}, started ${run.startedAt}, so its status was not changed. Read it again with task_get; message the run with agent_run_message, or stop it with task_cancel first.`,
-              };
-          }
-          const callerRun = context.threadId
-            ? Option.getOrNull(
-                yield* repository.findActiveAgentRunByThreadId({ threadId: context.threadId }),
-              )
-            : null;
-          // A run a person's message continued was told only the earlier runs'
-          // ids of its thread; claiming with one of them claims for itself.
-          const requestedRun =
-            callerRun !== null &&
-            input.assigneeAgentRunId != null &&
-            input.assigneeAgentRunId !== callerRun.id
-              ? Option.getOrNull(
-                  yield* repository.getAgentRunById({
-                    id: TaskAgentRunId.make(input.assigneeAgentRunId),
-                  }),
-                )
-              : null;
-          const update =
-            callerRun !== null && requestedRun?.threadId === callerRun.threadId
-              ? { ...input, assigneeAgentRunId: callerRun.id }
-              : input;
-          const task = yield* repository.update({
-            ...update,
-            actor: toolActor(context, callerRun),
-          });
-          yield* taskAgents.scheduleTaskChanged({
-            task,
-            reason: "updated",
-            releasedRunId: releasedRunId({
-              before: before.value,
-              after: task,
-              requestedAssignee: update.assigneeAgentRunId,
-              callerRun,
+          const write = yield* repository.withChangeTransaction(
+            Effect.gen(function* () {
+              const before = Option.getOrNull(yield* repository.getById({ id: input.id }));
+              return before === null
+                ? null
+                : yield* updateTask(before, input, yield* taskCaller(context));
             }),
-          });
+          );
+          if (write === null) return { isError: true, text: `Task '${input.id}' was not found.` };
+          yield* taskAgents.scheduleTaskChanged(write.change);
+          const { task } = write.change;
+          const warning = yield* startWarning(context, [write]);
           return {
             isError: false,
-            text: json(
-              full ? { task } : shortTaskReply(task, changedTaskFields(before.value, task)),
-            ),
+            text: json({
+              ...(warning === null ? {} : { warning }),
+              ...(full ? { task } : shortTaskReply(task, changedTaskFields(write.before, task))),
+            }),
           };
         }
         case "task_reorder": {
@@ -1107,10 +1381,11 @@ const make = Effect.gen(function* () {
             ? decoders.task_archive(args)
             : decoders.task_unarchive(args);
           const archived = name === "task_archive";
+          const caller = yield* taskCaller(context);
           if (isDryRun) {
             const refusals = archived
               ? new Map<TaskId, string>()
-              : yield* unarchiveRefusals(input.ids, context);
+              : yield* unarchiveRefusals(input.ids, caller);
             const results = [];
             for (const id of input.ids) {
               const refusal = refusals.get(id);
@@ -1135,23 +1410,19 @@ const make = Effect.gen(function* () {
             }
             return { isError: false, text: json({ dryRun: true, results }) };
           }
-          const callerRun = context.threadId
-            ? Option.getOrNull(
-                yield* repository.findActiveAgentRunByThreadId({ threadId: context.threadId }),
-              )
-            : null;
+          const { actor, startCeiling } = caller;
           const changed = yield* setTasksArchived(
             { repository, agents: taskAgents },
             {
               ids: input.ids,
               archived,
               reason: input.reason,
-              actor: toolActor(context, callerRun),
+              actor,
               ...(archived
                 ? {}
                 : {
-                    startCeiling: callerRunModes(context),
-                    refusals: (ids: ReadonlyArray<TaskId>) => unarchiveRefusals(ids, context),
+                    startCeiling,
+                    refusals: (ids: ReadonlyArray<TaskId>) => unarchiveRefusals(ids, caller),
                   }),
             },
           );
@@ -1244,6 +1515,11 @@ const make = Effect.gen(function* () {
         }
         case "agent_create": {
           const input = yield* decoders.agent_create(args);
+          const taken =
+            input.id === undefined
+              ? null
+              : Option.getOrNull(yield* repository.getAgentById({ id: input.id }));
+          if (taken !== null) return { isError: true, text: yield* agentExistsRefusal(taken) };
           const explicitProject = Object.prototype.hasOwnProperty.call(input, "projectId");
           const explicitModelSelection = input.modelSelection ?? input.config?.modelSelection;
           const resolution = yield* resolver.resolve({
@@ -1313,7 +1589,8 @@ const make = Effect.gen(function* () {
             ? runStartRefusal(context, agentRunModes(agent.config), "Creating an enabled agent")
             : null;
           if (createRefusal !== null) return { isError: true, text: createRefusal };
-          const saved = yield* repository.upsertAgent(agent);
+          const { created, agent: saved } = yield* repository.insertAgent(agent);
+          if (!created) return { isError: true, text: yield* agentExistsRefusal(saved) };
           yield* taskAgents.scheduleAgentChanged({ agent: saved, reason: "upserted" });
           yield* recordFirstUse("app.first_agent_created", { via: "agent" });
           return {
@@ -1341,6 +1618,18 @@ const make = Effect.gen(function* () {
             return {
               isError: true,
               text: `Agent '${input.id}' is the bot ${existingBot.agent.name}. Archive it with bot_update and archived: true.`,
+            };
+          if (
+            existingBot !== undefined &&
+            (input.startTags !== undefined ||
+              input.startStatuses !== undefined ||
+              input.startRunStatuses !== undefined ||
+              input.projectId !== undefined ||
+              input.workspaceRoot !== undefined)
+          )
+            return {
+              isError: true,
+              text: "A bot uses its own task triggers and project settings. Use bot_update to change its project.",
             };
           // A bot agent without its bot shows in no list, so it could never be unarchived.
           if (
@@ -1481,10 +1770,7 @@ const make = Effect.gen(function* () {
           const writeRefusal = yield* botWriteAccess("bot_create", context);
           if (writeRefusal !== null) return { isError: true, text: writeRefusal };
           if (input.id !== undefined && (yield* bots.removal(input.id)) !== null)
-            return {
-              isError: true,
-              text: `Bot '${input.id}' already exists. Use bot_update to change it, or create a new bot.`,
-            };
+            return { isError: true, text: botExistsRefusal(input.id) };
           const resolution = yield* resolver.resolve({
             args: {
               ...(input.projectId ? { projectId: input.projectId } : {}),
@@ -1536,7 +1822,7 @@ const make = Effect.gen(function* () {
           // The bot's own tag starts it on tasks right away, as an enabled agent's would.
           const refusal = runStartRefusal(context, agentRunModes(bot.config), "Creating a bot");
           if (refusal !== null) return { isError: true, text: refusal };
-          return { isError: false, text: json({ bot: yield* bots.save(bot) }) };
+          return { isError: false, text: json({ bot: yield* bots.create(bot) }) };
         }
         case "bot_update": {
           const input = yield* decoders.bot_update(args);
@@ -2056,13 +2342,7 @@ const make = Effect.gen(function* () {
                 bots,
                 writeRefusal: (tool, caller) =>
                   Effect.map(instructionsWriteAccess(tool, caller), ({ refusal }) => refusal),
-                actor: (caller) =>
-                  Effect.map(
-                    caller.threadId
-                      ? repository.findActiveAgentRunByThreadId({ threadId: caller.threadId })
-                      : Effect.succeed(Option.none<TaskAgentRun>()),
-                    (run) => toolActor(caller, Option.getOrNull(run)),
-                  ),
+                caller: taskCaller,
               },
               { name, args, context, dryRun: isDryRun },
             );
@@ -2076,11 +2356,13 @@ const make = Effect.gen(function* () {
           Effect.succeed({
             isError: true,
             // The person reads the first line; the agent also gets the exact reason.
-            text: `Couldn't run ${name}, so nothing was changed.${
-              cause instanceof Error && cause.message.trim().length > 0
-                ? `\n\nDetails: ${cause.message}`
-                : ""
-            }`,
+            text: isTaskWriteRefused(cause)
+              ? `${cause.reason} ${name === "task_update" ? "The task was not changed." : "No task was created."}`
+              : `Couldn't run ${name}, so nothing was changed.${
+                  cause instanceof Error && cause.message.trim().length > 0
+                    ? `\n\nDetails: ${cause.message}`
+                    : ""
+                }`,
           }),
         ),
       ),

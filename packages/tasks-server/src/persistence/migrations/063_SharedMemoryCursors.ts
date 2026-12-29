@@ -31,7 +31,7 @@ export const SharedMemoryCursorsMigration = Effect.gen(function* () {
     FROM bot_groups g WHERE g.chat_thread_id IS NOT NULL
     ON CONFLICT(thread_id) DO UPDATE SET included = excluded.included`;
 
-  yield* sql`ALTER TABLE shared_memory_cursors RENAME TO shared_memory_cursors_060`;
+  yield* sql`ALTER TABLE shared_memory_cursors RENAME TO shared_memory_cursors_062`;
   yield* sql`CREATE TABLE shared_memory_cursors (
     thread_id TEXT NOT NULL,
     provider_instance_id TEXT NOT NULL,
@@ -51,8 +51,8 @@ export const SharedMemoryCursorsMigration = Effect.gen(function* () {
     yield* sql`INSERT INTO shared_memory_cursors
         (thread_id, provider_instance_id, last_ordinal, last_completed_at, updated_at)
       SELECT DISTINCT c.thread_id, r.provider_instance_id, c.last_ordinal, c.last_completed_at, c.updated_at
-      FROM shared_memory_cursors_060 c JOIN orchestration_v2_projection_runs r ON r.thread_id = c.thread_id
+      FROM shared_memory_cursors_062 c JOIN orchestration_v2_projection_runs r ON r.thread_id = c.thread_id
       WHERE c.last_completed_at <> '' AND r.provider_instance_id IS NOT NULL`;
-  yield* sql`DROP TABLE shared_memory_cursors_060`;
+  yield* sql`DROP TABLE shared_memory_cursors_062`;
   yield* sql`ALTER TABLE bots ADD COLUMN reviewed_message_id TEXT`;
 });

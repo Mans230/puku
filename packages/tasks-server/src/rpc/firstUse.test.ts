@@ -13,6 +13,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as RpcTest from "effect/rpc/RpcTest";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   AnalyticsService,
@@ -93,4 +94,53 @@ it.effect("a task or agent made in the app is a first use; editing an agent is n
     ),
     Effect.scoped,
   ),
+);
+
+it.effect(
+  "the worker RPC can pause a bot without changing its triggers, project or archive state",
+  () =>
+    Effect.gen(function* () {
+      const agents = yield* RpcTest.makeClient(TaskAgentsRpcGroup);
+      const sql = yield* SqlClient.SqlClient;
+      const id = TaskAgentId.make("bot:reviewer");
+      const input = {
+        id,
+        name: "Reviewer",
+        config: {
+          role: "Reviewer",
+          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+          instructions: "Review files.",
+        },
+      };
+      const write = agents[TASK_AGENTS_RPC_METHODS.upsert];
+      const at = "2026-03-01T10:00:00.000Z";
+      yield* sql`INSERT INTO task_agents (id, name, enabled, start_statuses_json, start_tags_json, config_json, created_at, updated_at)
+      VALUES (${id},${input.name},1,'["To Do"]','["bot:reviewer"]',${JSON.stringify(input.config)},${at},${at})`;
+      yield* sql`INSERT INTO bots (agent_id,thread_id,project_id,allowed_projects_json)
+      VALUES (${id},'thread-review',${project},'[]')`;
+      for (const change of [
+        { startTags: [] },
+        { startStatuses: ["Done"] },
+        { startRunStatuses: ["failed" as const] },
+        { projectId: project },
+        { archived: true },
+      ]) {
+        const error = yield* Effect.flip(write({ ...input, ...change }));
+        assert.include(error.message, "bot's settings");
+      }
+      const paused = yield* write({ ...input, enabled: false });
+      assert.isFalse(paused.enabled);
+      assert.deepStrictEqual(paused.startTags, ["bot:reviewer"]);
+      assert.deepStrictEqual(paused.startStatuses, ["To Do"]);
+      assert.deepStrictEqual(paused.startRunStatuses, []);
+      assert.isNull(paused.projectId);
+      assert.isNull(paused.archivedAt);
+      const renamed = yield* write({ ...input, name: "Reviewer 2" });
+      assert.isFalse(renamed.enabled);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(rpcHandlers[0]!, ...rpcHandlers.slice(1)).pipe(Layer.provideMerge(layer)),
+      ),
+      Effect.scoped,
+    ),
 );

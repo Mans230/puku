@@ -1493,6 +1493,9 @@ export const layer: Layer.Layer<
           messageId: message.id,
           text: message.text,
           createdBy: message.createdBy,
+          ...(message.scheduledTaskId === undefined
+            ? {}
+            : { scheduledTaskId: message.scheduledTaskId }),
           interactionMode: projection.thread.interactionMode,
           ...contextMarkers,
         }),

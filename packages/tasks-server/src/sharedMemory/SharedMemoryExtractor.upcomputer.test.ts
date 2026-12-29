@@ -260,12 +260,12 @@ it.effect("an upgrade honors earlier accepted project moves, but ignores rejecte
       sharedMemoryLayer((input) => {
         read.push(...said(input));
         return Effect.succeed({ operations: [] });
-      }, 62),
+      }, 64),
     ),
   );
 });
 
-it.effect("061 keeps completion order for queued and tied turns across accounts", () => {
+it.effect("063 keeps completion order for queued and tied turns across accounts", () => {
   const read: string[] = [];
   return Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -296,7 +296,7 @@ it.effect("061 keeps completion order for queued and tied turns across accounts"
       sharedMemoryLayer((input) => {
         read.push(...said(input));
         return Effect.succeed({ operations: [] });
-      }, 60),
+      }, 62),
     ),
   );
 });

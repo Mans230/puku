@@ -60,6 +60,13 @@ const nova = { agent: shown, threadId: ThreadId.make("thread-nova") };
 const release = { agent: shown, threadId: ThreadId.make("thread-release") };
 
 describe("bots a chat can address with @", () => {
+  it("never offers private recipients inside a group's hidden member session", () => {
+    permissionState.allowed = true;
+    expect(
+      botComposerRecipients({ environmentId: env, threadId: ThreadId.make("bot-member:one") }),
+    ).toEqual([]);
+  });
+
   it("keeps group addresses inline even without permission to send private mentions", () => {
     permissionState.allowed = false;
     const inRoom = (id: string) =>

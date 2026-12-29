@@ -37,6 +37,7 @@ export function installBotServer(
   const data = {
     bots,
     groups: [] as BotGroup[],
+    opened: [] as Array<{ id: string; action?: BotGroupAction }>,
     sent: [] as BotMessageInput[],
     brief: null as BotCoordinateInput | null,
     feed: [] as BotGroupMessage[],
@@ -128,6 +129,7 @@ export function installBotServer(
     [BOTS_RPC_METHODS.groups]: () => Effect.succeed(data.groups),
     [BOTS_RPC_METHODS.openGroup]: ({ id, action }: { id: string; action?: BotGroupAction }) =>
       Effect.sync(() => {
+        data.opened.push(action ? { id, action } : { id });
         const current = data.groups.find((item) => item.id === id);
         if (!current) throw new Error("Missing group");
         const threadId =

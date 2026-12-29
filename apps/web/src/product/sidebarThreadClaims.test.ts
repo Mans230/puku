@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { claimedSidebarThreadKeys, claimSidebarThreads } from "./sidebarThreadClaims";
+import {
+  claimedSidebarThreadKeys,
+  claimSidebarThreads,
+  isSidebarThreadClaimed,
+} from "./sidebarThreadClaims";
 
 describe("sidebar thread claims", () => {
+  it("keeps offline group rooms and private sessions separate without hiding ordinary chats", () => {
+    const offline = (key: string) => isSidebarThreadClaimed(new Set(), "remote", "remote:" + key);
+    expect(offline("bot-group:one")).toBe(true);
+    expect(offline("bot-member:two")).toBe(true);
+    expect(offline("ordinary")).toBe(false);
+    expect(offline("bot-chat:removed")).toBe(false);
+  });
+
   it("hides claimed threads while their section is mounted and returns them after", () => {
     const releaseLocal = claimSidebarThreads("bots:local", ["local:bot-chat"]);
     const releaseRemote = claimSidebarThreads("bots:remote", ["remote:bot-chat"]);

@@ -72,7 +72,8 @@ export function botComposerRecipients({
   environmentId,
   threadId,
 }: ExperimentalWebComposerRecipientContext): ReadonlyArray<ExperimentalWebComposerRecipient> {
-  if (!readTasksWebAccess(environmentId).canReadAgents) return [];
+  if (!readTasksWebAccess(environmentId).canReadAgents || threadId?.startsWith("bot-member:"))
+    return [];
   if (threadId?.startsWith("bot-group:")) {
     // Keep multi-address drafts and attachments together in the group. Never
     // offer a private message as a fallback while the group directory loads.

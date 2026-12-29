@@ -326,9 +326,19 @@ it.effect(
         },
       ]);
       yield* seedBot;
-      yield* seedWorker("legacy", taskThread, "agent");
-      yield* seedWorker("personal", plainThread, "user");
-      yield* sql`UPDATE tasks SET root_thread_id = ${botThread}`;
+      // These are pre-upgrade rows. Today's repository writes columns that
+      // deliberately do not exist at migration 51.
+      for (const [key, thread, creator, rank] of [
+        ["legacy", taskThread, "agent", "0000000100000000"],
+        ["personal", plainThread, "user", "0000000200000000"],
+      ] as const) {
+        yield* sql`INSERT INTO tasks
+          (id, project_id, title, description, status, created_by, root_thread_id, metadata_json, created_at, updated_at, rank)
+          VALUES (${key},${project},'Plain task','','To Do',${creator},${botThread},'{}',${timestamp},${timestamp},${rank})`;
+        yield* sql`INSERT INTO task_agent_runs
+          (id,task_id,agent_id,thread_id,model_selection_json,status,started_at)
+          VALUES (${"run-" + key},${key},${botId},${thread},${JSON.stringify(modelSelection)},'running',${timestamp})`;
+      }
       yield* runExperimentalFeatureMigrations([TASK_MIGRATION_CONTRIBUTION]);
       const senders = yield* sql`SELECT thread_id, bot_thread_id FROM bot_senders`;
       assert.deepStrictEqual(
@@ -762,6 +772,20 @@ it.effect("only a person's message that starts with remember and a colon saves m
       yield* bots.context(turn(botThread, "remember the deploy failing yesterday?"));
       yield* bots.context(turn(botThread, "Remember: agent fact", "agent"));
       yield* bots.context(turn(botThread, "Remember: system fact", "system"));
+      yield* bots.context({
+        ...turn(botThread, "Remember: scheduled"),
+        scheduledTaskId: ScheduledTaskId.make("daily-check"),
+      });
+      const long = yield* Effect.flip(
+        bots.context(turn(botThread, "Remember: " + "x".repeat(2001))),
+      );
+      assert.equal(long.code, "bot_memory_too_long");
+      assert.include(long.message, "2,000");
+      const sensitive = yield* Effect.flip(
+        bots.context(turn(botThread, "Remember: password = sample-value")),
+      );
+      assert.equal(sensitive.code, "bot_memory_sensitive");
+      assert.notInclude(sensitive.message, "sample-value");
       assert.deepStrictEqual(yield* saved, []);
       yield* bots.context(turn(botThread, "remember: user likes tea"));
       assert.deepStrictEqual(yield* saved, ["user likes tea"]);
@@ -868,6 +892,36 @@ it.effect("a bot whose agent keeps its memory gets none of Puku's, switching eit
       });
       assert.equal(after.update, "");
       assert.lengthOf(yield* Fiber.join(switches), 2);
+    }),
+  ),
+);
+
+it.effect("a bot id and another bot's chat cannot be combined, in either row order", () =>
+  runRecorded((dispatched) =>
+    Effect.gen(function* () {
+      const bots = yield* BotService;
+      const one = yield* bots.save(newBot());
+      const two = yield* bots.save({
+        ...newBot(),
+        id: TaskAgentId.make("bot:other-owner"),
+        name: "Other",
+      });
+      const count = dispatched.length;
+      for (const [owner, other] of [
+        [one, two],
+        [two, one],
+      ] as const) {
+        const error = yield* Effect.flip(
+          bots.save({
+            ...newBot(),
+            id: owner.agent.id,
+            threadId: other.threadId,
+            name: "Wrong",
+          }),
+        );
+        assert.include(error.message, "permanent chat");
+      }
+      assert.lengthOf(dispatched, count);
     }),
   ),
 );

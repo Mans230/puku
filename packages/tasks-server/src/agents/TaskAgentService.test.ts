@@ -340,6 +340,7 @@ async function firstTurn(input: {
         getById: () => Effect.succeedSome(assignedTask),
         getAgentById: () => Effect.succeedSome(configuredAgent),
         findActiveAgentRunForTaskAgent: () => Effect.succeedNone,
+        startCeiling: () => Effect.undefined,
         searchAgentRuns: () =>
           Effect.succeed(input.previousRun === undefined ? [] : [input.previousRun]),
         startAgentRun: (run: unknown) => Effect.succeedSome(run as never),

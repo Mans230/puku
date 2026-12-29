@@ -54,6 +54,7 @@ import { TASKS_WEB_FEATURE } from "../feature.tsx";
 import { BOT_CHATS_STORAGE_KEY, BotChats } from "./rememberedBotChats.ts";
 import {
   botsChanged,
+  offlineBotChatKeys,
   readShownBots,
   rememberedBotChatKeys,
   useBotSectionLists,
@@ -136,6 +137,21 @@ describe("Bots section lists", () => {
     const { seen, view } = await render([slow]);
     expect(seen.at(-1)).toEqual([]);
     view.unmount();
+  });
+
+  it("claims an adopted chat on a disconnected computer without hiding a local chat", () => {
+    const here = EnvironmentId.make("local");
+    const remote = EnvironmentId.make("offline");
+    writeLocalStorageValue(
+      BOT_CHATS_STORAGE_KEY,
+      { [here]: ["one"], [remote]: ["one", "", "two\nlocal:injected"], " ": ["bad"] },
+      {},
+      BotChats,
+    );
+    expect(offlineBotChatKeys([here])).toEqual([
+      scopedThreadKey(scopeThreadRef(remote, ThreadId.make("one"))),
+    ]);
+    expect(offlineBotChatKeys([here, remote])).toEqual([]);
   });
 
   it("keeps each computer's bot chats out of Threads from the last list until its list loads", async () => {
