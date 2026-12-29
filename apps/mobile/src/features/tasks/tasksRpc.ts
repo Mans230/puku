@@ -8,6 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { createTasksEnvironmentAccess } from "@t3tools/tasks-client/environmentAccess";
+import { watchTasksSession } from "@t3tools/tasks-client/environmentSession";
 import type {
   TasksWebAccess,
   TasksWebAvailability,
@@ -21,7 +22,7 @@ import { useSyncExternalStore } from "react";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { useEnvironmentScope } from "../../state/session";
+import { environmentSession, useEnvironmentScope } from "../../state/session";
 import { mobileTasksAccess } from "./mobileTasksAccess";
 
 /** Carries a Tasks RPC failure through the environment command. */
@@ -90,12 +91,14 @@ async function requestTasksRpc<A, E>(
 const tasksAccess = createTasksEnvironmentAccess(
   (environmentId) => (execute, authorization) =>
     requestTasksRpc(environmentId, execute, authorization),
+  watchTasksSession(appAtomRegistry, environmentSession),
 );
 
 export const readTasksClient = tasksAccess.readClient;
 export const readTasksAccess = tasksAccess.readAccess;
 export const readTasksPlannerAvailability = tasksAccess.readPlannerAvailability;
 export const subscribeTasksAccess = tasksAccess.subscribe;
+export const onTasksAccessRevoked = tasksAccess.onRevoked;
 
 /** Read-only counters need the capability probe without a per-row write permission subscription. */
 export function useTasksAvailability(

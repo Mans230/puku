@@ -172,6 +172,7 @@ export function workEntryIconName(workEntry: TimelineWorkEntry, m: M): WorkEntry
       case "background_task":
         return "zap";
       case "system":
+      case "plan_orchestrator":
         return "t3-code";
       case "memory":
         return "brain";

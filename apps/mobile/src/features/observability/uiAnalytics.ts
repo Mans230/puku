@@ -35,6 +35,8 @@ const ROUTE_VIEWS: Readonly<Record<string, AppView>> = {
   // The thread and new-thread settings sheets push it.
   ThreadSettingsModels: "model_picker",
   BotModel: "model_picker",
+  OrchestratorModel: "model_picker",
+  PlanOrchestrator: "threads",
   SettingsScheduledTaskModel: "model_picker",
   ThreadTerminal: "thread_terminal",
   ThreadFiles: "thread_files",

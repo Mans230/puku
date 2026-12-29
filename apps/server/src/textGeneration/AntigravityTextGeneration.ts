@@ -341,6 +341,6 @@ export const makeAntigravityTextGeneration = Effect.fn("makeAntigravityTextGener
   return TextGenerationOperations.fromRunner(
     "AntigravityTextGeneration",
     TextGenerationOperations.withoutInvestigation("Antigravity", runAntigravityJson),
-    { timesResponse: true, supportsBotMemoryReview: true },
+    { timesResponse: true, supportsBotMemoryReview: true, sharedMemoryExtract: true },
   );
 });

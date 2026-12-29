@@ -75,7 +75,13 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
     threadId: ThreadId,
     run: OrchestrationV2Run,
   ) => Effect.Effect<{ readonly reply: string | undefined }, ReplyError>,
-  showSent: (sender: Bot, target: Bot, id: MessageId, text: string) => Effect.Effect<void>,
+  showSent: (
+    sender: Bot,
+    target: Bot,
+    id: MessageId,
+    text: string,
+    options: { readonly initiatedByBot: boolean; readonly inGroup: boolean },
+  ) => Effect.Effect<void>,
 ) {
   const groups = makeBotGroups(sql, repository, schedules, uuid);
   const chats = makeBotGroupChats(sql, groups, bots, threads, uuid);
@@ -292,7 +298,7 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
       const calling =
         caller && peer ? yield* senderFor(input.senderId, caller, input.groupId) : null;
       // An agent may pick the same request id in a later turn, for a new question.
-      // An explicit user address is routed before the lead's provider starts.
+      // An explicit user address is routed before the Chief bot's provider starts.
       // Only groupContext can supply this receipt. Model calls still need a live turn.
       const cause =
         calling && peer
@@ -321,7 +327,7 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
 
       const group = input.groupId === undefined ? undefined : yield* groups.get(input.groupId);
       const recipientId = peer ? input.recipientId : group?.presidentId;
-      if (!recipientId) return yield* fail("Assign a president to this group first.");
+      if (!recipientId) return yield* fail("Assign a Chief bot to this group first.");
       if (peer && input.senderId === recipientId) return yield* fail("Choose another bot.");
       const { bot: target, thread } = yield* active(recipientId);
       const { projectId } = target;
@@ -332,6 +338,12 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
           (peer && !group.memberIds.includes(input.senderId)))
       )
         return yield* fail("Both bots must be members of this group.");
+      // Without a turn in the room, the message would land in the bot's personal chat below.
+      if (group?.threadId && !root) {
+        return yield* fail(
+          "Group messages stay inside the group chat. Omit groupId for direct bot-to-bot messages.",
+        );
+      }
 
       const from = peer ? yield* active(input.senderId) : null;
       const sender = calling ?? from?.bot;
@@ -364,7 +376,7 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         }) !== null
       )
         return yield* fail("This bot cannot send with its current permissions.");
-      // The room may have delivered the user's address before the lead started.
+      // The room may have delivered the user's address before the Chief bot started.
       // A model can rephrase it with a different request id. Return the original
       // receipt unless the caller explicitly links a new question to that answer.
       if (root && initiatedByBot && sender?.threadId === root.threadId && !prior) {
@@ -448,7 +460,7 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
       );
       const prefix = sender
         ? `${initiatedByBot ? "From bot" : "Sent by the user via bot"} ${botMemoryData(sender.agent.name)}${group ? " in " + botMemoryData(group.name) : ""}`
-        : `For the president of ${botMemoryData(group?.name ?? "")}`;
+        : `For the Chief bot of ${botMemoryData(group?.name ?? "")}`;
       const sent = yield* threads
         .sendToThread({
           projectId,
@@ -480,9 +492,16 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         yield* sql`UPDATE bot_mentions SET run_id = ${sent.run.id}
         WHERE message_id = ${messageId} AND run_id IS NULL`;
         const recipient = { ...target, threadId };
-        yield* showSent(sender, recipient, messageId, input.text);
+        const showOptions = { initiatedByBot, inGroup: Boolean(root) };
+        yield* showSent(sender, recipient, messageId, input.text, showOptions);
         if (root && root.threadId !== sender.threadId)
-          yield* showSent({ ...sender, threadId: root.threadId }, recipient, messageId, input.text);
+          yield* showSent(
+            { ...sender, threadId: root.threadId },
+            recipient,
+            messageId,
+            input.text,
+            showOptions,
+          );
       }
       yield* sql`UPDATE bot_dispatches SET sent = 1 WHERE message_id = ${messageId}`;
       return { threadId, messageId };

@@ -1,4 +1,9 @@
-import type { ArtifactChange, TaskChange } from "@t3tools/tasks-contracts/v1";
+import type {
+  ArtifactChange,
+  SharedMemoryChangeEvent,
+  PlanOrchestratorChange,
+  TaskChange,
+} from "@t3tools/tasks-contracts/v1";
 import * as Schema from "effect/Schema";
 
 import { isUnknownMethodError } from "./unknownMethod.ts";
@@ -23,6 +28,8 @@ type SubscribeChanges<Change> = (
 ) => () => void;
 export type SubscribeTaskChanges = SubscribeChanges<TaskChange>;
 export type SubscribeArtifactChanges = SubscribeChanges<ArtifactChange>;
+export type SubscribePlanOrchestratorChanges = SubscribeChanges<PlanOrchestratorChange>;
+export type SubscribeSharedMemoryChanges = SubscribeChanges<SharedMemoryChangeEvent>;
 
 /** One stream per environment, shared by the list and selected task details. */
 export const createTaskChangeSubscription = (
@@ -55,6 +62,36 @@ export const createArtifactChangeSubscription = (
       sequence,
       artifactIds: [],
       ...(missed?.created ? { created: missed.created } : {}),
+    }),
+    retryDelay,
+  );
+
+export const createPlanOrchestratorChangeSubscription = (
+  open: (signal: AbortSignal, listener: (change: PlanOrchestratorChange) => void) => Promise<void>,
+  retryDelay?: number,
+): SubscribePlanOrchestratorChanges =>
+  createChangeSubscription(
+    open,
+    (sequence) => ({
+      kind: "sync",
+      sequence,
+      defaultsChanged: true,
+      threadIds: [],
+    }),
+    retryDelay,
+  );
+
+export const createSharedMemoryChangeSubscription = (
+  open: (signal: AbortSignal, listener: (change: SharedMemoryChangeEvent) => void) => Promise<void>,
+  retryDelay?: number,
+): SubscribeSharedMemoryChanges =>
+  createChangeSubscription(
+    open,
+    (sequence) => ({
+      kind: "sync",
+      sequence,
+      reason: "sync",
+      occurredAt: new Date().toISOString() as SharedMemoryChangeEvent["occurredAt"],
     }),
     retryDelay,
   );

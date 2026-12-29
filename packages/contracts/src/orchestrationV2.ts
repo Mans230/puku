@@ -942,6 +942,17 @@ export const OrchestrationV2RunOutput = Schema.Struct({
 });
 export type OrchestrationV2RunOutput = typeof OrchestrationV2RunOutput.Type;
 
+export const OrchestrationV2RunBotGroup = Schema.Struct({
+  /** The Chief bot that answers this turn; the group can pick another one later. */
+  chiefId: TrimmedNonEmptyString,
+  /**
+   * Set when the user addressed only other members and each one received the question: once all
+   * of these messages are answered, the Chief's silent reply is not shown.
+   */
+  silentAfter: Schema.optional(Schema.Array(MessageId)),
+});
+export type OrchestrationV2RunBotGroup = typeof OrchestrationV2RunBotGroup.Type;
+
 export const OrchestrationV2Run = Schema.Struct({
   id: RunId,
   threadId: ThreadId,
@@ -988,6 +999,8 @@ export const OrchestrationV2Run = Schema.Struct({
    * the turn started, and their updates must not put an unanswered run back.
    */
   output: Schema.optional(OrchestrationV2RunOutput),
+  /** Set on a turn of a bot group chat when it starts. */
+  botGroup: Schema.optional(OrchestrationV2RunBotGroup),
 });
 export type OrchestrationV2Run = typeof OrchestrationV2Run.Type;
 
@@ -1767,6 +1780,21 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
       step: Schema.Literals(["sent", "request", "reply"]),
       /** On a reply to another bot's bot_message: the id its bot_wait reads the full reply by. */
       messageId: Schema.optional(MessageId),
+    }),
+    Schema.Struct({
+      kind: Schema.Literal("plan_orchestrator"),
+      step: Schema.Literals([
+        "handoff_to_executor",
+        "awaiting_approval",
+        "handback_to_planner",
+        "completed",
+        "stopped",
+      ]),
+      cycle: PositiveInt,
+      plannerModel: Schema.optional(ModelSelection),
+      executorModel: Schema.optional(ModelSelection),
+      /** On `awaiting_approval`: the approval this card stands for. */
+      approvalId: Schema.optional(TrimmedNonEmptyString),
     }),
   ],
   (kind) => Schema.Struct({ kind }),

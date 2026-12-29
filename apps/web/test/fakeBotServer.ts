@@ -29,6 +29,8 @@ export function installBotServer(
     readonly created?: Bot;
     /** The server predates archived facts and switching a fact's inclusion. */
     readonly withoutMemoryReview?: boolean;
+    /** Answers for methods this server does not fake itself. */
+    readonly methods?: Readonly<Record<string, (input: never) => unknown>>;
   },
 ) {
   const listeners = new Set<() => void>();
@@ -167,6 +169,7 @@ export function installBotServer(
         data.brief = input;
         return { threadId: "president-chat", messageId: "brief" };
       }),
+    ...options?.methods,
   };
   // Any other method answers as a server that predates it.
   const methods = new Proxy(handlers as Record<string, unknown>, {

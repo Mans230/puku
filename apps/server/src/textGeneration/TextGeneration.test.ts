@@ -65,7 +65,7 @@ const makeRecordingTextGeneration = (
     options.investigatesCheckout === false
       ? TextGenerationOperations.withoutInvestigation("Test", runner)
       : runner,
-    { supportsBotMemoryReview: true },
+    { supportsBotMemoryReview: true, sharedMemoryExtract: true },
   );
 };
 
@@ -98,6 +98,7 @@ const layerEmptySourceControlRegistry = Layer.effect(
 
 const PREFLIGHT_PRIMARY_STATES = [
   "ready",
+  "ready, disabled for project",
   "pending",
   "exhausted",
   "not installed",
@@ -194,10 +195,14 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         },
       },
       defaultModelSelection: threadDefault,
-      ...(primaryState === "disabled, fallback disabled for project"
+      ...(primaryState.endsWith("disabled for project")
         ? {
             projectSettingsOverrides: {
-              [projectId]: { providerInstances: { [fallback]: { enabled: false } } },
+              [projectId]: {
+                providerInstances: {
+                  [primaryState.startsWith("ready") ? primary : fallback]: { enabled: false },
+                },
+              },
             },
           }
         : {}),
@@ -231,6 +236,15 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
     });
     expect(review).toEqual(primaryState === "ready" ? { operations: [] } : null);
     expect(calls.splice(0)).toEqual(primaryState === "ready" ? [lightModel] : []);
+    const extracted = yield* service.generateSharedMemoryExtract!({
+      cwd: "/tmp",
+      projectId,
+      modelSelection: selection,
+      messages: [{ role: "user", text: "My project is private." }],
+      currentProfile: [],
+    });
+    expect(extracted).toEqual(primaryState === "ready" ? { operations: [] } : null);
+    expect(calls.splice(0)).toEqual(primaryState === "ready" ? [lightModel] : []);
     const generated = yield* service
       .generateThreadTitle({
         cwd: "/tmp",
@@ -250,7 +264,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
     }
     expect(generated).toEqual(Exit.succeed({ title: "Generated title" }));
     expect(calls).toEqual([
-      primaryState === "ready" || primaryState === "pending"
+      primaryState.startsWith("ready") || primaryState === "pending"
         ? selection
         : primaryState === "disabled, thread default model cannot generate text"
           ? {

@@ -33,6 +33,7 @@ export const BotContextLive = Layer.effectDiscard(
               withMentionNote,
             ),
       isPeerRequest,
+      "bots",
     );
     yield* registerThreadProjectMoveGate(bots.projectMoveRefusal);
     yield* forkParked((yield* BotMemoryReview.BotMemoryReview).run);

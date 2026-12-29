@@ -24,7 +24,7 @@ export function GroupChatOpening(props: { environmentId: EnvironmentId; threadId
       </Text>
       {lead ? (
         <Text numberOfLines={1} className="text-center text-sm text-foreground-muted">
-          {gt`Lead bot`} · {lead.agent.name}
+          {gt`Chief bot`} · {lead.agent.name}
         </Text>
       ) : null}
       {goal ? (

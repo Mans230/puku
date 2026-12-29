@@ -51,7 +51,7 @@ import {
   CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
 } from "./Adapters/ClaudeAdapterSupport.ts";
 import { withTurnStartLease, withTurnStartReservation } from "../workspace/workspaceLease.ts";
-import { deliveredTurnContextMarker, turnContextFor } from "./TurnContext.ts";
+import { turnContextFor, turnContextMarkers } from "./TurnContext.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import type * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -1477,7 +1477,7 @@ export const layer: Layer.Layer<
       });
       const { isCurrentAttemptInStatus } = runControls;
 
-      const deliveredMarker = deliveredTurnContextMarker({
+      const contextMarkers = turnContextMarkers({
         providerThreadId: providerThread.id,
         nativeThreadId: providerThread.nativeThreadRef?.nativeId ?? undefined,
         runs: projection.runs,
@@ -1494,7 +1494,7 @@ export const layer: Layer.Layer<
           text: message.text,
           createdBy: message.createdBy,
           interactionMode: projection.thread.interactionMode,
-          ...(deliveredMarker === undefined ? {} : { deliveredMarker }),
+          ...contextMarkers,
         }),
       );
       if (turnContextResult._tag === "Failure") {
@@ -1609,9 +1609,13 @@ export const layer: Layer.Layer<
         });
         return;
       }
+      const baseRuntimePolicy =
+        turnContext.interactionMode === undefined
+          ? resolvedPolicy.success
+          : { ...resolvedPolicy.success, interactionMode: turnContext.interactionMode };
       const resolvedRuntimePolicy = turnContext.readOnly
-        ? RuntimePolicy.readOnlyTurnPolicy(resolvedPolicy.success, providerThread.driver)
-        : resolvedPolicy.success;
+        ? RuntimePolicy.readOnlyTurnPolicy(baseRuntimePolicy, providerThread.driver)
+        : baseRuntimePolicy;
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(
         (candidate) => candidate.id === providerSessionId,
@@ -1744,7 +1748,9 @@ export const layer: Layer.Layer<
         !RuntimePolicy.canRestrictTurn(session.driver, session.providerSession.capabilities)
       ) {
         const message =
-          "This provider can't safely answer another bot. Choose a different provider.";
+          turnContext.interactionMode === "plan"
+            ? "This provider can't be limited to reading while it plans. Choose a different planner model."
+            : "This provider can't safely answer another bot. Choose a different provider.";
         yield* settleStartFailure({
           signal: "read-only-turn-unsupported",
           error: new Error(message),
@@ -3127,6 +3133,7 @@ export const layer: Layer.Layer<
       const runningRun: OrchestrationV2Run = {
         ...run,
         ...(rewoundHandoff === undefined ? {} : { contextHandoffId: rewoundHandoff.id }),
+        ...(turnContext.botGroup === undefined ? {} : { botGroup: turnContext.botGroup }),
         status: "running",
         startedAt: run.startedAt ?? now,
       };
@@ -3443,6 +3450,7 @@ export const layer: Layer.Layer<
                           text: "",
                           createdBy: "agent",
                           interactionMode: projection.thread.interactionMode,
+                          compactedMarker: turnContextMarker,
                         }).pipe(
                           Effect.map((snapshot) => snapshot.recovery?.() ?? snapshot.text),
                           Effect.orElseSucceed(() => ""),

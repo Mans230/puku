@@ -320,6 +320,11 @@ it.effect("changing tools are refused while the turn's origin cannot be read", (
       ),
       all,
     );
+    for (const name of ["bot_memory", "bot_history_search", "bot_introduce"])
+      assert.include(
+        (yield* toolsThatRun(chatOf([]), [name], false).pipe(Effect.flip)).message,
+        `Tool '${name}' not found`,
+      );
     const lost = { restartContinuationOfRunId: "gone" };
     assert.deepStrictEqual(
       yield* toolsThatRun(chatOf([{ id: "b", message: "b", status: "running", link: lost }])),

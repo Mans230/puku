@@ -161,7 +161,7 @@ export function BotGroupEditor(props: {
   const retries = [
     { id: "wait", title: gt`Wait for me` },
     { id: "backup", title: gt`Retry up to 3 times, then use a backup model` },
-    { id: "lead", title: gt`Retry up to 3 times, then ask the lead bot` },
+    { id: "lead", title: gt`Retry up to 3 times, then ask the Chief bot` },
   ] as const;
   const slots = Array.from({ length: 8 }, (_, index) => ({
     id: String(index + 1),
@@ -346,7 +346,7 @@ export function BotGroupEditor(props: {
             onChange={(instructions) => setSettings({ ...settings, instructions })}
           />
           <ListSection
-            footer={!president ? gt`Choose an active member to lead the group.` : undefined}
+            footer={!president ? gt`Choose an active member as the Chief bot.` : undefined}
           >
             <ListRow
               icon="up.users"
@@ -356,7 +356,7 @@ export function BotGroupEditor(props: {
             />
             {divider}
             <BotMenuRow
-              title={gt`Lead bot`}
+              title={gt`Chief bot`}
               leading="star"
               value={president?.agent.name ?? gt`Choose`}
               selected={members.presidentId ?? ""}

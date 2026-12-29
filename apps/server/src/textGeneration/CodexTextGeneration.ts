@@ -73,6 +73,7 @@ type CodexTextGenerationSnapshot = Pick<ServerProvider, "models" | "version" | "
 const CODEX_THREAD_SOURCE = {
   generateThreadTitle: "thread_title",
   generateBotMemoryReview: "bot_memory_review",
+  generateSharedMemoryExtract: "shared_memory_extract",
   generateCommitMessage: "commit_message",
   generatePrContent: "pr_content",
   generateBranchName: "branch_name",
@@ -285,7 +286,8 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     );
 
     const runCodexCommand = Effect.fn("runCodexJson.runCodexCommand")(function* () {
-      const review = operation === "generateBotMemoryReview";
+      const review =
+        operation === "generateBotMemoryReview" || operation === "generateSharedMemoryExtract";
       if (review) cwd = path.dirname(outputPath);
       const resolved = resolveRuntime
         ? yield* resolveRuntime.pipe(
@@ -501,6 +503,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
 
   return TextGenerationOperations.fromRunner("CodexTextGeneration", runCodexJson, {
     supportsBotMemoryReview: true,
+    sharedMemoryExtract: true,
     enforcesOutputSchema: true,
   });
 });

@@ -10407,12 +10407,15 @@
   "83f1507db48c66df": "wird jetzt zurückgesetzt",
   "39adbae8d6cc5a6e": ["in ", ["duration"]],
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
+  "126cbf095a74fc95": "Orchestrator",
+  "b6f8a2427b542c9e": "Gemeinsames Gedächtnis",
   "816a5b426cba009e": "Archiv",
   "16da8b4d8924a6a2": "Chat",
   "e16a5f04ad34bea6": "Geplante Aufgabe bearbeiten",
   "82928523caaff1de": "Zustellungen",
   "fc4d22d805be5987": "Konto",
   "62a91d7d9601d676": "UI-Komponenten",
+  "03027d58fe8e299a": "Bots",
   "2fbd421139ce3c29": "Zurück",
   "515074fe681f38bb": "Zur Startseite",
   "ca91bde751481f6e": "Route nicht gefunden",
@@ -12314,6 +12317,104 @@
     },
     " % Fehler)"
   ],
+  "4b8b6d4b3e497d0f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Chat gelesen."],
+        "other": [["count"], " Chats gelesen."]
+      }
+    ]
+  ],
+  "3f78949ed559f830": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Erinnerung aktualisiert."],
+        "other": [["count"], " Erinnerungen aktualisiert."]
+      }
+    ]
+  ],
+  "f9b021d8c2b4d7d4": "Es gab nichts Neues zu merken.",
+  "42af234388855bca": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Chat verwendet einen Anbieter, von dem Puku noch nicht lernen kann."],
+        "other": [
+          ["count"],
+          " Chats verwenden einen Anbieter, von dem Puku noch nicht lernen kann."
+        ]
+      }
+    ]
+  ],
+  "0b80d42374767193": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Chat muss warten, weil der Anbieter nicht verfügbar ist."],
+        "other": [["count"], " Chats müssen warten, weil ihr Anbieter nicht verfügbar ist."]
+      }
+    ]
+  ],
+  "1d8060e81c12fde7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Aus ",
+          ["count"],
+          " Chat konnte nichts gelernt werden. Puku versucht es später erneut."
+        ],
+        "other": [
+          "Aus ",
+          ["count"],
+          " Chats konnte nichts gelernt werden. Puku versucht es später erneut."
+        ]
+      }
+    ]
+  ],
+  "8532c3e77bd52298": "Es gibt keine neuen Chats, aus denen gelernt werden kann.",
+  "0b6b9ada7bec996a": "Designs",
+  "67e3377723770ded": "Entscheidungen",
+  "1f5d3070e5e665c7": "Vorlieben",
+  "27168c3d86bb03dd": "Leitplanken",
+  "b1a750a30e04ddeb": "Global",
+  "edb8f7896183a1b4": "Einstellungen für das gemeinsame Gedächtnis konnten nicht gespeichert werden",
+  "12b9a8566278ee67": "Verlauf der Erinnerung konnte nicht geladen werden",
+  "6e4416a3c6f7e15a": "Gemeinsame Erinnerung konnte nicht gespeichert werden",
+  "03a2f7f64af0ebc1": "Diese gemeinsame Erinnerung löschen?",
+  "fe2704928c9f0189": "Löschen",
+  "835cbad39d9d8cc3": "Erinnerung konnte nicht gelöscht werden",
+  "f2bd52629cdc6bd3": "Gemeinsames Gedächtnis konnte nicht geladen werden",
+  "8afd72b83c2ab37e": "Aktualisiere den Puku-Server dieses Computers, um das gemeinsame Gedächtnis zu verwenden.",
+  "d3f739f4f8411fcf": "Verbinde einen Computer, um das gemeinsame Benutzergedächtnis anzusehen.",
+  "4b26fa26019a626d": "Puku lernt nebenbei in allen Bots und Chats deinen Designgeschmack, deine Fähigkeiten, deine Entscheidungen zwischen Alternativen und deine Leitplanken kennen und führt einen Versionsverlauf, statt etwas zu überschreiben.",
+  "d2cdbb89198f466f": "Gemeinsames Gedächtnis",
+  "91df40f98866652e": "In Bots und Chats aktivieren",
+  "1af52a4cba627ae2": "Automatisch lernen",
+  "36d4c8d2089373d3": "Normale Chats einbeziehen",
+  "e29bf5593b82e3f6": "Was Puku weiß",
+  "932a4596b40d9993": "Wird gelernt…",
+  "f70e18c23f2a4cbc": "Jetzt lernen",
+  "e6df8beef1633bb4": ["Letztes Problem beim Lernen: ", ["problem"]],
+  "a680395bbfde1518": "Aus den letzten Chats konnte nichts gelernt werden",
+  "537923fd564adb8d": "Themenschlüssel (z. B. ui-density, coding-models)",
+  "82de3a6c4e55b0b3": "Was soll jeder Bot wissen?",
+  "500b313f6824880a": "Bevorzugt gegenüber / verworfen (optional)",
+  "0c0b3f042459d955": "Warum / Grund (optional)",
+  "cc61c0e08d01bcfe": "Alle",
+  "634448bab6e25dde": "Überholt",
+  "14bace618d31e874": "Puku verwendet diese Fakten nicht mehr, aber Bots können sie noch nachschlagen. Mit „Löschen“ entfernst du alle Versionen eines Fakts.",
+  "26f7c5bf52db6a5f": "Keine überholten Erinnerungen",
+  "bd0f6918b4c01a84": "Wenn ein Fakt nicht mehr stimmt, bleibt er hier, bis du ihn löschst.",
+  "07301b498af5fe4f": "Noch keine gemeinsamen Erinnerungen",
+  "a2723000772e7b98": "Chatte ganz normal mit einem beliebigen Bot, dann lernt Puku mit der Zeit nebenbei deine Vorlieben und Entscheidungen kennen.",
   "ac6e291d0364e865": [
     "Versionen konnten nicht geprüft werden (",
     ["status"],
@@ -12361,6 +12462,17 @@
   "4fa5f8de74277060": "thread-verhalten",
   "40b35478efb1e46a": "browser-tabs",
   "01c4c6cd35921252": "gerätevorschau",
+  "901da68d89d15158": "Orchestrator",
+  "93126db94ac45a1f": "Planer",
+  "a842a9c31c79c382": "Ausführer",
+  "098265743fdf5363": "Planen und Ausführen",
+  "3e97b85dbe7cd3ff": "Überprüfung",
+  "13325feb6fd3da4b": "Freigabe",
+  "9e09d40ef2078af9": "Gedächtnis",
+  "c34db35ec5869366": "gemeinsames Gedächtnis",
+  "ed8772fa45ac29c4": "Vorlieben",
+  "aaf39180d27ad66d": "Verlauf",
+  "bb5a79e085712f94": "Profil",
   "71f9ecae9e2b676f": "co-autoren",
   "b97458947ebf9019": "in host-ordner klonen",
   "a9030c9eba6d00fd": "rechner verknüpfen",
@@ -13425,6 +13537,7 @@
   ],
   "f86e230035fbc5eb": "Issues filtern",
   "34bb3200495d37ad": "Pull Requests filtern",
+  "b7f72e06064e5930": "Bots und Gruppen",
   "51e4c77f8ed218f0": [
     [
       "list",
@@ -14635,6 +14748,39 @@
   "4bea43b3a56cf8c5": "Noch nichts gemerkt",
   "3d33f40462905d01": [["name"], " speichert hier, was es aus deinen Chats lernt."],
   "37f471dc92ed64e7": "Archivierte Fakten",
+  "9c0061fe86b13c14": "Genutzter Chat-Kontext",
+  "e9d8d4e16ca44b03": [["used"], " von ", ["budget"], " Zeichen"],
+  "78e922fb8a638945": [
+    ["outside"],
+    " von ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " immer enthaltenen Fakten"],
+        "other": [0, " immer enthaltenen Fakten"]
+      }
+    ],
+    " ",
+    [
+      "outside",
+      "plural",
+      {
+        "one": "passt nicht in den Chatkontext. Der Bot kann den Fakt trotzdem nachschlagen.",
+        "other": "passen nicht in den Chatkontext. Der Bot kann die Fakten trotzdem nachschlagen."
+      }
+    ]
+  ],
+  "94ed2166e07687f9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " immer enthaltener Fakt passt hinein."],
+        "other": ["Alle ", 0, " immer enthaltenen Fakten passen hinein."]
+      }
+    ]
+  ],
   "41060e876291708c": "Von dir gespeichert",
   "28551d12fb8e4da5": "Aus einer Chat-Überprüfung gespeichert",
   "bbe9ae22f83c1514": ["Von ", ["name"], " gespeichert"],
@@ -14718,8 +14864,8 @@
   "731ce22ebe7b75c6": "Accessoires",
   "0e41d5b23fff4d46": "Anweisungen",
   "86e72cbdbd603eb2": "Woran soll diese Gruppe arbeiten?",
-  "a07e71b89ca35e86": "Wähle ein aktives Mitglied für die Gruppenleitung aus.",
-  "04e05fb6b1c9453c": "Leitender Bot",
+  "4417ab0d08c293b5": "Wähle ein aktives Mitglied als Chef-Bot aus.",
+  "f3a0b7c24bbd94bc": "Chef-Bot",
   "028a3be6ee868331": "Auswählen",
   "762fe2dd0a57be5d": "Wiederholungen",
   "cf1f7d7cdf570ade": "Nur unbeantwortete Fragen werden erneut gesendet. Aufgaben werden nie wiederholt.",
@@ -14749,6 +14895,9 @@
   "e1fadfcab0f8d7f8": "Recherchiere meine Fragen, vergleiche Quellen und fasse die Ergebnisse mit Links zusammen.",
   "d384348ae085f46c": "Issues sortieren",
   "16a1fa113eee4c0a": "Sichte neue Issues, markiere Duplikate und schlage Prioritäten und nächste Schritte vor.",
+  "0475363ab0dea4b0": "Neu",
+  "8d1b277191481536": "Bots konnten nicht geladen werden. Tippe hier, um es erneut zu versuchen.",
+  "1efb94752cc693f9": "Gruppen und Kanäle",
   "5ceed99daf399941": "Bots",
   "912304b1a824b7b7": "Archivierte Threads und Bots bleiben hier, bis du sie zurückholst.",
   "2ead7fb0632afe31": "Nichts archiviert",
@@ -14790,8 +14939,16 @@
   "852270fe95619369": "Die ganze Gruppe fragen",
   "b6e782111676efaf": ["Läufe: ", ["counts"]],
   "6bf0bbc8a84e4c80": "Öffnet den Chat des Bots",
+  "55867c4bffd3cdaf": "Öffnet alle Bots und Gruppen",
+  "cb4d750ab9c5d7f5": "Alle",
+  "0c93de992edcf83f": "Neuer Bot oder neue Gruppe",
+  "d8129b12a85068d4": "Bots konnten nicht geladen werden.",
+  "5e4ba6ce03a0548c": "Gruppe",
+  "192e468dca7a285a": "Öffnet den Gruppenchat",
+  "73ef6940f976abea": "Hinzufügen",
   "54182e3ac0810b4a": "Gruppen",
   "10ca185d797c4b7e": "Gruppen konnten nicht geladen werden. Tippe hier, um es erneut zu versuchen.",
+  "70955404bd2fa700": "Tippe auf +, um einen Bot oder einen Gruppenkanal zu erstellen.",
   "7a0c249a538b8bf9": "Der Bot konnte nicht archiviert werden",
   "84e37cd299352f05": "Der Bot konnte nicht aus dem Archiv geholt werden",
   "29d7a61e2e11efdc": "Archivieren",
@@ -14864,6 +15021,22 @@
   "d01480e4dbeeba9e": ["Du hast ", ["version"]],
   "c47139011d99f0e2": "Wird aktualisiert",
   "7c16da895b8f6c2a": "Aktualisieren",
+  "93222917228e794b": "Planung",
+  "2d84f2abd5fe5225": "Plan bereit",
+  "31794b008e3c52ea": "Ausführung",
+  "9db30902441e85e6": "Überprüfung",
+  "6fd7c91ead4a9a00": [["planner"], " -> ", ["executor"]],
+  "4825d18faa946bbf": ["Zyklus ", ["current"], " von ", ["max"]],
+  "e7252e75992bc2bc": "Orchestrator-Einstellungen öffnen",
+  "a5bbd97a9b071938": "Plan ausführen",
+  "93cffb0754036f5f": "Ausführung konnte nicht gestartet werden",
+  "2e18147114d94417": "Plan konnte nicht verworfen werden",
+  "baae238d32303934": "Nicht festgelegt",
+  "0a70153337f37721": "Orchestrator konnte nicht aktualisiert werden",
+  "408d7434c0b6b86a": "Aktualisiere den Puku-Server dieses Computers, um den Orchestrator „Planen und Ausführen“ zu verwenden.",
+  "88a93ed0c52294a2": "Planen und Ausführen",
+  "c25e3299a997482c": [["phase"], " · Zyklus ", ["current"], " von ", ["max"]],
+  "a8df3d01b778c5f6": "Jede Nachricht über Planer und Ausführer leiten.",
   "9469d7f91b572ef5": "Ansicht öffnen",
   "30184b29d168166a": "Ansicht hinzufügen",
   "fb8d5772d739c218": "Ansicht schließen",
@@ -14875,6 +15048,33 @@
   "087a6522627d7159": "Verfügbar für Git-Repositorys.",
   "3b14d39c5094189f": "Verknüpfte Elemente",
   "02a71092f364ea98": "Planer",
+  "63fcae4eeba2dd95": "Ausführer",
+  "e0dc35b4db8a56d3": "Planfreigabe",
+  "6320b28273527c84": "Automatisch ausführen",
+  "fc53eb46a76e4297": "Vor dem Ausführen fragen",
+  "c3262e32946bd280": "Nach der Ausführung überprüfen",
+  "35a1fcc3886181c0": "Ausstehender Plan",
+  "8728c51effbbb10e": "Ein Plan ist zur Ausführung bereit.",
+  "a1a5927935f7ef61": "Zyklus zurücksetzen",
+  "c6f342d016994f48": "Orchestrator konnte nicht zurückgesetzt werden",
+  "6fda59f2d43d3950": "Orchestrator-Einstellungen konnten nicht gespeichert werden",
+  "50727e3a9582a23d": "Orchestrator-Einstellungen konnten nicht geladen werden",
+  "bf93923e0012c517": "Prüfe die Verbindung zu diesem Computer und versuche es erneut.",
+  "20c4328b8a2ecc7e": "Keine Umgebung ausgewählt",
+  "e3dce723285a7cde": "Wähle den Computer, dessen Einstellungen du ändern möchtest.",
+  "aad62d3fe67d6054": "Verbinde einen Computer, um die Orchestrierung mit zwei Modellen einzurichten.",
+  "5a8ed5f1c1a0c75a": "Kombiniere ein starkes Planungsmodell mit einem schnelleren Ausführungsmodell. Der Planer untersucht nur mit Lesezugriff, schreibt einen Plan, übergibt die Umsetzung an den Ausführer und überprüft das Ergebnis.",
+  "9e587f71b046ef83": "Planer-Modell",
+  "15ac68f579701655": "Plant nur mit Lesezugriff und überprüft abgeschlossene Zyklen.",
+  "85317dd61de277f8": "Ausführer-Modell",
+  "919168e505893458": "Führt übergebene Pläne aus und startet Prüfungen.",
+  "27aa85c9f738cac6": "Den Ausführer starten, sobald der Planer einen Plan übergibt.",
+  "a70355d8810db365": "Mit einer Freigabekarte pausieren, bevor der Ausführer startet.",
+  "153f3930ed0d5ddf": "Ausführungsablauf",
+  "5a7dea5848f9bece": "Ausführungsergebnisse zur Überprüfung an den Planer zurückgeben.",
+  "285aa949c1b25402": "Für neue Chats standardmäßig aktivieren",
+  "ee91205b3e09e540": "Planer und Ausführer in neuen normalen Chats automatisch kombinieren.",
+  "4eb1c6d21693582b": "Max. Zyklen pro Nachricht",
   "9c7e015e10ae6135": "Limits",
   "e319176249df9062": "Neue Routine",
   "a611462c64947f66": "Routine erstellen",
@@ -14933,6 +15133,10 @@
   "b7e516bfb83821e4": "Verschieben nach",
   "06833c1a3d034eac": "Ursprungs-Thread",
   "297f415036fbc412": "Verlauf",
+  "14ce71ed1ecdbb1b": "Anheftung konnte nicht geändert werden",
+  "b3b87fb870e58948": "Loslösen",
+  "107ff5d9c23c6c12": "Anheften",
+  "2bb7bdedcbc8d3c8": "jetzt",
   "6fdba1fbefda9fd0": "Der Verlauf konnte nicht geladen werden.",
   "72227bef0b4fbb67": "Noch keine Statusänderungen erfasst.",
   "0e5a2cab2189aa78": "Archiviert",
@@ -15099,6 +15303,8 @@
   "a220e87ed583a608": "Häschen",
   "e9a2106deb26d981": "Zurück zur Liste",
   "0659fea3c0f8ba89": [["name"], " fragen"],
+  "9e43df5705a84f60": ["Chat von ", ["name"], " öffnen"],
+  "0a8a67a8b5806490": "Chef",
   "0ab5afd471ed3cdb": "Um Vorstellung bitten",
   "f6d87f29ca67670b": ["Senden: ", ["prompt"]],
   "0f5b427987aa98b9": "Entwurf",
@@ -15113,6 +15319,9 @@
   "b57c98da94af259e": "Thread loslösen",
   "2d8ddf92810b7fc5": "Thread anheften",
   "c3f232dde5df8094": "Alle Projekte anzeigen",
+  "bd94e2db306e1b17": ["Nach ", ["project"], " filtern"],
+  "fd4d3b0fbf75595a": "Blendet die Threads des Projekts aus",
+  "a9a298a2db02e17a": "Zeigt die Threads des Projekts an",
   "67e4f470a455ad23": ["Nach ", ["project"], " filtern"],
   "05e88f48a459358b": "Kopieren",
   "5e4172ced7f6928f": "Pfad",
@@ -15123,7 +15332,14 @@
   "2b33fbdee40824e8": "Braucht dich",
   "49e5369c061894d9": "Gastanfrage",
   "6161042f53498ea0": "Abgeschlossen",
+  "90796fd2b6ecb40e": "Noch keine Threads außerhalb von Projekten",
+  "a72c110214de7297": "Tippe auf +, um ein Projekt zu erstellen und deine Threads darin zu organisieren.",
   "5d951bbad16901a1": "Angeheftet",
+  "7e81c20ca874bdcc": "Bevorzugt gegenüber:",
+  "b202b04112c9e081": "Warum:",
+  "d828412ebaba5797": "Überholt, weil:",
+  "53e58447ce599e58": "Verlauf ausblenden",
+  "a8dba5d260fb035d": ["Verlauf (", ["count"], ")"],
   "77c0f975e83753fb": "Issues",
   "e56a03384c9f94e7": "Mehr",
   "b1b315bfbcb10f94": ["Zurück zu ", ["name"]],
@@ -15212,7 +15428,7 @@
   "50438f6f8c6a1bfd": "Erstellen",
   "fe9ba47f21e44109": "Auf mich warten",
   "5da0b40f5c10f5d4": "Bis zu 3 Mal erneut versuchen, dann ein Ersatzmodell verwenden",
-  "aee47c9a9a883784": "Bis zu 3 Mal erneut versuchen, dann den leitenden Bot fragen",
+  "61c405ab5fc65062": "Bis zu 3 Mal erneut versuchen, dann den Chef-Bot fragen",
   "83ede1d751a57420": "2 (Standard)",
   "ae333e1e6cdaba34": "Routinen werden geladen",
   "4d3d995b76192fd2": "Keine erledigten oder archivierten Routinen",

@@ -7419,6 +7419,12 @@
   "5af4328e261126f1": "Klonuj",
   "81afb4e119ef782b": "Utwórz i dodaj",
   "200b118f02777c45": "Dodaj",
+  "e6df8beef1633bb4": ["Ostatni problem podczas uczenia się: ", ["problem"]],
+  "537923fd564adb8d": "Klucz tematu (np. ui-density, coding-models)",
+  "82de3a6c4e55b0b3": "Co powinien wiedzieć każdy bot?",
+  "500b313f6824880a": "Wybrano zamiast / odrzucono (opcjonalnie)",
+  "b6431897372b9b56": "Dlaczego / powód zmiany (opcjonalnie)",
+  "a5720f1298b09518": "Zapisz nową wersję",
   "3cdc82d6554f7846": "Kontynuuj",
   "a5cbec569b4e2cbb": "Wyszukaj",
   "07a2b40b2bd52db5": "Wyszukiwanie wątków jest niedostępne na tym serwerze.",
@@ -8048,6 +8054,8 @@
   "99020a2649fd8ba8": "Daj nam gwiazdkę na GitHubie, żebyśmy wiedzieli!",
   "0bd1b8f50cb4b363": "Daj gwiazdkę na GitHubie",
   "a9c009ddc444e832": "Zamknij",
+  "54be9a9f9dc27aa8": "Ustawienia domyślne",
+  "c6f342d016994f48": "Nie udało się zresetować orkiestratora",
   "6df5a5badc04a75a": "Ten komputer jest wyłączony",
   "ae659281075cedc6": "Brak podłączonego komputera",
   "3ad17519c118edf8": "Włącz go ponownie lub podłącz inny komputer.",
@@ -8148,7 +8156,6 @@
   "0d56a11efaf66ce6": ["Nie udało się sklonować ", ["name"]],
   "84d76d3ec5a94203": "Klonowanie nie powiodło się.",
   "6958c12e7c5bf16f": "Ponów",
-  "04e05fb6b1c9453c": "Bot prowadzący",
   "fa515a3ba6937a6b": "Usunięty bot",
   "d6015db9d8425c60": "do",
   "37880b4d3971da02": ["Czekam, aż ", ["bot"], " skończy inne zadania"],
@@ -11265,6 +11272,13 @@
   "ab327fb1fdb92a79": "Rozwiń plan",
   "0a9329ecdd07ae0d": "Zapisywanie...",
   "ab72d114d0d156a9": "Zapisz",
+  "bdc1997278ddc070": "Filtruj wspomnienia…",
+  "cc61c0e08d01bcfe": "Wszystkie",
+  "634448bab6e25dde": "Nieaktualne",
+  "14bace618d31e874": "Puku nie używa już tych faktów, ale boty nadal mogą je wyszukać. „Zapomnij” usuwa wszystkie wersje faktu.",
+  "c5b535af459e14da": "Brak wspólnych wspomnień. Rozmawiaj normalnie z dowolnym botem, a Puku z czasem zbuduje Twój profil, albo kliknij Dodaj, aby od razu zapisać preferencję.",
+  "087384133c703471": "Żadne wspomnienia nie pasują do tego filtra.",
+  "e20581a4629c6d79": "Brak nieaktualnych wspomnień. Gdy fakt przestaje być prawdziwy, trafia tutaj i zostaje, dopóki go nie usuniesz.",
   "17a26127d9e6c769": "Utwórz grupę",
   "56ebb0a474943825": "Rozpocząć nową rozmowę?",
   "66f2501c3fddd58c": "Usunąć tę rozmowę?",
@@ -11273,8 +11287,8 @@
   "54cc409f4767ddae": ["Usunąć ", ["name"], "?"],
   "73f21f163d01650b": "Boty i ich czaty pozostaną w tym projekcie.",
   "ef17070616321324": "Niektórzy członkowie nie są już dostępni w tym projekcie.",
-  "e6f62d4d8ef4a9bc": "Nie wybrano bota prowadzącego",
-  "dd08f750ef8b6aee": "Wybierz bota prowadzącego",
+  "ed7ccf4f14ad6433": "Nie wybrano głównego bota",
+  "35137dcb49687b03": "Wybierz głównego bota",
   "b1d47cb8da547ee1": "Wątki pozostaną na obecnych listach.",
   "ac670afc4c280e6f": "Pobierz jako markdown",
   "7b4d16e6e203579d": "Zapisz w obszarze roboczym",
@@ -11779,6 +11793,7 @@
   "be370e07948a1bd6": ["Otwórz na ", ["machine"]],
   "8b89c0dbe806dc05": ["Nie udało się przenieść na ", ["machine"]],
   "54aa046892677e0e": "Spróbuj ponownie",
+  "8afd72b83c2ab37e": "Zaktualizuj serwer Puku na tym komputerze, aby korzystać ze wspólnej pamięci.",
   "ad21c43bec138cbf": ["Nie udało się przenieść wątku na ", ["machine"]],
   "eb1ec0903b8ed338": "Ten komputer nie ma powiązanych komputerów.",
   "36b67972144524cb": "Powiąż jeden w Ustawieniach",
@@ -13230,7 +13245,7 @@
   "42b1e8aa0149012a": "Grupa zmieniła się podczas edycji. Twoje zmiany naniesiono na najnowszą wersję. Sprawdź ją i zapisz ponownie.",
   "fe9ba47f21e44109": "Poczekaj na mnie",
   "5da0b40f5c10f5d4": "Ponów do 3 razy, a następnie użyj modelu zapasowego",
-  "aee47c9a9a883784": "Ponów do 3 razy, a następnie zapytaj bota prowadzącego",
+  "61c405ab5fc65062": "Ponów do 3 razy, a następnie zapytaj głównego bota",
   "4c34950054e6bfaf": "Skala szarości",
   "4616108b82f69568": "Czerwony / zielony (protanopia)",
   "1d1ad81fc523bcc6": "Zielony / czerwony (deuteranopia)",
@@ -18670,6 +18685,8 @@
   "dcc6b032569c1cb0": "Powiąż z powrotem…",
   "27f71c8c19d5b9e2": "Zapominanie…",
   "fe2704928c9f0189": "Zapomnij",
+  "835cbad39d9d8cc3": "Nie udało się usunąć wspomnienia",
+  "a8dba5d260fb035d": ["Historia (", ["count"], ")"],
   "01e73558dca53712": "Dostęp",
   "cc77db78ab83646f": "Status",
   "58e23eb01b2ad23a": "Wygasa",
@@ -19629,6 +19646,17 @@
   "35ec87449559ba42": "Konfiguracja",
   "7785b9c923092c58": "Środowisko uruchomieniowe",
   "245c4473a9c5c88f": "Modele",
+  "9e587f71b046ef83": "Model planisty",
+  "3257bb79b5241681": "Planuje zadania w trybie tylko do odczytu i sprawdza zakończone cykle wykonania.",
+  "85317dd61de277f8": "Model wykonawcy",
+  "6e139979fbbfdd07": "Realizuje przekazane plany i uruchamia testy weryfikacyjne.",
+  "153f3930ed0d5ddf": "Przebieg wykonania",
+  "f8008b04c6cf1ef4": "Wybierz, czy plany mają być wykonywane od razu, czy najpierw czekać na Twoją zgodę.",
+  "014705ce92609d5f": "Odsyłaj wyniki wykonania do planisty w celu weryfikacji i przygotowania kolejnych planów.",
+  "4eb1c6d21693582b": "Maks. liczba cykli na wiadomość",
+  "f1ce1b409ac0a5ea": "Maksymalna liczba rund planowania i wykonania przed automatycznym zatrzymaniem.",
+  "285aa949c1b25402": "Domyślnie włączaj w nowych czatach",
+  "3f71dc1684ccbb3a": "Automatycznie łącz planistę i wykonawcę w nowych zwykłych czatach.",
   "e141c49816ed7a1f": "Nadpisane dla tego projektu",
   "efdd729d1ffcfa07": [
     "Uwierzytelniono jako",
@@ -20353,6 +20381,9 @@
   "a8fad08ceff4e04f": "Wyłączone zadania pozostają zapisane, ale się nie uruchamiają.",
   "defe064067aaf23a": "Zapisany sekret, wprowadź nową wartość, aby go zastąpić",
   "baae238d32303934": "Nie ustawiono",
+  "aad62d3fe67d6054": "Połącz komputer, aby skonfigurować orkiestrację dwóch modeli.",
+  "408d7434c0b6b86a": "Zaktualizuj serwer Puku na tym komputerze, aby korzystać z orkiestratora „Planuj i wykonuj”.",
+  "34f4ed62766b44f2": "Połącz mocny model planujący z szybszym modelem wykonawczym. Planista analizuje w trybie tylko do odczytu, pisze kompletny plan, przekazuje realizację wykonawcy i sprawdza wynik.",
   "7b421fa00833aeca": "Podaj nazwę.",
   "ee817488b5716bc0": "Podaj konto 1Password.",
   "75302d75e5939d6a": "Dostawca sekretów o tej nazwie już istnieje.",
@@ -22503,6 +22534,8 @@
   "745975a3581da25c": "Czyszczenie transkrypcji",
   "5d9225bd1bc83965": "Domyślnie wyłączone. Wysyła transkrypcję i pobliski tekst szkicu, nigdy audio, do modelu czyszczenia.",
   "0e41d5b23fff4d46": "Instrukcje",
+  "b6f8a2427b542c9e": "Wspólna pamięć",
+  "126cbf095a74fc95": "Orkiestrator",
   "02a71092f364ea98": "Planer",
   "31a55d7a7a9f3689": "Twoje zadania i rutyny, z tygodniem na górze.",
   "ce53e96e7b145637": "Twoje własne instrukcje czyszczenia.",
@@ -23194,6 +23227,13 @@
     ]
   ],
   "5d951bbad16901a1": "Przypięty",
+  "7e81c20ca874bdcc": "Wybrano zamiast:",
+  "b202b04112c9e081": "Dlaczego:",
+  "d828412ebaba5797": "Nieaktualne, ponieważ:",
+  "b3b87fb870e58948": "Odepnij",
+  "42e766da6a7e7a68": "Przypnij (zapobiega automatycznemu nadpisaniu)",
+  "14ce71ed1ecdbb1b": "Nie udało się zmienić przypięcia",
+  "5bb47e3b71ff8c4c": "Edytuj i zachowaj poprzednie wersje",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -25271,10 +25311,10 @@
   "f2e105ed82b1ed6f": "Wczytywanie pominiętych elementów…",
   "6b499328e2821246": "Wczytaj pominięte elementy",
   "8e13d7c081a05ceb": "Edytuj grupę",
-  "16fbaeacd289ca5a": "Na tym komputerze działa starsza wersja Puku, która nie wyświetla rozmowy grupowej. Zaktualizuj Puku lub przeczytaj odpowiedzi na czacie bota prowadzącego.",
+  "ba4e3f7bfcb2fb73": "Na tym komputerze działa starsza wersja Puku, która nie wyświetla rozmowy grupowej. Zaktualizuj Puku lub przeczytaj odpowiedzi na czacie głównego bota.",
   "598976424f4ac111": "Brak wcześniejszych wiadomości.",
   "c2cb29128044e0d2": "Nowa grupa",
-  "d9148abc13f18c77": "Bot prowadzący koordynuje pracę grupy i może przydzielać zadania jej członkom.",
+  "b640d3f31cc8f73f": "Główny bot koordynuje pracę grupy i może przydzielać zadania jej członkom.",
   "4ee6b4e9f9d6e111": "Zmień nazwę, ikonę i kolor grupy.",
   "6e2bc642c17e5d14": "Usuń ikonę",
   "69d1141bccec3edb": "Edytuj grupę",
@@ -25568,6 +25608,7 @@
   "877441946da66d41": "Strony i dokumenty, które Twoje boty na bieżąco aktualizują.",
   "ef327596025a8dba": "Artefakt",
   "9e43df5705a84f60": ["Otwórz czat: ", ["name"]],
+  "f3a0b7c24bbd94bc": "Główny bot",
   "ffcfc3d5389fdadb": "Otwórz czat",
   "368683e75480e682": ["Zapytano: ", ["name"]],
   "fdb07d6509f37d90": "Bot",
@@ -25577,7 +25618,7 @@
   "22bce906cfb793b2": "Nowy bot",
   "748f468d776640ff": "Wybierz grupę, aby wyznaczyć jej członkom wspólny cel.",
   "3faf9ea7b4bc24f2": "Brak grup w tym projekcie",
-  "284ab923ccb72ace": "Wybierz członków i bota prowadzącego, który skoordynuje ich pracę.",
+  "ac5edd080f4a876e": "Wybierz członków i głównego bota, który skoordynuje ich pracę.",
   "aecfa12498cf6ec4": "Otwórz rozmowę",
   "00ad8151518aedc1": "Nie udało się zapisać bota",
   "f682c81a436217f1": [
@@ -25735,6 +25776,24 @@
   "2b50f1ed3be7fcfa": "Separator",
   "4b718301d03d4ea5": "Tabela",
   "b5e22bb307f1cc2d": "Blok kodu",
+  "c3701633568c969e": "Wyłącz orkiestratora",
+  "c5d9957442fbef16": "Włącz orkiestratora",
+  "93222917228e794b": "Planowanie",
+  "2d84f2abd5fe5225": "Plan gotowy",
+  "31794b008e3c52ea": "Wykonywanie",
+  "9db30902441e85e6": "Sprawdzanie",
+  "0a70153337f37721": "Nie udało się zaktualizować orkiestratora",
+  "10e9e92a8ff356f4": "Skonfiguruj dostawcę",
+  "13e9d24d9889c0ca": ["Orkiestrator: ", ["phase"]],
+  "2c69c56a6b0f7de8": "Ustawienia orkiestratora",
+  "6fd7c91ead4a9a00": [["planner"], " -> ", ["executor"]],
+  "58c2c8605ae18b2d": "Orkiestrator: wyłączony",
+  "88a93ed0c52294a2": "Planuj i wykonuj",
+  "4825d18faa946bbf": ["Cykl ", ["current"], " z ", ["max"]],
+  "a8df3d01b778c5f6": "Kieruj każdą wiadomość przez planistę i wykonawcę.",
+  "de527085f8792c35": "Włącz orkiestratora w tym czacie",
+  "50727e3a9582a23d": "Nie udało się wczytać ustawień orkiestratora",
+  "63fcae4eeba2dd95": "Wykonawca",
   "bc7c4ef1e8152753": "Wszystkie czaty",
   "125d5d2054173c6c": "Tworzenie zadań",
   "c8c55138e72e41a0": "Globalne instrukcje tworzenia zadań, które są stosowane jako pierwsze",
@@ -25795,6 +25854,120 @@
     },
     "."
   ],
+  "4b8b6d4b3e497d0f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Przeczytano ", ["count"], " czaty."],
+        "many": ["Przeczytano ", ["count"], " czatów."],
+        "one": ["Przeczytano ", ["count"], " czat."],
+        "other": ["Przeczytano ", ["count"], " czatu."]
+      }
+    ]
+  ],
+  "3f78949ed559f830": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Zaktualizowano ", ["count"], " wspomnienia."],
+        "many": ["Zaktualizowano ", ["count"], " wspomnień."],
+        "one": ["Zaktualizowano ", ["count"], " wspomnienie."],
+        "other": ["Zaktualizowano ", ["count"], " wspomnienia."]
+      }
+    ]
+  ],
+  "f9b021d8c2b4d7d4": "Nie było nic nowego do zapamiętania.",
+  "42af234388855bca": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          ["count"],
+          " czaty korzystają z dostawcy, z którego Puku nie potrafi się jeszcze uczyć."
+        ],
+        "many": [
+          ["count"],
+          " czatów korzysta z dostawcy, z którego Puku nie potrafi się jeszcze uczyć."
+        ],
+        "one": [
+          ["count"],
+          " czat korzysta z dostawcy, z którego Puku nie potrafi się jeszcze uczyć."
+        ],
+        "other": [
+          ["count"],
+          " czatu korzysta z dostawcy, z którego Puku nie potrafi się jeszcze uczyć."
+        ]
+      }
+    ]
+  ],
+  "0b80d42374767193": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " czaty muszą poczekać, bo ich dostawca jest niedostępny."],
+        "many": [["count"], " czatów musi poczekać, bo ich dostawca jest niedostępny."],
+        "one": [["count"], " czat musi poczekać, bo jego dostawca jest niedostępny."],
+        "other": [["count"], " czatu musi poczekać, bo ich dostawca jest niedostępny."]
+      }
+    ]
+  ],
+  "1d8060e81c12fde7": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [
+          "Nie udało się wyciągnąć wniosków z ",
+          ["count"],
+          " czatów. Puku spróbuje ponownie później."
+        ],
+        "many": [
+          "Nie udało się wyciągnąć wniosków z ",
+          ["count"],
+          " czatów. Puku spróbuje ponownie później."
+        ],
+        "one": [
+          "Nie udało się wyciągnąć wniosków z ",
+          ["count"],
+          " czatu. Puku spróbuje ponownie później."
+        ],
+        "other": [
+          "Nie udało się wyciągnąć wniosków z ",
+          ["count"],
+          " czatu. Puku spróbuje ponownie później."
+        ]
+      }
+    ]
+  ],
+  "8532c3e77bd52298": "Nie ma nowych czatów, z których można się czegoś nauczyć.",
+  "f384ffaddf118c6f": "Połącz komputer, aby przeglądać wspólną pamięć użytkownika i nią zarządzać.",
+  "0b6b9ada7bec996a": "Projekty graficzne",
+  "340ba26be0761391": "Umiejętności i sposoby pracy",
+  "76da421451f69e58": "Wybory i kompromisy",
+  "d724ba9ba41421fd": "Co lubisz, a czego nie",
+  "c44d1f587ac9b36d": "Zainteresowania i projekty",
+  "572c37f4cdf887bb": "Działania i kamienie milowe",
+  "27168c3d86bb03dd": "Zasady ochronne",
+  "b1a750a30e04ddeb": "Globalne",
+  "edb8f7896183a1b4": "Nie udało się zapisać ustawień wspólnej pamięci",
+  "12b9a8566278ee67": "Nie udało się wczytać historii wspomnienia",
+  "6e4416a3c6f7e15a": "Nie udało się zapisać wspólnego wspomnienia",
+  "a680395bbfde1518": "Nie udało się wyciągnąć wniosków z ostatnich czatów",
+  "97f079e3c77ebbb0": "Nie udało się wczytać wspólnej pamięci z tego komputera.",
+  "0b9328ae3ecf641c": "Puku na bieżąco poznaje Twój gust w projektowaniu, umiejętności, wybory spośród alternatyw i zasady ochronne we wszystkich botach i czatach. Zmiany zapisuje jako wersje, zamiast nadpisywać to, czego już próbowano.",
+  "d2cdbb89198f466f": "Wspólna pamięć",
+  "af66fefdee2b8911": "Włącz we wszystkich botach i czatach",
+  "c3645c7035b4aec1": "Automatycznie udostępniaj każdemu botowi poznane preferencje i wcześniejsze decyzje.",
+  "4b09dfc59c439604": "Ucz się automatycznie w tle",
+  "c9726cbbc66fa42f": "Wyodrębniaj trwałe preferencje, projekty graficzne, umiejętności i kompromisy z nieaktywnych rozmów, bez ręcznych reguł.",
+  "36d4c8d2089373d3": "Uwzględniaj zwykłe czaty",
+  "a6b3701068e85cd3": "Udostępniaj i poznawaj preferencje także w zwykłych czatach, nie tylko w wątkach botów.",
+  "d724b9282019414e": "Co Puku wie o Tobie",
+  "f70e18c23f2a4cbc": "Ucz się teraz",
   "d7fd5405856262ab": "Skrzynka odbiorcza",
   "e13121c85b52f04a": "Nieznany projekt",
   "4485dd8cebc1792a": "Zarchiwizowane",
@@ -25924,6 +26097,16 @@
   "b3282a9d6c6a32d6": ["Filtry, zastosowane: ", ["count"]],
   "7bfe6d72241ff293": "Filtry",
   "b35f3e01cce70c76": "Resetuj",
+  "c44020c3dfd672d3": ["Przekazano do: ", ["model"]],
+  "029f78b017db869a": "wykonawca",
+  "eff4097009e676f5": "Plan gotowy do zatwierdzenia",
+  "0355103625934bf8": ["Zwrócono do sprawdzenia: ", ["model"]],
+  "bd2d899735e70869": "planista",
+  "6904b167b8d9cff2": "Wykonanie zakończone",
+  "14586002c467a1bb": ["Cykl ", ["cycle"]],
+  "18a8f48e677ab91c": "Pokaż notatkę zwrotną",
+  "2cc09c4a56b9f431": "Pokaż plan",
+  "6fda59f2d43d3950": "Nie udało się zapisać ustawień orkiestratora",
   "bf0a30f365f984a3": "Wczytywanie historii…",
   "dd66efcc0a1e8445": "Nie udało się wczytać historii.",
   "72227bef0b4fbb67": "Nie zarejestrowano jeszcze zmian statusu.",
@@ -25993,6 +26176,8 @@
   "8bf29997f044180f": "Brak uruchomień z tym statusem.",
   "e26638a9e7b88ea3": "Wczytaj więcej uruchomień",
   "297f415036fbc412": "Historia",
+  "2bb7bdedcbc8d3c8": "teraz",
+  "fa8b82a342f63f95": "Bieżąca",
   "99567e9b3fbe68e2": "Zadania niedostępne",
   "f9587122e34a13c7": "Zadania się nie wczytały",
   "f3e50fa1426276e9": "Żadne zadania nie pasują do bieżących filtrów",
@@ -26030,6 +26215,15 @@
   "0388e73052e0eecd": "Jest ukryty w Botach i nie zaczyna nowej pracy. Jego czat, pamięć i zadania zostają bez zmian.",
   "e0d4e7346479df3b": "Aktywne i zarchiwizowane",
   "a400c4040bb2a105": "Zatwierdzenie",
+  "e0dc35b4db8a56d3": "Zatwierdzanie planu",
+  "0fe743b7facf6b61": "Najpierw zapytaj",
+  "6320b28273527c84": "Wykonuj automatycznie",
+  "fc53eb46a76e4297": "Pytaj przed wykonaniem",
+  "c3262e32946bd280": "Sprawdź po wykonaniu",
+  "8728c51effbbb10e": "Plan jest gotowy do wykonania.",
+  "93cffb0754036f5f": "Nie udało się rozpocząć wykonania",
+  "a5bbd97a9b071938": "Wykonaj plan",
+  "2e18147114d94417": "Nie udało się odrzucić planu",
   "40f9d6c3ac8b2998": "Finalizowanie",
   "1e6658dca2d99857": ["Zadania nie wczytały się na ", ["computer"]],
   "014f04106ae09989": ["Workery nie wczytały się na ", ["computer"]],

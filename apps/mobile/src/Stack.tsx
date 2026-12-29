@@ -113,6 +113,8 @@ import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppea
 import { SettingsClientStorageRouteScreen } from "./features/settings/SettingsClientStorageRouteScreen";
 import { SettingsDiagnosticsRouteScreen } from "./features/diagnostics/SettingsDiagnosticsRouteScreen";
 import { SettingsProviderAccountsRouteScreen } from "./features/settings/SettingsProviderAccountsRouteScreen";
+import { SettingsOrchestratorRouteScreen } from "./features/orchestrator/SettingsOrchestratorRouteScreen";
+import { SettingsSharedMemoryRouteScreen } from "./features/sharedMemory/SettingsSharedMemoryRouteScreen";
 import { AccountRouteScreen, AccountSheetHost } from "./features/layout/account-presentation";
 import { SettingsEnvironmentDetailRouteScreen } from "./features/settings/SettingsEnvironmentDetailRouteScreen";
 import {
@@ -194,6 +196,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsWorktrees: msg("Worktrees"),
   SettingsLabs: msg("Labs"),
   SettingsProviderAccounts: msg("Providers"),
+  SettingsOrchestrator: msg("Orchestrator"),
+  SettingsSharedMemory: msg("Shared memory"),
   SettingsEnvironmentMaintenance: msg("Maintenance"),
   SettingsNotifications: msg("Notifications"),
   SettingsThreads: msg("Threads"),
@@ -231,6 +235,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   AddProject: msg("Add project"),
   ThreadFiles: msg("Files"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
+  BotsHub: msg("Bots"),
   SettingsLegal: msg("Legal"),
   ConnectOnboarding: msg`Set up ${{ product: "Puku Connect" }}`,
   Connections: msg("Environments"),
@@ -310,6 +315,16 @@ const SETTINGS_SCREENS = {
   SettingsProviderAccounts: createNativeStackScreen({
     screen: SettingsProviderAccountsRouteScreen,
     linking: "settings/provider-accounts",
+    options: settingsPage(),
+  }),
+  SettingsOrchestrator: createNativeStackScreen({
+    screen: SettingsOrchestratorRouteScreen,
+    linking: "settings/orchestrator",
+    options: settingsPage(),
+  }),
+  SettingsSharedMemory: createNativeStackScreen({
+    screen: SettingsSharedMemoryRouteScreen,
+    linking: "settings/memory",
     options: settingsPage(),
   }),
   SettingsEnvironmentMaintenance: createNativeStackScreen({

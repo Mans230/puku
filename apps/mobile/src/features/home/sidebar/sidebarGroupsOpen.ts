@@ -1,15 +1,15 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 
-/** The desktop sidebar's groups, as the phone's Chats list shows them. */
+/** The home sidebar's collapsible sections. */
 export type SidebarGroup = "computers" | "projects" | "groups" | "bots" | "pinned" | "threads";
 
 export type SidebarGroupsOpen = Readonly<Record<SidebarGroup, boolean>>;
 
-/** As on the desktop, except that Computers and Projects start closed on the phone. */
+/** Projects and Threads both start open by default so work is immediately visible. */
 export const DEFAULT_SIDEBAR_GROUPS_OPEN: SidebarGroupsOpen = {
   computers: false,
-  projects: false,
+  projects: true,
   groups: true,
   bots: true,
   pinned: true,
@@ -39,7 +39,7 @@ export function decodeSidebarGroupsOpen(raw: string | null): SidebarGroupsOpen {
   };
 }
 
-const STORAGE_KEY = "upcomputer.chats-sidebar-groups.v1";
+const STORAGE_KEY = "upcomputer.chats-sidebar-groups.v2";
 const listeners = new Set<() => void>();
 let current: SidebarGroupsOpen | null = null;
 
@@ -70,4 +70,57 @@ export function toggleSidebarGroup(group: SidebarGroup) {
 
 export function useSidebarGroupsOpen(): SidebarGroupsOpen {
   return useSyncExternalStore(subscribe, read, read);
+}
+
+const COLLAPSED_PROJECTS_KEY = "upcomputer.chats-collapsed-projects.v1";
+const projectListeners = new Set<() => void>();
+let collapsedProjects: ReadonlySet<string> | null = null;
+
+export function decodeCollapsedSidebarProjects(raw: string | null): ReadonlySet<string> {
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((entry): entry is string => typeof entry === "string"));
+  } catch {
+    return new Set();
+  }
+}
+
+function readCollapsedProjects(): ReadonlySet<string> {
+  if (collapsedProjects === null) {
+    try {
+      collapsedProjects = decodeCollapsedSidebarProjects(
+        SecureStore.getItem(COLLAPSED_PROJECTS_KEY),
+      );
+    } catch {
+      collapsedProjects = new Set();
+    }
+  }
+  return collapsedProjects;
+}
+
+function subscribeCollapsedProjects(listener: () => void) {
+  projectListeners.add(listener);
+  return () => {
+    projectListeners.delete(listener);
+  };
+}
+
+/** Projects start expanded by default; toggling adds/removes the project key from the collapsed set. */
+export function toggleSidebarProject(projectKey: string) {
+  const next = new Set(readCollapsedProjects());
+  if (!next.delete(projectKey)) next.add(projectKey);
+  collapsedProjects = next;
+  for (const listener of projectListeners) listener();
+  void SecureStore.setItemAsync(COLLAPSED_PROJECTS_KEY, JSON.stringify([...next])).catch(
+    () => undefined,
+  );
+}
+
+export function useCollapsedSidebarProjects(): ReadonlySet<string> {
+  return useSyncExternalStore(
+    subscribeCollapsedProjects,
+    readCollapsedProjects,
+    readCollapsedProjects,
+  );
 }

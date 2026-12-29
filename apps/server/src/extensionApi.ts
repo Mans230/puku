@@ -47,7 +47,17 @@ export {
 export { ServerSettingsService } from "./serverSettings.ts";
 export { AnalyticsService, type TelemetryMilestone } from "./telemetry/AnalyticsService.ts";
 export { registerHeartbeatCounts } from "./telemetry/HeartbeatCounts.ts";
-export { registerTurnContextResolver, TurnContextRefusal } from "./orchestration-v2/TurnContext.ts";
+export {
+  DispatchModelRefusal,
+  registerDispatchModelResolver,
+  registerTurnContextResolver,
+  TurnContextRefusal,
+  type DispatchModelInput,
+  type DispatchModelResolver,
+  type TurnContext,
+  type TurnContextInput,
+  type TurnJoinGate,
+} from "./orchestration-v2/TurnContext.ts";
 export { registerThreadProjectMoveGate } from "./orchestration-v2/ThreadProjectMoveGate.ts";
 export { forkParked } from "./serverActivation.ts";
 export {

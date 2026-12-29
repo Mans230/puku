@@ -3724,9 +3724,68 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       handleThreadContextMenu(threadRef, position, source, true),
   );
 
+  // The composer can take focus before the sidebar knows which rows belong under Bots.
+  const waitingForThreadRows =
+    threadsHeldForBots &&
+    !isSearchingThreads &&
+    !threadRowsHidden &&
+    (orderedRowKeys.length === 0 ||
+      (routeRowThreadKey !== null && !threadByKey.has(routeRowThreadKey)));
+  const pendingThreadShortcut = useRef<{
+    direction: "previous" | "next" | null;
+    index: number | null;
+    route: string | null;
+    focus: Element | null;
+    expiry: AbortSignal;
+  } | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
   useEffect(() => {
+    const navigate = (
+      direction: "previous" | "next" | null,
+      jumpIndex: number | null,
+      event?: KeyboardEvent,
+    ) => {
+      const target = direction
+        ? resolveAdjacentThreadId({
+            threadIds: orderedRowKeys,
+            currentThreadId: routeRowKey,
+            direction,
+          })
+        : jumpIndex === null
+          ? null
+          : orderedRowKeys[jumpIndex];
+      if (!target) return false;
+      const draft = draftIdByRowKey.get(target);
+      const thread = threadByKey.get(target);
+      if (draft === undefined && !thread) return false;
+      event?.preventDefault();
+      event?.stopPropagation();
+      if (draft !== undefined) navigateToDraft(draft);
+      else if (thread) navigateToThread(scopeThreadRef(thread.environmentId, thread.id));
+      return true;
+    };
+    const discard = () => {
+      pendingThreadShortcut.current = null;
+    };
+    const pending = pendingThreadShortcut.current;
+    if (pending) {
+      if (
+        pending.route !== routeRevealKey ||
+        isSearchingThreads ||
+        threadRowsHidden ||
+        pending.focus !== document.activeElement ||
+        pending.expiry.aborted ||
+        isCommandPaletteOpen() ||
+        isModelPickerOpen()
+      ) {
+        discard();
+      } else if (!waitingForThreadRows) {
+        discard();
+        navigate(pending.direction, pending.index);
+      }
+    }
     const onWindowKeyDown = (event: KeyboardEvent, capture: boolean) => {
+      if (capture) discard();
       if (event.defaultPrevented || event.repeat || isCommandPaletteOpen() || isModelPickerOpen()) {
         return;
       }
@@ -3739,44 +3798,36 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             : threadJumpIndexFromCommand(candidate) !== null,
         readContext: () => threadShortcutContext(routeThreadRef),
       });
-      const navigateToRowKey = (targetRowKey: string | null) => {
-        if (!targetRowKey) return false;
-        const targetDraftId = draftIdByRowKey.get(targetRowKey);
-        const targetThread = threadByKey.get(targetRowKey);
-        if (targetDraftId === undefined && !targetThread) return false;
-        event.preventDefault();
-        event.stopPropagation();
-        if (targetDraftId !== undefined) navigateToDraft(targetDraftId);
-        else if (targetThread)
-          navigateToThread(scopeThreadRef(targetThread.environmentId, targetThread.id));
-        return true;
-      };
       // Traversal runs before a focused editor can consume the key. Jumps wait for the
       // bubble phase, because focused widgets (the SSH host suggestions) claim them.
-      const traversalDirection = capture ? threadTraversalDirectionFromCommand(command) : null;
-      const jumpIndex = capture ? null : threadJumpIndexFromCommand(command ?? "");
-      if (traversalDirection === null && jumpIndex === null) return;
+      if (command === null) return;
+      const direction = capture ? threadTraversalDirectionFromCommand(command) : null;
+      const index = capture ? null : threadJumpIndexFromCommand(command);
+      if (direction === null && index === null) return;
       if (blockConfirmationShortcut(event)) return;
-      if (traversalDirection !== null) {
-        navigateToRowKey(
-          resolveAdjacentThreadId({
-            threadIds: orderedRowKeys,
-            currentThreadId: routeRowKey,
-            direction: traversalDirection,
-          }),
-        );
-        return;
-      }
-      if (jumpIndex === null) return;
-      navigateToRowKey(orderedRowKeys[jumpIndex] ?? null);
+      if (navigate(direction, index, event) || !waitingForThreadRows) return;
+      event.preventDefault();
+      event.stopPropagation();
+      pendingThreadShortcut.current = {
+        direction,
+        index,
+        route: routeRevealKey,
+        focus: document.activeElement,
+        // A slow or offline computer must not change the user's page much later.
+        expiry: AbortSignal.timeout(2_000),
+      };
     };
     const onCaptureKeyDown = (event: KeyboardEvent) => onWindowKeyDown(event, true);
     const onBubbleKeyDown = (event: KeyboardEvent) => onWindowKeyDown(event, false);
     window.addEventListener("keydown", onCaptureKeyDown, true);
     window.addEventListener("keydown", onBubbleKeyDown);
+    window.addEventListener("pointerdown", discard, true);
+    window.addEventListener("blur", discard);
     return () => {
       window.removeEventListener("keydown", onCaptureKeyDown, true);
       window.removeEventListener("keydown", onBubbleKeyDown);
+      window.removeEventListener("pointerdown", discard, true);
+      window.removeEventListener("blur", discard);
     };
   }, [
     draftIdByRowKey,
@@ -3784,9 +3835,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     navigateToDraft,
     navigateToThread,
     orderedRowKeys,
+    pendingThreadShortcut,
+    isSearchingThreads,
+    routeRevealKey,
     routeRowKey,
     routeThreadRef,
     threadByKey,
+    threadRowsHidden,
+    waitingForThreadRows,
   ]);
 
   const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);

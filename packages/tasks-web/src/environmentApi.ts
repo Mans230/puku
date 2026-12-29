@@ -1,8 +1,11 @@
 import { useSyncExternalStore } from "react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { createTasksEnvironmentAccess } from "@t3tools/tasks-client/environmentAccess";
+import { watchTasksSession } from "@t3tools/tasks-client/environmentSession";
 
 import { requestExperimentalFeatureRpc } from "../../../apps/web/src/extensionApi.ts";
+import { appAtomRegistry } from "../../../apps/web/src/rpc/atomRegistry.ts";
+import { environmentSession } from "../../../apps/web/src/state/session.ts";
 import {
   resolveTasksWebAccess,
   TasksWebRpcGroup,
@@ -20,6 +23,8 @@ const createAccess = () =>
       testRequest
         ? testRequest(execute, authorization)
         : requestExperimentalFeatureRpc(environmentId, TasksWebRpcGroup, execute, authorization),
+    // A fake server has no session to follow.
+    testRequest ? undefined : watchTasksSession(appAtomRegistry, environmentSession),
   );
 let access = createAccess();
 
@@ -57,6 +62,11 @@ export function readTasksWebClient(environmentId: EnvironmentId): TasksWebRpcCli
 /** Calls the listener whenever an environment's Tasks access, or the planner's, is decided. */
 export function subscribeTasksWebAccess(listener: () => void) {
   return access.subscribe(listener);
+}
+
+/** Calls the listener after an environment took Tasks access away, to drop what it had sent. */
+export function onTasksWebAccessRevoked(listener: (environmentId: EnvironmentId) => void) {
+  return access.onRevoked(listener);
 }
 
 /**

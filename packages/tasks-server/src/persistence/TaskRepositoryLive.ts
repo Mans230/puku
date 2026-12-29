@@ -79,6 +79,7 @@ import {
   reopensTask,
   type FollowedTaskState,
 } from "../schedule/followTaskState.ts";
+import { recordParticipation } from "../sharedMemory/threadEligibility.ts";
 import { makeScheduleQueries } from "./scheduleQueries.ts";
 import {
   CompleteTaskAutomationRunInput,
@@ -3310,6 +3311,9 @@ const makeTaskRepository = Effect.gen(function* () {
       .withTransaction(
         upsertAgentRow(input).pipe(
           Effect.andThen(rememberOwner("agent", input.id)),
+          // Pausing or archiving a bot leaves its chat and its groups out of shared memory.
+          Effect.andThen(sql`SELECT 1 FROM bots WHERE agent_id = ${input.id}`),
+          Effect.flatMap((bots) => (bots.length > 0 ? recordParticipation(sql) : Effect.void)),
           Effect.andThen(getAgentById({ id: input.id })),
           Effect.flatMap(
             Option.match({
@@ -3362,15 +3366,24 @@ const makeTaskRepository = Effect.gen(function* () {
     );
 
   const deleteAgent: TaskRepositoryShape["deleteAgent"] = (input) =>
-    deleteAgentRow(input).pipe(
-      Effect.mapError(
-        toSqlOrDecodeError(
-          "TaskRepository.deleteAgent:query",
-          "TaskRepository.deleteAgent:decodeRows",
+    sql
+      .withTransaction(
+        Effect.gen(function* () {
+          const bots = yield* sql`SELECT 1 FROM bots WHERE agent_id = ${input.id}`;
+          yield* deleteAgentRow(input);
+          // Its groups may be open to shared memory without it, from now on only.
+          if (bots.length > 0) yield* recordParticipation(sql);
+        }),
+      )
+      .pipe(
+        Effect.mapError(
+          toSqlOrDecodeError(
+            "TaskRepository.deleteAgent:query",
+            "TaskRepository.deleteAgent:decodeRows",
+          ),
         ),
-      ),
-      Effect.tap(() => agentsChanged),
-    );
+        Effect.tap(() => agentsChanged),
+      );
 
   const getAgentRunById: TaskRepositoryShape["getAgentRunById"] = (input) =>
     getAgentRunRow(input).pipe(

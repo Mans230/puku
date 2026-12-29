@@ -1123,6 +1123,7 @@ export function notificationChildThreadId(
     case "system":
     case "memory":
     case "bot_mention":
+    case "plan_orchestrator":
       return undefined;
     default:
       source satisfies never;

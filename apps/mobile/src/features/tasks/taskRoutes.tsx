@@ -2,11 +2,14 @@ import { createNativeStackScreen } from "@react-navigation/native-stack";
 
 import { ArtifactRouteScreen } from "../artifacts/ArtifactRouteScreen";
 import { ArtifactVersionsScreen } from "../artifacts/ArtifactVersionsScreen";
+import { BotsHubScreen } from "../bots/BotsHubScreen";
 import { BotGroupsScreen } from "../bots/BotGroupsScreen";
 import { BotGroupChatScreen } from "../bots/BotGroupChatScreen";
 import { BotMemoryScreen } from "../bots/BotMemoryScreen";
 import { BotModelScreen } from "../bots/BotModelScreen";
 import { BotSettingsScreen } from "../bots/BotSettingsScreen";
+import { OrchestratorModelScreen } from "../orchestrator/OrchestratorModelScreen";
+import { PlanOrchestratorSheet } from "../orchestrator/PlanOrchestratorSheet";
 import { pageRoute, sheetRoute } from "../layout/route-options";
 import { AutomationRouteScreen } from "./automations/AutomationRouteScreen";
 import { TaskCreateScreen } from "./TaskCreateScreen";
@@ -53,6 +56,11 @@ export const TASK_SCREENS = {
     linking: "workers",
     options: pageRoute({ duoMinimize: "never" }),
   }),
+  BotsHub: createNativeStackScreen({
+    screen: BotsHubScreen,
+    linking: "bots",
+    options: pageRoute({ duoMinimize: "never" }),
+  }),
   BotGroups: createNativeStackScreen({
     screen: BotGroupsScreen,
     options: sheetRoute({ detent: 0.81, androidMaxDetent: 0.94 }),
@@ -74,6 +82,14 @@ export const TASK_SCREENS = {
   // As the thread settings sheet: its own stack reaches the sheet's top.
   BotModel: createNativeStackScreen({
     screen: BotModelScreen,
+    options: sheetRoute({ detent: "full", header: "none", android: "card", spansRail: true }),
+  }),
+  PlanOrchestrator: createNativeStackScreen({
+    screen: PlanOrchestratorSheet,
+    options: sheetRoute({ detent: 0.75, androidFit: true }),
+  }),
+  OrchestratorModel: createNativeStackScreen({
+    screen: OrchestratorModelScreen,
     options: sheetRoute({ detent: "full", header: "none", android: "card", spansRail: true }),
   }),
 };

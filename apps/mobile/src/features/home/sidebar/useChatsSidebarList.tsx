@@ -13,11 +13,13 @@ import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import type { Bot } from "@t3tools/tasks-contracts/v1";
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
-import type { ComponentProps } from "react";
-import { View } from "react-native";
+import { useState, type ComponentProps } from "react";
+import { Pressable, View } from "react-native";
 
 import { AppText as Text } from "../../../components/ui/AppText";
+import { UpIcon } from "../../../components/up-icons/UpIcon";
 import { scopedProjectKey, scopedThreadKey } from "../../../lib/scopedEntities";
 import { relativeTime } from "../../../lib/time";
 import type { PendingNewTask } from "../../../state/pending-new-tasks-model";
@@ -37,12 +39,25 @@ import { ChatsSidebarGroups } from "./ChatsSidebarGroups";
 import { SidebarDraftRow } from "./SidebarDraftRow";
 import { SidebarGroupHeader } from "./SidebarGroupHeader";
 import { SidebarPendingRow } from "./SidebarPendingRow";
+import { SidebarProjectFolderRow } from "./SidebarProjectFolderRow";
 import { SidebarThreadRow, type SidebarThreadRowActions } from "./SidebarThreadRow";
-import { toggleSidebarGroup, useSidebarGroupsOpen } from "./sidebarGroupsOpen";
-import { sidebarListItems, type SidebarBotItem, type SidebarListItem } from "./sidebarListItems";
+import {
+  toggleSidebarGroup,
+  toggleSidebarProject,
+  useCollapsedSidebarProjects,
+  useSidebarGroupsOpen,
+} from "./sidebarGroupsOpen";
+import {
+  sidebarListItems,
+  type SidebarBotItem,
+  type SidebarListItem,
+  type SidebarProjectEntry,
+} from "./sidebarListItems";
 import { useNewThreadWithoutProject } from "./useNewThreadWithoutProject";
 
 type RowProps = ComponentProps<typeof SidebarThreadRow>;
+
+const NO_SIDEBAR_BOT_ITEMS: ReadonlyArray<SidebarBotItem> = [];
 
 /** What the list reads from Home's props. */
 export interface ChatsSidebarHomeProps {
@@ -72,7 +87,7 @@ export interface ChatsSidebarHomeProps {
 
 export interface ChatsSidebarListInput {
   readonly botSections: ReadonlyArray<BotSection>;
-  /** The upstream thread list, regrouped into the desktop sidebar's groups. */
+  /** The upstream thread list, regrouped into Projects (with nested threads) and Threads. */
   readonly items: ReadonlyArray<ThreadListRowItem>;
   /** HomeScreen's empty-list title, for the open Threads group when nothing is listed. */
   readonly emptyThreadsHint: string;
@@ -99,12 +114,8 @@ export interface ChatsSidebarListInput {
   >;
 }
 
-// Keep bot row identities independent of updates to ordinary chats.
-function useSidebarBotRows(
-  home: ChatsSidebarHomeProps,
-  input: ChatsSidebarListInput,
-  open: boolean,
-) {
+// Keep bot metadata independent of updates to ordinary chats.
+function useSidebarBotMeta(home: ChatsSidebarHomeProps, input: ChatsSidebarListInput) {
   const { botSections } = input;
   const writable = useEnvironmentsWithScope(home.environments, AuthOrchestrationOperateScope);
   const botsByEnvironment = new Map<EnvironmentId, ReadonlyArray<Bot>>(
@@ -133,29 +144,24 @@ function useSidebarBotRows(
         : [],
     ),
   );
-  const botItems: ReadonlyArray<SidebarBotItem> = open
-    ? matchingBots.map(({ environmentId, bot }) => ({
-        type: "sidebar-bot",
-        key: `sidebar-bot:${scopedThreadKey(environmentId, bot.threadId)}`,
-        environmentId,
-        bot,
-        selected: input.selectedThreadKey === scopedThreadKey(environmentId, bot.threadId),
-        canArchive: canChangeBots.has(environmentId),
-        computer:
-          botSections.length > 1 ? (input.environmentLabelsById.get(environmentId) ?? null) : null,
-      }))
-    : [];
-  return { botsByEnvironment, botProjectRefs, matchingBots, canChangeBots, botItems };
+  return { botsByEnvironment, botProjectRefs, matchingBots, canChangeBots };
 }
 
 /**
- * The Chats list as the desktop sidebar: the rows it renders, the group headers and thread rows
- * it draws itself, and the groups above the rows.
+ * The Chats list:
+ * - Top header: Computers (if 2+) and unified 4-across Bots & Groups horizontal strip.
+ * - Projects (open by default): real projects that expand inline to show their threads.
+ * - Threads (open by default): standalone single-job threads without a project.
  */
 export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSidebarListInput) {
   const gt = useGT();
   const messages = useMessages();
+  const navigation = useNavigation();
   const groupsOpen = useSidebarGroupsOpen();
+  const collapsedProjectKeys = useCollapsedSidebarProjects();
+  const [showAllProjectKeys, setShowAllProjectKeys] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const newThreadWithoutProject = useNewThreadWithoutProject(
     home.selectedEnvironmentId,
     home.onStartNewTask,
@@ -163,14 +169,11 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
   const environmentsState = useAtomValue(threadListEnvironmentsAtom);
   const serverConfigs = useServerConfigs();
   const { botSections } = input;
-  const { botsByEnvironment, botProjectRefs, matchingBots, canChangeBots, botItems } =
-    useSidebarBotRows(home, input, groupsOpen.bots);
-  const listData: ReadonlyArray<SidebarListItem> = sidebarListItems(
-    input.items,
-    groupsOpen,
-    input.emptyThreadsHint,
-    botItems,
+  const { botsByEnvironment, botProjectRefs, matchingBots, canChangeBots } = useSidebarBotMeta(
+    home,
+    input,
   );
+
   const pickableProjects = pickableProjectGroups(
     sortHomeProjectScopes({
       scopes: input.projectScopes,
@@ -181,6 +184,51 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
   );
   const projectOf = (environmentId: EnvironmentId, projectId: ProjectId) =>
     input.projectByKey.get(scopedProjectKey(environmentId, projectId)) ?? null;
+
+  // Real projects (excluding scratch / "No project", whose threads live directly under Threads).
+  const projectEntries: ReadonlyArray<SidebarProjectEntry> = pickableProjects.flatMap((scope) => {
+    const ref = scope.projectRefs[0];
+    const project = ref ? projectOf(ref.environmentId, ref.projectId) : null;
+    if (!project) return [];
+    const scratchRoot = serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot;
+    if (project.isScratch || isScratchProject(project, scratchRoot)) return [];
+    return [
+      {
+        key: scope.key,
+        label: scope.title,
+        project,
+        projectRefKeys: new Set(
+          scope.projectRefs.map((entry) => scopedProjectKey(entry.environmentId, entry.projectId)),
+        ),
+      },
+    ];
+  });
+
+  const searching = home.searchQuery.trim().length > 0;
+  const listData: ReadonlyArray<SidebarListItem> = sidebarListItems(
+    input.items,
+    groupsOpen,
+    searching ? input.emptyThreadsHint : gt`No standalone threads yet`,
+    NO_SIDEBAR_BOT_ITEMS,
+    {
+      open: groupsOpen.projects,
+      projects: projectEntries,
+      collapsedProjectKeys,
+      showAllProjectKeys,
+      selectedProjectKey: home.selectedProjectKey,
+      searching,
+      emptyProjectsHint: gt`Tap + to create a project and organize threads inside it.`,
+    },
+  );
+
+  const toggleShowAllProject = (projectKey: string) => {
+    setShowAllProjectKeys((current) => {
+      const next = new Set(current);
+      if (!next.delete(projectKey)) next.add(projectKey);
+      return next;
+    });
+  };
+
   const actions: SidebarThreadRowActions = {
     onSelect: input.onSelectThread,
     onArchive: home.onArchiveThread,
@@ -205,48 +253,9 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
       ),
   };
 
-  const renderItem = (item: SidebarListItem) => {
-    if (item.type === "sidebar-bot") {
-      // Recycled cells must never carry an open swipe action over to a different bot.
-      return (
-        <BotRow
-          key={item.key}
-          environmentId={item.environmentId}
-          bot={item.bot}
-          canArchive={item.canArchive}
-          selected={item.selected}
-          computer={item.computer}
-        />
-      );
-    }
-    if (item.type === "sidebar-group") {
-      const header = (
-        <SidebarGroupHeader
-          title={item.group === "pinned" ? gt`Pinned` : gt`Threads`}
-          open={item.open}
-          onToggle={() => toggleSidebarGroup(item.group)}
-          action={
-            item.group === "threads"
-              ? {
-                  icon: "compose-note",
-                  label: gt`New thread`,
-                  onPress: () => void newThreadWithoutProject(),
-                  track: "new_thread",
-                }
-              : undefined
-          }
-        />
-      );
-      if (item.emptyHint === null || !item.open) return header;
-      return (
-        <View>
-          {header}
-          <Text className="px-5 py-2 text-sm text-foreground-muted">{item.emptyHint}</Text>
-        </View>
-      );
-    }
-    if (item.type === "list-pending") {
-      const pendingTask = item.pendingTask;
+  const renderThreadOrPending = (row: ThreadListRowItem, insideProject: boolean) => {
+    if (row.type === "list-pending") {
+      const pendingTask = row.pendingTask;
       const scopeKey = scopedProjectKey(pendingTask.environmentId, pendingTask.projectId);
       const project = projectOf(pendingTask.environmentId, pendingTask.projectId);
       const scratch =
@@ -273,12 +282,12 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
             environmentLabel={environmentLabel}
             environmentMachine={environmentMachine}
             timeLabel={relativeTime(pendingTask.createdAt, undefined, messages)}
-            projectFiltered={input.scopedProjectGroup !== null}
+            projectFiltered={insideProject || input.scopedProjectGroup !== null}
             selected={pendingTask.key === input.selectedPendingKey}
             onSelect={home.onSelectPendingTask}
             onDiscard={home.onDeletePendingTask}
             {...input.swipe}
-            activationKey={item.key}
+            activationKey={row.key}
           />
         );
       }
@@ -292,22 +301,22 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
           environmentLabel={environmentLabel}
           environmentMachine={environmentMachine}
           timeLabel={relativeTime(pendingTask.createdAt, undefined, messages)}
-          projectFiltered={input.scopedProjectGroup !== null}
+          projectFiltered={insideProject || input.scopedProjectGroup !== null}
           selected={
             pendingTask.key === input.selectedPendingKey ||
             scopedThreadKey(pendingTask.environmentId, pendingTask.message.threadId) ===
               input.selectedThreadKey
           }
-          showPendingDivider={item.showPendingDivider}
+          showPendingDivider={row.showPendingDivider}
           onSelect={home.onSelectPendingTask}
           onDelete={home.onDeletePendingTask}
           {...input.swipe}
-          activationKey={item.key}
+          activationKey={row.key}
         />
       );
     }
-    if (item.type !== "list-thread") return null;
-    const thread = item.item.thread;
+    if (row.type !== "list-thread") return null;
+    const thread = row.item.thread;
     const scopeKey = scopedProjectKey(thread.environmentId, thread.projectId);
     const bots = botsByEnvironment.get(thread.environmentId);
     return (
@@ -332,9 +341,9 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
           undefined,
           messages,
         )}
-        snoozed={item.item.snoozed}
-        snoozeWakeLabel={item.snoozeWakeLabelText}
-        snoozePresetMinute={item.snoozePresetMinute ?? ""}
+        snoozed={row.item.snoozed}
+        snoozeWakeLabel={row.snoozeWakeLabelText}
+        snoozePresetMinute={row.snoozePresetMinute ?? ""}
         snoozePresets={environmentsState.snoozePresetsByEnvironmentId.get(thread.environmentId)}
         snoozeSupported={environmentsState.snoozeEnvironmentIds.has(thread.environmentId)}
         pinningSupported={environmentsState.pinningEnvironmentIds.has(thread.environmentId)}
@@ -346,14 +355,122 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
           bots !== undefined &&
           canBecomeBotChat(thread, bots)
         }
-        projectFiltered={input.scopedProjectGroup !== null}
+        projectFiltered={insideProject || input.scopedProjectGroup !== null}
         selected={scopedThreadKey(thread.environmentId, thread.id) === input.selectedThreadKey}
         actions={actions}
         onOpenPullRequests={input.onOpenThreadPullRequests}
         {...input.swipe}
-        activationKey={item.key}
+        activationKey={row.key}
       />
     );
+  };
+
+  const renderItem = (item: SidebarListItem) => {
+    if (item.type === "sidebar-bot") {
+      // Recycled cells must never carry an open swipe action over to a different bot.
+      return (
+        <BotRow
+          key={item.key}
+          environmentId={item.environmentId}
+          bot={item.bot}
+          canArchive={item.canArchive}
+          selected={item.selected}
+          computer={item.computer}
+        />
+      );
+    }
+    if (item.type === "sidebar-project") {
+      return (
+        <SidebarProjectFolderRow
+          label={item.label}
+          project={item.project}
+          expanded={item.expanded}
+          threadCount={item.threadCount}
+          workingCount={item.workingCount}
+          selected={item.selected}
+          onToggle={() => toggleSidebarProject(item.projectKey)}
+          onNewChat={home.onNewThreadInProject}
+          onFilterProject={() => home.onProjectChange(item.selected ? null : item.projectKey)}
+        />
+      );
+    }
+    if (item.type === "sidebar-project-thread") {
+      const content = renderThreadOrPending(item.row, true);
+      if (content === null) return null;
+      return <View className="ml-6 border-l border-border/60 pl-1">{content}</View>;
+    }
+    if (item.type === "sidebar-project-empty") {
+      return (
+        <View className="ml-6 border-l border-border/60 pl-1">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`New thread in ${{ project: item.label }}`}
+            onPress={() => home.onNewThreadInProject(item.project)}
+            className="flex-row items-center gap-2 px-4 py-2.5 active:opacity-60"
+          >
+            <UpIcon name="compose-note" size={15} tintColorClassName="accent-icon-muted" />
+            <Text className="text-sm text-foreground-muted">
+              {gt`New thread in ${{ project: item.label }}`}
+            </Text>
+          </Pressable>
+        </View>
+      );
+    }
+    if (item.type === "sidebar-project-more") {
+      return (
+        <View className="ml-6 border-l border-border/60 pl-1">
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => toggleShowAllProject(item.projectKey)}
+            className="flex-row items-center gap-1.5 px-4 py-2 active:opacity-60"
+          >
+            <Text className="text-xs font-t3-medium text-foreground-muted">
+              {item.expanded ? gt`Show fewer` : gt`Show ${{ count: item.hiddenCount }} more`}
+            </Text>
+          </Pressable>
+        </View>
+      );
+    }
+    if (item.type === "sidebar-group") {
+      const title =
+        item.group === "projects"
+          ? gt`Projects`
+          : item.group === "pinned"
+            ? gt`Pinned`
+            : gt`Threads`;
+      const action =
+        item.group === "projects"
+          ? {
+              icon: "plus" as const,
+              label: gt`Add project`,
+              onPress: () => navigation.navigate("AddProject"),
+              track: "sidebar.add_project",
+            }
+          : item.group === "threads"
+            ? {
+                icon: "compose-note" as const,
+                label: gt`New thread`,
+                onPress: () => void newThreadWithoutProject(),
+                track: "new_thread",
+              }
+            : undefined;
+      const header = (
+        <SidebarGroupHeader
+          title={title}
+          open={item.open}
+          onToggle={() => toggleSidebarGroup(item.group)}
+          action={action}
+        />
+      );
+      if (item.emptyHint === null || !item.open) return header;
+      return (
+        <View>
+          {header}
+          <Text className="px-5 py-2 text-sm text-foreground-muted">{item.emptyHint}</Text>
+        </View>
+      );
+    }
+    return renderThreadOrPending(item, false);
   };
 
   const header = (
@@ -366,20 +483,8 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
       }))}
       selectedEnvironmentId={home.selectedEnvironmentId}
       onEnvironmentChange={home.onEnvironmentChange}
-      projects={pickableProjects.map((scope) => {
-        const ref = scope.projectRefs[0];
-        return {
-          key: scope.key,
-          label: scope.title,
-          project: ref ? projectOf(ref.environmentId, ref.projectId) : null,
-        };
-      })}
-      selectedProjectKey={home.selectedProjectKey}
-      onProjectChange={home.onProjectChange}
-      onNewChat={home.onNewThreadInProject}
       botSections={botSections}
       selectedThreadKey={input.selectedThreadKey}
-      shownBotCount={matchingBots.length}
       botProjectRefs={botProjectRefs}
       query={home.searchQuery}
     />
@@ -391,6 +496,6 @@ export function useChatsSidebarList(home: ChatsSidebarHomeProps, input: ChatsSid
     header,
     // A cached bot may be the only available chat before the first shell snapshot arrives.
     hasBots: botSections.some((section) => section.state === "ready" && section.bots.length > 0),
-    hasBotRows: botItems.length > 0,
+    hasBotRows: matchingBots.length > 0 || projectEntries.length > 0,
   } as const;
 }

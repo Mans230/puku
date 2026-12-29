@@ -114,7 +114,7 @@ export function makeGroupRetry(
           creationSource: "server",
           mode: "queue",
           attachments: [],
-          text: `${member.agent.name} didn't reply. Please answer as the group lead.\n\n${quote}`,
+          text: `${member.agent.name} didn't reply. Please answer as the group's Chief bot.\n\n${quote}`,
         });
         return false;
       }

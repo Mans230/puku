@@ -4,6 +4,7 @@ import type {
   OrchestrationV2NotificationSource,
   OrchestrationV2TurnItem,
   ProjectId,
+  RunId,
   ThreadId,
 } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
@@ -138,6 +139,7 @@ export interface ExperimentalWebChatWelcome {
 /** A feature-rendered timeline card for its own notification kinds, such as bot mentions. */
 export interface ExperimentalWebNotificationCardProps {
   readonly environmentId: EnvironmentId;
+  readonly threadId?: ThreadId | undefined;
   readonly notification: Extract<OrchestrationV2TurnItem, { type: "notification" }>;
   readonly createdAt: string;
   readonly timestampFormat: TimestampFormat;
@@ -148,6 +150,20 @@ export interface ExperimentalWebNotificationCardProps {
 export interface ExperimentalWebNotificationCardContribution {
   readonly kinds: ReadonlyArray<OrchestrationV2NotificationSource["kind"]>;
   readonly component: ComponentType<ExperimentalWebNotificationCardProps>;
+}
+
+/** Optional wrapper for assistant messages in feature-owned threads (e.g. group chat bubbles). */
+export interface ExperimentalWebAssistantMessageWrapperProps {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly reply: {
+    readonly runId: RunId | null;
+    readonly text: string;
+    readonly streaming: boolean;
+    readonly hasAttachments: boolean;
+  };
+  readonly onOpenThread: (threadId: ThreadId) => void;
+  readonly children: ReactNode;
 }
 
 export interface ExperimentalWebThreadRowAccessoryProps extends ExperimentalWebThreadAccessoryProps {
@@ -249,6 +265,8 @@ export interface ExperimentalWebFeatureContribution {
   ) => ExperimentalWebChatWelcome | null;
   /** Renders timeline cards for the declared notification source kinds. */
   readonly notificationCard?: ExperimentalWebNotificationCardContribution;
+  /** Optional wrapper around assistant messages in feature-owned threads (e.g. bot group chats). */
+  readonly assistantMessageWrapper?: ComponentType<ExperimentalWebAssistantMessageWrapperProps>;
   readonly sidebarSection?: ComponentType;
   /**
    * What the feature archives, listed in Settings, Archive above the archived threads. With no

@@ -1,5 +1,11 @@
 import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
-import { requiresOwnTurn } from "./TurnContext.ts";
+import {
+  DispatchModelRefusal,
+  isDispatchModelRefused,
+  mayJoinTurn,
+  requiresOwnTurn,
+  resolveDispatchModel,
+} from "./TurnContext.ts";
 
 import type {
   OrchestrationV2ThreadLinkMetadata,
@@ -676,6 +682,8 @@ export interface OrchestratorV2Shape {
   readonly getThreadEventSequence: (
     threadId: ThreadId,
   ) => Effect.Effect<number, OrchestratorV2Error>;
+  /** The newest event of any thread, to follow `streamDomainEventsFrom` after reading state. */
+  readonly latestEventSequence: Effect.Effect<number, OrchestratorV2Error>;
   readonly streamStoredEvents: Stream.Stream<OrchestrationV2StoredEvent, OrchestratorV2Error>;
   /** Events arrive projected for the wire and shared by every subscriber; never mutate them. */
   readonly streamStoredEventsFrom: (input?: {
@@ -8848,6 +8856,40 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       projection = applyToProjection(projection, event);
     }
     let modelSelection = command.modelSelection ?? projection.thread.modelSelection;
+    const forcedModelSelection = yield* resolveDispatchModel({
+      threadId: command.threadId,
+      thread: projection.thread,
+      createdBy: command.createdBy,
+      creationSource: command.creationSource,
+      messageId: command.messageId,
+      isMaintenanceCommand: isNativeMaintenanceCommand(command),
+      requestedModelSelection: command.modelSelection,
+      hasEarlierMessages: projectionStore
+        .getMessageCount(command.threadId)
+        .pipe(Effect.map((count) => count > 0)),
+    }).pipe(mapDispatchError(command));
+    const dispatchModelOverridden = forcedModelSelection !== undefined;
+    if (forcedModelSelection !== undefined) {
+      const { instanceId } = forcedModelSelection;
+      // The caller's check covered the model it asked for, not this one.
+      if (
+        !(yield* providerAdapters.list()).includes(instanceId) ||
+        !resolveProjectProviderInstanceEnabled(
+          yield* serverSettings.getSettings.pipe(Effect.orDie),
+          projection.thread.projectId,
+          instanceId,
+        )
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: new DispatchModelRefusal({
+            message: `The planner provider (${instanceId}) is unavailable or disabled for this project. Choose another planner model or turn off Orchestrator for this chat.`,
+          }),
+        });
+      }
+      modelSelection = forcedModelSelection;
+    }
     // Native goal commands must not steer an existing turn.
     const parsedGoalCommand = parseGoalCommand(command);
     const goalCommand =
@@ -8860,6 +8902,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       goalCommand === null
         ? resolveMessageDispatch(projection, command)
         : resolveMessageDispatchIntent(projection, command.dispatchMode, command.deliveryIntent);
+    if (
+      dispatchModelOverridden &&
+      (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active")
+    ) {
+      const targetRunId = dispatchMode.targetRunId;
+      const target = projection.runs.find((run) => run.id === targetRunId);
+      if (
+        target !== undefined &&
+        (!modelSelectionsEqual(target.modelSelection, modelSelection) ||
+          !(yield* mayJoinTurn(target).pipe(mapDispatchError(command))))
+      ) {
+        dispatchMode = { type: "queue_after_active" };
+      }
+    }
     if (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active") {
       const targetRunId = dispatchMode.targetRunId;
       const target = projection.runs.find((run) => run.id === targetRunId);
@@ -9375,12 +9431,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // A message that names no model runs on the thread's pick when it starts, not a copy from now.
     const followsThreadSelection =
       command.modelSelection === undefined &&
+      !dispatchModelOverridden &&
       (command.scheduledTaskId !== undefined ||
         (shouldQueue &&
           !followsCurrentConversation(incomingMessage) &&
           !isBufferedProviderNotification(incomingMessage)));
     if (
       shouldQueue &&
+      !dispatchModelOverridden &&
       // A steer whose run ended keeps the thread's selection, as it did before it queued.
       queueBehindRun !== steerFollowUpSource &&
       steerWhenReadyRunId === undefined &&
@@ -14143,6 +14201,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         reason: "Stopped to apply /goal",
         now,
       });
+    }
+    if (
+      queuedMessage.createdBy === "user" &&
+      target !== undefined &&
+      !(yield* mayJoinTurn(target).pipe(mapDispatchError(command)))
+    ) {
+      return yield* unattendedRefusal;
     }
     if (
       (target?.status === "preparing" ||
@@ -19253,7 +19318,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           if (
             cause._tag === "OrchestratorThreadAboveModeLimitError" ||
             cause._tag === "OrchestratorRuntimeModeAboveCeilingError" ||
-            cause._tag === "OrchestratorSteerBlockedByQuestionError"
+            cause._tag === "OrchestratorSteerBlockedByQuestionError" ||
+            isDispatchModelRefused(cause)
           ) {
             return yield* cause;
           }
@@ -20591,6 +20657,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .latestSequence({ threadId })
         .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
     }),
+    latestEventSequence: eventSink
+      .latestSequence()
+      .pipe(Effect.mapError((cause) => new OrchestratorDomainEventStreamError({ cause }))),
     streamStoredEvents: eventSink.stream().pipe(
       Stream.mapError(
         (cause) =>

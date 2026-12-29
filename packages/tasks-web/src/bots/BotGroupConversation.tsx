@@ -152,7 +152,7 @@ function Conversation({
               <BotAvatar id={bot.agent.id} appearance={bot.appearance} state="idle" size={18} />
               <span className="truncate">{bot.agent.name}</span>
               {bot === president && (
-                <CrownIcon role="img" aria-label={gt`Lead bot`} className="size-3.5" />
+                <CrownIcon role="img" aria-label={gt`Chief bot`} className="size-3.5" />
               )}
             </Button>
           ))}
@@ -170,7 +170,7 @@ function Conversation({
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto scrollbar-gutter-both">
         <div className="mx-auto w-full max-w-3xl px-4 py-6">
           {feed.unsupported ? (
-            <p className="text-sm text-muted-foreground">{gt`This computer runs an older Puku that can't show the group's conversation. Update it, or read the replies in the Lead bot's chat.`}</p>
+            <p className="text-sm text-muted-foreground">{gt`This computer runs an older Puku that can't show the group's conversation. Update it, or read the replies in the Chief bot's chat.`}</p>
           ) : (
             <>
               {feed.messages === null && feed.error === null ? (

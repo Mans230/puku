@@ -643,6 +643,7 @@ function itemIcon(item: OrchestrationV2TurnItem): ThreadFeedActivity["icon"] {
       case "background_task":
       case "system":
       case "memory":
+      case "plan_orchestrator":
         return "zap";
       default:
         source satisfies never;

@@ -51,10 +51,10 @@ const migrateThrough = (version: number) =>
     },
   ]);
 
-const layer = () => {
+const layer = (promptStore = TaskPromptSettingsStoreLive) => {
   let allChats = "";
   return InstructionUpdatesServiceLive.pipe(
-    Layer.provideMerge(Layer.mergeAll(TaskRepositoryLive, TaskPromptSettingsStoreLive)),
+    Layer.provideMerge(Layer.mergeAll(TaskRepositoryLive, promptStore)),
     Layer.provideMerge(
       Layer.mergeAll(
         Layer.succeed(AllChatsInstructions, {
@@ -209,6 +209,35 @@ it.effect("Apply automatically applies an untouched install as shipped, starting
     assert.strictEqual(prompts?.taskExecution, DEFAULT_TASK_PROMPT_SETTINGS.taskExecution);
   }).pipe(Effect.provide(layer())),
 );
+
+it.effect("an update whose text changed while it was applied stays pending and is retried", () => {
+  let stale = true;
+  const racing = Layer.effect(
+    TaskPromptSettingsStore,
+    Effect.map(TaskPromptSettingsStore, (store) => ({
+      ...store,
+      updateField: (input: Parameters<typeof store.updateField>[0]) =>
+        store.updateField(
+          stale ? { ...input, expectedRevision: input.expectedRevision - 1 } : input,
+        ),
+    })),
+  ).pipe(Layer.provide(TaskPromptSettingsStoreLive));
+  return Effect.gen(function* () {
+    yield* existingInstall();
+    const updates = yield* InstructionUpdatesService;
+    const prompts = yield* TaskPromptSettingsStore;
+
+    yield* updates.update({ mode: "auto" });
+    assert.strictEqual((yield* entryOf)?.state, "pending");
+    assert.strictEqual((yield* updates.details).workflowVersion, 1);
+    assert.deepStrictEqual((yield* prompts.getState).settings, LEGACY_TASK_PROMPT_SETTINGS);
+
+    stale = false;
+    yield* updates.sync;
+    assert.strictEqual((yield* entryOf)?.state, "applied");
+    assert.deepStrictEqual((yield* prompts.getState).settings, DEFAULT_TASK_PROMPT_SETTINGS);
+  }).pipe(Effect.provide(layer(racing)));
+});
 
 it.effect("Apply automatically never overwrites edited text: the entry waits and says why", () =>
   Effect.gen(function* () {

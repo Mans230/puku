@@ -187,6 +187,21 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`login`,
     msg({ context: "settings search keyword" })`auth`,
   ],
+  SettingsOrchestrator: [
+    msg({ context: "settings search keyword" })`orchestrator`,
+    msg({ context: "settings search keyword" })`planner`,
+    msg({ context: "settings search keyword" })`executor`,
+    msg({ context: "settings search keyword" })`plan and execute`,
+    msg({ context: "settings search keyword" })`review`,
+    msg({ context: "settings search keyword" })`approval`,
+  ],
+  SettingsSharedMemory: [
+    msg({ context: "settings search keyword" })`memory`,
+    msg({ context: "settings search keyword" })`shared memory`,
+    msg({ context: "settings search keyword" })`preferences`,
+    msg({ context: "settings search keyword" })`history`,
+    msg({ context: "settings search keyword" })`profile`,
+  ],
   SettingsEnvironmentSourceControl: [
     "git",
     msg({ context: "settings search keyword" })`pull requests`,

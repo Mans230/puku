@@ -19,6 +19,7 @@ import { Sheet } from "../../components/ui/Sheet";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { collectMobileAssistantTextSelectors } from "../../lib/assistantCitationSelection";
+import { MobileBotGroupChiefBubble, MobileBotMentionRow } from "../bots/chat/BotGroupMessageRow";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import {
@@ -3090,13 +3091,13 @@ function renderFeedEntry(
       );
     }
 
-    return (
+    const assistantRow = (
       <AssistantMessageRow
         message={message}
         detailRef={props.detailRef}
         environmentId={props.environmentId}
         threadId={props.threadId}
-        workspaceRoot={props.workspaceRoot}
+        workspaceRoot={props.workspaceRoot ?? null}
         threadTitle={props.threadTitle}
         attachments={attachments}
         showAssistantMeta={showAssistantMeta}
@@ -3114,6 +3115,34 @@ function renderFeedEntry(
         formatMessageTime={props.formatMessageTime}
         iconSubtleColor={iconSubtleColor}
         replyActionSize={props.replyActionSize}
+      />
+    );
+    if (props.threadId.startsWith("bot-group:")) {
+      return (
+        <MobileBotGroupChiefBubble
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+          detailRef={props.detailRef}
+          message={message}
+          hasAttachments={attachments.length > 0}
+        >
+          {assistantRow}
+        </MobileBotGroupChiefBubble>
+      );
+    }
+    return assistantRow;
+  }
+
+  const firstItem = entry.activities[0]?.projectedItem.item;
+  if (firstItem?.type === "notification" && firstItem.source.kind === "bot_mention") {
+    return (
+      <MobileBotMentionRow
+        environmentId={props.environmentId}
+        threadId={props.threadId}
+        item={firstItem}
+        createdAt={entry.activities[0]!.createdAt}
+        workspaceRoot={props.workspaceRoot ?? null}
+        formatTime={props.formatMessageTime}
       />
     );
   }
@@ -5256,7 +5285,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         entry={info.item}
         environmentId={props.environmentId}
         threadId={props.threadId}
-        workspaceRoot={props.workspaceRoot}
+        workspaceRoot={props.workspaceRoot ?? null}
       >
         <ThreadMediaVisibility rowId={info.item.id} setRetainedRowId={setRetainedMediaRowId}>
           {gapControls(info.item.id)}

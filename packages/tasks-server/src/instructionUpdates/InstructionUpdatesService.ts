@@ -4,6 +4,7 @@ import {
   InstructionUpdatesMode,
   InstructionUpdateState,
   isPendingInstructionUpdate,
+  TaskError,
   TaskPromptSettings,
   type InstructionUpdateEntry,
   type InstructionUpdates,
@@ -224,7 +225,7 @@ const make = Effect.gen(function* () {
       if (change.kind !== "prompt") continue;
       const state = yield* prompts.getState;
       if (state.settings[change.field] !== change.before) continue;
-      yield* prompts.updateField({
+      const result = yield* prompts.updateField({
         projectId: null,
         field: change.field,
         text: change.after,
@@ -233,6 +234,10 @@ const make = Effect.gen(function* () {
         origin: { source: "unknown", threadId: null, runId: null },
         dryRun: false,
       });
+      if (!result.ok)
+        return yield* new TaskError({
+          message: `The ${change.field} instructions changed while "${entry.title}" was applied (${result.reason}).`,
+        });
     }
     const renames = entry.statusRenames ?? {};
     if (Object.keys(renames).length > 0) {

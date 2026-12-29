@@ -18,6 +18,7 @@ vi.mock("../environmentApi.ts", () => {
   return {
     readTasksWebAccess: () => servers.access,
     useTasksWebAccess: () => servers.access,
+    onTasksWebAccessRevoked: () => () => {},
     subscribeTasksWebAccess: (listener: () => void) => {
       servers.accessListeners.add(listener);
       return () => servers.accessListeners.delete(listener);
@@ -154,9 +155,11 @@ describe("Bots section lists", () => {
     });
     view.unmount();
     expect(readShownBots(here)?.[0]?.threadId).toBe("atlas-chat");
-    TASKS_WEB_FEATURE.clearEnvironmentData(here);
+    TASKS_WEB_FEATURE.clearEnvironmentData?.(here);
     expect(readShownBots(here)).toBeNull();
     expect(readLocalStorageValue(BOT_CHATS_STORAGE_KEY, {}, BotChats)).toEqual({});
+    // The orchestrator and shared memory stores load on demand to forget the computer too.
+    await vi.dynamicImportSettled();
   });
 
   it("keeps a computer's threads out of Threads until its first bot list loads", async () => {

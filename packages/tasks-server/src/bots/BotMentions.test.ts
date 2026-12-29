@@ -68,6 +68,20 @@ it("resolves the opening group address using the same names, quotes and ids as t
   const twins = [...roster, { id: TaskAgentId.make("twin"), name: "PUKU" }];
   assert.strictEqual(groupAddress("@Puku hi", twins)?.kind, "ambiguous");
   assert.deepStrictEqual(groupAddress("@twin hello", twins), direct(twins[2]!.id));
+  // A member that was removed, renamed or never existed hides nobody named after it.
+  for (const [text, name] of [
+    ["@Bro @Bob @Puku hi", "Bob"],
+    ['@Bro, @"Bob the \\"Builder\\"" and @Puku hi', 'Bob the "Builder"'],
+    ["@Bro @bot:gone @Puku hi", "bot:gone"],
+    ["@Bob @Bro @Puku hi", "Bob"],
+    ["@Bro @Puku @Bob", "Bob"],
+    ["@Bob @everyone hi", "Bob"],
+  ] as const) {
+    assert.deepStrictEqual(groupAddress(text, roster), {
+      ...direct(senderId, botId),
+      unresolved: [name],
+    });
+  }
 });
 
 interface Dispatched {
@@ -511,6 +525,21 @@ it.effect(
         const restored = yield* bots.groupContext(input);
         const same = yield* bots.groupContext({ ...input, deliveredMarker: restored.marker! });
         assert.equal(same.update, "");
+        // Beside other contexts there is less room, and markup grows sixfold as JSON.
+        const markup = "<".repeat(7000);
+        yield* bots.saveGroup({
+          ...group,
+          settings: { ...defaultBotGroupSettings, instructions: markup, memories: markup },
+        });
+        const tight = (yield* bots.groupContext(input)).recovery!("", 3200);
+        assert.isAtMost(tight.length, 3200);
+        assert.deepStrictEqual(JSON.parse(tight.split("\n").at(-2)!).sent, [
+          { messageId: sends[0]!.messageId, recipientId: botId },
+        ]);
+        const late = { ...input, messageId: MessageId.make("bot-peer:late") };
+        const unanswered = (yield* bots.groupContext(late)).recovery!("", 3200);
+        assert.isAtMost(unanswered.length, 3200);
+        assert.equal(JSON.parse(unanswered.split("\n").at(-1)!).name, group.name);
         assert.equal(sends.length, 1);
         const sql = yield* SqlClient.SqlClient;
         yield* sql`UPDATE bot_mentions SET status = 'done'`;
@@ -712,6 +741,96 @@ it.effect("a quick direct address carries the member's own answer exactly once",
         })
         .pipe(Effect.flip);
       assert.strictEqual(forged.code, "bot_group_unavailable");
+    }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+  }),
+);
+
+it.effect("the Chief may stay silent only when every addressed member got the question", () =>
+  Effect.gen(function* () {
+    const { chat, sends, dependencies, service } = yield* harness;
+    yield* Effect.gen(function* () {
+      const bots = yield* BotMentions;
+      const sql = yield* SqlClient.SqlClient;
+      const calId = TaskAgentId.make("bot:c");
+      yield* sql`UPDATE task_agents SET name = 'Bea' WHERE id = ${botId}`;
+      yield* sql`INSERT INTO task_agents (id, name, enabled, start_statuses_json, start_tags_json,
+        config_json, created_at, updated_at) VALUES (${calId}, 'Cal', 1, '[]', '[]', '{}', 'now', 'now')`;
+      yield* sql`INSERT INTO bots (agent_id, thread_id, project_id, allowed_projects_json)
+        VALUES (${calId}, 'bot-chat:c', ${project}, '[]')`;
+      const save = (maxConcurrent: number) =>
+        Effect.flatMap(seedGroup, (group) =>
+          bots.saveGroup({
+            ...group,
+            memberIds: [senderId, botId, calId],
+            settings: { ...defaultBotGroupSettings, maxConcurrent },
+          }),
+        );
+      const room = yield* bots.openGroup((yield* save(1)).id);
+      const ask = Effect.fnUntraced(function* (id: string, text: string) {
+        sends.length = 0;
+        const turn = yield* bots.groupContext({
+          messageId: MessageId.make(id),
+          threadId: room,
+          projectId: project,
+          text,
+          createdBy: "user",
+        });
+        yield* sql`UPDATE bot_mentions SET status = 'done'`;
+        return { ...turn, sent: sends.map((message) => message.messageId) };
+      });
+
+      const partial = yield* ask("partial", "@Bea @Cal check this");
+      assert.strictEqual(partial.sent.length, 1);
+      assert.include(partial.text, `"outstanding":["${calId}"]`);
+      assert.notInclude(partial.text, "NO_REPLY");
+      assert.deepStrictEqual(partial.botGroup, { chiefId: senderId });
+
+      yield* save(2);
+      const complete = yield* ask("complete", "@Bea @Cal check this");
+      assert.strictEqual(complete.sent.length, 2);
+      assert.include(complete.text, "NO_REPLY");
+      assert.deepStrictEqual(complete.botGroup, { chiefId: senderId, silentAfter: complete.sent });
+
+      for (const [index, comma] of ["，", "、", "،"].entries()) {
+        const mixed = yield* ask(`mixed-${index}`, `@Bea${comma}@Zed${comma}@Cal check this`);
+        assert.lengthOf(mixed.sent, 2);
+        assert.include(mixed.text, '"unresolved":["Zed"]');
+        assert.notInclude(mixed.text, "NO_REPLY");
+        assert.deepStrictEqual(mixed.botGroup, { chiefId: senderId });
+      }
+
+      chat.failNextSend = true;
+      const failed = yield* ask("failed", "@Bea @Cal check this");
+      assert.strictEqual(failed.sent.length, 1);
+      assert.notInclude(failed.text, "NO_REPLY");
+      assert.deepStrictEqual(failed.botGroup, { chiefId: senderId });
+
+      const withChief = yield* ask("everyone", "@everyone check this");
+      assert.strictEqual(withChief.sent.length, 2);
+      assert.deepStrictEqual(withChief.botGroup, { chiefId: senderId });
+
+      // Bea answers for herself only: nobody but the Chief can say the other one got nothing.
+      yield* sql`UPDATE task_agents SET enabled = 0 WHERE id = ${calId}`;
+      const [chief] = yield* sql<{ readonly name: string }>`
+        SELECT name FROM task_agents WHERE id = ${senderId}`;
+      const unreachable = [
+        ["disabled", "@Bea @Cal check this"],
+        ["disabled-id", `@Bea @${calId} check this`],
+        ["unknown", "@Bea @Zed check this"],
+        ["before-chief", `@Bea @Zed @"${chief!.name}" check this`],
+      ] as const;
+      for (const [id, text] of unreachable) {
+        const turn = yield* ask(id, text);
+        assert.strictEqual(turn.sent.length, 1, id);
+        assert.notInclude(turn.text, "NO_REPLY", id);
+        assert.deepStrictEqual(turn.botGroup, { chiefId: senderId }, id);
+        assert.include(turn.text, '"unresolved":[', id);
+      }
+      // Saves the group without Cal.
+      yield* seedGroup;
+      const afterRemoval = yield* ask("removed", "@Bea @Cal check this");
+      assert.strictEqual(afterRemoval.sent.length, 1);
+      assert.deepStrictEqual(afterRemoval.botGroup, { chiefId: senderId });
     }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
   }),
 );
@@ -1225,6 +1344,50 @@ it.effect("bounds sends per turn and revokes group replies when membership ends"
         assert.strictEqual(notification?.summary, "Bea didn't reply");
         assert.include(notification?.detail, "same group");
       }
+    }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+  }),
+);
+
+it.effect("a group with its own chat keeps its messages out of a bot's personal chat", () =>
+  Effect.gen(function* () {
+    const { chat, sends, dependencies, service, dispatched } = yield* harness;
+    yield* Effect.gen(function* () {
+      const bots = yield* BotMentions;
+      const group = yield* seedGroup;
+      assert.isTrue((yield* bots.openGroup(group.id)).startsWith("bot-group:"));
+      yield* Queue.takeAll(dispatched);
+      const asked = MessageId.make("origin-1");
+      chat.runs = [
+        run("running", RunId.make("sender"), { threadId: botAThread, userMessageId: asked }),
+      ];
+      const message = { senderId, recipientId: botId, text: "Check the release" };
+      const caller = { threadId: botAThread };
+      const refused = yield* Effect.flip(
+        bots.sendMessage({ ...message, requestId: "group", groupId: group.id }, caller),
+      );
+      assert.include(refused.message, "Group messages stay inside the group chat");
+      // The person's own calls carry no caller, and a brief has no sender.
+      const byPerson = yield* Effect.flip(
+        bots.sendMessage({ ...message, requestId: "person", groupId: group.id }),
+      );
+      assert.include(byPerson.message, "Group messages stay inside the group chat");
+      const brief = yield* Effect.flip(
+        bots.coordinate({ groupId: group.id, requestId: "brief", text: message.text }),
+      );
+      assert.include(brief.message, "Group messages stay inside the group chat");
+      assert.isEmpty(sends);
+      assert.strictEqual(yield* Queue.size(dispatched), 0);
+
+      const byHand = yield* bots.sendMessage({ ...message, requestId: "by-hand" });
+      assert.strictEqual(byHand.threadId, botThread);
+      yield* Queue.takeAll(dispatched);
+      sends.length = 0;
+      const direct = yield* bots.sendMessage({ ...message, requestId: "direct" }, caller);
+      assert.strictEqual(direct.threadId, botThread);
+      assert.strictEqual(sends.length, 1);
+      const [card] = yield* Queue.takeAll(dispatched);
+      assert.strictEqual(card?.threadId, botAThread);
+      assert.strictEqual(card?.notification?.summary, "Ada sent to Bea");
     }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
   }),
 );

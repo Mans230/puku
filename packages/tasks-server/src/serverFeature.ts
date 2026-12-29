@@ -39,6 +39,19 @@ import { ArtifactMcpToolsLive } from "./artifacts/ArtifactMcpTools.ts";
 import * as Artifacts from "./artifacts/ArtifactService.ts";
 import * as ArtifactThumbnails from "./artifacts/ArtifactThumbnails.ts";
 import { ARTIFACTS_RPC_CONTRIBUTION } from "./artifacts/contributions.ts";
+import {
+  PLAN_ORCHESTRATOR_RPC_CONTRIBUTION,
+  PlanOrchestratorContextLive,
+} from "./orchestrator/contributions.ts";
+import { PlanOrchestratorMcpToolsLive } from "./orchestrator/PlanOrchestratorMcpTools.ts";
+import * as PlanOrchestrator from "./orchestrator/PlanOrchestratorService.ts";
+import {
+  SHARED_MEMORY_RPC_CONTRIBUTION,
+  SharedMemoryContextLive,
+} from "./sharedMemory/contributions.ts";
+import * as SharedMemoryExtractor from "./sharedMemory/SharedMemoryExtractor.ts";
+import { SharedMemoryMcpToolsLive } from "./sharedMemory/SharedMemoryMcpTools.ts";
+import * as SharedMemory from "./sharedMemory/SharedMemoryService.ts";
 
 const TASKS_FEATURE_ID = "upcomputer.tasks";
 
@@ -55,7 +68,10 @@ export const TaskServicesLive = TaskToolServiceLive.pipe(
       TaskSourceWakeLive,
       InboxProjectLive,
       TaskScheduleServiceLive,
-      BotMentions.layer.pipe(Layer.provideMerge(Bots.layer)),
+      Layer.mergeAll(BotMentions.layer, PlanOrchestrator.layer).pipe(
+        Layer.provideMerge(Bots.layer),
+      ),
+      SharedMemoryExtractor.layer.pipe(Layer.provideMerge(SharedMemory.layer)),
       InstructionUpdatesServiceLive,
       ArtifactThumbnails.layer.pipe(Layer.provideMerge(Artifacts.layer)),
     ),
@@ -97,6 +113,8 @@ export const TASKS_SERVER_FEATURE = defineExperimentalServerFeature({
           TaskAgentOrchestrationInstructionsLive,
           TaskChatToolHintsLive,
           BotContextLive.pipe(Layer.provide(BotMemoryReview.layer)),
+          PlanOrchestratorContextLive,
+          SharedMemoryContextLive,
           TaskFeatureCountsLive,
         ).pipe(Layer.provideMerge(TaskServicesLive)),
       ),
@@ -108,9 +126,21 @@ export const TASKS_SERVER_FEATURE = defineExperimentalServerFeature({
       ownerId: TASKS_FEATURE_ID,
       version: 1,
       layer: eraseExperimentalServerLayer(
-        Layer.mergeAll(TaskMcpToolsLive, BotMcpToolsLive, ArtifactMcpToolsLive),
+        Layer.mergeAll(
+          TaskMcpToolsLive,
+          BotMcpToolsLive,
+          ArtifactMcpToolsLive,
+          PlanOrchestratorMcpToolsLive,
+          SharedMemoryMcpToolsLive,
+        ),
       ),
     },
   ],
-  rpc: [...TASK_RPC_CONTRIBUTIONS, BOTS_RPC_CONTRIBUTION, ARTIFACTS_RPC_CONTRIBUTION],
+  rpc: [
+    ...TASK_RPC_CONTRIBUTIONS,
+    BOTS_RPC_CONTRIBUTION,
+    ARTIFACTS_RPC_CONTRIBUTION,
+    PLAN_ORCHESTRATOR_RPC_CONTRIBUTION,
+    SHARED_MEMORY_RPC_CONTRIBUTION,
+  ],
 });

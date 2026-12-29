@@ -256,6 +256,8 @@ import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsShe
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
 import { useThreadQueuedCount } from "./ThreadQueueControl";
 import { ThreadGuestShareBar } from "./ThreadGuestShareBar";
+import { PlanOrchestratorBar } from "../orchestrator/PlanOrchestratorBar";
+import { useCanOrchestrate } from "../orchestrator/useCanOrchestrate";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 import { ReadAloudBar } from "../read-aloud/ReadAloudBar";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
@@ -702,6 +704,7 @@ function ThreadDetailBody(
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
   // Puku: a bot chat on the phone keeps Back, chat and side panel under its composer.
   const botChat = useBotChatChrome(props.environmentId, props.selectedThread.id);
+  const canOrchestrate = useCanOrchestrate(props.selectedThread);
   const { coverage: floatingCoverage } = useBotChatFloatingControls();
   const composerBottomInset = useComposerBottomInset() + (botChat?.barInset ?? 0);
   const composerKeyboardOffset = composerBottomInset;
@@ -2254,6 +2257,13 @@ function ThreadDetailBody(
                     </View>
                   ) : (
                     <>
+                      {!props.draftMode && canOrchestrate ? (
+                        <PlanOrchestratorBar
+                          environmentId={props.environmentId}
+                          threadId={props.selectedThread.id}
+                          projectId={props.selectedThread.projectId}
+                        />
+                      ) : null}
                       <ThreadComposer
                         botOpening={props.activePendingUserInput === null ? props.botOpening : null}
                         isDraft={Boolean(props.draftMode)}

@@ -62,17 +62,17 @@ group opens straight into a chat. Connect to the computer that hosts your bots. 
 an updated server.
 
 1. Tap **+** beside **Groups**. Choose **New group** if you see the group directory.
-2. Name the group, pick members from the same project and choose a **Lead bot**.
+2. Name the group, pick members from the same project and choose a **Chief bot**.
 3. Give the group a short **Title** and put the goal and any constraints in **Instructions**.
    For instance, “Prepare the Android release. Check small phones and wait for me before publishing.”
 4. Open the group and write normally. Try “Bro, ask Puku to check the settings screen, then assign
    the fixes and tell me what still needs my decision.”
 
 Your messages, files, work details and replies stay in the group. Tap a sent or reply entry to
-read what the bots said. Type `@` to choose a member. Use `@everyone` to ask the lead to collect
+read what the bots said. Type `@` to choose a member. Use `@everyone` to ask the Chief bot to collect
 input from the group. A group mention stays in the shared conversation.
 
-The lead can ask for advice or assign a task. Each member answers in a session dedicated to this
+The Chief bot can ask for advice or assign a task. Each member answers in a session dedicated to this
 group. Members see recent group messages and shared facts. Their personal chats and private bot
 memories stay separate.
 
@@ -84,14 +84,14 @@ Each bot keeps its own permissions and provider. Provider usage can cost money.
 ### Group info
 
 Tap the group's name or open **Info** from its menu on Android. On a computer, select the group
-name in the chat header. Edit the goal, members, lead, shared memories and project folders there.
+name in the chat header. Edit the goal, members, Chief bot, shared memories and project folders there.
 Folder paths are relative to the project and grant no additional access. On Android, open
 **Routines** to send scheduled prompts to the group.
 
 **Bots at once** limits concurrent questions and assigned work. The default is two. **Wait for me**
 leaves an unanswered question for you to handle, even when a provider reaches its usage limit.
 You can instead choose up to three retries followed by an available backup model or an answer
-from the lead. Retries apply only to questions. An assigned task runs separately, and its status
+from the Chief bot. Retries apply only to questions. An assigned task runs separately, and its status
 and result return to the group.
 
 **New conversation** starts fresh and keeps the previous messages in **Earlier conversations**.
@@ -136,10 +136,9 @@ model or project.
 - **You can tell it what to remember**: start a message with **Remember:** followed by the fact.
   The colon is required. Only your own messages save this way, not messages agents post into the
   chat.
-
 - **Puku reviews the chat in the background** and saves facts the bot missed, after 20 of
-  your messages, or after a quiet period with at least three. It can correct or remove only facts
-  the bot saved, never yours.
+  your messages, or once the chat has been quiet for about 15 minutes, even after a single
+  message. It can correct or remove only facts the bot saved, never yours.
   Each review is a small extra request on the bot's provider, currently for Claude, Codex and
   Antigravity bots. It is on for new bots and off for older ones. Change it with **Review chats for
   things to remember** on the bot's page.

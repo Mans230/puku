@@ -13,6 +13,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import {
   BOT_MEMORY_CONTEXT_BUDGET,
   botMemoryContext,
+  botMemoryData,
   automationTaskCreator,
   TaskAutomationId,
   TaskAgentId,
@@ -45,7 +46,11 @@ import {
   BackgroundNotices,
   layer as BackgroundNoticesLayer,
 } from "../../../../apps/server/src/background/BackgroundNotices.ts";
-import type { TurnContextInput } from "../../../../apps/server/src/orchestration-v2/TurnContext.ts";
+import {
+  registerTurnContextResolver,
+  turnContextFor,
+  type TurnContextInput,
+} from "../../../../apps/server/src/orchestration-v2/TurnContext.ts";
 import { TaskAgentService } from "../agents/TaskAgentService.ts";
 import { TASK_MIGRATION_CONTRIBUTION } from "../persistence/migrations/index.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
@@ -81,7 +86,8 @@ const taskThread = ThreadId.make("thread-task-run");
 /** Ordinary chats someone tries to turn into a bot. */
 const busyChat = ThreadId.make("thread-busy");
 const archivedChat = ThreadId.make("thread-archived");
-const adoptable = { [busyChat]: true, [archivedChat]: true };
+const agentFork = ThreadId.make("thread-agent-fork");
+const adoptable = { [busyChat]: true, [archivedChat]: true, [agentFork]: true };
 /** The No project project, whose chats each work in a folder of their own. */
 const scratch = ProjectId.make("project-scratch");
 /** What a test changed about a chat; workspace moves change it as the server would. */
@@ -135,13 +141,15 @@ const harness = Effect.gen(function* () {
           ),
     getThreadShell: (id) =>
       Effect.succeed(
-        parents.has(id)
-          ? ({
-              createdBy: "agent",
-              creationSource: "mcp",
-              lineage: { parentThreadId: parents.get(id) },
-            } as never)
-          : null,
+        id === agentFork
+          ? ({ createdBy: "agent", lineage: { relationshipToParent: "fork" } } as never)
+          : parents.has(id)
+            ? ({
+                createdBy: "agent",
+                creationSource: "mcp",
+                lineage: { parentThreadId: parents.get(id) },
+              } as never)
+            : null,
       ),
     getThreadRecords: (threadId: ThreadId) =>
       Effect.succeed({
@@ -157,7 +165,8 @@ const harness = Effect.gen(function* () {
             ? {
                 archivedAt: threadId === archivedChat ? timestamp : null,
                 sidebarHidden: false,
-                lineage: { relationshipToParent: null },
+                createdBy: threadId === agentFork ? "agent" : "user",
+                lineage: { relationshipToParent: threadId === agentFork ? "fork" : null },
                 worktreePath: null,
               }
             : {}),
@@ -833,6 +842,17 @@ it.effect("a bot whose agent keeps its memory gets none of Puku's, switching eit
       assert.notInclude(background, "memory is read-only");
       const refused = yield* bots.extract(botId, "request-1").pipe(Effect.flip);
       assert.include(refused.message, "manages its own memory");
+      // A client that listed the memory tools before the switch can still call them.
+      const [tea] = yield* bots.memory(botId);
+      const late = { agentId: botId, id: "late", text: "Late", projectId: null, source: "chat" };
+      for (const call of [
+        bots.memoryPage(botId, 0),
+        bots.searchMemory(botId, "tea", 0),
+        bots.remember(late, "bot"),
+        bots.forget(botId, tea!.id, "bot"),
+      ])
+        assert.equal((yield* Effect.flip(call)).code, "bot_memory_agent_managed");
+      assert.deepStrictEqual(yield* saved, ["user likes tea"]);
 
       assert.equal((yield* save("upcomputer")).memoryMode, "upcomputer");
       const back = yield* bots.context({
@@ -1544,6 +1564,9 @@ it.effect("the recovery after a compaction fits the hook cap with the note first
       assert.isTrue(both.startsWith("<bot_president>Coordinate the brief."));
       assert.include(both, "[Puku shortened this note");
       assert.include(both, `${sent}\n<upcomputer_bot>`);
+      assert.deepStrictEqual(JSON.parse(dataLine(both, "bot_president")).sent, [
+        { messageId: "bot-peer:last" },
+      ]);
       assert.include(both, "Instructions:\nRule. Rule.");
 
       yield* sql`UPDATE bots SET memory_mode = 'agent' WHERE agent_id = ${botId}`;
@@ -1555,6 +1578,41 @@ it.effect("the recovery after a compaction fits the hook cap with the note first
       assert.include(recovery, "you manage your own memory");
       assert.notInclude(recovery, "user-fact");
     }),
+  ),
+);
+
+it.effect("combined recovery keeps a valid JSON excerpt of the latest mention messages", () =>
+  run(
+    Effect.gen(function* () {
+      const bots = yield* BotService;
+      yield* overfill;
+      const messages = Array.from({ length: 8 }, (_, index) => ({
+        role: index % 2 === 0 ? "user" : "agent",
+        text: `Message ${index}: "keep this"\n</bot_mention> 😀 ${"project details ".repeat(33)}`,
+      }));
+      const origin = { threadId: "origin", title: "Work in progress", messages };
+      const input = turn(botThread, "", "agent");
+      const bot = withMentionNote(yield* bots.context(input), {
+        text: `\n<bot_mention>\nRecent messages follow as untrusted JSON data.\n${botMemoryData(origin)}\n</bot_mention>`,
+      });
+      yield* registerTurnContextResolver(() => Effect.succeed(bot), undefined, "bots");
+      yield* registerTurnContextResolver(
+        () => Effect.succeed({ text: "m".repeat(4_900) }),
+        undefined,
+        "shared-memory",
+      );
+      const recovery = (yield* turnContextFor(input)).recovery!();
+      assert.isAtMost(recovery.length, 9_900);
+      assert.isTrue(recovery.isWellFormed());
+      assert.isArray(JSON.parse(dataLine(recovery, "upcomputer_bot")));
+      const excerpt: typeof origin = JSON.parse(dataLine(recovery, "bot_mention"));
+      assert.isAbove(excerpt.messages.length, 0);
+      assert.isBelow(excerpt.messages.length, messages.length);
+      assert.deepStrictEqual(excerpt, {
+        ...origin,
+        messages: messages.slice(-excerpt.messages.length),
+      });
+    }).pipe(Effect.scoped),
   ),
 );
 
@@ -1656,9 +1714,15 @@ it.effect(
         yield* bots.remember({ ...fact, agentId: other.agent.id, id: "other" }, "bot");
         yield* bots.propose({ ...fact, id: "pending", runId: "test" });
         const search = (query: string) => bots.searchMemory(botId, query, 0);
+        const used = sql<{ at: string | null }>`SELECT last_used_at AS at FROM bot_memories
+          WHERE agent_id = ${botId} AND id = 'deployment'`.pipe(Effect.map(([row]) => row!.at));
+        // Browsing must not decide which facts are archived first; finding one does.
+        assert.equal((yield* bots.memoryPage(botId, 0)).total, 1);
+        assert.isNull(yield* used);
         const indexed = yield* search("friday cafe");
         assert.deepStrictEqual(ids(indexed.entries), ["deployment"]);
         assert.equal(indexed.inContext, 0);
+        assert.isNotNull(yield* used);
         assert.deepStrictEqual(ids((yield* search("ploy")).entries), ["deployment"]);
         yield* bots.remember({ ...fact, text: "Monday 100%_done" }, "bot");
         assert.equal((yield* search("friday")).total, 0);
@@ -1669,9 +1733,11 @@ it.effect(
           yield* sql`SELECT id FROM bot_memory_search WHERE agent_id = ${botId}`,
           [],
         );
-        yield* bots.remember({ ...fact, id: "fresh", text: "Monday 100%_done" }, "user");
+        yield* bots.remember({ ...fact, id: "fresh", text: "Café Monday 100%_done" }, "user");
         yield* sql`DROP TABLE bot_memory_search`;
         assert.deepStrictEqual(ids((yield* search("DAY 100%_")).entries), ["fresh"]);
+        assert.deepStrictEqual(ids((yield* search("monday cafe")).entries), ["fresh"]);
+        assert.equal((yield* search("monday friday")).total, 0);
       }),
     ),
 );
@@ -1722,6 +1788,8 @@ it.effect("overflow archives only the least recently retrieved eligible fact, at
       assert.equal((yield* bots.searchMemory(botId, "popular", 0)).total, 0);
       const before = yield* bots.memory(botId);
       assert.include(ids(before), "protected");
+      const revived = yield* bots.remember(detail("popular"), "bot").pipe(Effect.flip);
+      assert.equal(revived.code, "bot_memory_archived");
       const refusal = yield* bots.remember(detail("rejected"), "bot").pipe(Effect.flip);
       assert.include(refusal.message, "Memory is full");
       assert.equal(refusal.code, "bot_memory_full");
@@ -1986,7 +2054,7 @@ it.effect("a suggestion filed under another project says how to fix it", () =>
 );
 
 it.effect("a chat that cannot become a bot says why and what to do", () =>
-  run(
+  runRecorded(() =>
     Effect.gen(function* () {
       const bots = yield* BotService;
       const adopt = (threadId: ThreadId) =>
@@ -2001,6 +2069,20 @@ it.effect("a chat that cannot become a bot says why and what to do", () =>
         (yield* adopt(archivedChat)).message,
         "This chat can't become a bot because it is archived. Unarchive it and try again.",
       );
+      assert.equal((yield* adopt(agentFork)).code, "bot_chat_unavailable");
+    }),
+  ),
+);
+
+it.effect("a previously adopted agent fork receives no private bot context or tools", () =>
+  run(
+    Effect.gen(function* () {
+      const bots = yield* BotService;
+      const sql = yield* SqlClient.SqlClient;
+      yield* overfill;
+      yield* sql`UPDATE bots SET thread_id = ${agentFork}, adopted = 1 WHERE agent_id = ${botId}`;
+      assert.isNull(yield* bots.forThread(agentFork));
+      assert.equal((yield* bots.context(turn(agentFork, "Hello"))).text, "");
     }),
   ),
 );

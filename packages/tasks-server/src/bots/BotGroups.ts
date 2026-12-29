@@ -16,6 +16,7 @@ import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 import type { makeThreadScheduleActions } from "../../../../apps/server/src/extensionApi.ts";
 import type { TaskRepository } from "../persistence/TaskRepository.ts";
+import { recordParticipation } from "../sharedMemory/threadEligibility.ts";
 
 type GroupRow = Omit<BotGroup, "memberIds" | "presidentId" | "threadId"> & {
   readonly threadId: ThreadId | null;
@@ -116,6 +117,7 @@ export function makeBotGroups(
         WHERE id = ${group.id} AND updated_at = ${group.updatedAt}
           AND chat_thread_id IS ${group.threadId ?? null} RETURNING id`;
       if (!saved.length) return yield* fail("This group changed. Open it again.");
+      yield* recordParticipation(sql);
       const publish = group.threadId
         ? yield* schedules
             .replace(
@@ -262,7 +264,7 @@ export function makeBotGroups(
       if (new Set(memberIds).size !== memberIds.length)
         return yield* fail("Each bot can join the group only once.");
       if (presidentId !== null && !memberIds.includes(presidentId))
-        return yield* fail("Choose a president from the group members.");
+        return yield* fail("Choose a Chief bot from the group members.");
       const [stored] = yield* sql<{ readonly updatedAt: string }>`
         SELECT updated_at AS "updatedAt" FROM bot_groups WHERE id = ${id}`;
       if (expectedUpdatedAt === null && stored)
@@ -310,6 +312,7 @@ export function makeBotGroups(
       const [first, ...others] = members;
       if (!first) return yield* fail("Choose at least one group member.");
       yield* sql`INSERT INTO bot_group_members ${sql.insert([first, ...others])}`;
+      yield* recordParticipation(sql);
       yield* repository.announceAgentsChanged();
       return yield* get(id);
     },
@@ -323,6 +326,7 @@ export function makeBotGroups(
         readonly threadId: ThreadId | null;
       }>`DELETE FROM bot_groups WHERE id = ${id} RETURNING chat_thread_id AS "threadId"`;
       if (!removed) return Effect.void;
+      yield* recordParticipation(sql);
       const publish = removed.threadId
         ? yield* schedules.pause(removed.threadId, DateTime.formatIso(yield* DateTime.now))
         : Effect.void;

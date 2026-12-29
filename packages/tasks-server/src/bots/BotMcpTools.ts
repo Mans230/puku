@@ -16,7 +16,7 @@ import {
   resultToolkitRegistration,
   ThreadManagementService,
 } from "../../../../apps/server/src/extensionApi.ts";
-import { BotService } from "./BotService.ts";
+import { agentManagedMemory, BotService } from "./BotService.ts";
 import { BotMentions } from "./BotMentions.ts";
 import { botTurnRefusal, isGroupThread } from "./BotTurnOrigin.ts";
 import { BotToolkit } from "./BotToolDefinitions.ts";
@@ -48,6 +48,12 @@ const handlers = McpToolAccess.toLayer(
           message: `This chat is in a project ${bot.agent.name} isn't set up for, so its memory and tasks are unavailable here. Ask the user to open the bot's settings and choose its working project again.`,
         });
       return { bot, thread };
+    });
+    // A client can still call a tool it listed before the bot's memory mode changed.
+    const memoryCaller = Effect.fn("BotMcpTools.memoryCaller")(function* (write: boolean) {
+      const called = yield* caller(write);
+      if (called.bot.memoryMode === "agent") return yield* agentManagedMemory(called.bot);
+      return called;
     });
     const permanent = Effect.fn("BotMcpTools.permanent")(function* (write: boolean) {
       const { bot, thread } = yield* caller(write);
@@ -166,7 +172,7 @@ const handlers = McpToolAccess.toLayer(
       bot_memory: McpToolAccess.readsAsCaller((input) =>
         result(
           Effect.gen(function* () {
-            const { bot } = yield* caller(false);
+            const { bot } = yield* memoryCaller(false);
             return yield* bots.memoryPage(bot.agent.id, input.offset ?? 0);
           }),
         ),
@@ -174,7 +180,7 @@ const handlers = McpToolAccess.toLayer(
       bot_memory_search: McpToolAccess.readsAsCaller((input) =>
         result(
           Effect.gen(function* () {
-            const { bot } = yield* caller(false);
+            const { bot } = yield* memoryCaller(false);
             return yield* bots.searchMemory(bot.agent.id, input.query, input.offset ?? 0);
           }),
         ),
@@ -182,7 +188,7 @@ const handlers = McpToolAccess.toLayer(
       bot_remember: McpToolAccess.writes((input) =>
         result(
           Effect.gen(function* () {
-            const { bot, thread } = yield* caller(true);
+            const { bot, thread } = yield* memoryCaller(true);
             // Task runs read untrusted pages and repositories; the bot's chat decides what stays.
             if (
               Option.isSome(yield* repository.findLatestAgentRunByThreadId({ threadId: thread.id }))
@@ -210,7 +216,7 @@ const handlers = McpToolAccess.toLayer(
       bot_forget: McpToolAccess.writes((input) =>
         result(
           Effect.gen(function* () {
-            const { bot, thread } = yield* caller(true);
+            const { bot, thread } = yield* memoryCaller(true);
             if (
               Option.isSome(yield* repository.findLatestAgentRunByThreadId({ threadId: thread.id }))
             )
@@ -272,9 +278,9 @@ const handlers = McpToolAccess.toLayer(
 const memoryTools = new Set(["bot_memory", "bot_memory_search", "bot_remember", "bot_forget"]);
 
 /**
- * A bot whose agent keeps its own memory gets no memory tools, in its chat or its task runs: they
- * are hidden from lists and `tool_search`, and refused when called. Product tools take no local
- * middleware, so the check is global and passes every other tool at once.
+ * Only a bot's chat and task runs get these tools, and a bot whose agent keeps its own memory gets
+ * no memory tools there: they are hidden from lists and `tool_search`, and refused when called.
+ * Product tools take no local middleware, so the check is global and passes every other tool at once.
  */
 const memoryToolShown = (bots: BotService["Service"]) =>
   // Untraced: it runs once per tool on every list request.
@@ -285,9 +291,8 @@ const memoryToolShown = (bots: BotService["Service"]) =>
     const thread = Option.getOrUndefined(scope)?.thread;
     if (thread === undefined) return true;
     if (isGroupThread(thread.threadId)) return false;
-    if (!memory) return true;
     return yield* bots.forThread(thread.threadId).pipe(
-      Effect.map((bot) => bot?.memoryMode !== "agent"),
+      Effect.map((bot) => bot !== null && (!memory || bot.memoryMode !== "agent")),
       Effect.orElseSucceed(() => true),
     );
   });

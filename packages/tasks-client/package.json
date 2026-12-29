@@ -39,6 +39,14 @@
       "types": "./src/environmentAccess.ts",
       "import": "./src/environmentAccess.ts"
     },
+    "./environmentSession": {
+      "types": "./src/environmentSession.ts",
+      "import": "./src/environmentSession.ts"
+    },
+    "./accessGate": {
+      "types": "./src/accessGate.ts",
+      "import": "./src/accessGate.ts"
+    },
     "./taskRunStatus": {
       "types": "./src/taskRunStatus.ts",
       "import": "./src/taskRunStatus.ts"
@@ -70,6 +78,14 @@
     "./bots/groupList": {
       "types": "./src/bots/groupList.ts",
       "import": "./src/bots/groupList.ts"
+    },
+    "./bots/mentionTarget": {
+      "types": "./src/bots/mentionTarget.ts",
+      "import": "./src/bots/mentionTarget.ts"
+    },
+    "./bots/groupTurn": {
+      "types": "./src/bots/groupTurn.ts",
+      "import": "./src/bots/groupTurn.ts"
     },
     "./bots/botStatus": {
       "types": "./src/bots/botStatus.ts",
@@ -142,6 +158,22 @@
     "./runs/taskRuns": {
       "types": "./src/runs/taskRuns.ts",
       "import": "./src/runs/taskRuns.ts"
+    },
+    "./orchestrator/orchestratorStore": {
+      "types": "./src/orchestrator/orchestratorStore.ts",
+      "import": "./src/orchestrator/orchestratorStore.ts"
+    },
+    "./orchestrator/orchestratorSettings": {
+      "types": "./src/orchestrator/orchestratorSettings.ts",
+      "import": "./src/orchestrator/orchestratorSettings.ts"
+    },
+    "./sharedMemory/sharedMemorySettings": {
+      "types": "./src/sharedMemory/sharedMemorySettings.ts",
+      "import": "./src/sharedMemory/sharedMemorySettings.ts"
+    },
+    "./sharedMemory/sharedMemoryStore": {
+      "types": "./src/sharedMemory/sharedMemoryStore.ts",
+      "import": "./src/sharedMemory/sharedMemoryStore.ts"
     }
   },
   "scripts": {

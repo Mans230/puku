@@ -98,6 +98,35 @@ export interface BotMemoryReviewInput {
 export type BotMemoryReviewResult =
   typeof import("./textGenerationPrompts.ts").BotMemoryReviewOutput.Type;
 
+export type SharedMemorySlotLiteral =
+  | "design_taste"
+  | "skills_and_workflows"
+  | "choices_and_tradeoffs"
+  | "loves_and_dislikes"
+  | "interests_and_projects"
+  | "actions_and_milestones"
+  | "guardrails"
+  | "quirks";
+
+export interface SharedMemoryExtractInput {
+  readonly cwd: string;
+  readonly modelSelection: ModelSelection;
+  readonly projectId: ProjectId | null;
+  readonly messages: ReadonlyArray<{ readonly role: "user" | "assistant"; readonly text: string }>;
+  readonly currentProfile: ReadonlyArray<{
+    readonly slot: SharedMemorySlotLiteral;
+    readonly subjectKey: string;
+    readonly scope: "global" | "project";
+    readonly value: string;
+    readonly choseOver: string | null;
+    readonly reason: string | null;
+    readonly lockedByUser: boolean;
+  }>;
+}
+
+export type SharedMemoryExtractResult =
+  typeof import("./textGenerationPrompts.ts").SharedMemoryExtractOutput.Type;
+
 export interface ReviewGuideStackLayer {
   readonly number: number;
   readonly title: string | null;
@@ -162,6 +191,14 @@ export interface ProviderTextGeneration {
   readonly generateBotMemoryReview?: (
     input: BotMemoryReviewInput,
   ) => Effect.Effect<BotMemoryReviewResult | null, TextGenerationError>;
+
+  /**
+   * Only runners that opt in with `sharedMemoryExtract`. A lazy provider may discover missing
+   * support on load and answers "unsupported". Null means it cannot run right now.
+   */
+  readonly generateSharedMemoryExtract?: (
+    input: SharedMemoryExtractInput,
+  ) => Effect.Effect<SharedMemoryExtractResult | "unsupported" | null, TextGenerationError>;
 
   readonly generateReviewGuide: (
     input: ReviewGuideGenerationInput,

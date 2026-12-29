@@ -297,7 +297,7 @@ export function BotGroupEditor({
   const retryOptions = [
     { id: "wait", title: gt`Wait for me` },
     { id: "backup", title: gt`Retry up to 3 times, then use a backup model` },
-    { id: "lead", title: gt`Retry up to 3 times, then ask the lead bot` },
+    { id: "lead", title: gt`Retry up to 3 times, then ask the Chief bot` },
   ] as const;
   const remove = () =>
     void run(async () => {
@@ -315,7 +315,7 @@ export function BotGroupEditor({
       <DialogPopup showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{group ? gt`Edit group` : gt`New group`}</DialogTitle>
-          <DialogDescription>{gt`The lead bot coordinates the group and can assign work to members.`}</DialogDescription>
+          <DialogDescription>{gt`The Chief bot coordinates the group and can assign work to members.`}</DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <label className="grid gap-2 text-sm font-medium">
@@ -406,7 +406,7 @@ export function BotGroupEditor({
             </div>
           </fieldset>
           <BotPicker
-            label={gt`Lead bot`}
+            label={gt`Chief bot`}
             bots={presidents}
             value={presidentId}
             disabled={busy}

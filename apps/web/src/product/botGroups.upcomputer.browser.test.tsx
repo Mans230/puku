@@ -1,18 +1,37 @@
 import "~/index.css";
-import { EnvironmentId, MessageId, ProjectId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { RegistryContext } from "@effect/atom-react";
+import {
+  type ChatAttachment,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts";
+import { themeColorContrastRatio, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import type { BotGroup, BotGroupMessage } from "@t3tools/tasks-contracts/v1";
 import { installBotServer } from "../../test/fakeBotServer";
 import * as DateTime from "effect/DateTime";
+import { AtomRegistry } from "effect/reactivity";
+import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { BotGroupConversation } from "../../../../packages/tasks-web/src/bots/BotGroupConversation.tsx";
 import { BotMentionNotificationCard } from "../../../../packages/tasks-web/src/bots/BotMentionNotificationCard.tsx";
+import { botAccentColor, botNameStyle } from "../../../../packages/tasks-web/src/bots/botColors.ts";
 import { GroupChatsSection } from "../../../../packages/tasks-web/src/bots/GroupChats.tsx";
 import { groupLists } from "../../../../packages/tasks-web/src/bots/groupData.ts";
 import { readTasksWebAccess } from "../../../../packages/tasks-web/src/environmentApi.ts";
 import { BotGroupsPage } from "../../../../packages/tasks-web/src/bots/BotGroupsPage.tsx";
 import { render } from "../../test/render";
+import { AssistantTimelineRow } from "../components/chat/TimelineAssistantRows";
+import { TimelineRowCtx } from "../components/chat/timelineRowContext";
+import { botColors } from "../components/bot-character-configurable/catalog";
 import { SidebarProvider } from "../components/ui/sidebar";
+import { environmentThreadDetails } from "../state/threads";
+import { makeThreadProjectionFixture } from "../test-fixtures";
+import type { ChatMessage } from "../types";
 import { bot } from "../uiStates/sidebarRowFixtures";
 
 const bots = [
@@ -68,6 +87,38 @@ function conversation(id: string, groupId = "team") {
   );
 }
 
+type MentionCardProps = ComponentProps<typeof BotMentionNotificationCard>;
+
+const mention = (
+  threadId: ThreadId,
+  step: "sent" | "request" | "reply",
+  fields: Pick<MentionCardProps["notification"], "outcome" | "summary" | "detail">,
+): MentionCardProps["notification"] => ({
+  type: "notification",
+  id: TurnItemId.make(step),
+  threadId,
+  runId: null,
+  nodeId: null,
+  providerThreadId: null,
+  providerTurnId: null,
+  nativeItemRef: null,
+  parentItemId: null,
+  ordinal: 1,
+  status: "completed",
+  title: null,
+  startedAt: null,
+  completedAt: null,
+  updatedAt: DateTime.makeUnsafe(now),
+  source: {
+    kind: "bot_mention",
+    agentId: bots[3]!.agent.id,
+    name: "Writer",
+    botThreadId: bots[3]!.threadId,
+    step,
+  },
+  ...fields,
+});
+
 describe("Bot groups", () => {
   it("keeps an empty group visible and requires write access and confirmation to delete it", async () => {
     using data = installBotServer(bots);
@@ -108,15 +159,15 @@ describe("Bot groups", () => {
     await userEvent.click(page.getByRole("option", { name: "3", exact: true }));
     await userEvent.click(page.getByRole("checkbox", { name: "Scout" }));
     await userEvent.click(page.getByRole("checkbox", { name: "Builder" }));
-    await userEvent.click(page.getByRole("combobox", { name: "Lead bot" }));
+    await userEvent.click(page.getByRole("combobox", { name: "Chief bot" }));
     await expect.element(page.getByRole("option", { name: "Writer" })).not.toBeInTheDocument();
     await userEvent.click(page.getByRole("option", { name: "Scout" }));
     await userEvent.click(page.getByRole("checkbox", { name: "Scout" }));
     await expect
-      .element(page.getByRole("combobox", { name: "Lead bot" }))
+      .element(page.getByRole("combobox", { name: "Chief bot" }))
       .toHaveTextContent("None");
     await userEvent.click(page.getByRole("checkbox", { name: "Writer" }));
-    await userEvent.click(page.getByRole("combobox", { name: "Lead bot" }));
+    await userEvent.click(page.getByRole("combobox", { name: "Chief bot" }));
     await userEvent.click(page.getByRole("option", { name: "Builder" }));
     await userEvent.click(page.getByRole("button", { name: "Create group" }));
     await expect.element(screen.getByRole("heading", { name: "Release" })).toBeVisible();
@@ -208,12 +259,12 @@ describe("Bot groups", () => {
     expect(screen.router!.state.location.state.__TSR_index).toBe(0);
   });
 
-  it("offers to choose a lead before opening a group that needs one", async () => {
+  it("offers to choose a Chief bot before opening a group that needs one", async () => {
     using data = installBotServer(bots);
     data.groups = [group({ presidentId: null })];
     await using screen = await render(setup("leaderless"));
-    await userEvent.click(screen.getByRole("button", { name: "Assign lead bot" }));
-    await userEvent.click(page.getByRole("combobox", { name: "Lead bot" }));
+    await userEvent.click(screen.getByRole("button", { name: "Assign Chief bot" }));
+    await userEvent.click(page.getByRole("combobox", { name: "Chief bot" }));
     await userEvent.click(page.getByRole("option", { name: "Writer" }));
     await userEvent.click(page.getByRole("button", { name: "Save changes" }));
     await vi.waitFor(() => expect(data.groups[0]!.presidentId).toBe("writer"));
@@ -327,33 +378,11 @@ describe("Bot groups", () => {
     await using screen = await render(
       <BotMentionNotificationCard
         environmentId={EnvironmentId.make("card")}
-        notification={{
-          type: "notification",
-          id: TurnItemId.make("sent"),
-          threadId: bots[0]!.threadId,
-          runId: null,
-          nodeId: null,
-          providerThreadId: null,
-          providerTurnId: null,
-          nativeItemRef: null,
-          parentItemId: null,
-          ordinal: 1,
-          status: "completed",
-          title: null,
-          startedAt: null,
-          completedAt: null,
-          updatedAt: DateTime.makeUnsafe(now),
-          source: {
-            kind: "bot_mention",
-            agentId: bots[3]!.agent.id,
-            name: "Writer",
-            botThreadId: bots[3]!.threadId,
-            step: "sent",
-          },
+        notification={mention(bots[0]!.threadId, "sent", {
           outcome: "updated",
           summary,
           detail: "Which version?",
-        }}
+        })}
         createdAt={now}
         timestampFormat="24-hour"
         onOpenThread={() => {}}
@@ -361,6 +390,246 @@ describe("Bot groups", () => {
       />,
     );
     await expect.element(screen.getByText(shown, { exact: true })).toBeVisible();
+  });
+
+  it("shows a handoff as a divider and the member's reply as its own bubble in a group chat", async () => {
+    using data = installBotServer(bots);
+    const room = ThreadId.make("bot-group:team");
+    data.groups = [{ ...group({ presidentId: bots[0]!.agent.id }), threadId: room }];
+    const onOpenThread = vi.fn<(threadId: ThreadId) => void>();
+    const card = (notification: MentionCardProps["notification"]) => (
+      <BotMentionNotificationCard
+        environmentId={EnvironmentId.make("group-room")}
+        threadId={room}
+        notification={notification}
+        createdAt={now}
+        timestampFormat="24-hour"
+        onOpenThread={onOpenThread}
+        renderMarkdown={(text) => text}
+      />
+    );
+    await using screen = await render(
+      <>
+        <p>Check the release</p>
+        {card(
+          mention(room, "sent", { outcome: "updated", summary: "Assigned to Writer", detail: "" }),
+        )}
+        {card(
+          mention(room, "reply", {
+            outcome: "completed",
+            summary: "Writer replied",
+            detail: "It is ready.",
+          }),
+        )}
+      </>,
+    );
+    const divider = screen.getByText("Assigned to Writer", { exact: true });
+    await expect.element(divider).toBeVisible();
+    const handoff = divider.element().closest<HTMLElement>("[data-v2-item-type]")!;
+    expect(getComputedStyle(handoff).alignItems).toBe("center");
+    // The prompt is already in the person's own bubble, so the divider holds no copy of it.
+    expect(handoff.querySelector("p")).toBeNull();
+    expect(screen.getByText("Check the release").elements()).toHaveLength(1);
+
+    const bubble = screen.getByText("It is ready.", { exact: true });
+    await expect.element(bubble).toBeVisible();
+    const author = screen.getByRole("button", { name: "Writer", exact: true });
+    expect(getComputedStyle(bubble.element()).borderLeftColor).toBe(
+      themeColorWithAlpha(botAccentColor(bots[3]!.agent.id, bots[3]!.appearance), 1).replace(
+        /^rgba\((.*), 1\)$/u,
+        "rgb($1)",
+      ),
+    );
+    await expect.element(screen.getByLabelText("Chief bot")).not.toBeInTheDocument();
+    await userEvent.click(author);
+    expect(onOpenThread).toHaveBeenLastCalledWith(bots[3]!.threadId);
+    await userEvent.click(screen.getByRole("button", { name: "Open Writer's chat" }));
+    expect(onOpenThread).toHaveBeenCalledTimes(2);
+    expect(onOpenThread).toHaveBeenLastCalledWith(bots[3]!.threadId);
+  });
+
+  it("opens the member's group session, not its own chat, for a request or a failed reply", async () => {
+    using data = installBotServer(bots);
+    const room = ThreadId.make("bot-group:team");
+    const session = ThreadId.make("writer-in-team");
+    data.groups = [{ ...group({ presidentId: bots[0]!.agent.id }), threadId: room }];
+    const onOpenThread = vi.fn<(threadId: ThreadId) => void>();
+    const card = (
+      step: "request" | "reply",
+      fields: Pick<MentionCardProps["notification"], "outcome" | "summary" | "detail">,
+    ) => {
+      const notification = mention(room, step, fields);
+      return (
+        <BotMentionNotificationCard
+          environmentId={EnvironmentId.make("group-requests")}
+          threadId={room}
+          notification={{
+            ...notification,
+            source: { ...notification.source, botThreadId: session } as typeof notification.source,
+          }}
+          createdAt={now}
+          timestampFormat="24-hour"
+          onOpenThread={onOpenThread}
+          renderMarkdown={(text) => text}
+        />
+      );
+    };
+    await using screen = await render(
+      <>
+        {card("reply", { outcome: "completed", summary: "Writer replied", detail: "Done." })}
+        {card("request", { outcome: "updated", summary: "Writer is waiting", detail: "Open it." })}
+        {card("reply", { outcome: "failed", summary: "Writer didn't reply", detail: "Stopped." })}
+      </>,
+    );
+    // Once the reply is colored its bot is known, so its own chat is there to be mistaken for.
+    const open = screen.getByRole("button", { name: "Open Writer's chat" });
+    await vi.waitFor(async () => {
+      await userEvent.click(open.nth(0));
+      expect(onOpenThread).toHaveBeenLastCalledWith(bots[3]!.threadId);
+    });
+    await userEvent.click(open.nth(1));
+    expect(onOpenThread).toHaveBeenLastCalledWith(session);
+    onOpenThread.mockClear();
+    await userEvent.click(open.nth(2));
+    expect(onOpenThread).toHaveBeenLastCalledWith(session);
+  });
+
+  it("credits each reply to its own turn's Chief and hides only an answered silent turn", async () => {
+    using data = installBotServer(bots);
+    const environmentId = EnvironmentId.make("group-chief");
+    const room = ThreadId.make("bot-group:team");
+    // Builder leads now; Scout led when these turns ran.
+    data.groups = [{ ...group({ presidentId: bots[4]!.agent.id }), threadId: room }];
+    const asked = MessageId.make("bot-peer:asked");
+    const turn = (id: string, silentAfter?: ReadonlyArray<MessageId>) => ({
+      id: RunId.make(id),
+      botGroup: { chiefId: bots[0]!.agent.id, ...(silentAfter && { silentAfter }) },
+    });
+    const answered = (outcome: "completed" | "failed") => {
+      const item = mention(room, "reply", { outcome, summary: "Writer", detail: "Done" });
+      return {
+        item: { ...item, source: { ...item.source, messageId: asked } },
+      };
+    };
+    const thread = (outcome: "completed" | "failed") => {
+      const atom = environmentThreadDetails.quietThreadAtom({ environmentId, threadId: room });
+      const projection = {
+        ...makeThreadProjectionFixture(),
+        runs: [turn("quiet", [asked]), turn("spoken"), { id: RunId.make("legacy") }],
+        visibleTurnItems: [answered(outcome)],
+      } as never;
+      const registry = AtomRegistry.make({
+        initialValues: [[atom, { environmentId, projection }]],
+      });
+      // An unused atom gives up its starting value before the rows read it.
+      registry.mount(atom);
+      return registry;
+    };
+    const onOpenThread = vi.fn<(threadId: ThreadId) => void>();
+    const reply = (
+      id: string,
+      text: string,
+      options: {
+        readonly run?: string;
+        readonly threadId?: ThreadId;
+        readonly message?: Partial<ChatMessage>;
+      } = {},
+    ) => {
+      const threadId = options.threadId ?? room;
+      return (
+        <div data-testid={id}>
+          <TimelineRowCtx
+            value={
+              {
+                threadRef: { environmentId, threadId },
+                activeThreadEnvironmentId: environmentId,
+                routeThreadKey: `${environmentId}:${threadId}`,
+                listRef: { current: null },
+                citationRequest: null,
+                assistantMessageFooter: null,
+                skills: [],
+                onOpenThread,
+              } as never
+            }
+          >
+            <AssistantTimelineRow
+              row={{
+                kind: "message",
+                id,
+                createdAt: now,
+                message: {
+                  id: MessageId.make(id),
+                  role: "assistant",
+                  text,
+                  runId: RunId.make(options.run ?? "quiet"),
+                  createdAt: now,
+                  updatedAt: now,
+                  streaming: false,
+                  ...options.message,
+                },
+                showAssistantMeta: false,
+                showAssistantCopyButton: false,
+                assistantCopyStreaming: false,
+              }}
+            />
+          </TimelineRowCtx>
+        </div>
+      );
+    };
+    const attachment: ChatAttachment = {
+      type: "file",
+      id: "report",
+      name: "report.txt",
+      mimeType: "text/plain",
+      sizeBytes: 1,
+    };
+    await using screen = await render(
+      <RegistryContext value={thread("completed")}>
+        {reply("silent", " NO_REPLY\n")}
+        {reply("wrapped", "**`NO_REPLY`**")}
+        {reply("streaming", "NO_RE", { message: { streaming: true } })}
+        {reply("attached", "NO_REPLY", { message: { attachments: [attachment] } })}
+        {reply("mentioned", "I answered NO_REPLY before.")}
+        {reply("unasked", "NO_REPLY", { run: "spoken" })}
+        {reply("legacy", "From an older turn", { run: "legacy" })}
+        {reply("personal", "NO_REPLY", { threadId: bots[0]!.threadId })}
+      </RegistryContext>,
+    );
+    const mentioned = screen.getByTestId("mentioned");
+    const author = mentioned.getByRole("button", { name: "Scout Chief bot" });
+    await expect.element(author).toBeVisible();
+    await expect
+      .element(screen.getByTestId("legacy").getByRole("button", { name: "Builder Chief bot" }))
+      .toBeVisible();
+    await userEvent.click(author);
+    expect(onOpenThread).toHaveBeenLastCalledWith(bots[0]!.threadId);
+
+    for (const id of ["silent", "wrapped", "streaming"])
+      await expect.element(screen.getByTestId(id)).toBeEmptyDOMElement();
+    for (const id of ["attached", "unasked", "personal"])
+      await expect.element(screen.getByTestId(id).getByText("NO_REPLY")).toBeVisible();
+    await expect
+      .element(screen.getByTestId("personal").getByLabelText("Chief bot"))
+      .not.toBeInTheDocument();
+
+    await screen.rerender(
+      <RegistryContext value={thread("failed")}>
+        {reply("silent", "NO_REPLY")}
+        {reply("streaming", "NO_RE", { message: { streaming: true } })}
+      </RegistryContext>,
+    );
+    await expect.element(screen.getByTestId("silent").getByText("NO_REPLY")).toBeVisible();
+    await expect.element(screen.getByTestId("streaming")).toBeEmptyDOMElement();
+  });
+
+  it("keeps every bot's name readable as small text in light and dark mode", () => {
+    for (const { fill } of botColors) {
+      const style = botNameStyle(fill) as Record<string, string>;
+      expect(themeColorContrastRatio(style["--bot-name"]!, "#ebebf0")).toBeGreaterThanOrEqual(4.5);
+      expect(themeColorContrastRatio(style["--bot-name-dark"]!, "#2c2c2e")).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    }
   });
 
   it("keeps the row below Groups in place when an empty computer finishes loading", async () => {

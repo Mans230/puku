@@ -8,7 +8,9 @@ import {
   type Bot,
   type TaskChange,
 } from "@t3tools/tasks-contracts/v1";
+import { botMentionTarget } from "@t3tools/tasks-client/bots/mentionTarget";
 import { createGroupLists, sameGroup, shownGroups } from "@t3tools/tasks-client/bots/groupList";
+import { themeColorContrastRatio } from "@t3tools/shared/mobileTheme";
 import * as Schema from "effect/Schema";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -22,6 +24,8 @@ import {
   projectBots,
   toggleMember,
 } from "./botGroups";
+import { botNameColor } from "./botPresentation";
+import { botColors } from "./character/catalog";
 
 const decodeGroup = Schema.decodeUnknownSync(BotGroupWriteInput);
 const projectId = ProjectId.make("app");
@@ -44,6 +48,23 @@ const bot = (id: TaskAgentId, project = projectId, archived = false, enabled = t
   ({ projectId: project, agent: { id, enabled, archivedAt: archived ? now : null } }) as Bot;
 
 describe("bot groups on mobile", () => {
+  it("opens the member's group session, not its own chat, for a request or a failed reply", () => {
+    const ownChat = ThreadId.make("alice-chat");
+    const session = ThreadId.make("alice-in-team");
+    const target = (
+      step: "sent" | "request" | "reply",
+      outcome: "updated" | "completed" | "failed",
+    ) =>
+      botMentionTarget(
+        { kind: "bot_mention", agentId: alice, name: "Alice", botThreadId: session, step },
+        outcome,
+        ownChat,
+      );
+    expect(target("request", "updated")).toBe(session);
+    expect(target("reply", "failed")).toBe(session);
+    expect(target("reply", "completed")).toBe(ownChat);
+  });
+
   it("hydrates a new group's header before navigating even with an older read in flight", async () => {
     const id = EnvironmentId.make("app");
     const room = ThreadId.make("bot-group:room");
@@ -272,4 +293,15 @@ describe("bot groups on mobile", () => {
     expect(groupFeedUnfinished([{ kind: "message", status: "needs-input" }, reply])).toBe(true);
     expect(groupFeedUnfinished([{ kind: "brief", status: "failed" }, reply])).toBe(false);
   });
+});
+
+it("keeps every bot's name readable as small text in light and dark mode", () => {
+  for (const { fill } of botColors) {
+    expect(themeColorContrastRatio(botNameColor(fill, "light"), "#ebebf0")).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(themeColorContrastRatio(botNameColor(fill, "dark"), "#2c2c2e")).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  }
 });

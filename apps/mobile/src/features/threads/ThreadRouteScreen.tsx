@@ -169,6 +169,8 @@ import { useThreadStatusAnnouncements } from "./useThreadStatusAnnouncements";
 import type { ThreadInspectorMode, ThreadInspectorTarget } from "./thread-inspector-navigation";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { ThreadRunsSeen } from "../tasks/ThreadRunCounts";
+import { useCanOrchestrate } from "../orchestrator/useCanOrchestrate";
+import { useTasksAvailability } from "../tasks/tasksRpc";
 import { useReopenSidePanelOnReturn } from "../side-panel/useReopenSidePanelOnReturn";
 import { useSubagentsShown } from "./subagentsShown";
 import { threadActivityMenu } from "./threadActivityMenu";
@@ -1599,6 +1601,8 @@ function ThreadRouteContent(
   );
   const activityItems: AppBarMenuItem[] = [];
   const group = useThreadGroup(selectedThread?.environmentId ?? null, selectedThread?.id ?? null);
+  const canOrchestrate = useCanOrchestrate(selectedThread);
+  const tasksAvailability = useTasksAvailability(environmentId ?? null);
   if (group && environmentId) {
     activityItems.push({
       id: "group-info",
@@ -1609,6 +1613,18 @@ function ThreadRouteContent(
           environmentId,
           group,
           fromChat: true,
+        }),
+    });
+  } else if (tasksAvailability === "enabled" && environmentId && selectedThread && canOrchestrate) {
+    activityItems.push({
+      id: "plan-orchestrator",
+      title: gt`Orchestrator`,
+      icon: "arrow.triangle.branch",
+      onPress: () =>
+        navigation.navigate("PlanOrchestrator", {
+          environmentId: String(environmentId),
+          threadId: String(selectedThread.id),
+          ...(selectedThread.projectId ? { projectId: String(selectedThread.projectId) } : {}),
         }),
     });
   }

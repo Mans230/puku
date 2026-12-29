@@ -1,14 +1,17 @@
 import type { StaticScreenProps } from "@react-navigation/native";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId } from "@t3tools/contracts";
 import { isUnknownMethodError } from "@t3tools/tasks-client/rpc";
 import {
+  BOT_MEMORY_CONTEXT_BUDGET,
+  botMemoryContext,
   TaskAgentId,
   TaskError,
   type BotMemory,
   type BotMemoryInclusion,
 } from "@t3tools/tasks-contracts/v1";
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react-native";
+import { n as gtN, part, plural, useGT } from "gt-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -19,7 +22,10 @@ import * as Dialog from "../../components/ui/Dialog";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Menu } from "../../components/ui/Menu";
+import { Progress } from "../../components/ui/Progress";
 import { UpIcon } from "../../components/up-icons/UpIcon";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
+import { useThreadShell } from "../../state/entities";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { PullRequestSheetContent } from "../pull-requests/PullRequestSheetContent";
 import { readTasksClient, useTasksAccess } from "../tasks/tasksRpc";
@@ -76,6 +82,7 @@ function Memory(props: BotMemoryParams) {
       ? section.bots.find((entry) => entry.agent.id === agentId)
       : undefined;
   const missing = section?.state === "ready" && !section.saved && !bot;
+  const thread = useThreadShell(bot ? scopeThreadRef(environmentId, bot.threadId) : null);
   const name = bot?.agent.name ?? props.name;
   const [draft, setDraft] = useState<{ original: BotMemory; text: string } | null>(null);
   const canWrite = access?.canMutateAgents === true && !missing && !busy;
@@ -105,16 +112,23 @@ function Memory(props: BotMemoryParams) {
     return () => {
       request.current++;
     };
-  }, [refresh]);
+  }, [
+    refresh,
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Run changes refresh facts the bot saved while this page stays open.
+    thread?.latestRun?.runId,
+    thread?.latestRun?.status,
+  ]);
 
   const change = async (id: string, run: () => Promise<void>) => {
     if (!canWrite || inFlight.current) return;
-    request.current++;
+    const started = ++request.current;
     inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
       await run();
+      // A run that ended meanwhile may have read the facts from before this change.
+      if (request.current !== started) await refresh();
     } catch (cause) {
       if (isTaskError(cause) && cause.code === "bot_memory_conflict") {
         // The draft stays mounted so the person can compare and explicitly overwrite.
@@ -226,13 +240,24 @@ function Memory(props: BotMemoryParams) {
       </View>
     </View>
   ) : null;
+  // The same selection the server makes for the bot's chat, so the marks match its context.
+  const context =
+    load.state === "ready" && bot?.memoryMode !== "agent" ? botMemoryContext(load.entries) : null;
+  const inContext = new Set(context?.selected.map((entry) => entry.id));
   const inclusionLabels = { essential: gt`Always included`, searchable: gt`Found when needed` };
   const row = (entry: BotMemory, archived: boolean) =>
     !archived && entry.id === draft?.original.id ? (
       editor
     ) : (
       <View key={entry.id} className="gap-1 rounded-[20px] bg-grouped-card px-4 py-3">
-        <Text selectable className="text-base leading-6 text-foreground">
+        <Text
+          selectable
+          className={
+            inContext.has(entry.id)
+              ? "text-base leading-6 text-foreground"
+              : "text-base leading-6 text-foreground-muted"
+          }
+        >
           {entry.text}
         </Text>
         <Text className="text-xs text-foreground-muted">
@@ -364,6 +389,7 @@ function Memory(props: BotMemoryParams) {
         )
       ) : (
         <View className="gap-2">
+          {context ? <ContextUsage context={context} /> : null}
           {load.entries.map((entry) => row(entry, false))}
           {load.archived?.length ? (
             <>
@@ -377,5 +403,31 @@ function Memory(props: BotMemoryParams) {
         </View>
       )}
     </PullRequestSheetContent>
+  );
+}
+
+/** How much of the bot's chat context its always included facts take. */
+function ContextUsage({ context }: { readonly context: ReturnType<typeof botMemoryContext> }) {
+  const gt = useGT();
+  const format = new Intl.NumberFormat(useFormattingLocale());
+  const essential = context.entries.filter((entry) => entry.inclusion !== "searchable").length;
+  const outside = essential - context.selected.length;
+  return (
+    <View className="gap-2 rounded-[20px] bg-grouped-card px-4 py-3">
+      <View className="flex-row flex-wrap items-center justify-between gap-x-3">
+        <Text className="text-sm font-medium text-foreground">{gt`Chat context used`}</Text>
+        <Text className="text-xs tabular-nums text-foreground-muted">
+          {gt`${{ used: format.format(context.used) }} of ${{ budget: format.format(BOT_MEMORY_CONTEXT_BUDGET) }} characters`}
+        </Text>
+      </View>
+      <Progress label={gt`Chat context used`} value={context.used / BOT_MEMORY_CONTEXT_BUDGET} />
+      {essential > 0 ? (
+        <Text className="text-xs text-foreground-muted">
+          {outside > 0
+            ? gt`${{ outside }} of ${plural({ count: essential }, { one: part`${gtN} always included fact`, other: part`${gtN} always included facts` })} ${plural({ outside }, { one: "doesn't fit the chat's context. The bot can still look it up.", other: "don't fit the chat's context. The bot can still look them up." })}`
+            : gt`${plural({ count: essential }, { one: part`${gtN} always included fact fits.`, other: part`All ${gtN} always included facts fit.` })}`}
+        </Text>
+      ) : null}
+    </View>
   );
 }

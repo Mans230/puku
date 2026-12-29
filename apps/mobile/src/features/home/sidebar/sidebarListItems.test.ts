@@ -119,4 +119,107 @@ describe("chats sidebar list", () => {
     expect(keys(previewProjects(projects, "b"))).toEqual(["a", "b", "c"]);
     expect(keys(previewProjects(projects, "e"))).toEqual(["a", "b", "e"]);
   });
+
+  it("nests project threads inside expanded Projects and keeps standalone threads in Threads", () => {
+    const threadInProject = (key: string, environmentId: string, projectId: string) =>
+      ({
+        type: "list-thread",
+        key,
+        item: {
+          pinned: false,
+          variant: "card",
+          snoozed: false,
+          thread: { environmentId, projectId },
+        },
+      }) as unknown as ThreadListRowItem;
+    const pukuProject = { id: "puku", environmentId: "env1", title: "Puku" } as never;
+    const emptyProject = { id: "docs", environmentId: "env1", title: "Docs" } as never;
+    const rows = [
+      threadInProject("t-puku-1", "env1", "puku"),
+      threadInProject("t-puku-2", "env1", "puku"),
+      threadInProject("t-solo-1", "env1", "scratch"),
+    ];
+    const list = sidebarListItems(
+      rows,
+      { pinned: true, threads: true },
+      "No standalone threads yet",
+      [],
+      {
+        open: true,
+        projects: [
+          {
+            key: "repo:puku",
+            label: "Puku",
+            project: pukuProject,
+            projectRefKeys: new Set(["env1:puku"]),
+          },
+          {
+            key: "repo:docs",
+            label: "Docs",
+            project: emptyProject,
+            projectRefKeys: new Set(["env1:docs"]),
+          },
+        ],
+        collapsedProjectKeys: new Set(),
+        showAllProjectKeys: new Set(),
+        selectedProjectKey: null,
+        searching: false,
+      },
+    );
+    expect(keys(list)).toEqual([
+      "group:projects",
+      "sidebar-project:repo:puku",
+      "sidebar-project-thread:repo:puku:t-puku-1",
+      "sidebar-project-thread:repo:puku:t-puku-2",
+      "sidebar-project:repo:docs",
+      "sidebar-project-empty:repo:docs",
+      "group:threads",
+      "t-solo-1",
+    ]);
+
+    const collapsed = sidebarListItems(
+      rows,
+      { pinned: true, threads: true },
+      "No standalone threads yet",
+      [],
+      {
+        open: true,
+        projects: [
+          {
+            key: "repo:puku",
+            label: "Puku",
+            project: pukuProject,
+            projectRefKeys: new Set(["env1:puku"]),
+          },
+        ],
+        collapsedProjectKeys: new Set(["repo:puku"]),
+        showAllProjectKeys: new Set(),
+        selectedProjectKey: null,
+        searching: false,
+      },
+    );
+    expect(keys(collapsed)).toEqual([
+      "group:projects",
+      "sidebar-project:repo:puku",
+      "group:threads",
+      "t-solo-1",
+    ]);
+
+    const searching = sidebarListItems(rows, { pinned: true, threads: true }, "No results", [], {
+      open: true,
+      projects: [
+        {
+          key: "repo:puku",
+          label: "Puku",
+          project: pukuProject,
+          projectRefKeys: new Set(["env1:puku"]),
+        },
+      ],
+      collapsedProjectKeys: new Set(["repo:puku"]),
+      showAllProjectKeys: new Set(),
+      selectedProjectKey: null,
+      searching: true,
+    });
+    expect(keys(searching)).toEqual(["group:threads", "t-puku-1", "t-puku-2", "t-solo-1"]);
+  });
 });

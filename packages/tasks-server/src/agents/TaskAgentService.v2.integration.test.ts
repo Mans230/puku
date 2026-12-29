@@ -8,6 +8,7 @@ import {
   ThreadId as ThreadIdBrand,
   CommandId,
   MessageId,
+  PlanId,
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderThreadId,
@@ -84,6 +85,7 @@ import {
   continueRestartedRun,
   restartContinuationRun,
 } from "../../../../apps/server/src/orchestration-v2/RestartContinuation.ts";
+import { userFacingDispatchErrorMessage } from "../../../../apps/server/src/orchestration-v2/UserFacingErrors.ts";
 import * as IdAllocator from "../../../provider-core/src/server/IdAllocator.ts";
 import { limitRecoveryCommand } from "../../../../apps/server/src/orchestration-v2/usageLimitRecovery.ts";
 import { checkpointWorkspace } from "../../../provider-testing/src/replayWorkspace.ts";
@@ -102,12 +104,15 @@ import { ArtifactToolkit } from "../artifacts/ArtifactToolDefinitions.ts";
 import { TASKS_SERVER_FEATURE } from "../serverFeature.ts";
 import { TaskAgentService } from "./TaskAgentService.ts";
 import { BotService } from "../bots/BotService.ts";
+import { PlanOrchestratorService } from "../orchestrator/PlanOrchestratorService.ts";
 import { SOURCE_SETTLE_MS, TaskSourceWake } from "./TaskSourceWake.ts";
 
 const driver = ProviderDriverKind.make("codex");
 const instanceId = ProviderInstanceId.make("codex-task-agent-test");
 const agentModel = { instanceId, model: "task-agent-model" } satisfies ModelSelection;
 const projectId = ProjectId.make("project:task-agents-v2");
+/** A project that turned the test provider off. */
+const providerOffProjectId = ProjectId.make("project:provider-off");
 
 /** A message containing this marker keeps its turn running until it is interrupted. */
 const HOLD = "[hold-turn]";
@@ -119,6 +124,9 @@ const LIMIT = "[limit-turn]";
 const NATIVE_SUBAGENT = "[native-subagent]";
 /** A message containing this marker makes the provider report a context compaction. */
 const COMPACT = "[compact-turn]";
+
+/** A message containing this marker makes the turn propose a plan. */
+const PLAN = "[plan-turn]";
 
 /** Provider sessions the scripted provider opened, closed and resumed threads in. */
 interface SessionLog {
@@ -142,6 +150,7 @@ interface StartedTurn {
   readonly model: string;
   readonly cwd: string | null;
   readonly text: string;
+  readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
 }
 
 /**
@@ -251,6 +260,7 @@ function makeTaskAgentAdapter(
                   model: input.modelSelection.model,
                   cwd: input.runtimePolicy.cwd,
                   text: input.message.text,
+                  runtimePolicy: input.runtimePolicy,
                 },
               ]);
               const at = yield* DateTime.now;
@@ -340,6 +350,32 @@ function makeTaskAgentAdapter(
                     driver,
                     status: "completed",
                     title: "Context compacted",
+                    startedAt: at,
+                    completedAt: at,
+                    updatedAt: at,
+                  },
+                });
+              }
+              if (input.message.text.includes(PLAN)) {
+                yield* Queue.offer(events, {
+                  type: "turn_item.updated",
+                  driver,
+                  turnItem: {
+                    id: TurnItemId.make(`plan:${input.attemptId}`),
+                    threadId: input.threadId,
+                    runId: input.runId,
+                    nodeId: input.rootNodeId,
+                    providerThreadId: input.providerThread.id,
+                    providerTurnId: id,
+                    nativeItemRef: null,
+                    parentItemId: null,
+                    ordinal: input.runOrdinal * 100 + 1,
+                    type: "proposed_plan",
+                    planId: PlanId.make(`plan:${input.attemptId}`),
+                    markdown: `Plan for ${input.message.messageId}`,
+                    streaming: false,
+                    status: "completed",
+                    title: null,
                     startedAt: at,
                     completedAt: at,
                     updatedAt: at,
@@ -471,6 +507,13 @@ const task: Task = {
   kind: "task",
 };
 
+const settings = {
+  providerInstances: { [instanceId]: { driver } },
+  projectSettingsOverrides: {
+    [providerOffProjectId]: { providerInstances: { [instanceId]: { enabled: false } } },
+  },
+};
+
 const TASKS_PRODUCT = composeExperimentalServerFeatures([TASKS_SERVER_FEATURE]);
 
 /** A product event the server recorded. */
@@ -528,7 +571,7 @@ function makeLayer(
     {
       databaseLayer: db,
       // The runtime's own services, such as restart continuations, read this instance too.
-      settings: { providerInstances: { [instanceId]: { driver } } },
+      settings,
     },
   );
   const core = Layer.mergeAll(ThreadManagementService.layer, ProjectStore.layer).pipe(
@@ -552,11 +595,7 @@ function makeLayer(
     Layer.provideMerge(Layer.mock(ThreadWorkspaceService)({})),
     Layer.provideMerge(Layer.succeed(ServerConfig, { baseDir: cwd } as never)),
     // A custom instance id runs only when it is configured.
-    Layer.provideMerge(
-      ServerSettings.layerTest({ providerInstances: { [instanceId]: { driver } } }).pipe(
-        Layer.orDie,
-      ),
-    ),
+    Layer.provideMerge(ServerSettings.layerTest(settings).pipe(Layer.orDie)),
     Layer.provideMerge(
       Layer.mergeAll(
         NodeServices.layer,
@@ -579,7 +618,8 @@ function makeLayer(
     | TaskRepository
     | TaskAgentService
     | TaskSourceWake
-    | BotService,
+    | BotService
+    | PlanOrchestratorService,
     Layer.Error<typeof composed>,
     Layer.Services<typeof composed>
   >;
@@ -678,6 +718,7 @@ const runSlice = <A, E>(
     E,
     | TaskRepository
     | BotService
+    | PlanOrchestratorService
     | TaskAgentService
     | TaskSourceWake
     | SqlClient.SqlClient
@@ -2284,6 +2325,11 @@ it.live(
             "bot_message",
             "bot_wait",
             "bot_introduce",
+            "orchestrator_handoff_plan",
+            "orchestrator_handback",
+            "shared_memory_history",
+            "shared_memory_search",
+            "shared_memory_save",
             ...Object.keys(ArtifactToolkit.tools),
           ]),
         );
@@ -2568,7 +2614,25 @@ it.live(
           name: "Adopted bot",
           config: agent.config,
         };
+        const orchestrator = yield* PlanOrchestratorService;
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`INSERT INTO thread_plan_orchestrators (thread_id, enabled, planner_model_json,
+          executor_model_json, approval_mode, phase, pending_plan, pending_approval_id, updated_at)
+          VALUES (${threadId}, 1, ${JSON.stringify(agentModel)}, ${JSON.stringify(agentModel)},
+          'confirm', 'awaiting_approval', 'Old plan', 'old-approval', ${timestamp})`;
+        assert.equal((yield* orchestrator.getThread(threadId))?.pendingApprovalId, "old-approval");
         const bot = yield* bots.save(input);
+        assert.include(yield* orchestrator.getThread(threadId), {
+          enabled: false,
+          phase: "idle",
+          pendingPlan: null,
+          pendingApprovalId: null,
+        });
+        assert.isTrue(
+          yield* Effect.isFailure(
+            orchestrator.approvePlan({ threadId, approvalId: "old-approval" }),
+          ),
+        );
         const again = yield* bots.save({ ...input, id: TaskAgentId.make("duplicate-adopt-bot") });
         assert.equal(again.agent.id, bot.agent.id);
         assert.equal((yield* bots.list).length, 1);
@@ -3025,6 +3089,12 @@ it.live("a group brief over RPC lets its president consult a member through MCP"
         (item) => item.messageId === rollCall.userMessageId,
       );
       for (const { id } of received) assert.include(greeting!.text, id);
+      assert.deepStrictEqual(
+        (yield* v2Runs(room)).find((run) => run.id === rollCall.id)?.botGroup,
+        {
+          chiefId: president.agent.id,
+        },
+      );
       const bea = received[0]!.threadId;
       const cleo = received[1]!.threadId;
       assert.notStrictEqual(bea, member.threadId);
@@ -3148,10 +3218,15 @@ it.live("a group brief over RPC lets its president consult a member through MCP"
       const assignedTurn = (yield* Ref.get(started)).find((item) => item.threadId === worker);
       assert.include(assignedTurn!.text, settings.instructions);
       assert.notInclude(assignedTurn!.text, privateFact);
-      assert.isTrue((yield* callTaskTool(worker, "bot_memory", {})).isError);
-      assert.isTrue(
-        (yield* callTaskTool(worker, "bot_history_search", { query: "private" })).isError,
-      );
+      for (const [name, args] of [
+        ["bot_memory", {}],
+        ["bot_history_search", { query: "private" }],
+      ] as const) {
+        assert.include(
+          (yield* callTaskTool(worker, name, args).pipe(Effect.flip)).message,
+          `Tool '${name}' not found`,
+        );
+      }
       const rotate = writer[BOTS_RPC_METHODS.openGroup]({
         id: group.id,
         action: { type: "new", threadId: room },
@@ -3209,7 +3284,7 @@ it.live("a group brief over RPC lets its president consult a member through MCP"
         (run) => run.userMessageId === reported.messageId,
       );
       assert.isDefined(reportRun);
-      assert.include(reported.text, "Bea sent to Cleo");
+      assert.include(reported.text, "Bea asked Cleo");
       const settledReport = yield* threads.waitForThread({
         threadId: room,
         projectId,
@@ -4081,4 +4156,218 @@ it.live("bot tools answer invalid arguments with what is wrong and what is allow
       assert.isFalse(history.isError, history.text);
     }),
   ),
+);
+
+it.live("the plan orchestrator feature plans and reviews read-only on a full-access chat", () =>
+  Effect.gen(function* () {
+    const analytics = yield* Ref.make<ReadonlyArray<RecordedEvent>>([]);
+    yield* runSlice(
+      "plan-orchestrator",
+      ({ threads, started, sendAsPerson }) =>
+        Effect.gen(function* () {
+          const orchestrator = yield* PlanOrchestratorService;
+          const sql = yield* SqlClient.SqlClient;
+          const plannerModel = { instanceId, model: "planner-model" };
+          const executorModel = { instanceId, model: "executor-model" };
+          const createChat = (key: string, project: ProjectId) =>
+            Effect.gen(function* () {
+              const threadId = ThreadIdBrand.make(`thread:${key}`);
+              yield* threads.dispatch({
+                type: "thread.create",
+                createdBy: "user",
+                creationSource: "web",
+                commandId: CommandId.make(`command:${key}`),
+                threadId,
+                projectId: project,
+                title: "Chat",
+                modelSelection: agentModel,
+                runtimeMode: "full-access",
+                interactionMode: "default",
+                branch: null,
+                worktreePath: null,
+              });
+              return threadId;
+            });
+          const chat = yield* createChat("planned", projectId);
+          const setup = {
+            threadId: chat,
+            enabled: true,
+            plannerModel,
+            executorModel,
+            approvalMode: "confirm" as const,
+          };
+          yield* orchestrator.setThread(setup);
+          const waiting = (previous: string | null) =>
+            eventually(
+              "a new plan to wait for approval",
+              orchestrator
+                .getThread(chat)
+                .pipe(
+                  Effect.map((state) =>
+                    state?.pendingApprovalId && state.pendingApprovalId !== previous
+                      ? Option.some(state.pendingApprovalId)
+                      : Option.none(),
+                  ),
+                ),
+            );
+          yield* sendAsPerson(chat, `Start. ${PLAN}`);
+          let approvalId = yield* waiting(null);
+          // Each approval races a new message, which holds the thread's lock while it asks for the
+          // planner model. Whichever wins, the newest message's plan ends up waiting.
+          for (const round of [1, 2, 3]) {
+            yield* Effect.all(
+              [
+                orchestrator.approvePlan({ threadId: chat, approvalId }).pipe(Effect.exit),
+                sendAsPerson(chat, `Round ${round}. ${PLAN}`, "queue"),
+              ],
+              { concurrency: "unbounded" },
+            );
+            approvalId = yield* waiting(approvalId);
+          }
+          yield* orchestrator.approvePlan({ threadId: chat, approvalId });
+          yield* eventually(
+            "the review to end",
+            Effect.gen(function* () {
+              const state = yield* orchestrator.getThread(chat);
+              const turns = yield* Ref.get(started);
+              return state?.phase === "idle" &&
+                turns.at(-1)?.messageId.startsWith("plan-orch:review:")
+                ? Option.some(state)
+                : Option.none();
+            }),
+          );
+          const turns = yield* Ref.get(started);
+          assert.isTrue(turns.some(({ model }) => model === "executor-model"));
+          for (const { messageId, model, runtimePolicy } of turns) {
+            const executes = messageId.startsWith("plan-orch:approve:");
+            assert.equal(model, executes ? "executor-model" : "planner-model", messageId);
+            assert.equal(runtimePolicy.readOnlyTurn === true, !executes, messageId);
+            assert.equal(
+              runtimePolicy.runtimeMode,
+              executes ? "full-access" : "approval-required",
+              messageId,
+            );
+            if (!executes)
+              assert.deepInclude(runtimePolicy.sandboxPolicy, {
+                type: "readOnly",
+                networkAccess: false,
+              });
+          }
+
+          // The message asks for a model this project allows; the planner it gets must be too.
+          const elsewhere = yield* createChat("provider-off", providerOffProjectId);
+          const refused = yield* Effect.flip(
+            orchestrator.setThread({ ...setup, threadId: elsewhere }),
+          );
+          assert.include(refused.message, "is disabled for this project");
+          yield* sql`UPDATE thread_plan_orchestrators SET thread_id = ${elsewhere}`;
+          const failure = yield* threads
+            .dispatch({
+              type: "message.dispatch",
+              commandId: CommandId.make("command:provider-off:send"),
+              messageId: MessageId.make("message:provider-off:send"),
+              threadId: elsewhere,
+              text: "Hello",
+              attachments: [],
+              modelSelection: {
+                instanceId: ProviderInstanceId.make("claudeAgent"),
+                model: "claude-opus",
+              },
+              dispatchMode: { type: "start_immediately" },
+              createdBy: "user",
+              creationSource: "web",
+            })
+            .pipe(Effect.flip);
+          assert.include(userFacingDispatchErrorMessage(failure), "Choose another planner model");
+          const { runs } = yield* threads.getThreadRecords(elsewhere, ["runs"]);
+          assert.deepStrictEqual(runs, []);
+        }),
+      { analytics },
+    );
+  }),
+);
+
+it.live("a request sent while one model plans and executes waits for a plan of its own", () =>
+  Effect.gen(function* () {
+    const analytics = yield* Ref.make<ReadonlyArray<RecordedEvent>>([]);
+    yield* runSlice(
+      "plan-orchestrator-steering",
+      ({ threads, started, sendAsPerson, v2Runs }) =>
+        Effect.gen(function* () {
+          const orchestrator = yield* PlanOrchestratorService;
+          const pairedChat = Effect.fnUntraced(function* (key: string) {
+            const threadId = ThreadIdBrand.make(`thread:${key}`);
+            yield* threads.dispatch({
+              type: "thread.create",
+              createdBy: "user",
+              creationSource: "web",
+              commandId: CommandId.make(`command:${key}`),
+              threadId,
+              projectId,
+              title: "Chat",
+              modelSelection: agentModel,
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              branch: null,
+              worktreePath: null,
+            });
+            yield* orchestrator.setThread({
+              threadId,
+              enabled: true,
+              plannerModel: agentModel,
+              executorModel: agentModel,
+            });
+            return threadId;
+          });
+          const heldTurn = (threadId: ThreadId, prefix: string) =>
+            eventually(
+              `a ${prefix} turn`,
+              Effect.gen(function* () {
+                const turn = (yield* Ref.get(started)).find(
+                  (item) => item.threadId === threadId && item.messageId.startsWith(prefix),
+                );
+                const run = (yield* v2Runs(threadId)).find(
+                  (item) => item.userMessageId === turn?.messageId,
+                );
+                return run?.status === "running" ? Option.some(run) : Option.none();
+              }),
+            );
+
+          const chat = yield* pairedChat("same-model");
+          // The scripted plan quotes this id, so its execution is what holds.
+          yield* threads.sendToThread({
+            projectId,
+            commandId: CommandId.make("command:same-model:send"),
+            threadId: chat,
+            messageId: MessageId.make(`message:${HOLD}`),
+            text: `Go. ${PLAN}`,
+            attachments: [],
+            mode: "auto",
+            createdBy: "user",
+            creationSource: "web",
+          });
+          const execution = yield* heldTurn(chat, "plan-orch:exec:");
+          yield* sendAsPerson(chat, "Also rename the file.");
+          const request = (yield* v2Runs(chat)).at(-1)!;
+          assert.equal(request.status, "queued");
+          yield* threads
+            .dispatch({
+              type: "queued-message.promote-to-steer",
+              commandId: CommandId.make("command:same-model:promote"),
+              threadId: chat,
+              queuedRunId: request.id,
+              targetRunId: execution.id,
+            })
+            .pipe(Effect.flip);
+          assert.equal((yield* v2Runs(chat)).at(-1)?.status, "queued");
+
+          const planning = yield* pairedChat("same-model-planning");
+          yield* sendAsPerson(planning, `Think. ${HOLD}`);
+          yield* heldTurn(planning, "message:person:");
+          yield* sendAsPerson(planning, "And consider the tests.");
+          assert.equal((yield* v2Runs(planning)).length, 1);
+        }),
+      { analytics },
+    );
+  }),
 );

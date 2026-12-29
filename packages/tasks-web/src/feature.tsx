@@ -1,8 +1,10 @@
 import { lazy, Suspense } from "react";
 import {
   BotIcon,
+  BrainIcon,
   CalendarClockIcon,
   CalendarDaysIcon,
+  LayersIcon,
   ListTodoIcon,
   MessageSquareTextIcon,
   RepeatIcon,
@@ -17,10 +19,12 @@ import { msg } from "gt-react";
 import {
   defineExperimentalWebFeature,
   type ExperimentalWebArchiveSectionProps,
+  type ExperimentalWebAssistantMessageWrapperProps,
   type ExperimentalWebNotificationCardProps,
   type ExperimentalWebThreadAccessoryProps,
   type ExperimentalWebThreadRowAccessoryProps,
 } from "../../../apps/web/src/product/WebFeature.ts";
+import { mayBeSilentReply } from "@t3tools/tasks-client/bots/groupTurn";
 import { TasksWebRpcGroup } from "@t3tools/tasks-client/rpc";
 import { forgetEnvironmentBots, HoldThreadsWhileLoadingBots } from "./bots/rememberedBotChats.ts";
 import { TASK_TAB_FAMILY, taskTabTitles } from "./ui/taskTabTitles.ts";
@@ -92,7 +96,48 @@ const LazyBotMentionNotificationCard = lazy(() =>
   })),
 );
 
+const LazyBotGroupAssistantMessage = lazy(() =>
+  import("./bots/BotGroupAssistantMessage.tsx").then((module) => ({
+    default: module.BotGroupAssistantMessage,
+  })),
+);
+
+function BotGroupAssistantMessageSlot(props: ExperimentalWebAssistantMessageWrapperProps) {
+  if (!props.threadId.startsWith("bot-group:")) {
+    return <>{props.children}</>;
+  }
+  return (
+    <Suspense fallback={mayBeSilentReply(props.reply) ? null : props.children}>
+      <LazyBotGroupAssistantMessage {...props} />
+    </Suspense>
+  );
+}
+
+let orchestratorMenu: typeof import("./orchestrator/orchestratorMenu.ts") | undefined;
+const LazyPlanOrchestratorHeader = lazy(() =>
+  Promise.all([
+    import("./orchestrator/PlanOrchestratorHeader.tsx"),
+    import("./orchestrator/orchestratorMenu.ts"),
+  ]).then(([header, menu]) => {
+    orchestratorMenu = menu;
+    return { default: header.PlanOrchestratorHeader };
+  }),
+);
+
+const LazyPlanOrchestratorNotificationCard = lazy(() =>
+  import("./orchestrator/PlanOrchestratorNotificationCard.tsx").then((module) => ({
+    default: module.PlanOrchestratorNotificationCard,
+  })),
+);
+
 function BotMentionNotificationCardSlot(props: ExperimentalWebNotificationCardProps) {
+  if (props.notification.source.kind === "plan_orchestrator") {
+    return (
+      <Suspense fallback={null}>
+        <LazyPlanOrchestratorNotificationCard {...props} />
+      </Suspense>
+    );
+  }
   return (
     <Suspense fallback={null}>
       <LazyBotMentionNotificationCard {...props} />
@@ -156,6 +201,7 @@ function ChatHeaderRunCounts(props: ExperimentalWebThreadAccessoryProps) {
       <LazyThreadRunCounts {...props} fallback={null} />
       <LazyThreadSeen {...props} />
       <LazyBotHeader {...props} />
+      <LazyPlanOrchestratorHeader {...props} />
     </Suspense>
   );
 }
@@ -167,18 +213,30 @@ function ChatHeaderRunCounts(props: ExperimentalWebThreadAccessoryProps) {
 export const TASKS_WEB_FEATURE = defineExperimentalWebFeature({
   id: "upcomputer.tasks.web",
   version: 1,
-  clearEnvironmentData: forgetEnvironmentBots,
+  clearEnvironmentData: (environmentId) => {
+    forgetEnvironmentBots(environmentId);
+    void import("./orchestrator/orchestratorData.ts").then((module) =>
+      module.forgetEnvironmentOrchestrator(environmentId),
+    );
+    void import("./sharedMemory/sharedMemoryData.ts").then((module) =>
+      module.forgetEnvironmentSharedMemory(environmentId),
+    );
+  },
   rpcGroups: [TasksWebRpcGroup],
   threadRowAccessory: ThreadRowRunCounts,
   chatHeaderAccessory: ChatHeaderRunCounts,
-  threadActions: (thread) => botMenu?.botThreadActions(thread) ?? [],
+  threadActions: (thread) => [
+    ...(botMenu?.botThreadActions(thread) ?? []),
+    ...(orchestratorMenu?.orchestratorThreadActions(thread) ?? []),
+  ],
   composerRecipients: (context) => botRecipients?.botComposerRecipients(context) ?? [],
   subscribeComposerRecipients: subscribeBotRecipients,
   chatWelcome: (thread) => botRecipients?.botChatWelcome(thread) ?? null,
   notificationCard: {
-    kinds: ["bot_mention"],
+    kinds: ["bot_mention", "plan_orchestrator"],
     component: BotMentionNotificationCardSlot,
   },
+  assistantMessageWrapper: BotGroupAssistantMessageSlot,
   sidebarSection: SidebarBots,
   archiveSection: ArchivedBots,
   coordinator: TaskReminders,
@@ -190,6 +248,22 @@ export const TASKS_WEB_FEATURE = defineExperimentalWebFeature({
       order: 40,
       icon: MessageSquareTextIcon,
       load: () => import("./settings/InstructionsSettingsPage.tsx"),
+    },
+    {
+      id: "shared-memory",
+      label: msg("Shared memory"),
+      path: "/settings/memory",
+      order: 42,
+      icon: BrainIcon,
+      load: () => import("./sharedMemory/SharedMemorySettingsPage.tsx"),
+    },
+    {
+      id: "orchestrator",
+      label: msg("Orchestrator"),
+      path: "/settings/orchestrator",
+      order: 45,
+      icon: LayersIcon,
+      load: () => import("./orchestrator/PlanOrchestratorSettingsPage.tsx"),
     },
   ],
   rightPanelSurfaces: [

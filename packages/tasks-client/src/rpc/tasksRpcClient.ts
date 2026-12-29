@@ -2,6 +2,8 @@ import {
   ARTIFACTS_RPC_METHODS,
   TASK_AGENTS_RPC_METHODS,
   BOTS_RPC_METHODS,
+  SHARED_MEMORY_RPC_METHODS,
+  PLAN_ORCHESTRATOR_RPC_METHODS,
   TASK_AUTOMATIONS_RPC_METHODS,
   TASKS_RPC_METHODS,
 } from "@t3tools/tasks-contracts/v1";
@@ -9,8 +11,12 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import {
   createArtifactChangeSubscription,
+  createSharedMemoryChangeSubscription,
+  createPlanOrchestratorChangeSubscription,
   createTaskChangeSubscription,
   type SubscribeArtifactChanges,
+  type SubscribeSharedMemoryChanges,
+  type SubscribePlanOrchestratorChanges,
   type SubscribeTaskChanges,
 } from "./taskChanges.ts";
 
@@ -73,6 +79,28 @@ export interface TasksWebRpcClient {
     readonly setMemoryInclusion: RpcUnaryMethod<typeof BOTS_RPC_METHODS.setMemoryInclusion>;
   };
 
+  readonly sharedMemory: {
+    readonly status: RpcUnaryMethod<typeof SHARED_MEMORY_RPC_METHODS.status>;
+    readonly updateSettings: RpcUnaryMethod<typeof SHARED_MEMORY_RPC_METHODS.updateSettings>;
+    readonly list: RpcUnaryMethod<typeof SHARED_MEMORY_RPC_METHODS.list>;
+    readonly history: RpcUnaryMethod<typeof SHARED_MEMORY_RPC_METHODS.history>;
+    readonly save: RpcUnaryMethod<typeof SHARED_MEMORY_RPC_METHODS.save>;
+    readonly setLocked: RpcUnaryMethod<typeof SHARED_MEMORY_RPC_METHODS.setLocked>;
+    readonly forget: RpcUnaryMethod<typeof SHARED_MEMORY_RPC_METHODS.forget>;
+    readonly extractNow: RpcUnaryMethod<typeof SHARED_MEMORY_RPC_METHODS.extractNow>;
+    readonly subscribe: SubscribeSharedMemoryChanges;
+  };
+
+  readonly orchestrator: {
+    readonly getDefaults: RpcUnaryMethod<typeof PLAN_ORCHESTRATOR_RPC_METHODS.getDefaults>;
+    readonly updateDefaults: RpcUnaryMethod<typeof PLAN_ORCHESTRATOR_RPC_METHODS.updateDefaults>;
+    readonly getThread: RpcUnaryMethod<typeof PLAN_ORCHESTRATOR_RPC_METHODS.getThread>;
+    readonly setThread: RpcUnaryMethod<typeof PLAN_ORCHESTRATOR_RPC_METHODS.setThread>;
+    readonly approvePlan: RpcUnaryMethod<typeof PLAN_ORCHESTRATOR_RPC_METHODS.approvePlan>;
+    readonly dismissPlan: RpcUnaryMethod<typeof PLAN_ORCHESTRATOR_RPC_METHODS.dismissPlan>;
+    readonly resetThread: RpcUnaryMethod<typeof PLAN_ORCHESTRATOR_RPC_METHODS.resetThread>;
+    readonly subscribe: SubscribePlanOrchestratorChanges;
+  };
   readonly tasks: {
     readonly create: RpcUnaryMethod<typeof TASKS_RPC_METHODS.create>;
     readonly search: RpcUnaryMethod<typeof TASKS_RPC_METHODS.search>;
@@ -186,9 +214,10 @@ export function createTasksWebRpcClient(
     signal: AbortSignal,
     open: (client: TasksWsRpcProtocolClient) => Stream.Stream<Event, E>,
     listener: (event: Event) => void,
+    required: AccessFlag = "canReadTasks",
   ) => {
     const access = options.getAccess();
-    if (!access.canReadTasks)
+    if (!access[required])
       return Promise.reject(
         new TasksWebCapabilityUnavailableError({ operation, reason: access.reason }),
       );
@@ -222,7 +251,112 @@ export function createTasksWebRpcClient(
     ),
   );
 
+  const subscribeOrchestrator = createPlanOrchestratorChangeSubscription((signal, listener) =>
+    listen(
+      "orchestrator.subscribe",
+      signal,
+      (client) => client[PLAN_ORCHESTRATOR_RPC_METHODS.subscribe]({}),
+      listener,
+    ),
+  );
+
+  const subscribeSharedMemory = createSharedMemoryChangeSubscription((signal, listener) =>
+    listen(
+      "sharedMemory.subscribe",
+      signal,
+      (client) => client[SHARED_MEMORY_RPC_METHODS.subscribe]({}),
+      listener,
+      "canReadAgents",
+    ),
+  );
+
   return {
+    sharedMemory: {
+      status: (input) =>
+        request("sharedMemory.status", "canReadAgents", SHARED_MEMORY_RPC_METHODS.status, input),
+      updateSettings: (input) =>
+        request(
+          "sharedMemory.updateSettings",
+          "canMutateAgents",
+          SHARED_MEMORY_RPC_METHODS.updateSettings,
+          input,
+        ),
+      list: (input) =>
+        request("sharedMemory.list", "canReadAgents", SHARED_MEMORY_RPC_METHODS.list, input),
+      history: (input) =>
+        request("sharedMemory.history", "canReadAgents", SHARED_MEMORY_RPC_METHODS.history, input),
+      save: (input) =>
+        request("sharedMemory.save", "canMutateAgents", SHARED_MEMORY_RPC_METHODS.save, input),
+      setLocked: (input) =>
+        request(
+          "sharedMemory.setLocked",
+          "canMutateAgents",
+          SHARED_MEMORY_RPC_METHODS.setLocked,
+          input,
+        ),
+      forget: (input) =>
+        request("sharedMemory.forget", "canMutateAgents", SHARED_MEMORY_RPC_METHODS.forget, input),
+      extractNow: (input) =>
+        request(
+          "sharedMemory.extractNow",
+          "canMutateAgents",
+          SHARED_MEMORY_RPC_METHODS.extractNow,
+          input,
+        ),
+      subscribe: subscribeSharedMemory,
+    },
+    orchestrator: {
+      getDefaults: (input) =>
+        request(
+          "orchestrator.getDefaults",
+          "canReadAgents",
+          PLAN_ORCHESTRATOR_RPC_METHODS.getDefaults,
+          input,
+        ),
+      updateDefaults: (input) =>
+        request(
+          "orchestrator.updateDefaults",
+          "canMutateAgents",
+          PLAN_ORCHESTRATOR_RPC_METHODS.updateDefaults,
+          input,
+        ),
+      getThread: (input) =>
+        request(
+          "orchestrator.getThread",
+          "canReadAgents",
+          PLAN_ORCHESTRATOR_RPC_METHODS.getThread,
+          input,
+        ),
+      setThread: (input) =>
+        request(
+          "orchestrator.setThread",
+          "canMutateAgents",
+          PLAN_ORCHESTRATOR_RPC_METHODS.setThread,
+          input,
+        ),
+      approvePlan: (input) =>
+        request(
+          "orchestrator.approvePlan",
+          "canMutateAgents",
+          PLAN_ORCHESTRATOR_RPC_METHODS.approvePlan,
+          input,
+        ),
+      dismissPlan: (input) =>
+        request(
+          "orchestrator.dismissPlan",
+          "canMutateAgents",
+          PLAN_ORCHESTRATOR_RPC_METHODS.dismissPlan,
+          input,
+        ),
+      resetThread: (input) =>
+        request(
+          "orchestrator.resetThread",
+          "canMutateAgents",
+          PLAN_ORCHESTRATOR_RPC_METHODS.resetThread,
+          input,
+        ),
+      subscribe: subscribeOrchestrator,
+    },
     artifacts: {
       list: (input) => request("artifacts.list", "canReadTasks", ARTIFACTS_RPC_METHODS.list, input),
       get: (input) => request("artifacts.get", "canReadTasks", ARTIFACTS_RPC_METHODS.get, input),

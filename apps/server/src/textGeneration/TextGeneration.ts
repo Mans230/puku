@@ -40,6 +40,8 @@ export type {
   PrContentGenerationResult,
   ReviewGuideGenerationInput,
   ReviewGuideGenerationResult,
+  SharedMemoryExtractInput,
+  SharedMemoryExtractResult,
   ThreadTitleGenerationInput,
   ThreadTitleGenerationResult,
   TranscriptionPostProcessingInput,
@@ -236,6 +238,54 @@ export const make = Effect.gen(function* () {
         return null;
       return yield* installationGate.execute(instanceId, review({ ...input, modelSelection }));
     }),
+    // The chat's own provider or none: a private chat must not reach another account.
+    generateSharedMemoryExtract: Effect.fn("TextGeneration.generateSharedMemoryExtract")(
+      function* (input) {
+        const { instanceId } = input.modelSelection;
+        const instance = yield* registry.getInstance(instanceId);
+        if (!instance?.enabled) return null;
+        const extract = instance.textGeneration.generateSharedMemoryExtract;
+        if (!extract) return "unsupported" as const;
+        const provider = yield* instance.snapshot.getSnapshot;
+        if (!isProviderReady(provider) || !isProviderTextGenerationCapable(provider)) return null;
+        const settings = yield* serverSettings.getSettings.pipe(
+          Effect.mapError(
+            (cause) =>
+              new TextGenerationError({
+                operation: "generateSharedMemoryExtract",
+                detail: "Could not read model settings for shared memory extraction.",
+                cause,
+              }),
+          ),
+        );
+        if (
+          input.projectId !== null &&
+          !resolveProjectProviderInstanceEnabled(settings, input.projectId, instanceId)
+        )
+          return null;
+        const configured = resolveProjectSettings(settings, input.projectId).settings
+          .textGenerationModelSelection;
+        const light = DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[instance.driverKind];
+        const usable = (slug: string) =>
+          provider.models.some(
+            (model) => model.slug === slug && model.supportsTextGeneration !== false,
+          );
+        const modelSelection =
+          configured.instanceId === instanceId && usable(configured.model)
+            ? configured
+            : light && usable(light)
+              ? { instanceId, model: light }
+              : input.modelSelection;
+        const now = DateTime.toEpochMillis(yield* DateTime.now);
+        if (
+          provider.models.find((model) => model.slug === modelSelection.model)
+            ?.supportsTextGeneration === false ||
+          exhaustedUsageWindow(provider, now, modelSelection.model)
+        )
+          return null;
+        return yield* installationGate.execute(instanceId, extract({ ...input, modelSelection }));
+      },
+    ),
     generateCommitMessage: Effect.fn("TextGeneration.generateCommitMessage")(function (input) {
       return generate(
         "generateCommitMessage",

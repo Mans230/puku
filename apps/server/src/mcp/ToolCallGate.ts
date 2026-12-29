@@ -14,14 +14,20 @@ export type ToolCallGate = (
   name: string,
 ) => Effect.Effect<string | null, Error>;
 
-let toolCallGate: ToolCallGate | undefined;
-let gatedSandboxTools: ReadonlyArray<string> = [];
+type RegisteredToolCallGate = {
+  readonly gate: ToolCallGate;
+  readonly sandboxTools: ReadonlyArray<string>;
+};
+
+const toolCallGates = new Set<RegisteredToolCallGate>();
 
 // Providers need the same read-only annotations as the gate before they can offer a tool.
 const registeredReads = new Set<ReadonlyArray<string>>();
 // The provider can expose these narrowly gated tools in its sandbox. All writes still
 // require the live gate and handler to authorize each call.
-export const sandboxToolNames = () => [...new Set([...registeredReads, gatedSandboxTools].flat())];
+export const sandboxToolNames = () => [
+  ...new Set([...registeredReads, ...[...toolCallGates].map((entry) => entry.sandboxTools)].flat()),
+];
 
 export const registerToolReads = (tools: Readonly<Record<string, Tool.Any>>) =>
   Effect.acquireRelease(
@@ -48,15 +54,16 @@ export const registerToolCallGate = (
 ) =>
   Effect.acquireRelease(
     Effect.sync(() => {
-      toolCallGate = gate;
-      gatedSandboxTools = sandboxTools.filter((name) => /^[a-zA-Z0-9_-]+$/.test(name));
+      const entry: RegisteredToolCallGate = {
+        gate,
+        sandboxTools: sandboxTools.filter((name) => /^[a-zA-Z0-9_-]+$/.test(name)),
+      };
+      toolCallGates.add(entry);
+      return entry;
     }),
-    () =>
+    (entry) =>
       Effect.sync(() => {
-        if (toolCallGate === gate) {
-          toolCallGate = undefined;
-          gatedSandboxTools = [];
-        }
+        toolCallGates.delete(entry);
       }),
   );
 
@@ -156,20 +163,22 @@ export const assertThreadSendAllowed = Effect.fn("ToolCallGate.assertThreadSendA
 });
 
 const assertAllowed = Effect.fn("ToolCallGate.assertAllowed")(function* (name: string) {
-  if (toolCallGate === undefined) return;
+  if (toolCallGates.size === 0) return;
   const { thread } = yield* McpInvocationContext.McpInvocationContext;
   if (thread === undefined) return;
-  const refusal = yield* toolCallGate(thread, name).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logWarning("Could not check whether a thread may change things", { cause }).pipe(
-        Effect.as(
-          "Puku couldn't check whether this turn may make changes, so nothing was done. Try again.",
+  for (const { gate } of toolCallGates) {
+    const refusal = yield* gate(thread, name).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("Could not check whether a thread may change things", { cause }).pipe(
+          Effect.as(
+            "Puku couldn't check whether this turn may make changes, so nothing was done. Try again.",
+          ),
         ),
       ),
-    ),
-  );
-  if (refusal !== null)
-    return yield* new OrchestratorMcpFailure({ code: "capability_denied", message: refusal });
+    );
+    if (refusal !== null)
+      return yield* new OrchestratorMcpFailure({ code: "capability_denied", message: refusal });
+  }
 });
 
 /**

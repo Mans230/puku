@@ -21,6 +21,8 @@ const SETTINGS_NAV_PAGES: Readonly<Record<SettingsPageTarget, string>> = {
   SettingsLabs: "labs",
   SettingsEnvironmentMaintenance: "maintenance",
   SettingsProviderAccounts: "providers",
+  SettingsOrchestrator: "orchestrator",
+  SettingsSharedMemory: "memory",
   SettingsKeyboard: "keybindings",
   SettingsVoice: "voice",
   SettingsFollowUp: "chat",

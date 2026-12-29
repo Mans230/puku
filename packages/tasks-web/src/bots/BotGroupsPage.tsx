@@ -279,7 +279,7 @@ function ProjectGroups({
           <UsersRoundIcon className="size-5 shrink-0 text-muted-foreground" />
           <div className="space-y-1">
             <h2 className="font-medium">{gt`No groups in this project`}</h2>
-            <p className="text-muted-foreground">{gt`Choose members and a lead bot to coordinate their work.`}</p>
+            <p className="text-muted-foreground">{gt`Choose members and a Chief bot to coordinate their work.`}</p>
           </div>
         </div>
       )}
@@ -330,7 +330,7 @@ function ProjectGroups({
                     {bot === president && (
                       <span className="flex items-center gap-1 text-xs text-muted-foreground">
                         <CrownIcon className="size-3.5" />
-                        {gt`Lead bot`}
+                        {gt`Chief bot`}
                       </span>
                     )}
                   </span>
@@ -342,14 +342,14 @@ function ProjectGroups({
             )}
             <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4 empty:hidden">
               {!president && (
-                <p className="mr-auto text-sm text-muted-foreground">{gt`No lead bot assigned`}</p>
+                <p className="mr-auto text-sm text-muted-foreground">{gt`No Chief bot assigned`}</p>
               )}
               {!president && canManage && bots.length > 0 && (
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => setAction({ kind: "edit", group })}
-                >{gt`Assign lead bot`}</Button>
+                >{gt`Assign Chief bot`}</Button>
               )}
               <Button
                 size="sm"

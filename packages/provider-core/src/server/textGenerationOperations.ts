@@ -9,6 +9,7 @@ import { extractJsonObject } from "@t3tools/shared/schemaJson";
 import type { ProviderTextGeneration } from "./textGeneration.ts";
 import {
   buildBotMemoryReviewPrompt,
+  buildSharedMemoryExtractPrompt,
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
   buildPrContentPrompt,
@@ -128,6 +129,8 @@ export function fromRunner(
     readonly enforcesOutputSchema?: boolean;
     /** The runner disables tools for this operation. */
     readonly supportsBotMemoryReview?: boolean;
+    /** The runner reads the chat without tools, project files or other settings of the user. */
+    readonly sharedMemoryExtract?: boolean;
   },
 ): ProviderTextGeneration {
   const run: Runner = options?.timesResponse
@@ -208,6 +211,17 @@ export function fromRunner(
       });
     });
 
+  const generateSharedMemoryExtract: NonNullable<
+    ProviderTextGeneration["generateSharedMemoryExtract"]
+  > = Effect.fn(`${name}.generateSharedMemoryExtract`)(function* (input) {
+    return yield* run({
+      operation: "generateSharedMemoryExtract",
+      cwd: input.cwd,
+      modelSelection: input.modelSelection,
+      ...buildSharedMemoryExtractPrompt(input),
+    });
+  });
+
   const generateThreadTitle: ProviderTextGeneration["generateThreadTitle"] = Effect.fn(
     `${name}.generateThreadTitle`,
   )(function* (input) {
@@ -263,6 +277,7 @@ export function fromRunner(
     generateBranchName,
     generateThreadTitle,
     ...(options?.supportsBotMemoryReview ? { generateBotMemoryReview } : {}),
+    ...(options?.sharedMemoryExtract ? { generateSharedMemoryExtract } : {}),
     generateReviewGuide,
     generateTranscriptionPostProcessing,
   } satisfies ProviderTextGeneration;

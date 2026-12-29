@@ -1,4 +1,5 @@
 import type { BotStatusDetail, BotStatusKind } from "@t3tools/tasks-client/bots/botStatus";
+import { themeColorWithContrast } from "@t3tools/shared/mobileTheme";
 import { defaultBotAppearance, type Bot, type BotAppearance } from "@t3tools/tasks-contracts/v1";
 import { msg, type Msg } from "gt-react-native";
 
@@ -123,5 +124,12 @@ const BOT_COLORS: { readonly [Color in BotAppearance["color"]]: string } = {
 
 export const botColor = (bot: Bot) =>
   BOT_COLORS[(bot.appearance ?? defaultBotAppearance(bot.agent.id)).color];
+
+// The surfaces closest to small text in each appearance; the real ones only add contrast.
+const NAME_SURFACES = { light: ["#ebebf0"], dark: ["#2c2c2e"] };
+
+/** A bot's color as small text, readable in the given appearance. */
+export const botNameColor = (accent: string, appearance: "light" | "dark") =>
+  themeColorWithContrast(accent, NAME_SURFACES[appearance]);
 
 export const botInitial = (bot: Bot) => [...bot.agent.name.trim()][0]?.toLocaleUpperCase() ?? "?";

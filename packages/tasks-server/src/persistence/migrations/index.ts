@@ -17,6 +17,15 @@ import { BotGroupsMigration } from "./048_BotGroups.ts";
 import { BotGroupChatsMigration } from "./053_BotGroupChats.ts";
 import { GroupTaskIndexMigration } from "./054_GroupTaskIndex.ts";
 import { BotGroupSessionsMigration } from "./055_BotGroupSessions.ts";
+import { PlanOrchestratorMigration } from "./056_PlanOrchestrator.ts";
+import { SharedMemoryMigration } from "./057_SharedMemory.ts";
+import { PlanApprovalMigration } from "./058_PlanApproval.ts";
+import { SharedMemoryHardeningMigration } from "./059_SharedMemoryHardening.ts";
+import { PlanReadOnlyRunMigration } from "./060_PlanReadOnlyRun.ts";
+import { SharedMemoryCursorsMigration } from "./061_SharedMemoryCursors.ts";
+import { SharedMemoryForgetRepairMigration } from "./062_SharedMemoryForgetRepair.ts";
+import { SharedMemoryProjectMovesMigration } from "./063_SharedMemoryProjectMoves.ts";
+import { BotMemoryReviewCursorsMigration } from "./064_BotMemoryReviewCursors.ts";
 import { BotMemorySearchMigration } from "./049_BotMemorySearch.ts";
 import { BotIntroductionsMigration } from "./050_BotIntroductions.ts";
 import { BotMemoryReviewMigration } from "./051_BotMemoryReview.ts";
@@ -172,5 +181,14 @@ export const TASK_MIGRATION_CONTRIBUTION = {
     { version: 53, name: "BotGroupChats", run: BotGroupChatsMigration },
     { version: 54, name: "GroupTaskIndex", run: GroupTaskIndexMigration },
     { version: 55, name: "BotGroupSessions", run: BotGroupSessionsMigration },
+    { version: 56, name: "PlanOrchestrator", run: PlanOrchestratorMigration },
+    { version: 57, name: "SharedMemory", run: SharedMemoryMigration },
+    { version: 58, name: "PlanApproval", run: PlanApprovalMigration },
+    { version: 59, name: "SharedMemoryHardening", run: SharedMemoryHardeningMigration },
+    { version: 60, name: "PlanReadOnlyRun", run: PlanReadOnlyRunMigration },
+    { version: 61, name: "SharedMemoryCursors", run: SharedMemoryCursorsMigration },
+    { version: 62, name: "SharedMemoryForgetRepair", run: SharedMemoryForgetRepairMigration },
+    { version: 63, name: "SharedMemoryProjectMoves", run: SharedMemoryProjectMovesMigration },
+    { version: 64, name: "BotMemoryReviewCursors", run: BotMemoryReviewCursorsMigration },
   ],
 } as const;
