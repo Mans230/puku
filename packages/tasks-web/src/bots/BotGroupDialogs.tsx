@@ -210,10 +210,9 @@ export function BotGroupEditor({
     (memberId) => !available.some((bot) => bot.agent.id === memberId),
   );
   const members = available.filter((bot) => ids.includes(bot.agent.id));
-  const memberIds = [
-    ...members.map((bot) => bot.agent.id),
-    ...inactiveIds.filter((memberId) => ids.includes(memberId)),
-  ];
+  const memberIds = group
+    ? ids.filter((id) => members.some((bot) => bot.agent.id === id) || inactiveIds.includes(id))
+    : members.map((bot) => bot.agent.id);
   const presidentId = president !== null && memberIds.includes(president) ? president : null;
   // An archived president keeps its post until someone picks another.
   const presidents = bots.filter(

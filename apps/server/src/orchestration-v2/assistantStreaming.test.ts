@@ -42,6 +42,29 @@ const paragraphCases: ReadonlyArray<{
   readonly steps: ReadonlyArray<Step>;
 }> = [
   {
+    name: "continuous text cannot postpone the first readable snapshot",
+    steps: [
+      { at: 0, text: " ", shows: null },
+      { at: 20, text: " H", shows: null },
+      { at: 90, text: " Hello", shows: null },
+      { at: 139, text: " Hello there", shows: null },
+      { dueAt: 140 },
+      { idle: 139, shows: [] },
+      { idle: 140, shows: [" Hello there"] },
+      { at: 160, text: " Hello there!", shows: null },
+      { idle: 959, shows: [] },
+      { idle: 960, shows: [" Hello there!"] },
+    ],
+  },
+  {
+    name: "incomplete structured opening",
+    steps: [
+      { at: 0, text: "```ts\nconst x =", shows: null },
+      { idle: 120, shows: [] },
+      { at: 180, text: "```ts\nconst x = 1\n```\n", shows: "```ts\nconst x = 1\n```\n" },
+    ],
+  },
+  {
     name: "an unfinished code fence",
     steps: [
       { at: 0, text: "A\n\n```ts\nx()", shows: "A\n\n" },

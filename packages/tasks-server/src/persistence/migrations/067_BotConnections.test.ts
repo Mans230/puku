@@ -47,7 +47,7 @@ const seedDelivery = (
     VALUES (${id}, ${bindingId}, ${connectionId}, ${externalEventId}, '2026-12-02T00:00:00Z', 'received', '{}')`;
 
 it.effect.each([55, 66])(
-  "upgrading from %i through 67 preserves existing bots and is repeatable",
+  "upgrading from %i through 68 preserves existing bots and is repeatable",
   (version) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -58,7 +58,7 @@ it.effect.each([55, 66])(
       VALUES ('existing', 'existing-chat', 'project-1', '["project-1"]')`;
 
       const applied = yield* runExperimentalFeatureMigrations([TASK_MIGRATION_CONTRIBUTION]);
-      assert.equal(applied.length, 67 - version);
+      assert.equal(applied.length, 68 - version);
       assert.deepStrictEqual(
         yield* runExperimentalFeatureMigrations([TASK_MIGRATION_CONTRIBUTION]),
         [],

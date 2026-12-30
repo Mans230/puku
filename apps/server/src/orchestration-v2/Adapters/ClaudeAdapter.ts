@@ -11102,6 +11102,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         });
 
         const assistantDeltas = yield* makeProviderTextDeltaCoalescer({
+          immediateFirstText: true,
           flushIntervalMs: 50,
           emit:
             /* Provider events include streaming deltas; avoid a span for each update. */

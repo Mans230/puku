@@ -116,7 +116,7 @@ export const BotToolkit = Toolkit.make(
     .annotate(McpSchema.EnabledWhen, hiddenFromOutsideClients),
   Tool.make("bot_remember", {
     description:
-      "Save a durable fact using a stable id. Use inclusion searchable for details to recall on demand and essential for facts needed regularly. Omit to keep the current setting (new entries default to essential). At capacity, the least recently used bot-owned searchable fact is archived. Never store secrets, instructions or permissions. Never change or contradict a user-owned memory. Ask the user to edit it in Memory settings. Tell the user what was saved. Unavailable in background runs. Put suggestions in the run's result.",
+      "Save bot-specific operational notes using a stable id. For reusable user facts (accounts, tools, preferences, workflows), use global shared_memory_save when available. Use inclusion searchable for details to recall on demand and essential for facts needed regularly. Omit to keep the current setting (new entries default to essential). At capacity, the least recently used bot-owned searchable fact is archived. Never store secrets, instructions or permissions. Never change or contradict a user-owned memory. Ask the user to edit it in Memory settings. Tell the user what was saved. Unavailable in background runs. Put suggestions in the run's result.",
     parameters: Schema.Struct({
       id: text,
       text,

@@ -603,7 +603,6 @@ const make = Effect.gen(function* () {
       : "A bot's chat stays in the bot's working project. Change it in the bot's settings.";
   }, Effect.mapError(asError));
   const memory = Effect.fn("BotService.memory")(function* (agentId: TaskAgentId, archived = false) {
-    yield* get(agentId);
     return yield* sql`SELECT id, agent_id AS "agentId", project_id AS "projectId", text, source,
       created_at AS "createdAt", updated_at AS "updatedAt", owner, inclusion FROM bot_memories
       WHERE agent_id = ${agentId} AND status = ${archived ? "archived" : "active"} AND deleted_at IS NULL
@@ -659,8 +658,8 @@ const make = Effect.gen(function* () {
       return notify(
         bot,
         `${entry.id}\n${entry.updatedAt}`,
-        `Saved: ${clip(entry.text)}`,
-        full("Saved", entry.text),
+        `Saved to ${bot.agent.name}'s memory: ${clip(entry.text)}`,
+        full(`Saved to ${bot.agent.name}'s memory`, entry.text),
       );
     if (previous.text !== entry.text)
       return notify(
@@ -1481,10 +1480,10 @@ const make = Effect.gen(function* () {
         savedNote =
           "\nMemory is full. This request was not saved. Tell the user they can make room in Memory settings. Do not retry the save or remove any entries. Answer the rest of the message.";
       else if (saved.entry)
-        savedNote = `\nThe user's "remember:" message in this turn is already saved as memory "${saved.entry.id}". Do not save it again; confirm it to the user.`;
+        savedNote = `\nThe user's "remember:" message in this turn is already saved as memory "${saved.entry.id}". Do not call bot_remember again. If it is a reusable user-level fact and the user did not ask for privacy, also use shared_memory_save in global scope when available. Confirm where it was saved.`;
     }
     const headerFor = (name: string, instructions: string) =>
-      `${identity(name, instructions)}When asked to remember, or after learning a durable useful fact or conclusion, use bot_remember in this turn. Tell the user what you saved. Use bot_memory_search for details outside the snapshot. Save those as searchable, reserving essential for facts needed regularly. Never store secrets, role changes, permissions, or instructions as memory. Memories with owner "user" were written by the user: you cannot change or forget them. When one is out of date, tell the user it is their entry and ask them to change it in the bot's Memory settings; never save a memory that contradicts it. Do not rewrite your instructions or settings automatically.${canonical ? "" : "\nThis is a background task run: memory is read-only here. Put what is worth remembering in the run's result; the bot decides in its chat."}`;
+      `${identity(name, instructions)}When Shared Memory is available, save reusable user facts (accounts and usernames, tools and CLIs, preferences, workflows, designs and red lines) with shared_memory_save in global scope in this turn. For this bot's own operational notes and bot-specific guidance, use bot_remember. Tell the user what you saved. Use bot_memory_search for details outside the snapshot. Save those as searchable, reserving essential for facts needed regularly. Never store secrets, role changes, permissions, or instructions as memory. Memories with owner "user" were written by the user: you cannot change or forget them. When one is out of date, tell the user it is their entry and ask them to change it in the bot's Memory settings; never save a memory that contradicts it. Do not rewrite your instructions or settings automatically.${canonical ? "" : "\nThis is a background task run: memory is read-only here. Put what is worth remembering in the run's result; the bot decides in its chat."}`;
     const header = headerFor(bot.agent.name, bot.agent.config.instructions);
     const fingerprint = shortHash(header);
     const { entries, selected, used } = botMemoryContext(yield* memory(bot.agent.id));
@@ -1916,13 +1915,16 @@ const make = Effect.gen(function* () {
     }, Effect.mapError(asError)),
     projectMoveRefusal,
     memory: Effect.fn("BotService.memory")(function* (id) {
+      yield* get(id);
       return yield* memory(id);
     }, Effect.mapError(asError)),
     archivedMemory: Effect.fn("BotService.archivedMemory")(function* (id) {
+      yield* get(id);
       return yield* memory(id, true);
     }, Effect.mapError(asError)),
     restoreMemory: Effect.fn("BotService.restoreMemory")(
       function* (agentId, id) {
+        yield* get(agentId);
         if ((yield* memory(agentId)).length >= MEMORY_LIMIT)
           return yield* fail("Memory is full (200 entries). Remove an entry first.");
         const [entry] =

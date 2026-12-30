@@ -1086,7 +1086,9 @@ function ThreadDetailBody(
     return null;
   })();
   const showWorkingControl = floatingStatus !== null;
+  const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
   const showFloatingStatus =
+    showScrollToEndButton ||
     showWorkingControl ||
     queuedCount > 0 ||
     agentsSegment !== null ||
@@ -1693,7 +1695,6 @@ function ThreadDetailBody(
     });
   };
 
-  const showScrollToEndButton = !props.draftMode && contentPresentationKind === "ready" && !isAtEnd;
   const { themeAppearance, themeVariables } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
 

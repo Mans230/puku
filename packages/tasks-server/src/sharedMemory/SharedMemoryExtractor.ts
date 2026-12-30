@@ -20,10 +20,15 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 
-import { ProjectStoreV2, TextGeneration } from "../../../../apps/server/src/extensionApi.ts";
+import {
+  ProjectStoreV2,
+  TextGeneration,
+  type ThreadManagementService,
+} from "../../../../apps/server/src/extensionApi.ts";
 import {
   boundedRows,
   packTurns,
@@ -37,7 +42,7 @@ import {
 } from "./SharedMemoryService.ts";
 import { recordParticipation, sharedMemoryThreads } from "./threadEligibility.ts";
 
-const IDLE_MS = 5 * 60_000;
+const RETRY_MS = 5 * 60_000;
 const UNAVAILABLE_MS = 15 * 60_000;
 const UNSUPPORTED_MS = 60 * 60_000;
 const MAX_RETRY_MS = 6 * 60 * 60_000;
@@ -107,7 +112,9 @@ export class SharedMemoryExtractor extends Context.Service<
     readonly extractNow: (
       input?: SharedMemoryExtractNowInput,
     ) => Effect.Effect<SharedMemoryExtractNowResult, TaskError>;
-    readonly run: Effect.Effect<void>;
+    readonly run: (
+      events: ThreadManagementService["Service"]["streamDomainEvents"],
+    ) => Effect.Effect<void>;
   }
 >()("@t3tools/tasks-server/sharedMemory/SharedMemoryExtractor") {}
 
@@ -139,7 +146,6 @@ const make = Effect.gen(function* () {
     candidate: Candidate,
     pass: Pass,
   ): Effect.fn.Return<Outcome, ReadFailure> {
-    const startedAt = DateTime.formatIso(yield* DateTime.now);
     const { threadId, projectId, providerInstanceId } = candidate;
 
     // Read before the turns, so a turn that ends in between stays after it.
@@ -169,15 +175,6 @@ const make = Effect.gen(function* () {
       ORDER BY r.completed_at ASC, r.ordinal ASC
       LIMIT ${REVIEW_TURNS}`;
 
-    if (pass.automatic && turns.length > 0 && turns.length < REVIEW_TURNS) {
-      const [activity] = yield* sql<{ readonly at: string | null }>`SELECT MAX(completed_at) AS at
-        FROM orchestration_v2_projection_runs
-        WHERE thread_id = ${threadId}
-        HAVING COUNT(*) = COUNT(completed_at)`;
-      const now = yield* Clock.currentTimeMillis;
-      if (!activity?.at || now - Date.parse(activity.at) < IDLE_MS) return { kind: "skipped" };
-    }
-
     const source: ExtractionSource = {
       revision: pass.revision,
       automatic: pass.automatic,
@@ -190,24 +187,26 @@ const make = Effect.gen(function* () {
     const finish = (
       operations: ApplyExtractionInput["operations"],
       cursor: ApplyExtractionInput["cursor"],
-      evidenceFrom: string,
+      evidence: ApplyExtractionInput["evidence"],
     ) =>
       sharedMemory.applyExtraction({
         source,
         botId: candidate.botId,
-        evidenceFrom,
+        evidence,
         operations,
         cursor,
       });
 
     if (turns.length === 0) {
       // Only routines and other agents wrote here. Pass them, or every sweep reads them again.
-      const { check } = yield* finish([], { ...end, messageId: null }, startedAt);
+      const { check } = yield* finish([], { ...end, messageId: null }, []);
       return { kind: check === "settings-changed" ? check : "skipped" };
     }
 
     // Every message of the person counts, and the last replies of each turn.
-    const rows = yield* sql<TranscriptRow>`SELECT run_id AS "runId", message_id AS "messageId",
+    const rows = yield* sql<
+      TranscriptRow & { createdAt: string }
+    >`SELECT run_id AS "runId", message_id AS "messageId", created_at AS "createdAt",
         role, text FROM (
         SELECT m.run_id, m.role, m.created_at, m.message_id, r.completed_at, r.ordinal,
           substr(json_extract(m.payload_json, '$.text'), 1, 1800) AS text,
@@ -225,7 +224,7 @@ const make = Effect.gen(function* () {
           AND json_extract(m.payload_json, '$.notification') IS NULL)
       WHERE role = 'user' OR newest <= ${REPLIES_PER_TURN}
       ORDER BY completed_at, ordinal, created_at, message_id`;
-    const { messages, last, readThrough } = packTurns(
+    const { messages, packedRows, last, readThrough } = packTurns(
       turns,
       rows,
       TRANSCRIPT_CHARACTERS,
@@ -236,12 +235,9 @@ const make = Effect.gen(function* () {
       completedAt: last?.completedAt ?? candidate.cursorCompletedAt,
       messageId: readThrough,
     };
-    const evidenceFrom = turns.reduce(
-      (oldest, turn) => (turn.requestedAt < oldest ? turn.requestedAt : oldest),
-      startedAt,
-    );
+    const evidence = packedRows.map((row) => (row.role === "user" ? row.createdAt : null));
     if (!messages.some((message) => message.role === "user")) {
-      const { check } = yield* finish([], cursor, evidenceFrom);
+      const { check } = yield* finish([], cursor, evidence);
       return { kind: check === "settings-changed" ? check : "skipped" };
     }
 
@@ -286,7 +282,7 @@ const make = Effect.gen(function* () {
       return { kind };
     }
 
-    const { check, changes } = yield* finish(extracted.operations, cursor, evidenceFrom);
+    const { check, changes } = yield* finish(extracted.operations, cursor, evidence);
     if (check !== "ready") return { kind: check === "settings-changed" ? check : "skipped" };
     return { kind: "applied", changes };
   });
@@ -356,7 +352,7 @@ const make = Effect.gen(function* () {
           const outcome = yield* processThread(candidate, pass).pipe(
             Effect.catchCause((cause) => {
               const failures = candidate.failures + 1;
-              const waitMs = Math.min(IDLE_MS * 2 ** (failures - 1), MAX_RETRY_MS);
+              const waitMs = Math.min(RETRY_MS * 2 ** (failures - 1), MAX_RETRY_MS);
               return Effect.logWarning("Shared memory could not learn from a chat", {
                 threadId: candidate.threadId,
                 cause,
@@ -411,7 +407,38 @@ const make = Effect.gen(function* () {
   return SharedMemoryExtractor.of({
     sweep,
     extractNow,
-    run: sweep.pipe(Effect.repeat(Schedule.spaced("2 minutes")), Effect.asVoid),
+    run: Effect.fn("SharedMemoryExtractor.run")(
+      (events: ThreadManagementService["Service"]["streamDomainEvents"]) =>
+        Effect.all(
+          [
+            sweep.pipe(Effect.repeat(Schedule.spaced("2 minutes"))),
+            events.pipe(
+              Stream.filter(
+                (event) => event.type === "run.updated" && event.payload.status === "completed",
+              ),
+              Stream.filterEffect((event) => {
+                if (event.type !== "run.updated") return Effect.succeed(false);
+                const run = event.payload;
+                return sql`SELECT 1 FROM (${sharedMemoryThreads(sql)}) t
+              JOIN orchestration_v2_projection_messages m ON m.thread_id = t.thread_id
+              JOIN shared_memory_settings settings ON settings.id = 1
+              WHERE t.thread_id = ${run.threadId} AND t.archived_at IS NULL
+                AND settings.enabled AND settings.auto_learn
+                AND m.message_id = ${run.userMessageId} AND ${writtenByPerson(sql)}`.pipe(
+                  Effect.map((rows) => rows.length > 0),
+                  Effect.orElseSucceed(() => false),
+                );
+              }),
+              Stream.debounce("12 seconds"),
+              Stream.runForEach(() => sweep),
+              Effect.catch((cause) =>
+                Effect.logWarning("Shared Memory will continue on its periodic sweep", { cause }),
+              ),
+            ),
+          ],
+          { concurrency: "unbounded", discard: true },
+        ),
+    ),
   });
 });
 

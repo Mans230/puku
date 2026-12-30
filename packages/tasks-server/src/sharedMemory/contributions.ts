@@ -12,6 +12,7 @@ import {
   defineNamespacedRpcContribution,
   forkParked,
   registerTurnContextResolver,
+  ThreadManagementService,
 } from "../../../../apps/server/src/extensionApi.ts";
 import { SharedMemoryExtractor } from "./SharedMemoryExtractor.ts";
 import { SharedMemoryService } from "./SharedMemoryService.ts";
@@ -21,7 +22,7 @@ export const SharedMemoryContextLive = Layer.effectDiscard(
     const sharedMemory = yield* SharedMemoryService;
     const extractor = yield* SharedMemoryExtractor;
     yield* registerTurnContextResolver(sharedMemory.turnContext, undefined, "shared-memory");
-    yield* forkParked(extractor.run);
+    yield* forkParked(extractor.run((yield* ThreadManagementService).streamDomainEvents));
   }),
 );
 

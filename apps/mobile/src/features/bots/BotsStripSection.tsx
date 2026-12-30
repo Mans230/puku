@@ -5,7 +5,6 @@ import {
   type EnvironmentId,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
-import { shownGroups } from "@t3tools/tasks-client/bots/groupList";
 import { isUnknownMethodError } from "@t3tools/tasks-client/rpc";
 import type { Bot, BotGroup } from "@t3tools/tasks-contracts/v1";
 import { Atom } from "effect/reactivity";
@@ -27,14 +26,14 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { trackedPress } from "../observability/uiAnalytics";
 import { useThreadRunCounts } from "../tasks/ThreadRunCounts";
-import { readTasksAccess, readTasksClient, useTasksAccess } from "../tasks/tasksRpc";
+import { readTasksAccess, readTasksClient } from "../tasks/tasksRpc";
 import { BotCharacter } from "./character/BotCharacter";
 import { botLists } from "./botsData";
 import { BOT_CHARACTER_STATES, BOT_STATUS_DETAILS, BOT_STATUS_TONES } from "./botPresentation";
 import { botRowStatusAtom, newBotEnvironmentId, shownBots, type BotSection } from "./botState";
 import { GroupAvatar } from "./GroupAvatar";
 import { useBotArchive } from "./useBotArchive";
-import { rememberOpenedGroup, useGroupDirectory } from "./useBotGroups";
+import { rememberOpenedGroup, useGroupDirectories } from "./useBotGroups";
 
 const STRIP_HORIZONTAL_PADDING = 12;
 const MAX_STRIP_VIEWPORT_WIDTH = 460;
@@ -103,33 +102,11 @@ export function BotsStripSection(props: {
         : [],
     ),
   );
-  const primarySection = props.sections[0] ?? null;
-  const primaryEnvironmentId = primarySection?.environmentId ?? null;
-  const primaryConnected = primaryEnvironmentId !== null && connected.has(primaryEnvironmentId);
-  const primaryAccess = useTasksAccess(primaryConnected ? primaryEnvironmentId : null);
-  const primaryBots = primarySection?.state === "ready" ? primarySection.bots : [];
-  const { groups: primaryGroups, unsupported: groupsUnsupported } = useGroupDirectory(
-    primaryEnvironmentId,
-    primaryConnected,
+  const directories = useGroupDirectories(props.sections, writable, props.projectRefs, props.query);
+  const visibleGroups = directories.flatMap((directory) =>
+    directory.groups.map((group) => ({ ...directory, group })),
   );
-  const memberName = (id: string) => primaryBots.find((bot) => bot.agent.id === id)?.agent.name;
-  const visibleGroups =
-    primaryEnvironmentId !== null && primaryAccess?.canReadAgents && !groupsUnsupported
-      ? shownGroups(primaryGroups ?? [], memberName, props.query).filter(
-          (group) =>
-            !props.projectRefs ||
-            props.projectRefs.some(
-              (ref) =>
-                ref.environmentId === primaryEnvironmentId && ref.projectId === group.projectId,
-            ),
-        )
-      : [];
-  const canWriteGroup =
-    primaryEnvironmentId !== null && primaryAccess?.canMutateAgents === true && !groupsUnsupported;
-  const projectId =
-    primaryEnvironmentId !== null
-      ? props.projectRefs?.find((ref) => ref.environmentId === primaryEnvironmentId)?.projectId
-      : undefined;
+  const targets = directories.filter((directory) => directory.canWrite);
 
   const loading =
     matchingBots.length === 0 &&
@@ -145,28 +122,29 @@ export function BotsStripSection(props: {
   const openHub = () =>
     navigation.navigate(
       "BotsHub",
-      primaryEnvironmentId ? { environmentId: String(primaryEnvironmentId) } : undefined,
+      props.sections.length === 1 ? { environmentId: props.sections[0]!.environmentId } : undefined,
     );
   const createBot = () => {
     if (createOn !== null) {
       navigation.navigate("BotSettings", { environmentId: String(createOn) });
     }
   };
-  const createGroup = () => {
-    if (primaryEnvironmentId !== null) {
-      navigation.navigate("BotGroups", {
-        environmentId: String(primaryEnvironmentId),
-        ...(projectId ? { projectId: String(projectId) } : {}),
-      });
-    }
-  };
   const createMenuActions = [
     ...(createOn !== null ? [{ id: "bot", title: gt`New bot`, image: "plus.circle" }] : []),
-    ...(canWriteGroup ? [{ id: "group", title: gt`New group`, image: "person.2" }] : []),
+    ...targets.map(({ environmentId, label }) => ({
+      id: `group:${environmentId}`,
+      title: targets.length === 1 ? gt`New group` : gt`New group on ${{ computer: label }}`,
+      image: "person.2",
+    })),
   ];
   const handleCreateAction = (event: string) => {
     if (event === "bot") createBot();
-    if (event === "group") createGroup();
+    const target = targets.find(({ environmentId }) => event === `group:${environmentId}`);
+    if (target)
+      navigation.navigate("BotGroups", {
+        environmentId: target.environmentId,
+        ...(target.projectId && { projectId: target.projectId }),
+      });
   };
 
   return (
@@ -264,23 +242,20 @@ export function BotsStripSection(props: {
             paddingBottom: 6,
           }}
         >
-          {primaryEnvironmentId !== null
-            ? visibleGroups.map((group) => (
-                <GroupTile
-                  key={`group:${primaryEnvironmentId}:${group.id}`}
-                  group={group}
-                  environmentId={primaryEnvironmentId}
-                  bots={primaryBots}
-                  canWrite={canWriteGroup}
-                  width={tileWidth}
-                  selected={
-                    !!group.threadId &&
-                    props.selectedThreadKey ===
-                      scopedThreadKey(primaryEnvironmentId, group.threadId)
-                  }
-                />
-              ))
-            : null}
+          {visibleGroups.map(({ environmentId, group, bots, canWrite }) => (
+            <GroupTile
+              key={`group:${environmentId}:${group.id}`}
+              group={group}
+              environmentId={environmentId}
+              bots={bots}
+              canWrite={canWrite}
+              width={tileWidth}
+              selected={
+                !!group.threadId &&
+                props.selectedThreadKey === scopedThreadKey(environmentId, group.threadId)
+              }
+            />
+          ))}
           {matchingBots.map(({ environmentId, bot }) => (
             <BotTile
               key={`bot:${scopedThreadKey(environmentId, bot.threadId)}`}
@@ -296,7 +271,7 @@ export function BotsStripSection(props: {
               width={tileWidth}
               actions={createMenuActions}
               onAction={handleCreateAction}
-              onSinglePress={createBot}
+              onSinglePress={() => handleCreateAction(createMenuActions[0]!.id)}
             />
           ) : null}
         </ScrollView>

@@ -2888,52 +2888,141 @@ it.live(
     ),
 );
 
-it.live("a group brief over RPC lets its president consult a member through MCP", () =>
-  runSlice("bots-group", ({ cwd, v2Runs, started, threads, sendAsPerson }) =>
-    Effect.gen(function* () {
-      const projects = yield* ProjectStore.ProjectStoreV2;
-      yield* projects.apply({
-        sequence: 1,
-        eventId: EventId.make("group-project"),
-        aggregateKind: "project",
-        aggregateId: projectId,
-        occurredAt: timestamp,
-        commandId: null,
-        causationEventId: null,
-        correlationId: null,
-        metadata: {},
-        type: "project.created",
-        payload: {
-          projectId,
-          title: "Bots",
-          workspaceRoot: cwd,
-          defaultModelSelection: agentModel,
-          scripts: [],
-          createdAt: timestamp,
-          updatedAt: timestamp,
-        },
-      });
-      const client = (scopes: ReadonlyArray<AuthEnvironmentScope>) =>
-        RpcTest.makeClient(BotsRpcGroup.middleware(RpcScopeAuthorization)).pipe(
-          Effect.provide(
-            Layer.mergeAll(
-              rpcContributionHandlersLayer(TASKS_PRODUCT.rpc, {
-                currentSessionId: AuthSessionId.make("group-session"),
-              }) as Layer.Layer<Rpc.ToHandler<RpcGroup.Rpcs<typeof BotsRpcGroup>>>,
-              RpcAuthorization.layer(scopes, rpcContributionScopes(TASKS_PRODUCT.rpc)),
+const groupTestClients = Effect.fn("groupTestClients")(function* (cwd: string) {
+  const projects = yield* ProjectStore.ProjectStoreV2;
+  yield* projects.apply({
+    sequence: 1,
+    eventId: EventId.make("group-project"),
+    aggregateKind: "project",
+    aggregateId: projectId,
+    occurredAt: timestamp,
+    commandId: null,
+    causationEventId: null,
+    correlationId: null,
+    metadata: {},
+    type: "project.created",
+    payload: {
+      projectId,
+      title: "Bots",
+      workspaceRoot: cwd,
+      defaultModelSelection: agentModel,
+      scripts: [],
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    },
+  });
+  const client = (scopes: ReadonlyArray<AuthEnvironmentScope>) =>
+    RpcTest.makeClient(BotsRpcGroup.middleware(RpcScopeAuthorization)).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          rpcContributionHandlersLayer(TASKS_PRODUCT.rpc, {
+            currentSessionId: AuthSessionId.make("group-session"),
+          }) as Layer.Layer<Rpc.ToHandler<RpcGroup.Rpcs<typeof BotsRpcGroup>>>,
+          RpcAuthorization.layer(scopes, rpcContributionScopes(TASKS_PRODUCT.rpc)),
+        ),
+      ),
+    );
+  const writer = yield* client([AuthOrchestrationReadScope, AuthOrchestrationOperateScope]);
+  const reader = yield* client([AuthOrchestrationReadScope]);
+  const create = (name: string) =>
+    writer[BOTS_RPC_METHODS.save]({
+      id: TaskAgentId.make(name),
+      projectId,
+      allowedProjectIds: [projectId],
+      name,
+      config: agent.config,
+    });
+  return { writer, reader, create };
+});
+
+it.live(
+  "Issues saves a GitHub username for immediate reviewer recall in direct and group turns",
+  () =>
+    runSlice("bots-shared-recall", ({ cwd, started, threads, sendAsPerson }) =>
+      Effect.gen(function* () {
+        const { writer, create } = yield* groupTestClients(cwd);
+        const issues = yield* create("Issues");
+        const reviewer = yield* create("reviewer");
+        yield* waitForWelcome(issues);
+        yield* waitForWelcome(reviewer);
+        const ask = Effect.fn("ask")(function* (threadId: ThreadId, text: string) {
+          const { run } = yield* sendAsPerson(threadId, text);
+          yield* threads.waitForThread({ projectId, threadId, runId: run.id, timeoutMs: 10000 });
+          return (yield* Ref.get(started)).find((item) => item.messageId === run.userMessageId)!
+            .text;
+        });
+        const { run: issuesRun } = yield* sendAsPerson(
+          issues.threadId,
+          `My GitHub username is mans230. ${HOLD}`,
+        );
+        const first = yield* eventually(
+          "Issues to receive the opening prompt",
+          Ref.get(started).pipe(
+            Effect.map((turns) =>
+              Option.fromNullishOr(
+                turns.find((item) => item.messageId === issuesRun.userMessageId)?.text,
+              ),
             ),
           ),
         );
-      const writer = yield* client([AuthOrchestrationReadScope, AuthOrchestrationOperateScope]);
-      const reader = yield* client([AuthOrchestrationReadScope]);
-      const create = (name: string) =>
-        writer[BOTS_RPC_METHODS.save]({
-          id: TaskAgentId.make(name),
-          projectId,
-          allowedProjectIds: [projectId],
-          name,
-          config: agent.config,
+        assert.include(first, "shared_memory_save");
+        assert.notInclude(first, "<puku_shared_memory>");
+        const fact = {
+          slot: "skills_and_workflows",
+          subjectKey: "github-username",
+          value: "mans230",
+          scope: "global",
+        };
+        const saved = yield* callTaskTool(issues.threadId, "shared_memory_save", fact);
+        assert.isFalse(saved.isError, saved.text);
+        yield* callTaskTool(issues.threadId, "shared_memory_save", fact);
+        const { turnItems } = yield* threads.getThreadRecords(issues.threadId, ["turnItems"], {
+          turnItemTypes: ["notification"],
         });
+        assert.deepEqual(
+          turnItems.flatMap((item) =>
+            item.type === "notification" && item.source.kind === "memory" ? [item.summary] : [],
+          ),
+          ["Saved to Shared Memory · All projects: mans230"],
+        );
+        assert.include(yield* ask(reviewer.threadId, "What is my GitHub username?"), "mans230");
+        const group = yield* writer[BOTS_RPC_METHODS.saveGroup]({
+          id: "github",
+          projectId,
+          memberIds: [issues.agent.id, reviewer.agent.id],
+          presidentId: issues.agent.id,
+          name: "GitHub",
+          description: "",
+        });
+        const room = yield* writer[BOTS_RPC_METHODS.openGroup]({ id: group.id });
+        yield* ask(room, "@reviewer What is my GitHub username?");
+        const member = yield* eventually(
+          "reviewer to receive group context",
+          Ref.get(started).pipe(
+            Effect.map((turns) =>
+              Option.fromNullishOr(turns.find((item) => item.threadId.startsWith("bot-member:"))),
+            ),
+          ),
+        );
+        assert.include(member.text, "mans230");
+        assert.include(member.text, "read-only");
+        assert.include(
+          (yield* callTaskTool(member.threadId, "shared_memory_search", { query: "github" })).text,
+          "mans230",
+        );
+        assert.include(
+          (yield* callTaskTool(member.threadId, "shared_memory_save", fact).pipe(Effect.flip))
+            .message,
+          "not found",
+        );
+      }).pipe(Effect.scoped),
+    ),
+);
+
+it.live("a group brief over RPC lets its president consult a member through MCP", () =>
+  runSlice("bots-group", ({ cwd, v2Runs, started, threads, sendAsPerson }) =>
+    Effect.gen(function* () {
+      const { writer, reader, create } = yield* groupTestClients(cwd);
       const president = yield* create("Ada");
       const member = yield* create("Bea");
       yield* waitForWelcome(president);
@@ -3444,6 +3533,26 @@ it.live("a group brief over RPC lets its president consult a member through MCP"
           (turn) => turn.threadId !== president.threadId || !turn.text.includes(`run ${runId}`),
         ),
       );
+      // Earlier conversations use the feed on both clients. Only hide a silent Chief
+      // when the turn explicitly names the members and all their replies arrived.
+      yield* sql`UPDATE orchestration_v2_projection_messages
+        SET payload_json = json_set(payload_json, '$.text', '**NO_REPLY**')
+        WHERE run_id = ${rollCall.id} AND role = 'assistant'`;
+      const silentInHistory = reader[BOTS_RPC_METHODS.groupFeed]({
+        id: group.id,
+        earlier: true,
+      }).pipe(Effect.map((items) => items.some((item) => item.text === "**NO_REPLY**")));
+      assert.isTrue(yield* silentInHistory);
+      for (const [expected, visible] of [
+        ["missing", true],
+        [received[1]!.id, false],
+      ] as const) {
+        yield* sql`UPDATE orchestration_v2_projection_runs
+          SET payload_json = json_set(payload_json, '$.botGroup.silentAfter',
+            json_array(${received[0]!.id}, ${expected}))
+          WHERE run_id = ${rollCall.id}`;
+        assert.strictEqual(yield* silentInHistory, visible);
+      }
       // The same bot can approach another project peer in its own chat, without a group.
       yield* sendAsPerson(third.threadId, `Ask Dara to help. ${HOLD}`);
       yield* startedIn(third.threadId);

@@ -59,6 +59,7 @@ function useThreadBotPill(thread: SidePanelEntriesInput["thread"]): AppBarTitleP
     return {
       icon: (
         <GroupAvatar
+          compact
           bots={members}
           memberIds={group.memberIds}
           lead={group.presidentId}

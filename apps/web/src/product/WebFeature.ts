@@ -154,6 +154,7 @@ export interface ExperimentalWebNotificationCardContribution {
 
 /** Optional wrapper for assistant messages in feature-owned threads (e.g. group chat bubbles). */
 export interface ExperimentalWebAssistantMessageWrapperProps {
+  readonly metaOnly?: boolean;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly reply: {

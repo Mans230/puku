@@ -10,6 +10,7 @@ export function GroupAvatar(props: {
   readonly memberIds: readonly string[];
   readonly lead: string | null;
   readonly size: number;
+  readonly compact?: boolean;
   readonly state?: BotCharacterState;
 }) {
   const { bots, memberIds, lead, size } = props;
@@ -19,7 +20,7 @@ export function GroupAvatar(props: {
     <BotCharacter
       id={id}
       appearance={bots.find((bot) => bot.agent.id === id)?.appearance}
-      size={Math.round(size * (second ? 0.62 : 0.84))}
+      size={Math.round(size * (second ? (props.compact ? 0.5 : 0.62) : 0.84))}
       state={id === first ? (props.state ?? "idle") : "idle"}
     />
   );

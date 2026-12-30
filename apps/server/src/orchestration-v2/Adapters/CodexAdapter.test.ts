@@ -153,6 +153,30 @@ describe("CodexAdapter restart steer receipts", () => {
 });
 
 describe("CodexAdapter assistant message streaming", () => {
+  it.effect("streams the first nonblank delta immediately and batches the rest", () =>
+    Effect.gen(function* () {
+      const updates: string[] = [];
+      const coalescer = yield* makeProviderTextDeltaCoalescer({
+        immediateFirstText: true,
+        flushIntervalMs: 50,
+        emit: (update) =>
+          Effect.sync(() => {
+            updates.push(update.text);
+          }),
+      });
+      const append = (delta: string) =>
+        coalescer.append({ turnId: "turn", itemId: "message", delta });
+      yield* append(" ");
+      assert.deepEqual(updates, []);
+      yield* append("Hi");
+      yield* append(" there");
+      yield* append("!");
+      assert.deepEqual(updates, [" Hi"]);
+      yield* TestClock.adjust("50 millis");
+      assert.deepEqual(updates, [" Hi", " Hi there!"]);
+    }),
+  );
+
   it.effect("flushes buffered text synchronously before item and turn completion", () =>
     Effect.gen(function* () {
       const updates = yield* Ref.make<ReadonlyArray<ProviderTextDeltaUpdate>>([]);

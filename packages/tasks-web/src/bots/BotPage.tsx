@@ -31,6 +31,7 @@ import {
 import {
   BOT_CONNECTIONS_RPC_METHODS,
   BOTS_RPC_METHODS,
+  SHARED_MEMORY_RPC_METHODS,
   botMemoryContext,
   TaskAgentId,
   type Bot,
@@ -111,6 +112,8 @@ import {
 } from "../../../../apps/web/src/components/bot-character-configurable/ConfigurableBotCharacter.tsx";
 import { useExperimentalFeatureRpcPermission } from "../../../../apps/web/src/extensionApi.ts";
 import { formatRelativeTimeLabel } from "../../../../apps/web/src/timestampFormat.ts";
+import { sharedCopy } from "@t3tools/tasks-client/sharedMemory/sharedMemorySettings";
+import { saveSharedMemory } from "../sharedMemory/sharedMemoryData.ts";
 import { ensureLocalApi } from "../../../../apps/web/src/localApi.ts";
 import { cn, randomUUID } from "../../../../apps/web/src/lib/utils.ts";
 import { readTasksWebClient, useTasksWebAccess } from "../environmentApi.ts";
@@ -1246,6 +1249,10 @@ function MemorySections({
   const managed = memoryMode === "agent";
   const client = readTasksWebClient(environmentId).bots;
   const canWrite = useExperimentalFeatureRpcPermission(environmentId, BOTS_RPC_METHODS.remember);
+  const canShare = useExperimentalFeatureRpcPermission(
+    environmentId,
+    SHARED_MEMORY_RPC_METHODS.save,
+  );
   const thread = useThreadShell(scopeThreadRef(environmentId, bot.threadId));
   // Null until the first read returns, so the empty line does not flash before it.
   const [memory, setMemory] = useState<Awaited<ReturnType<typeof readBotMemory>> | null>(null);
@@ -1360,6 +1367,33 @@ function MemorySections({
           entry={entry}
           original={editing?.id === entry.id ? editing : null}
           removed={entry === removed}
+          onShare={
+            !canShare || entry === removed
+              ? undefined
+              : async () => {
+                  const input = sharedCopy(entry);
+                  if (!input) {
+                    toastManager.add({
+                      type: "error",
+                      title: gt`Shorten this memory to 1,000 characters before sharing it.`,
+                    });
+                    return;
+                  }
+                  if (
+                    !(await ensureLocalApi().dialogs.confirm(
+                      gt`Share with all bots and projects on this computer?\n${{ text: entry.text }}`,
+                    ))
+                  )
+                    return;
+                  const saved = await saveSharedMemory(
+                    environmentId,
+                    input,
+                    gt`Could not save shared memory`,
+                  );
+                  if (saved)
+                    toastManager.add({ type: "success", title: gt`Copied to Shared Memory` });
+                }
+          }
           onEdit={setEditing}
           inContext={!managed && inContext.has(entry.id)}
           disabled={!canWrite || (editing !== null && editing.id !== entry.id)}
@@ -1471,6 +1505,7 @@ function MemoryEntry({
   inContext,
   disabled,
   onInclusionChange,
+  onShare,
   onSave,
   onDelete,
 }: {
@@ -1481,6 +1516,7 @@ function MemoryEntry({
   /** Facts past the context budget reach the bot only when it looks them up. */
   readonly inContext: boolean;
   readonly disabled: boolean;
+  readonly onShare: (() => Promise<void>) | undefined;
   /** Undefined on a server that cannot switch it. */
   readonly onInclusionChange: ((inclusion: BotMemoryInclusion) => void) | undefined;
   readonly onSave: (text: string) => Promise<boolean>;
@@ -1601,6 +1637,17 @@ function MemoryEntry({
                   : formatRelativeTimeLabel(entry.updatedAt)}
             </span>
           )}
+          {onShare && !editing ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={disabled || saving}
+              onClick={() => {
+                setSaving(true);
+                void onShare().finally(() => setSaving(false));
+              }}
+            >{gt`Copy to Shared Memory`}</Button>
+          ) : null}
           {onInclusionChange && !editing ? (
             <Select
               value={inclusion}

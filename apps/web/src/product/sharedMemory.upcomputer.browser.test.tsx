@@ -122,6 +122,7 @@ it("names each fact's project, and lets a person find and forget a retired one",
   };
   let retired = [ended];
   const forgotten: string[] = [];
+  const saved: SharedMemorySaveInput[] = [];
   const environmentId = EnvironmentId.make("memory-projects");
   const projects = AtomRegistry.make({
     initialValues: [
@@ -137,6 +138,11 @@ it("names each fact's project, and lets a person find and forget a retired one",
           ? retired
           : [fact("everywhere", null), fact("known", "shop"), fact("removed", "old-project")],
       })),
+    [SHARED_MEMORY_RPC_METHODS.save]: (input: SharedMemorySaveInput) =>
+      Effect.sync(() => {
+        saved.push(input);
+        return { changed: true, item: fact("new", input.projectId ?? null) };
+      }),
     [SHARED_MEMORY_RPC_METHODS.forget]: ({ id }: SharedMemoryForgetInput) =>
       Effect.sync(() => {
         forgotten.push(id);
@@ -160,8 +166,24 @@ it("names each fact's project, and lets a person find and forget a retired one",
     .element(screen.getByRole("button", { name: "Edit and keep previous versions" }))
     .not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Forget" }));
+  expect(forgotten).toEqual([]);
+  await userEvent.click(screen.getByRole("button", { name: "Forget all versions" }));
   await expect.element(screen.getByText(/^No retired memories/)).toBeVisible();
   expect(forgotten).toEqual(["ended"]);
+  await userEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
+  const scope = screen.getByRole("combobox", { name: "Memory scope" });
+  await expect.element(scope).toHaveTextContent("All projects");
+  await userEvent.click(scope);
+  await userEvent.click(screen.getByRole("option", { name: "This project · Web shop" }));
+  await userEvent.fill(
+    screen.getByPlaceholder("Topic key (e.g. ui-density, coding-models)"),
+    "density",
+  );
+  await userEvent.fill(screen.getByPlaceholder("What should every bot know?"), "Dense layouts");
+  await userEvent.click(screen.getByRole("button", { name: "Save", exact: true }));
+  await vi.waitFor(() =>
+    expect(saved).toMatchObject([{ subjectKey: "density", projectId: "shop" }]),
+  );
 });
 
 it("saves an edit against the version it started from, and keeps the text when refused", async () => {
@@ -189,6 +211,7 @@ it("saves an edit against the version it started from, and keeps the text when r
 
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
+  await expect.element(screen.getByText("All projects", { exact: true })).toBeVisible();
   await userEvent.fill(screen.getByPlaceholder(/^Topic key/), "spacing");
   await userEvent.fill(value, "Likes wide margins");
   await userEvent.click(screen.getByRole("button", { name: "Save", exact: true }));

@@ -174,6 +174,18 @@ function readyBoundary(scan: AssistantTextScan): number {
 // Long enough to ride out normal gaps between chunks; short enough that text written before a
 // long tool call or background wait does not look lost.
 const ASSISTANT_IDLE_FLUSH_MS = 800;
+const FIRST_TEXT_MS = 120;
+
+function readableOpening(scan: AssistantTextScan): boolean {
+  if (scan.openFence || scan.titleAwaitingContent || !scan.text.trim()) return false;
+  const partial = scan.text.slice(scan.lineStart);
+  return (
+    !MARKDOWN_FENCE_PATTERN.test(partial) &&
+    !SECTION_TITLE_PATTERN.test(partial) &&
+    !LIST_ITEM_START_PATTERN.test(partial) &&
+    !/^[ \t]*(?:[|`~>]|[-*+](?:$|\s))|\|.*\|/m.test(scan.text)
+  );
+}
 
 type StreamedMessage = {
   readonly id: string;
@@ -187,6 +199,7 @@ interface StreamTrack {
   // Latest snapshot whose text has not all been delivered yet.
   readonly held: ProviderAdapter.ProviderAdapterEvent | null;
   readonly dueAt: number;
+  readonly firstDueAt?: number | undefined;
   readonly scan: AssistantTextScan;
 }
 
@@ -254,18 +267,28 @@ export function makeAssistantStreamingFilter(
     if (mode === "turn") return { delivered: null };
     const previous = tracks.get(key);
     const delivered = previous?.text ?? "";
-    const hold = (scan = previous?.scan ?? EMPTY_SCAN) => ({
-      delivered: null,
-      key,
-      track: {
-        text: delivered,
-        at: previous?.at ?? Number.NEGATIVE_INFINITY,
-        held: message.text !== delivered ? event : null,
-        dueAt: now + idleFlushMs,
-        scan,
-      },
-    });
-    if (previous && now - previous.at < 400) return hold();
+    const hold = (scan = previous?.scan ?? EMPTY_SCAN) => {
+      const firstDueAt =
+        !delivered.trim() &&
+        (event.type === "message.updated" ||
+          (event.type === "turn_item.updated" && event.turnItem.type === "assistant_message")) &&
+        readableOpening(scan)
+          ? (previous?.firstDueAt ?? now + FIRST_TEXT_MS)
+          : undefined;
+      return {
+        delivered: null,
+        key,
+        track: {
+          text: delivered,
+          at: previous?.at ?? Number.NEGATIVE_INFINITY,
+          held: message.text !== delivered ? event : null,
+          dueAt: Math.min(now + idleFlushMs, firstDueAt ?? Infinity),
+          firstDueAt,
+          scan,
+        },
+      };
+    };
+    if (previous && delivered.trim() && now - previous.at < 400) return hold();
     const scan = advanceScan(previous?.scan ?? EMPTY_SCAN, message.text);
     const boundary = readyBoundary(scan);
     const ready = boundary === -1 ? "" : message.text.slice(0, boundary);

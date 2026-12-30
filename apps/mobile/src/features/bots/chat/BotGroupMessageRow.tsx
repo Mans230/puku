@@ -172,7 +172,8 @@ export function MobileBotGroupChiefBubble(props: {
   readonly detailRef: ScopedThreadRef | null;
   readonly message: Extract<ThreadFeedEntry, { type: "message" }>["message"];
   readonly hasAttachments: boolean;
-  readonly children: ReactNode;
+  readonly timestamp: string;
+  readonly children: (embedded: boolean) => ReactNode;
 }) {
   const gt = useGT();
   const openLinkedThread = useOpenLinkedThread();
@@ -191,7 +192,7 @@ export function MobileBotGroupChiefBubble(props: {
       : NO_LIVE_TEXT_ATOM,
   );
 
-  if (!isGroupRoom) return <>{props.children}</>;
+  if (!isGroupRoom) return <>{props.children(false)}</>;
 
   const group = groups?.find((g) => g.threadId === props.threadId);
   const { chiefId, hidden } = groupReplyState(
@@ -206,7 +207,7 @@ export function MobileBotGroupChiefBubble(props: {
   );
   if (hidden) return null;
   const chief = bots.find((candidate) => candidate.agent.id === chiefId);
-  if (!chief) return <>{props.children}</>;
+  if (!chief) return <>{props.children(false)}</>;
 
   const appearance = chief.appearance ?? defaultBotAppearance(chief.agent.id);
   const accent = botColor(chief);
@@ -234,18 +235,20 @@ export function MobileBotGroupChiefBubble(props: {
           className="flex-row items-center gap-1.5 px-1"
         >
           <Text
-            className="text-xs font-semibold"
+            numberOfLines={1}
+            className="shrink text-xs font-semibold"
             style={{ color: botNameColor(accent, themeAppearance) }}
           >
             {chief.agent.name}
           </Text>
           <Text className="text-2xs font-medium text-foreground-muted">{gt`Chief`}</Text>
+          <Text className="text-2xs tabular-nums text-foreground-muted">{props.timestamp}</Text>
         </Pressable>
         <View
           className="min-w-0 rounded-[20px] rounded-tl-[6px] bg-grouped-card px-3.5 py-2"
           style={{ borderLeftColor: accent, borderLeftWidth: 2 }}
         >
-          {props.children}
+          {props.children(true)}
         </View>
       </View>
     </View>

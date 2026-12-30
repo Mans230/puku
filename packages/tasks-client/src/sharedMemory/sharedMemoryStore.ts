@@ -112,10 +112,10 @@ export function createSharedMemoryStore(options: SharedMemoryStoreOptions) {
       const api = options.client(environmentId).sharedMemory;
       const [status, current, retired] = await Promise.all([
         api.status({}),
-        api.list({ limit: MAX_ACTIVE_SHARED_MEMORIES }),
-        api.list({ retired: true }),
+        api.list({ allProjects: true, limit: MAX_ACTIVE_SHARED_MEMORIES }),
+        api.list({ allProjects: true, retired: true }),
       ]);
-      if (stores.get(environmentId) !== store) return;
+      if (stores.get(environmentId) !== store || store.unsupported) return;
       store.snapshot = {
         status,
         items: current.items,
@@ -178,6 +178,7 @@ export function createSharedMemoryStore(options: SharedMemoryStoreOptions) {
 
     subscribe(environmentId: EnvironmentId, listener: () => void): () => void {
       const store = storeFor(environmentId);
+      if (store.listeners.size === 0) store.unsupported = false;
       store.listeners.add(listener);
       const opened = ensureSubscribed(environmentId, store);
       if ((opened || !store.snapshot.loaded) && !store.fetching) {
@@ -190,7 +191,10 @@ export function createSharedMemoryStore(options: SharedMemoryStoreOptions) {
     },
 
     refresh(environmentId: EnvironmentId): Promise<void> {
-      return refresh(environmentId, storeFor(environmentId));
+      const store = storeFor(environmentId);
+      store.unsupported = false;
+      if (store.listeners.size > 0) ensureSubscribed(environmentId, store);
+      return refresh(environmentId, store);
     },
 
     async updateSettings(

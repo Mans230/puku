@@ -489,17 +489,17 @@ it.effect("stays within the prompt budget once facts are left out and it has to 
   }).pipe(Effect.provide(sharedMemoryLayer())),
 );
 
-it.effect("says nothing about an empty memory, unless it replaces an earlier one", () =>
+it.effect("guides the first save without an empty block, and replaces earlier snapshots", () =>
   Effect.gen(function* () {
     const service = yield* SharedMemory.SharedMemoryService;
     const chat = yield* insertThread("chat");
-    assert.deepEqual(yield* service.turnContext(turn(chat)), { text: "" });
+    assert.include((yield* service.turnContext(turn(chat))).text, "shared_memory_save");
     const { item } = yield* service.save(learned("density", "Dense"));
     const { marker } = yield* service.turnContext(turn(chat));
     yield* service.forget({ id: item.current.id });
     const emptied = yield* service.turnContext(turn(chat, marker));
     assert.include(emptied.update, "Showing 0 of 0");
-    assert.deepEqual(yield* service.turnContext(turn(chat)), { text: "" });
+    assert.include((yield* service.turnContext(turn(chat))).text, "shared_memory_save");
   }).pipe(Effect.provide(sharedMemoryLayer())),
 );
 
@@ -689,6 +689,7 @@ it.effect("gives the tools to a person's chat and refuses background work and su
         ),
         Layer.provideMerge(
           Layer.succeed(ThreadManagementService, {
+            dispatch: () => Effect.void,
             getThreadShell: (id: ThreadId) => Effect.succeed({ ...openChat, id }),
             getThreadRecords: (id: ThreadId, _fields: unknown, filter?: { runIds?: string[] }) => {
               const original = filter?.runIds?.includes("delivery");
@@ -900,4 +901,37 @@ it.effect("upgrading keeps facts and history, finishes old forgets and starts le
       ],
     );
   }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+);
+
+it.effect(
+  "null lists and searches global facts only, while Settings can inspect all projects",
+  () =>
+    Effect.gen(function* () {
+      const service = yield* SharedMemory.SharedMemoryService;
+      yield* service.save(learned("global"));
+      yield* service.save({ ...learned("local"), projectId });
+      yield* service.save({ ...learned("other"), projectId: ProjectId.make("other") });
+      for (const input of [
+        { projectId: null },
+        { projectId },
+        {},
+        { allProjects: true },
+        { allProjects: true, projectId: null },
+      ]) {
+        const expected = input.projectId
+          ? ["global", "local"]
+          : input.allProjects && input.projectId === undefined
+            ? ["global", "local", "other"]
+            : ["global"];
+        assert.sameMembers(
+          (yield* service.list(input)).items.map((item) => item.current.subjectKey),
+          expected,
+        );
+        for (const includeHistory of [true, false])
+          assert.sameMembers(
+            (yield* service.search({ ...input, includeHistory })).map((item) => item.subjectKey),
+            expected,
+          );
+      }
+    }).pipe(Effect.provide(sharedMemoryLayer())),
 );

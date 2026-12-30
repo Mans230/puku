@@ -31,7 +31,7 @@ export function BotGroupAssistantMessage(props: ExperimentalWebAssistantMessageW
   if (hidden) return null;
   const chief = bots.find((item) => item.agent.id === chiefId);
 
-  if (!chief) {
+  if (!chief || props.metaOnly) {
     return <>{props.children}</>;
   }
 

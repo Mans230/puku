@@ -92,6 +92,8 @@ export type SharedMemoryProfileItem = typeof SharedMemoryProfileItem.Type;
 export const SharedMemoryListInput = Schema.Struct({
   slot: Schema.optional(SharedMemorySlot),
   projectId: Schema.optional(Schema.NullOr(ProjectId)),
+  /** Settings can request every scope on this computer when no projectId is supplied. */
+  allProjects: Schema.optional(Schema.Boolean),
   includeGlobal: Schema.optional(Schema.Boolean),
   query: Schema.optional(Schema.String),
   limit: Schema.optional(PositiveInt),

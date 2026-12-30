@@ -1,3 +1,4 @@
+import { useBotSections } from "../bots/botsData";
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   editSharedMemoryDraft,
@@ -120,6 +121,8 @@ function SharedMemorySettings({ environmentId }: { readonly environmentId: Envir
   const gt = useGT();
   const access = useTasksAccess(environmentId);
   const snapshot = useSharedMemory(environmentId);
+  const section = useBotSections([environmentId])[0];
+  const bots = section?.state === "ready" ? section.bots : [];
   const projects = useProjects();
   const [filter, setFilter] = useState<SharedMemoryFilter>("all");
   const [busy, setBusy] = useState(false);
@@ -248,6 +251,14 @@ function SharedMemorySettings({ environmentId }: { readonly environmentId: Envir
         variant="plain"
         title={gt`Update required`}
         detail={gt`Update this computer's Puku server to use shared memory.`}
+        action={
+          <Button
+            tone="primary"
+            label={gt`Try again`}
+            loading={retrying}
+            onPress={() => void retry()}
+          />
+        }
       />
     );
   if (view === "failed") return loadError;
@@ -433,6 +444,13 @@ function SharedMemorySettings({ environmentId }: { readonly environmentId: Envir
                         : formatShortDate(cur.validFrom)}
                   </Text>
                 </View>
+                <Text className="text-xs text-foreground-muted">
+                  {cur.owner === "user"
+                    ? gt`Added by you`
+                    : cur.sourceBotId
+                      ? gt`Learned from ${{ name: bots.find((bot) => bot.agent.id === cur.sourceBotId)?.agent.name ?? cur.sourceBotId }}`
+                      : gt`Learned from a chat`}
+                </Text>
                 <Text className="text-sm leading-5 text-foreground">{cur.value}</Text>
                 {cur.choseOver ? (
                   <Text className="text-xs text-foreground-muted">

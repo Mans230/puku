@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { CommandId, OrchestratorMcpFailure } from "@t3tools/contracts";
 import { SharedMemorySlot, TaskError } from "@t3tools/tasks-contracts/v1";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -13,11 +13,12 @@ import {
   isActiveRun,
   McpInvocationContext,
   McpToolAccess,
+  ProjectStoreV2,
   registerToolSearchFilter,
   resultToolkitRegistration,
   ThreadManagementService,
 } from "../../../../apps/server/src/extensionApi.ts";
-import { isInboundTurn } from "../bots/BotTurnOrigin.ts";
+import { isInboundTurn, isMemberThread, turnOrigin } from "../bots/BotTurnOrigin.ts";
 import { SharedMemoryService } from "./SharedMemoryService.ts";
 
 const isTaskError = Schema.is(TaskError);
@@ -36,6 +37,7 @@ export const SharedMemoryToolkit = Toolkit.make(
   })
     .addDependency(McpInvocationContext)
     .addDependency(ThreadManagementService)
+    .annotate(Tool.Readonly, true)
     .annotate(McpSchema.EnabledWhen, hiddenFromOutsideClients),
 
   Tool.make("shared_memory_search", {
@@ -52,11 +54,12 @@ export const SharedMemoryToolkit = Toolkit.make(
   })
     .addDependency(McpInvocationContext)
     .addDependency(ThreadManagementService)
+    .annotate(Tool.Readonly, true)
     .annotate(McpSchema.EnabledWhen, hiddenFromOutsideClients),
 
   Tool.make("shared_memory_save", {
     description:
-      "Save or evolve a durable user preference, design taste, workflow/skill, choice over alternatives, or guardrail into Puku's shared Type 2 memory across all bots and chats. Previous versions are preserved automatically instead of overwritten. Never store secrets or temporary tasks.",
+      "Save user facts in this turn for immediate recall by other bots and chats. Use global scope for usernames, accounts, tools, CLIs, preferences, designs, workflows and guardrails. Use project only for project-specific choices. Never store secrets or temporary tasks.",
     parameters: Schema.Struct({
       slot: SharedMemorySlot,
       subjectKey: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)),
@@ -109,10 +112,8 @@ const callerEligibility = Effect.fn("SharedMemoryMcpTools.callerEligibility")(fu
   threads: ThreadManagementService["Service"],
   thread: Caller,
 ) {
-  const denied = { eligible: false, botId: null };
+  const denied = { eligible: false, botId: null, readOnly: true };
   if (!thread || thread.subagent || thread.threadId.startsWith("bot-ext:")) return denied;
-  const permission = yield* sharedMemory.isThreadEligibleForSharedMemory(thread.threadId);
-  if (!permission.eligible) return denied;
   const { runs } = yield* threads.getThreadRecords(thread.threadId, ["runs"], {
     runStatuses: ["preparing", "starting", "running", "waiting"],
     includeLatestExecutedRun: true,
@@ -129,7 +130,9 @@ const callerEligibility = Effect.fn("SharedMemoryMcpTools.callerEligibility")(fu
       })))
   )
     return denied;
-  return permission;
+  const origin =
+    isMemberThread(thread.threadId) && run ? yield* turnOrigin(threads, run) : undefined;
+  return yield* sharedMemory.isThreadEligibleForSharedMemory(thread.threadId, origin);
 });
 
 const handlers = McpToolAccess.toLayer(
@@ -137,21 +140,20 @@ const handlers = McpToolAccess.toLayer(
   Effect.gen(function* () {
     const sharedMemory = yield* SharedMemoryService;
     const threads = yield* ThreadManagementService;
-    const caller = Effect.fn("SharedMemoryMcpTools.caller")(function* () {
+    const projects = yield* ProjectStoreV2;
+    const caller = Effect.fn("SharedMemoryMcpTools.caller")(function* (write = false) {
       const invocation = yield* McpInvocationContext;
       if (!invocation.thread) {
         return yield* new TaskError({ message: "This tool needs a calling thread." });
       }
-      const { eligible, botId } = yield* callerEligibility(
-        sharedMemory,
-        threads,
-        invocation.thread,
-      );
-      if (!eligible) {
+      const permission = yield* callerEligibility(sharedMemory, threads, invocation.thread);
+      if (!permission.eligible || (write && permission.readOnly)) {
         return yield* new TaskError({ message: "Shared memory is disabled for this thread." });
       }
       const { thread } = yield* threads.getThreadRecords(invocation.thread.threadId, []);
-      return { thread, botId };
+      if ("projectId" in permission && permission.projectId !== thread.projectId)
+        return yield* new TaskError({ message: "This conversation changed projects." });
+      return { thread, botId: permission.botId };
     });
     return {
       shared_memory_history: McpToolAccess.reads((input) =>
@@ -184,8 +186,8 @@ const handlers = McpToolAccess.toLayer(
       shared_memory_save: McpToolAccess.writes((input) =>
         toToolResult(
           Effect.gen(function* () {
-            const { thread, botId } = yield* caller();
-            return yield* sharedMemory.save(
+            const { thread, botId } = yield* caller(true);
+            const result = yield* sharedMemory.save(
               {
                 slot: input.slot,
                 subjectKey: input.subjectKey,
@@ -196,6 +198,39 @@ const handlers = McpToolAccess.toLayer(
               },
               { owner: "system", sourceBotId: botId, sourceThreadId: thread.id },
             );
+            if (result.changed) {
+              const { current } = result.item;
+              const scope =
+                current.projectId === null
+                  ? "All projects"
+                  : yield* projects.getShell(current.projectId).pipe(
+                      Effect.map(
+                        Option.match({
+                          onNone: () => "This project",
+                          onSome: (project) => project.title,
+                        }),
+                      ),
+                      Effect.orElseSucceed(() => "This project"),
+                    );
+              yield* threads
+                .dispatch({
+                  type: "thread.notification.record",
+                  commandId: CommandId.make(`shared-memory:${current.id}`),
+                  threadId: thread.id,
+                  notification: {
+                    source: { kind: "memory" },
+                    outcome: "updated",
+                    summary: `Saved to Shared Memory · ${scope}: ${current.value.length > 120 ? current.value.slice(0, 119).toWellFormed() + "…" : current.value}`,
+                    ...(current.value.length > 120 && { detail: current.value }),
+                  },
+                })
+                .pipe(
+                  Effect.catch((cause) =>
+                    Effect.logWarning("Could not display Shared Memory receipt", { cause }),
+                  ),
+                );
+            }
+            return result;
           }),
         ),
       ),
@@ -215,7 +250,9 @@ const toolShown = (
       threads,
       Option.getOrUndefined(scope)?.thread,
     ).pipe(
-      Effect.map((result) => result.eligible),
+      Effect.map(
+        (result) => result.eligible && (!result.readOnly || target !== "shared_memory_save"),
+      ),
       Effect.orElseSucceed(() => false),
     );
   });

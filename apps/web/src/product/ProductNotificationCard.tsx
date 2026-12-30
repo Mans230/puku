@@ -25,6 +25,7 @@ export const hasProductNotificationCard = (kind: OrchestrationV2NotificationSour
 
 export function ProductAssistantMessageWrapper(props: {
   readonly message: ChatMessage;
+  readonly metaOnly?: boolean;
   readonly text: string;
   readonly children: ReactNode;
 }) {
@@ -37,6 +38,7 @@ export function ProductAssistantMessageWrapper(props: {
     (acc, { id, Component }) => (
       <Component
         key={id}
+        metaOnly={props.metaOnly ?? false}
         environmentId={ctx.activeThreadEnvironmentId}
         threadId={threadId}
         reply={{

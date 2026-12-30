@@ -1,5 +1,7 @@
+import * as Hash from "effect/Hash";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import type {
+  BotMemory,
   SharedMemoryProfileItem,
   SharedMemorySaveInput,
   SharedMemorySlot,
@@ -82,3 +84,19 @@ export const sharedMemorySaveInput = (draft: SharedMemoryDraft): SharedMemorySav
     ...(draft.editing !== null && { expectedVersionId: draft.editing }),
   };
 };
+
+/** A repeat copy uses the same topic. The private memory stays with its bot. */
+export function sharedCopy(
+  entry: Pick<BotMemory, "id" | "agentId" | "text">,
+): SharedMemorySaveInput | null {
+  const value = entry.text.trim();
+  if (!value || value.length > 1000) return null;
+  const id = Hash.string(JSON.stringify([entry.agentId, entry.id])).toString(36);
+  return {
+    slot: "quirks",
+    subjectKey: `bot-note-${id}`,
+    projectId: null,
+    value,
+    lockedByUser: true,
+  };
+}

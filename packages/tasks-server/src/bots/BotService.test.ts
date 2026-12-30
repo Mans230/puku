@@ -1028,6 +1028,12 @@ it.effect(
         assert.equal(first.messageId, `bot-welcome:${input.id}`);
         assert.include(first.text, "German");
         assert.include(first.text, "Choose a short name");
+        assert.match(
+          first.text,
+          /Greet the user immediately.*Then call bot_introduce exactly once/u,
+        );
+        assert.include(first.text, "Do not repeat the greeting");
+        assert.include(first.text, "the greeting alone is enough");
         // The command committed before the server could clear its pending prompt.
         yield* sql`UPDATE bots SET welcome_prompt = ${first.text} WHERE agent_id = ${input.id}`;
         yield* bots.recover;
@@ -1898,7 +1904,11 @@ it.effect("overflow archives only the least recently retrieved eligible fact, at
         [{ id: "unused", text: "unused", deleted_at: null }],
       );
       // The person's own save shows no card, but the fact it pushed out does.
-      assert.deepStrictEqual(notices(), ["Saved: popular", "Saved: unused", "Archived: unused"]);
+      assert.deepStrictEqual(notices(), [
+        "Saved to Seeded bot's memory: popular",
+        "Saved to Seeded bot's memory: unused",
+        "Archived: unused",
+      ]);
       const card = dispatched.at(-1);
       assert.equal(card?.threadId, botThread);
       assert.equal(card?.notification?.source.kind, "memory");
@@ -1906,7 +1916,10 @@ it.effect("overflow archives only the least recently retrieved eligible fact, at
       assert.equal((yield* bots.searchMemory(botId, "unused", 0)).total, 0);
       const suggestion = yield* bots.propose({ ...detail("suggestion"), runId: "run" });
       yield* bots.acceptProposal(botId, suggestion!.id);
-      assert.deepStrictEqual(notices().slice(3), ["Saved: suggestion", "Archived: popular"]);
+      assert.deepStrictEqual(notices().slice(3), [
+        "Saved to Seeded bot's memory: suggestion",
+        "Archived: popular",
+      ]);
       assert.equal((yield* bots.searchMemory(botId, "popular", 0)).total, 0);
       const before = yield* bots.memory(botId);
       assert.include(ids(before), "protected");
@@ -1950,7 +1963,10 @@ it.effect("overflow archives only the least recently retrieved eligible fact, at
       yield* bots.setMemoryInclusion(botId, "essential-1", "searchable");
       yield* bots.context(turn(botThread, "Remember: tea"));
       yield* TestClock.adjust("1 second");
-      assert.deepStrictEqual(notices().slice(5).sort(), ["Archived: Essential", "Saved: tea"]);
+      assert.deepStrictEqual(notices().slice(5).sort(), [
+        "Archived: Essential",
+        "Saved to Seeded bot's memory: tea",
+      ]);
     }),
   ),
 );
@@ -2112,10 +2128,10 @@ it.effect("the bot's memory changes and accepted suggestions show in its chat", 
       assert.deepStrictEqual(
         rows.map((command) => command.notification?.summary),
         [
-          "Saved: Uses pnpm",
+          "Saved to Seeded bot's memory: Uses pnpm",
           "Changed: Uses pnpm 11 (was: Uses pnpm)",
           "Forgotten: Uses pnpm 11",
-          "Saved: Node 24",
+          "Saved to Seeded bot's memory: Node 24",
         ],
       );
       assert.isTrue(
@@ -2275,7 +2291,9 @@ it.effect("a remember message is the user's entry and shows in the chat", () =>
         turn(botThread, "Remember: the staging host is blue"),
       );
       assert.notInclude(recovery?.() ?? text, "already saved as memory");
-      // The model is told, so it does not save the same fact a second time.
+      // Skip a second private write but allow an explicitly reusable fact to reach other bots.
+      assert.include(text, "Do not call bot_remember again");
+      assert.include(text, "shared_memory_save in global scope");
       assert.include(text, "is already saved as memory");
       // The row is recorded off the turn start; the first thread command is that row.
       yield* Deferred.await(entered);

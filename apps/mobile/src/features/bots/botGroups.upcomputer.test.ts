@@ -2,6 +2,7 @@ import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import {
   BotGroup,
   BotGroupWriteInput,
+  defaultBotAppearance,
   defaultBotGroupSettings,
   TaskAgentId,
   validGroupFolders,
@@ -24,7 +25,7 @@ import {
   projectBots,
   toggleMember,
 } from "./botGroups";
-import { botNameColor } from "./botPresentation";
+import { botColor, botNameColor } from "./botPresentation";
 import { botColors } from "./character/catalog";
 
 const decodeGroup = Schema.decodeUnknownSync(BotGroupWriteInput);
@@ -296,7 +297,10 @@ describe("bot groups on mobile", () => {
 });
 
 it("keeps every bot's name readable as small text in light and dark mode", () => {
-  for (const { fill } of botColors) {
+  for (const { fill, id } of botColors) {
+    expect(
+      botColor({ ...bot(alice), appearance: { ...defaultBotAppearance(alice), color: id } }),
+    ).toBe(fill);
     expect(themeColorContrastRatio(botNameColor(fill, "light"), "#ebebf0")).toBeGreaterThanOrEqual(
       4.5,
     );

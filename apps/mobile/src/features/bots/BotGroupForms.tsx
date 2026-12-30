@@ -98,7 +98,9 @@ export function BotGroupEditor(props: {
   const validPaths = validGroupFolders(paths);
   const pathsWarning = gt`Use up to 12 paths inside this project, each 500 characters or fewer.`;
   const dirty = !sameGroup(group, { name, description, settings: draft, ...selection });
-  const canAct = editable && !changed && !!president && !dirty;
+  const [threadId] = useState(props.group?.threadId);
+  const replaced = group && latest !== undefined && latest?.threadId !== threadId;
+  const canAct = editable && !changed && !replaced && !!president && !dirty;
   const input = groupWriteInput(
     {
       id,
@@ -110,8 +112,6 @@ export function BotGroupEditor(props: {
     },
     group,
   );
-  const current = group && (latest ?? group);
-  const threadId = current?.threadId;
   const show = (next: Section) => {
     Keyboard.dismiss();
     setSection(next);
@@ -488,7 +488,12 @@ export function BotGroupEditor(props: {
                   label={gt`Earlier conversations`}
                   onPress={() => navigation.navigate("BotGroupChat", { environmentId, group })}
                 />
-                {threadId ? (
+                {replaced ? (
+                  <Text
+                    accessibilityRole="alert"
+                    className="px-4 py-2 text-sm text-foreground-muted"
+                  >{gt`This conversation changed on another device. Reopen the group to manage its current conversation.`}</Text>
+                ) : threadId ? (
                   <>
                     {divider}
                     <ListActionRow

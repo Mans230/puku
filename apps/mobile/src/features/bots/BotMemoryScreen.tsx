@@ -1,3 +1,5 @@
+import { sharedCopy } from "@t3tools/tasks-client/sharedMemory/sharedMemorySettings";
+import { saveSharedMemory } from "../sharedMemory/sharedMemoryData";
 import type { StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId } from "@t3tools/contracts";
@@ -279,6 +281,33 @@ function Memory(props: BotMemoryParams) {
               onPress={() => {
                 setError(null);
                 setDraft({ original: entry, text: entry.text });
+              }}
+            />
+            <Button
+              tone="text"
+              label={gt`Copy to Shared Memory`}
+              accessibilityHint={entry.text}
+              disabled={!canWrite || draft !== null}
+              onPress={() => {
+                const input = sharedCopy(entry);
+                if (!input)
+                  return Dialog.alert(
+                    gt`Shorten this memory to 1,000 characters before sharing it.`,
+                  );
+                void Dialog.confirm({
+                  title: gt`Share with all bots and projects on this computer?`,
+                  message: entry.text,
+                  confirmText: gt`Copy to Shared Memory`,
+                  onConfirm: () =>
+                    void change(entry.id, async () => {
+                      const saved = await saveSharedMemory(
+                        environmentId,
+                        input,
+                        gt`Could not save shared memory`,
+                      );
+                      if (saved) Dialog.alert(gt`Copied to Shared Memory`);
+                    }),
+                });
               }}
             />
             <Button

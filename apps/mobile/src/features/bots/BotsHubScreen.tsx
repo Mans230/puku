@@ -1,6 +1,5 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
-import { shownGroups } from "@t3tools/tasks-client/bots/groupList";
 import { useGT } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
@@ -14,12 +13,12 @@ import { useEnvironmentsWithScope } from "../../state/session";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 import { useAndroidWorkspaceBack } from "../layout/workspace/useAndroidWorkspaceNavigation";
-import { readTasksAccess, useTasksAccess } from "../tasks/tasksRpc";
+import { readTasksAccess } from "../tasks/tasksRpc";
 import { BotRow } from "./BotsSection";
 import { botLists, chatsBotEnvironmentIds, useBotSections } from "./botsData";
 import { newBotEnvironmentId, shownBots } from "./botState";
 import { GroupRow } from "./GroupsSection";
-import { useGroupDirectory } from "./useBotGroups";
+import { useGroupDirectories } from "./useBotGroups";
 
 type BotsHubParams = {
   readonly environmentId?: string;
@@ -39,8 +38,11 @@ export function BotsHubScreen({ route }: StaticScreenProps<BotsHubParams | undef
   const selectedEnvironmentId = route.params?.environmentId
     ? (route.params.environmentId as EnvironmentId)
     : null;
-  const botEnvironmentIds = chatsBotEnvironmentIds(environments, selectedEnvironmentId);
-  const sections = useBotSections(botEnvironmentIds);
+  const botEnvironmentIds = chatsBotEnvironmentIds(environments, null);
+  const allSections = useBotSections(botEnvironmentIds);
+  const sections = selectedEnvironmentId
+    ? allSections.filter(({ environmentId }) => environmentId === selectedEnvironmentId)
+    : allSections;
   const createOn = newBotEnvironmentId(sections, environments, writable);
 
   const connected = new Set(
@@ -60,28 +62,15 @@ export function BotsHubScreen({ route }: StaticScreenProps<BotsHubParams | undef
     ),
   );
   const matchingBots = shownBots(sections, { projectRefs: null, query: "" });
-  const primarySection = sections[0] ?? null;
-  const primaryEnvironmentId = primarySection?.environmentId ?? null;
-  const primaryConnected = primaryEnvironmentId !== null && connected.has(primaryEnvironmentId);
-  const primaryAccess = useTasksAccess(primaryConnected ? primaryEnvironmentId : null);
-  const primaryBots = primarySection?.state === "ready" ? primarySection.bots : [];
-  const {
-    groups: primaryGroups,
-    error: groupError,
-    refresh: refreshGroups,
-    unsupported: groupsUnsupported,
-  } = useGroupDirectory(primaryEnvironmentId, primaryConnected);
-  const memberName = (id: string) => primaryBots.find((bot) => bot.agent.id === id)?.agent.name;
-  const visibleGroups =
-    primaryEnvironmentId !== null && primaryAccess?.canReadAgents && !groupsUnsupported
-      ? shownGroups(primaryGroups ?? [], memberName, "")
-      : [];
-  const canWriteGroup =
-    primaryEnvironmentId !== null && primaryAccess?.canMutateAgents === true && !groupsUnsupported;
-
+  const directories = useGroupDirectories(allSections, writable, null, "");
+  const targets = directories.filter(
+    ({ canWrite, environmentId }) =>
+      canWrite && (!selectedEnvironmentId || selectedEnvironmentId === environmentId),
+  );
+  const hasGroups = directories.some(({ groups }) => groups.length > 0);
   const loading =
     matchingBots.length === 0 &&
-    visibleGroups.length === 0 &&
+    !hasGroups &&
     sections.some((section) => section.state === "loading");
   const failed = sections.filter((section) => section.state === "failed");
 
@@ -90,13 +79,7 @@ export function BotsHubScreen({ route }: StaticScreenProps<BotsHubParams | undef
       navigation.navigate("BotSettings", { environmentId: String(createOn) });
     }
   };
-  const createGroup = () => {
-    if (primaryEnvironmentId !== null) {
-      navigation.navigate("BotGroups", { environmentId: String(primaryEnvironmentId) });
-    }
-  };
-
-  const hasBothCreateOptions = createOn !== null && canWriteGroup;
+  const hasBothCreateOptions = createOn !== null && targets.length > 0;
 
   return (
     <View className="flex-1 bg-screen">
@@ -117,12 +100,15 @@ export function BotsHubScreen({ route }: StaticScreenProps<BotsHubParams | undef
                       icon: "plus.circle",
                       onPress: createBot,
                     },
-                    {
-                      id: "group",
-                      title: gt`New group`,
+                    ...targets.map(({ environmentId, label }) => ({
+                      id: `group:${environmentId}`,
+                      title:
+                        directories.length === 1
+                          ? gt`New group`
+                          : gt`New group on ${{ computer: label }}`,
                       icon: "person.2",
-                      onPress: createGroup,
-                    },
+                      onPress: () => navigation.navigate("BotGroups", { environmentId }),
+                    })),
                   ],
                 },
               ],
@@ -163,39 +149,41 @@ export function BotsHubScreen({ route }: StaticScreenProps<BotsHubParams | undef
             </Pressable>
           ))}
 
-          {primaryEnvironmentId !== null &&
-          !groupsUnsupported &&
-          (visibleGroups.length > 0 || Boolean(groupError)) ? (
-            <View className="pb-2">
-              <View className="px-5 pb-1 pt-2">
-                <Text className="text-sm font-t3-medium text-foreground-tertiary">
-                  {gt`Groups & channels`}
-                </Text>
-              </View>
-              {groupError ? (
-                <Pressable onPress={refreshGroups} className="px-5 py-2">
-                  <Text className="text-sm text-foreground-muted">
-                    {gt`Couldn't load groups. Tap to retry.`}
-                  </Text>
-                </Pressable>
-              ) : (
-                visibleGroups.map((group) => (
-                  <GroupRow
-                    key={group.id}
-                    group={group}
-                    environmentId={primaryEnvironmentId}
-                    bots={primaryBots}
-                    canWrite={canWriteGroup}
-                    selected={false}
-                    subtitle={
-                      group.memberIds.map(memberName).filter(Boolean).join(" · ") ||
-                      gt`Choose members`
-                    }
-                  />
-                ))
-              )}
-            </View>
-          ) : null}
+          {directories.map(
+            ({ environmentId, label, groups, bots, memberName, canWrite, error, refresh }) =>
+              groups.length || error ? (
+                <View key={environmentId} className="pb-2">
+                  <View className="px-5 pb-1 pt-2">
+                    <Text className="text-sm font-t3-medium text-foreground-tertiary">
+                      {directories.length > 1
+                        ? gt`Groups & channels on ${{ computer: label }}`
+                        : gt`Groups & channels`}
+                    </Text>
+                  </View>
+                  {error ? (
+                    <Pressable onPress={refresh} className="px-5 py-2">
+                      <Text className="text-sm text-foreground-muted">
+                        {gt`Couldn't load groups. Tap to retry.`}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                  {groups.map((group) => (
+                    <GroupRow
+                      key={group.id}
+                      group={group}
+                      environmentId={environmentId}
+                      bots={bots}
+                      canWrite={canWrite}
+                      selected={false}
+                      subtitle={
+                        group.memberIds.map(memberName).filter(Boolean).join(" · ") ||
+                        gt`Choose members`
+                      }
+                    />
+                  ))}
+                </View>
+              ) : null,
+          )}
 
           {matchingBots.length > 0 ? (
             <View className="pb-2">
@@ -215,7 +203,7 @@ export function BotsHubScreen({ route }: StaticScreenProps<BotsHubParams | undef
                 />
               ))}
             </View>
-          ) : !loading && visibleGroups.length === 0 ? (
+          ) : !loading && !hasGroups ? (
             <View className="px-5 pt-8">
               <EmptyState
                 title={gt`No bots yet`}

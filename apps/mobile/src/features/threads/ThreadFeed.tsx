@@ -344,6 +344,7 @@ import {
   type ThreadFeedRow,
 } from "./pending-thread-feed";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
+import { getFixedActivityGroupSize } from "./thread-feed-activity-size";
 import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
 import { htmlRenderFrameHeight } from "@t3tools/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
@@ -2168,6 +2169,7 @@ const EMPTY_ASSISTANT_MESSAGE_TEXT_ATOM = Atom.make<string | null>(null).pipe(
 );
 
 type AssistantMessageRowProps = {
+  readonly embedded: boolean;
   readonly message: Extract<ThreadFeedRow, { type: "message" }>["message"];
   readonly detailRef: ScopedThreadRef | null;
   readonly environmentId: EnvironmentId;
@@ -2218,10 +2220,10 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
   const content = (
     <Animated.View
       className={cn(
-        showAssistantMeta && !failedRun ? "mb-5 px-1" : "mb-1 px-1",
+        !props.embedded && (showAssistantMeta && !failedRun ? "mb-5 px-1" : "mb-1 px-1"),
         hasWideBlock && "w-full",
       )}
-      {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
+      {...(enterAnimated ? { entering: FadeIn.duration(message.streaming ? 60 : 220) } : {})}
     >
       {renderedText.trim().length > 0 ? (
         <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
@@ -2279,9 +2281,11 @@ const AssistantMessageRow = memo(function AssistantMessageRow(props: AssistantMe
             buttonSize={props.replyActionSize.button}
             iconSize={props.replyActionSize.icon}
           />
-          <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
-            {props.formatMessageTime(message.updatedAt)}
-          </Text>
+          {!props.embedded && (
+            <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
+              {props.formatMessageTime(message.updatedAt)}
+            </Text>
+          )}
         </View>
       ) : null}
     </Animated.View>
@@ -3091,8 +3095,9 @@ function renderFeedEntry(
       );
     }
 
-    const assistantRow = (
+    const assistantRow = (embedded: boolean) => (
       <AssistantMessageRow
+        embedded={embedded}
         message={message}
         detailRef={props.detailRef}
         environmentId={props.environmentId}
@@ -3125,12 +3130,13 @@ function renderFeedEntry(
           detailRef={props.detailRef}
           message={message}
           hasAttachments={attachments.length > 0}
+          timestamp={props.formatMessageTime(message.updatedAt)}
         >
           {assistantRow}
         </MobileBotGroupChiefBubble>
       );
     }
-    return assistantRow;
+    return assistantRow(false);
   }
 
   const firstItem = entry.activities[0]?.projectedItem.item;
@@ -4470,7 +4476,16 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const [landedListKey, setLandedListKey] = useState<string | null>(null);
   // LegendList reports ready, and shows its rows, while rows measured during its initial scroll can
   // still leave it hundreds of points short of the end; isAtEnd stays true through that.
-  const settling = props.feed.length > 0 && landedListKey !== feedThreadKey;
+  const freshOpening =
+    props.feed.length <= 4 &&
+    !props.jumpToMessageId &&
+    !props.openAtLastUserMessage &&
+    !props.historyControls?.hasMoreHistory &&
+    !props.historyControls?.gaps?.length &&
+    props.feed.some(
+      (entry) => entry.type === "message" && isFreshTimestamp(entry.message.createdAt),
+    );
+  const settling = props.feed.length > 0 && !freshOpening && landedListKey !== feedThreadKey;
   const landingFallback = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reportMetrics = (ready: boolean) => {
     const state = listRef.current?.getState();
@@ -5175,23 +5190,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       case "thinking":
         return WORK_GROUP_TOGGLE_HEIGHT;
       case "activity-group":
-        if (entry.activities[0]?.projectedItem.item.type === "subagent") {
-          return undefined;
-        }
-        if (isContextCompactionActivityGroup(entry) || isContextHandoffActivityGroup(entry)) {
-          return undefined;
-        }
-        if (
-          entry.activities[0]?.groupedToolDetail &&
-          entry.activities.every((activity) => activity.workEntry.itemType === "reasoning")
-        ) {
-          return undefined;
-        }
-        return entry.activities.some(
-          (activity) => activity.prominent || expandedWorkRows[activity.id],
-        )
-          ? undefined
-          : collapsedWorkLogHeight(entry.activities, entry.continuesWorkLog);
+        return getFixedActivityGroupSize(entry, expandedWorkRows, collapsedWorkLogHeight);
       default:
         return undefined;
     }
@@ -5472,7 +5471,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               setLoadedListKey(feedThreadKey);
               reportMetrics(true);
               // Never leave the feed hidden if end following stalls short of the end.
-              landingFallback.current = setTimeout(() => setLandedListKey(feedThreadKey), 1000);
+              if (freshOpening) setLandedListKey(feedThreadKey);
+              else
+                landingFallback.current = setTimeout(() => setLandedListKey(feedThreadKey), 1000);
             }}
             onLayout={handleMetricsChange}
             onMetricsChange={({ headerSize }) => {

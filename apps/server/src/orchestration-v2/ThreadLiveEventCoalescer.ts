@@ -93,6 +93,24 @@ export const makeThreadLiveEventCoalescer = Effect.fn(
   const pendingUpdates = new Set<RetainedLiveItem<ThreadLiveEvent>>();
   const latestUpdates = new Map<string, RetainedLiveItem<ThreadLiveEvent>>();
   const pendingKeys = new Map<ThreadLiveEvent["event"]["type"], string>();
+  const started = new Set<string>();
+  const firstText = ({ event }: ThreadLiveEvent) => {
+    const text =
+      event.type === "message.updated" && event.payload.role === "assistant"
+        ? event.payload
+        : event.type === "turn-item.updated" && event.payload.type === "assistant_message"
+          ? event.payload
+          : null;
+    if (!text) return false;
+    const key = `${event.type}:${text.id}`;
+    if (!text.streaming) {
+      started.delete(key);
+      return false;
+    }
+    if (started.has(key) || !text.text.trim()) return false;
+    started.add(key);
+    return true;
+  };
   let windowGeneration = 0;
   let windowFiber: Fiber.Fiber<void, never> | null = null;
   let closed = false;
@@ -160,6 +178,12 @@ export const makeThreadLiveEventCoalescer = Effect.fn(
                 ),
                 Effect.uninterruptible,
               );
+              if (firstText(input)) {
+                yield* cancelWindow();
+                windowGeneration += 1;
+                yield* flushPending();
+                return;
+              }
               if (startsWindow) {
                 const generation = ++windowGeneration;
                 windowFiber = yield* Effect.forkIn(flushWindow(generation), coalescerScope);
@@ -173,6 +197,7 @@ export const makeThreadLiveEventCoalescer = Effect.fn(
             }
 
             if (input.kind === "event") {
+              firstText(input);
               yield* budget.retain(input).pipe(
                 Effect.tap((item) => Effect.sync(() => pendingUpdates.add(item))),
                 Effect.uninterruptible,

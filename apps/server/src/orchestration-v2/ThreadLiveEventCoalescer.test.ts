@@ -360,7 +360,7 @@ describe("ThreadLiveEventCoalescer", () => {
       ];
       yield* coalescer.offerAll(events);
       yield* coalescer.end;
-      expect(yield* Stream.runCollect(coalescer.stream)).toEqual(events.slice(2));
+      expect(yield* Stream.runCollect(coalescer.stream)).toEqual([events[0], ...events.slice(2)]);
       expect(yield* coalescer.usage).toEqual({ retainedItems: 0, retainedSerializedBytes: 0 });
     }),
   );
@@ -375,19 +375,21 @@ describe("ThreadLiveEventCoalescer", () => {
         const serializedBytes = (events: ReadonlyArray<ThreadEvent>) =>
           events.reduce((sum, event) => sum + Buffer.byteLength(encodeEvent(event)), 0);
         yield* coalescer.offerAll(first);
+        const pull = yield* Stream.toPull(coalescer.stream);
+        expect(yield* pull).toEqual(first);
+        yield* coalescer.offerAll(latest);
         yield* TestClock.adjust("40 millis");
         yield* coalescer.offerAll(latest);
         expect(yield* coalescer.usage).toEqual({
-          retainedItems: 2,
-          retainedSerializedBytes: serializedBytes(latest),
+          retainedItems: 4,
+          retainedSerializedBytes: serializedBytes([...first, ...latest]),
         });
         yield* TestClock.adjust("10 millis");
         const expectedUsage = {
           retainedItems: 2,
           retainedSerializedBytes: serializedBytes(latest),
         };
-        expect(yield* coalescer.usage).toEqual(expectedUsage);
-        const pull = yield* Stream.toPull(coalescer.stream);
+
         expect(yield* pull).toEqual(latest);
         expect(yield* coalescer.usage).toEqual(expectedUsage);
 

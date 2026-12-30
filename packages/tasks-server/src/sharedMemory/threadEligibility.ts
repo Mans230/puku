@@ -1,4 +1,4 @@
-import type { ThreadId } from "@t3tools/contracts";
+import type { ProjectId, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -76,6 +76,25 @@ export const sharedMemoryThreads = (sql: SqlClient.SqlClient) => {
       ELSE 0
     END`;
 };
+
+// Member sessions inherit read access only. They are never sources for automatic learning.
+export const sharedMemoryMember = (sql: SqlClient.SqlClient, threadId: ThreadId) =>
+  sql<{
+    botId: string;
+    projectId: ProjectId;
+  }>`SELECT s.agent_id AS "botId", g.project_id AS "projectId"
+    FROM bot_group_sessions s
+    JOIN bot_groups g ON g.id = s.group_id AND g.chat_thread_id = s.room_thread_id
+    JOIN bot_group_members m ON m.group_id = g.id AND m.agent_id = s.agent_id
+    JOIN bots b ON b.agent_id = m.agent_id AND b.project_id = g.project_id
+    JOIN (${sharedMemoryThreads(sql)}) room ON room.thread_id = s.room_thread_id
+      AND room.kind = 'group' AND room.project_id = g.project_id AND room.archived_at IS NULL
+    JOIN orchestration_v2_projection_threads t ON t.thread_id = s.thread_id
+      AND t.project_id = g.project_id AND t.deleted_at IS NULL AND t.archived_at IS NULL
+    JOIN orchestration_v2_projection_threads own ON own.thread_id = b.thread_id
+      AND own.project_id = g.project_id AND own.deleted_at IS NULL AND own.archived_at IS NULL
+    WHERE s.thread_id = ${threadId} AND json_extract(t.payload_json, '$.sidebarHidden') = 1
+      AND json_extract(t.payload_json, '$.lineage.parentThreadId') IS NULL`;
 
 /**
  * Notes which bot and group chats may be read now. One that was left out until this moment is

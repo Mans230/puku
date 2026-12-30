@@ -181,7 +181,7 @@ export function makeBotGroups(
       WITH turns AS MATERIALIZED (
         SELECT d.rowid AS position, d.message_id, d.thread_id, d.sender_id, d.recipient_id,
           COALESCE(d.created_at, m.created_at, u.created_at) AS sent_at,
-          r.status, r.run_id, r.completed_at,
+          r.status, r.run_id, r.completed_at, json_extract(r.payload_json, '$.botGroup.silentAfter') AS silent_after,
           CASE WHEN r.status = 'completed' THEN (
             SELECT a.message_id FROM orchestration_v2_projection_messages a
             WHERE a.thread_id = d.thread_id AND a.run_id = r.run_id
@@ -248,6 +248,19 @@ export function makeBotGroups(
           ELSE 'failed' END AS status
       FROM latest t JOIN orchestration_v2_projection_messages body
         ON body.message_id = CASE WHEN reply THEN answer ELSE t.message_id END
+      WHERE NOT (
+        reply AND t.thread_id GLOB 'bot-group:*' AND t.recipient_id IS NOT NULL
+        AND trim(json_extract(body.payload_json, '$.text'), char(9,10,13,32,42,96)) = 'NO_REPLY'
+        AND COALESCE(json_array_length(body.payload_json, '$.attachments'), 0) = 0
+        AND COALESCE(json_array_length(t.silent_after), 0) > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM json_each(t.silent_after) expected WHERE NOT EXISTS (
+            SELECT 1 FROM orchestration_v2_projection_turn_items n
+            WHERE n.thread_id = t.thread_id AND n.type = 'notification'
+              AND json_extract(n.payload_json, '$.outcome') = 'completed'
+              AND json_extract(n.payload_json, '$.source.kind') = 'bot_mention'
+              AND json_extract(n.payload_json, '$.source.step') = 'reply'
+              AND json_extract(n.payload_json, '$.source.messageId') = expected.value)))
       ORDER BY at, position, reply`;
     return entries.map((entry) =>
       entry.kind === "reply" || entry.threadId.startsWith("bot-group:")

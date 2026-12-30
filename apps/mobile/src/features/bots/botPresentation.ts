@@ -1,10 +1,10 @@
 import type { BotStatusDetail, BotStatusKind } from "@t3tools/tasks-client/bots/botStatus";
 import { themeColorWithContrast } from "@t3tools/shared/mobileTheme";
-import { defaultBotAppearance, type Bot, type BotAppearance } from "@t3tools/tasks-contracts/v1";
+import { defaultBotAppearance, type Bot } from "@t3tools/tasks-contracts/v1";
 import { msg, type Msg } from "gt-react-native";
 
 import type { UpIconName } from "../../components/up-icons/UpIcon";
-import type { BotCharacterState } from "./character/catalog";
+import { botColors, type BotCharacterState } from "./character/catalog";
 
 export interface BotStatusTone {
   /** English, from `msg()`; the desktop's thread status words. */
@@ -106,24 +106,10 @@ export const BOT_STATUS_DETAILS: { readonly [Detail in BotStatusDetail]: string 
   chatTaskQuestion: msg("A task from this chat asks a question"),
 };
 
-// The desktop draws a character in these colors; the phone shows the bot's initial on it.
-const BOT_COLORS: { readonly [Color in BotAppearance["color"]]: string } = {
-  gray: "#8e8e93",
-  blue: "#3b82f6",
-  orange: "#f97316",
-  black: "#3a3a3c",
-  green: "#22a55a",
-  brown: "#a16207",
-  purple: "#8b5cf6",
-  red: "#ef4444",
-  teal: "#14b8a6",
-  yellow: "#eab308",
-  coral: "#fb7185",
-  navy: "#1e3a8a",
+export const botColor = (bot: Bot) => {
+  const { color } = bot.appearance ?? defaultBotAppearance(bot.agent.id);
+  return botColors.find((entry) => entry.id === color)?.fill ?? botColors[0].fill;
 };
-
-export const botColor = (bot: Bot) =>
-  BOT_COLORS[(bot.appearance ?? defaultBotAppearance(bot.agent.id)).color];
 
 // The surfaces closest to small text in each appearance; the real ones only add contrast.
 const NAME_SURFACES = { light: ["#ebebf0"], dark: ["#2c2c2e"] };

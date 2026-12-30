@@ -1,4 +1,4 @@
-import { CommandId, type ModelSelection, ThreadId } from "@t3tools/contracts";
+import { CommandId, type MessageId, type ModelSelection, ThreadId } from "@t3tools/contracts";
 import { type Bot, type BotGroup, type TaskAgentId, TaskError } from "@t3tools/tasks-contracts/v1";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -12,6 +12,19 @@ import type { makeBotGroups } from "./BotGroups.ts";
 import type { BotService } from "./BotService.ts";
 import { isPeerRequest, turnOrigin } from "./BotTurnOrigin.ts";
 import { groupTurnContext } from "./BotContextRecovery.ts";
+
+export const memberRequest = (sql: SqlClient.SqlClient, threadId: ThreadId, origin: MessageId) =>
+  sql`SELECT 1 FROM bot_mentions m
+      JOIN bot_group_sessions s ON s.thread_id = m.bot_thread_id AND s.agent_id = m.agent_id
+      JOIN bot_groups g ON g.id = s.group_id AND g.chat_thread_id = s.room_thread_id
+      JOIN bot_dispatches d ON d.message_id = m.message_id AND d.thread_id = m.bot_thread_id
+      JOIN bot_dispatches root ON root.message_id = d.root_message_id AND root.group_id = d.group_id
+      JOIN bot_group_members sender ON sender.agent_id = d.sender_id AND sender.group_id = d.group_id
+      JOIN bot_group_members chief ON chief.group_id = g.id AND chief.president = 1
+      WHERE m.bot_thread_id = ${threadId}
+      AND (m.message_id = ${origin} OR m.retry_message_id = ${origin})
+      AND d.group_id = g.id AND d.recipient_id = m.agent_id AND root.thread_id = s.room_thread_id
+      AND root.sender_id IS NULL AND root.recipient_id = chief.agent_id`;
 
 interface Session {
   readonly agentId: TaskAgentId;
@@ -152,15 +165,8 @@ export function makeBotGroupSessions(
       const current = yield* forThread(input.threadId);
       if (!current || current.group.projectId !== input.projectId || !current.group.threadId)
         return yield* refused();
-      const { group, bot } = current;
-      const [receipt] = yield* sql`SELECT 1 FROM bot_mentions m
-      JOIN bot_dispatches d ON d.message_id = m.message_id AND d.thread_id = m.bot_thread_id
-      JOIN bot_dispatches root ON root.message_id = d.root_message_id AND root.group_id = d.group_id
-      JOIN bot_group_members sender ON sender.agent_id = d.sender_id AND sender.group_id = d.group_id
-      WHERE m.bot_thread_id = ${input.threadId} AND m.agent_id = ${bot.agent.id}
-      AND (m.message_id = ${origin} OR m.retry_message_id = ${origin})
-      AND d.group_id = ${group.id} AND d.recipient_id = m.agent_id AND root.thread_id = ${group.threadId}
-      AND root.sender_id IS NULL AND root.recipient_id = ${group.presidentId}`;
+      const { bot } = current;
+      const [receipt] = yield* memberRequest(sql, input.threadId, origin);
       if (!receipt) return yield* refused();
       const own = yield* threads.getThreadShell(bot.threadId);
       const session = yield* threads.getThreadShell(input.threadId);

@@ -34,6 +34,7 @@ interface BufferedProviderText {
   readonly itemId: string;
   text: string;
   dirty: boolean;
+  started: boolean;
 }
 
 function providerTextBufferKey(turnId: string, itemId: string): string {
@@ -43,6 +44,7 @@ function providerTextBufferKey(turnId: string, itemId: string): string {
 export const makeProviderTextDeltaCoalescer = Effect.fn("makeProviderTextDeltaCoalescer")(
   function* (input: {
     readonly flushIntervalMs: number;
+    readonly immediateFirstText?: boolean;
     readonly emit: (update: ProviderTextDeltaUpdate) => Effect.Effect<void>;
   }): Effect.fn.Return<ProviderTextDeltaCoalescer, never, Scope.Scope> {
     const buffered = new Map<string, BufferedProviderText>();
@@ -110,19 +112,32 @@ export const makeProviderTextDeltaCoalescer = Effect.fn("makeProviderTextDeltaCo
           : Effect.uninterruptible(
               Effect.gen(function* () {
                 const shouldSchedule = yield* flushLock.withPermit(
-                  Effect.sync(() => {
+                  Effect.gen(function* () {
                     const key = providerTextBufferKey(turnId, itemId);
-                    const existing = buffered.get(key);
-                    if (existing !== undefined) {
-                      existing.text += delta;
-                      existing.dirty = true;
-                    } else {
-                      buffered.set(key, {
-                        turnId,
-                        itemId,
-                        text: delta,
-                        dirty: true,
-                      });
+                    const message = buffered.get(key) ?? {
+                      turnId,
+                      itemId,
+                      text: "",
+                      dirty: false,
+                      started: false,
+                    };
+                    message.text += delta;
+                    message.dirty = true;
+                    buffered.set(key, message);
+                    if (input.immediateFirstText && !message.started && delta.trim()) {
+                      message.started = true;
+                      // An earlier item can still have pending text. Preserve insertion order.
+                      for (const pending of buffered.values()) {
+                        if (!pending.dirty) continue;
+                        yield* input.emit({
+                          turnId: pending.turnId,
+                          itemId: pending.itemId,
+                          text: pending.text,
+                          completed: false,
+                        });
+                        pending.dirty = false;
+                      }
+                      return false;
                     }
                     if (flushScheduled) return false;
                     flushScheduled = true;

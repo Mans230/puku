@@ -57,6 +57,7 @@ export const SharedMemoryExtractOutput = Schema.Struct({
     Schema.Union([
       Schema.Struct({
         type: Schema.Literal("upsert"),
+        evidenceIndex: Schema.Int,
         slot: SharedMemorySlotSchema,
         subjectKey: Schema.String,
         scope: Schema.Literals(["global", "project"]),
@@ -66,6 +67,7 @@ export const SharedMemoryExtractOutput = Schema.Struct({
       }),
       Schema.Struct({
         type: Schema.Literal("retire"),
+        evidenceIndex: Schema.Int,
         slot: SharedMemorySlotSchema,
         subjectKey: Schema.String,
         scope: Schema.Literals(["global", "project"]),
@@ -82,7 +84,7 @@ export function buildSharedMemoryExtractPrompt(input: SharedMemoryExtractInput) 
     "Your job is to passively extract ONLY high-signal, durable truths about the user so every bot learns over time without the user ever writing rules.",
     "Slots (use exact slot names):",
     '- "design_taste": visual style, UI/UX density, layout, typography, colors, aesthetics they love or reject.',
-    '- "skills_and_workflows": skills, tools, models, stacks, coding/orchestration patterns they actually use and trust.',
+    '- "skills_and_workflows": nonsecret accounts and usernames (e.g. GitHub handle, subjectKey github-username), tools and CLIs (e.g. gh or pnpm), skills, models, stacks, coding/orchestration patterns they actually use and trust.',
     '- "choices_and_tradeoffs": explicit choices ("chose X over Y because Z") and approaches they already tried and rejected (graveyard). Always fill choseOver and reason when known.',
     '- "loves_and_dislikes": strong personal preferences, pet peeves, anti-patterns they push back on.',
     '- "interests_and_projects": topics, domains, and products they actively care about or build.',
@@ -92,13 +94,14 @@ export function buildSharedMemoryExtractPrompt(input: SharedMemoryExtractInput) 
     "Strict rules:",
     "- Capture only what the USER expressed, chose, built, liked, disliked, or confirmed. Never invent preferences from assistant suggestions the user ignored.",
     "- Ignore greetings, casual filler, temporary debugging errors, stack traces, one-off file paths, and secrets/tokens/passwords/keys.",
+    "- For each operation set evidenceIndex to the zero-based index in messages of the latest USER message directly supporting that change. Count assistant messages too.",
     "- Never overwrite or retire an item with lockedByUser=true.",
     "- Use short, stable, kebab-case subjectKey (e.g. 'memory-architecture', 'ui-density', 'coding-models'). Reuse an existing subjectKey when the user's preference or choice evolved so Type 2 history links the versions.",
     "- Skip no-op updates if currentProfile already says essentially the same thing.",
-    '- Use scope "global" for general tastes/skills/workflows/guardrails that follow the user across all bots and projects. Use scope "project" only for decisions tied strictly to this single project.',
+    '- Use scope "global" for accounts, usernames, tools, CLIs and general tastes/skills/workflows/guardrails that follow the user across all bots and projects. Use scope "project" only for decisions tied strictly to this single project.',
     '- Return only JSON {"operations":[]} with at most 8 operations. Returning [] is normal when a chat has no durable new user signals.',
-    'For a new or evolved fact use {"type":"upsert","slot":"...","subjectKey":"...","scope":"global"|"project","value":"concise durable fact","choseOver":"rejected option or null","reason":"why chosen or changed, or null"}.',
-    'To close a temporary or retracted fact use {"type":"retire","slot":"...","subjectKey":"...","scope":"global"|"project","reason":"why retired"}.',
+    'For a new or evolved fact use {"type":"upsert","evidenceIndex":0,"slot":"...","subjectKey":"...","scope":"global"|"project","value":"concise durable fact","choseOver":"rejected option or null","reason":"why chosen or changed, or null"}.',
+    'To close a temporary or retracted fact use {"type":"retire","evidenceIndex":0,"slot":"...","subjectKey":"...","scope":"global"|"project","reason":"why retired"}.',
     JSON.stringify({ currentProfile: input.currentProfile, messages: input.messages }),
   ].join("\n");
   return { prompt, outputSchema: SharedMemoryExtractOutput };

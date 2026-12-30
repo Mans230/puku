@@ -1,11 +1,12 @@
 import { EnvironmentId, IsoDateTime, PositiveInt, ProjectId } from "@t3tools/contracts";
-import type { SharedMemoryVersion } from "@t3tools/tasks-contracts/v1";
+import { TaskAgentId, type SharedMemoryVersion } from "@t3tools/tasks-contracts/v1";
 import { expect, it } from "vite-plus/test";
 
 import {
   editSharedMemoryDraft,
   filterSharedMemory,
   newSharedMemoryDraft,
+  sharedCopy,
   sharedMemoryProjectName,
   sharedMemorySaveInput,
 } from "./sharedMemorySettings.ts";
@@ -75,4 +76,15 @@ it("names a fact's project on its own computer, and keeps retired facts to their
   expect(filterSharedMemory(snapshot, "all")).toEqual([design, quirk]);
   expect(filterSharedMemory(snapshot, "design_taste")).toEqual([design]);
   expect(filterSharedMemory(snapshot, "retired")).toEqual([ended]);
+});
+
+it("copies a private note to a stable, global pinned topic without truncating it", () => {
+  const note = { agentId: TaskAgentId.make("bot:1"), id: "note-1", text: "  Use gh  " };
+  const copy = sharedCopy(note);
+  expect(copy).toMatchObject({ value: "Use gh", projectId: null, lockedByUser: true });
+  expect(sharedCopy({ ...note, text: "Use the CLI" })?.subjectKey).toBe(copy?.subjectKey);
+  expect(sharedCopy({ ...note, agentId: TaskAgentId.make("bot:2") })?.subjectKey).not.toBe(
+    copy?.subjectKey,
+  );
+  expect(sharedCopy({ ...note, text: "x".repeat(1001) })).toBeNull();
 });

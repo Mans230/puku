@@ -60,12 +60,14 @@ function fakeComputer() {
     status: sampleStatus,
     items: [sampleItem],
     retired: [] as Array<SharedMemoryProfileItem>,
+    unsupported: false,
     offline: false,
     streams: new Set<() => void>(),
     lists: [] as Array<SharedMemoryListInput>,
     client: () => ({ sharedMemory: api }),
   };
   const answer = async <T>(value: () => T): Promise<T> => {
+    if (computer.unsupported) throw new Error("Unknown request tag: sharedMemory.status");
     if (computer.offline) throw new Error("Offline");
     return value();
   };
@@ -129,7 +131,10 @@ describe("createSharedMemoryStore", () => {
   it("shows what the computer has after a change event and after each action", async () => {
     const { computer, store } = open();
     await nextChange(store);
-    expect(computer.lists).toEqual([{ limit: 250 }, { retired: true }]);
+    expect(computer.lists).toEqual([
+      { allProjects: true, limit: 250 },
+      { allProjects: true, retired: true },
+    ]);
     expect(store.getSnapshot(envId)).toMatchObject({ loaded: true, items: [sampleItem] });
 
     const stop = store.subscribe(envId, () => {});
@@ -233,4 +238,17 @@ describe("createSharedMemoryStore", () => {
     expect(computer.streams.size).toBe(0);
     expect(accessListeners.size).toBe(0);
   });
+});
+
+it("reopens the change stream after an older server upgrades", async () => {
+  const { computer, store } = open();
+  computer.unsupported = true;
+  const stop = store.subscribe(envId, () => {});
+  await vi.waitFor(() => expect(store.getSnapshot(envId).unsupported).toBe(true));
+  expect(computer.streams.size).toBe(0);
+  computer.unsupported = false;
+  await store.refresh(envId);
+  expect(store.getSnapshot(envId).status).toEqual(sampleStatus);
+  expect(computer.streams.size).toBe(1);
+  stop();
 });

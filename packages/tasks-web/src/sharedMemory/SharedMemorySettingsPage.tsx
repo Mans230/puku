@@ -61,6 +61,16 @@ import {
 } from "../../../../apps/web/src/components/ui/tooltip.tsx";
 import { useExperimentalFeatureRpcPermission } from "../../../../apps/web/src/extensionApi.ts";
 import { useProjects } from "../../../../apps/web/src/state/entities.ts";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "../../../../apps/web/src/components/ui/alert-dialog.tsx";
+import { useBots } from "../bots/botData.tsx";
 import { useTasksWebAccess } from "../environmentApi.ts";
 import {
   extractSharedMemoryNow,
@@ -157,8 +167,9 @@ function useLearningSummary() {
 
 export function SharedMemorySettingsPage() {
   const gt = useGT();
-  const { environment } = useSettingsScope();
-  const environmentId = environment?.environmentId ?? null;
+  const { environment, scope } = useSettingsScope();
+  const environmentId =
+    scope.environmentIds.length === 1 ? (environment?.environmentId ?? null) : null;
   const canWrite = useExperimentalFeatureRpcPermission(
     environmentId,
     SHARED_MEMORY_RPC_METHODS.save,
@@ -167,7 +178,7 @@ export function SharedMemorySettingsPage() {
     return (
       <SettingsPageContainer>
         <p className="px-3 text-sm text-muted-foreground sm:px-4">
-          {gt`Connect a computer to view and manage shared user memory.`}
+          {gt`Choose one computer to view and manage Shared Memory.`}
         </p>
       </SettingsPageContainer>
     );
@@ -191,7 +202,9 @@ export function SharedMemorySettingsContent({
   const gt = useGT();
   const access = useTasksWebAccess(environmentId);
   const snapshot = useSharedMemory(environmentId);
-  const projects = useProjects();
+  const projects = useProjects().filter((project) => project.environmentId === environmentId);
+  const { bots } = useBots(environmentId);
+  const [forgetting, setForgetting] = useState<SharedMemoryVersion | null>(null);
   const [filter, setFilter] = useState<SharedMemoryFilter>("all");
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
@@ -327,9 +340,44 @@ export function SharedMemorySettingsContent({
 
   return (
     <SettingsPageContainer>
+      <AlertDialog
+        open={forgetting !== null}
+        onOpenChange={(open) => {
+          if (!open) setForgetting(null);
+        }}
+      >
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{gt`Forget all versions of this memory?`}</AlertDialogTitle>
+            <AlertDialogDescription>{forgetting?.value}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="outline" />}>{gt`Cancel`}</AlertDialogClose>
+            <Button
+              variant="destructive"
+              disabled={!editable}
+              onClick={() => {
+                if (forgetting)
+                  void forgetSharedMemory(
+                    environmentId,
+                    forgetting.id,
+                    gt`Could not forget memory`,
+                  );
+                setForgetting(null);
+              }}
+            >{gt`Forget all versions`}</Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
       {view === "update-required" ? (
         <p className="px-3 text-sm text-muted-foreground sm:px-4">
           {gt`Update this computer's Puku server to use shared memory.`}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={retrying}
+            onClick={() => void retry()}
+          >{gt`Try again`}</Button>
         </p>
       ) : view === "failed" ? (
         loadError
@@ -464,7 +512,34 @@ export function SharedMemorySettingsContent({
                   value={draft.subjectKey}
                   onChange={(event) => setDraft({ ...draft, subjectKey: event.target.value })}
                 />
-                {draft.editing === null ? null : (
+                {draft.editing === null ? (
+                  <Select
+                    value={draft.projectId ?? ""}
+                    disabled={busy}
+                    onValueChange={(next) => {
+                      if (next !== null)
+                        setDraft({
+                          ...draft,
+                          projectId: projects.find((project) => project.id === next)?.id ?? null,
+                        });
+                    }}
+                  >
+                    <SelectTrigger aria-label={gt`Memory scope`}>
+                      <SelectValue>
+                        {draft.projectId === null ? gt`All projects` : scopeLabel(draft)}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup>
+                      <SelectItem value="">{gt`All projects`}</SelectItem>
+                      {projects.map((project) => (
+                        <SelectItem
+                          key={project.id}
+                          value={project.id}
+                        >{gt`This project · ${{ name: project.title }}`}</SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                ) : (
                   <Badge variant="outline" className="max-w-48">
                     <span className="truncate">{scopeLabel(draft)}</span>
                   </Badge>
@@ -584,6 +659,13 @@ export function SharedMemorySettingsContent({
                           <Badge variant="outline" size="sm" className="max-w-48">
                             <span className="truncate">{scopeLabel(cur)}</span>
                           </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {cur.owner === "user"
+                              ? gt`Added by you`
+                              : cur.sourceBotId
+                                ? gt`Learned from ${{ name: bots.find((bot) => bot.agent.id === cur.sourceBotId)?.agent.name ?? cur.sourceBotId }}`
+                                : gt`Learned from a chat`}
+                          </span>
                           {cur.lockedByUser ? (
                             <Badge variant="outline" size="sm">
                               {gt`Pinned`}
@@ -635,11 +717,13 @@ export function SharedMemorySettingsContent({
                           label={gt`Forget`}
                           disabled={!editable}
                           onClick={() =>
-                            void forgetSharedMemory(
-                              environmentId,
-                              cur.id,
-                              gt`Could not forget memory`,
-                            )
+                            item.historyCount > 0
+                              ? setForgetting(cur)
+                              : void forgetSharedMemory(
+                                  environmentId,
+                                  cur.id,
+                                  gt`Could not forget memory`,
+                                )
                           }
                         >
                           <Trash2Icon className="size-3.5 text-muted-foreground" />

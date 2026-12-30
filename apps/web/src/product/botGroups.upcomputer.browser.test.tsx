@@ -27,7 +27,10 @@ import { groupLists } from "../../../../packages/tasks-web/src/bots/groupData.ts
 import { readTasksWebAccess } from "../../../../packages/tasks-web/src/environmentApi.ts";
 import { BotGroupsPage } from "../../../../packages/tasks-web/src/bots/BotGroupsPage.tsx";
 import { render } from "../../test/render";
-import { AssistantTimelineRow } from "../components/chat/TimelineAssistantRows";
+import {
+  AssistantMetaTimelineRow,
+  AssistantTimelineRow,
+} from "../components/chat/TimelineAssistantRows";
 import { TimelineRowCtx } from "../components/chat/timelineRowContext";
 import { botColors } from "../components/bot-character-configurable/catalog";
 import { SidebarProvider } from "../components/ui/sidebar";
@@ -341,7 +344,7 @@ describe("Bot groups", () => {
     data.groups = [
       {
         ...group({ presidentId: archived.agent.id }),
-        memberIds: [bots[0]!.agent.id, archived.agent.id],
+        memberIds: [archived.agent.id, bots[0]!.agent.id],
       },
     ];
     await using screen = await render(setup("archived-member"));
@@ -353,7 +356,7 @@ describe("Bot groups", () => {
     await vi.waitFor(() =>
       expect(data.groups[0]).toMatchObject({
         description: "Checks releases",
-        memberIds: ["scout", "retired"],
+        memberIds: ["retired", "scout"],
         presidentId: "retired",
       }),
     );
@@ -568,6 +571,16 @@ describe("Bot groups", () => {
       } = {},
     ) => {
       const threadId = options.threadId ?? room;
+      const message: ChatMessage = {
+        id: MessageId.make(id),
+        role: "assistant",
+        text,
+        runId: RunId.make(options.run ?? "quiet"),
+        createdAt: now,
+        updatedAt: now,
+        streaming: false,
+        ...options.message,
+      };
       return (
         <div data-testid={id}>
           <TimelineRowCtx
@@ -589,17 +602,18 @@ describe("Bot groups", () => {
                 kind: "message",
                 id,
                 createdAt: now,
-                message: {
-                  id: MessageId.make(id),
-                  role: "assistant",
-                  text,
-                  runId: RunId.make(options.run ?? "quiet"),
-                  createdAt: now,
-                  updatedAt: now,
-                  streaming: false,
-                  ...options.message,
-                },
+                message,
                 showAssistantMeta: false,
+                showAssistantCopyButton: false,
+                assistantCopyStreaming: false,
+              }}
+            />
+            <AssistantMetaTimelineRow
+              row={{
+                kind: "assistant-meta",
+                id: `meta-${id}`,
+                createdAt: now,
+                message,
                 showAssistantCopyButton: false,
                 assistantCopyStreaming: false,
               }}

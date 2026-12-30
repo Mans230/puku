@@ -28,6 +28,7 @@ import { SharedMemoryCursorsMigration } from "./063_SharedMemoryCursors.ts";
 import { SharedMemoryForgetRepairMigration } from "./064_SharedMemoryForgetRepair.ts";
 import { SharedMemoryProjectMovesMigration } from "./065_SharedMemoryProjectMoves.ts";
 import { BotMemoryReviewCursorsMigration } from "./066_BotMemoryReviewCursors.ts";
+import { MemoryHotPathIndexesMigration } from "./068_MemoryHotPathIndexes.ts";
 import { BotConnectionsMigration } from "./067_BotConnections.ts";
 import { BotMemorySearchMigration } from "./049_BotMemorySearch.ts";
 import { BotIntroductionsMigration } from "./050_BotIntroductions.ts";
@@ -196,5 +197,6 @@ export const TASK_MIGRATION_CONTRIBUTION = {
     { version: 65, name: "SharedMemoryProjectMoves", run: SharedMemoryProjectMovesMigration },
     { version: 66, name: "BotMemoryReviewCursors", run: BotMemoryReviewCursorsMigration },
     { version: 67, name: "BotConnections", run: BotConnectionsMigration },
+    { version: 68, name: "MemoryHotPathIndexes", run: MemoryHotPathIndexesMigration },
   ],
 } as const;

@@ -73,6 +73,7 @@ export const sharedMemoryLayer = (
 /** One fact, as the model reports it. */
 export const learned = (subjectKey: string, value = `About ${subjectKey}`) => ({
   type: "upsert" as const,
+  evidenceIndex: 0,
   slot: "design_taste" as const,
   subjectKey,
   scope: "global" as const,

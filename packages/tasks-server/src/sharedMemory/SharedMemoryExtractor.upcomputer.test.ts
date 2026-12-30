@@ -1,5 +1,11 @@
 import { assert, it } from "@effect/vitest";
-import { ProjectId, ProviderInstanceId, TextGenerationError, ThreadId } from "@t3tools/contracts";
+import {
+  type OrchestrationV2DomainEvent,
+  ProjectId,
+  ProviderInstanceId,
+  TextGenerationError,
+  ThreadId,
+} from "@t3tools/contracts";
 import { TaskAgentId, type BotMemoryMode } from "@t3tools/tasks-contracts/v1";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -7,6 +13,8 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -40,7 +48,7 @@ import { recordParticipation } from "./threadEligibility.ts";
 type Input = TextGeneration.SharedMemoryExtractInput;
 
 const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
-/** Automatic learning reads a chat once it has been quiet for five minutes. */
+/** Advance beyond the retry delay. */
 const settle = TestClock.adjust("6 minutes");
 /** The settings row, and with it the moment learning starts from. */
 const start = Effect.gen(function* () {
@@ -52,7 +60,9 @@ const start = Effect.gen(function* () {
 });
 const keys = Effect.gen(function* () {
   const memory = yield* SharedMemoryService;
-  return (yield* memory.list()).items.map((item) => item.current.subjectKey).toSorted();
+  return (yield* memory.list({ allProjects: true })).items
+    .map((item) => item.current.subjectKey)
+    .toSorted();
 });
 const cursor = (threadId: string) =>
   Effect.gen(function* () {
@@ -852,4 +862,62 @@ it.effect("drops what it read when the bot left and rejoined shared memory meanw
       ),
     );
   }),
+);
+
+it.effect("debounces completed human turns without waiting for the recovery sweep", () =>
+  Effect.gen(function* () {
+    const { extractor } = yield* start;
+    const queue = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
+    yield* extractor.run(Stream.fromQueue(queue)).pipe(Effect.forkChild);
+    yield* TestClock.adjust("1 second");
+    const threadId = yield* insertThread("new-chat");
+    for (const ordinal of [1, 2]) {
+      yield* insertTurn(threadId, ordinal, yield* now);
+      yield* Queue.offer(queue, {
+        type: "run.updated",
+        threadId,
+        payload: { threadId, status: "completed", userMessageId: `${threadId}/${ordinal}/user` },
+      } as OrchestrationV2DomainEvent);
+      yield* TestClock.adjust("6 seconds");
+    }
+    assert.deepEqual(yield* keys, []);
+    yield* TestClock.adjust("6 seconds");
+    assert.deepEqual(yield* keys, ["cli"]);
+    assert.equal((yield* cursor(threadId))?.ordinal, 2);
+  }).pipe(
+    Effect.provide(sharedMemoryLayer(() => Effect.succeed({ operations: [learned("cli")] }))),
+  ),
+);
+
+it.effect("compares each operation's own evidence with forgets and newer saves", () =>
+  Effect.gen(function* () {
+    const { memory, extractor } = yield* start;
+    const chat = yield* insertThread("mixed");
+    yield* insertTurn(chat, 1, yield* now, "Old preference");
+    yield* TestClock.adjust("1 minute");
+    for (const key of ["old", "new"]) {
+      const { item } = yield* memory.save(learned(key));
+      yield* memory.forget({ id: item.current.id });
+    }
+    yield* memory.save(learned("explicit", "Newer"), { owner: "system" });
+    yield* TestClock.adjust("1 minute");
+    yield* insertTurn(chat, 2, yield* now, "New preference");
+    assert.equal((yield* extractor.extractNow()).changesApplied, 1);
+    assert.deepEqual(yield* keys, ["explicit", "new"]);
+    assert.equal((yield* memory.search({ query: "explicit" }))[0]?.value, "Newer");
+  }).pipe(
+    Effect.provide(
+      sharedMemoryLayer(() =>
+        Effect.succeed({
+          operations: [
+            learned("old"),
+            { ...learned("new"), evidenceIndex: 2 },
+            learned("explicit", "Older"),
+            { ...learned("explicit"), type: "retire" as const },
+            { ...learned("assistant"), evidenceIndex: 1 },
+          ],
+        }),
+      ),
+    ),
+  ),
 );
