@@ -5,6 +5,7 @@ import {
   ProjectId,
   ProviderInteractionMode,
   RuntimeMode,
+  ScheduledTaskId,
   ThreadId,
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
@@ -13,6 +14,14 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import { TaskAgent, TaskAgentConfig, TaskAgentId } from "./agents.ts";
 import { TaskError, TaskResponse } from "./tasks.ts";
+
+/** Attribution retained on a tracked routine's task and its source report. */
+export const BotRoutineOccurrence = Schema.Struct({
+  scheduledTaskId: ScheduledTaskId,
+  occurrenceId: MessageId,
+  trigger: Schema.Literals(["interval", "once", "fixed_time", "webhook", "monitor"]),
+});
+export type BotRoutineOccurrence = typeof BotRoutineOccurrence.Type;
 
 const botColorIds = [
   "gray",

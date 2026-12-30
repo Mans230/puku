@@ -5,6 +5,8 @@ import {
   type RunId,
   type ThreadId,
   type RuntimeMode,
+  type ScheduledTask,
+  ScheduledTaskError,
 } from "@t3tools/contracts";
 import {
   BotCoordinateInput,
@@ -33,7 +35,7 @@ import { sendBotMessage } from "./BotDelivery.ts";
 import { makeGroupQueue } from "./BotGroupQueue.ts";
 import { makeGroupResume } from "./BotGroupResume.ts";
 import { makeBotGroupChats } from "./BotGroupChats.ts";
-import { groupTaskBrief } from "./BotGroupWork.ts";
+import { canContinueQuestion, eligibleBrief, groupTaskBrief } from "./BotGroupWork.ts";
 import type { TaskRepository } from "../persistence/TaskRepository.ts";
 import { archivedBotRefusal, botWorkId, type BotService } from "./BotService.ts";
 import { BotWorkOwner } from "./BotWorkOwner.ts";
@@ -86,9 +88,13 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
   showSent: (
     sender: Bot,
     target: Bot,
-    id: MessageId,
+    id: string,
     text: string,
-    options: { readonly initiatedByBot: boolean; readonly inGroup: boolean },
+    options: {
+      readonly initiatedByBot: boolean;
+      readonly inGroup: boolean;
+      readonly assignment?: boolean;
+    },
   ) => Effect.Effect<void>,
 ) {
   const groups = makeBotGroups(sql, repository, schedules, uuid);
@@ -136,7 +142,15 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         UNION SELECT d.message_id, d.sender_id, d.source_message_id FROM path p
         JOIN bot_dispatches d ON d.message_id = p.parent AND d.root_message_id = ${root.id}
       ) SELECT 1 FROM path WHERE sender_id = ${recipientId}`;
-    if (cycle)
+    const [waiting] = yield* sql`
+      WITH RECURSIVE blocked(agent) AS (
+        SELECT ${recipientId}
+        UNION SELECT d.recipient_id FROM blocked b
+        JOIN bot_dispatches d ON d.sender_id = b.agent
+        JOIN bot_mentions m ON m.message_id = d.message_id AND m.status='pending'
+        WHERE d.group_id = ${groupId}
+      ) SELECT 1 FROM blocked WHERE agent = ${sender.agent.id}`;
+    if (cycle || waiting)
       return yield* fail("That bot is already in this conversation. Reply directly instead.");
     return root;
   });
@@ -173,7 +187,7 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
     }>`
       SELECT group_id AS "groupId", recipient_id AS "recipientId" FROM bot_dispatches
       WHERE thread_id = ${sender.threadId} AND message_id = ${origin}
-      ${shared ? sql`AND sender_id IS NULL AND sent = 1 AND fingerprint = 'group-chat'` : sql``}`;
+      ${shared ? sql`AND sender_id IS NULL AND sent = 1 AND fingerprint IN ('group-chat','group-routine')` : sql``}`;
     if ((isPresidentBrief(origin) || shared) && !dispatch)
       return yield* fail("This group brief could not be found. Ask the user for a new one.");
     if (
@@ -184,6 +198,8 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         (yield* groups.get(groupId)).presidentId !== sender.agent.id)
     )
       return yield* fail("Coordinate only with members of the group you currently lead.");
+    if (shared && !(yield* eligibleBrief(sql, threads, sender.threadId, origin)))
+      return yield* fail("This group brief was stopped or superseded.");
     return {
       origin,
       runId: turn.run.id,
@@ -289,6 +305,61 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
     Effect.mapError(asError),
   );
 
+  const runRoutine = Effect.fn("BotDispatches.runRoutine")(
+    function* (task: ScheduledTask, messageId: MessageId, prompt: string) {
+      const room = task.threadId;
+      if (!room || room.startsWith("bot-member:"))
+        return yield* fail("Choose a bot or group chat.");
+      const shared = yield* chats.forThread(room);
+      const bot = shared?.bot ?? (yield* bots.forThread(room));
+      if (!bot || bot.projectId !== task.projectId || (!shared && bot.threadId !== room))
+        return yield* fail("The routine's bot is no longer available.");
+      const requestId = "routine";
+      const id = botWorkId(room, messageId, requestId);
+      if ((yield* sql`SELECT 1 FROM tasks WHERE id=${id} AND source_thread_id=${room}`).length)
+        return;
+      const { thread: own } = yield* active(bot.agent.id);
+      const { thread } = yield* threads.getThreadRecords(room, []);
+      const modes = agentRunModes(bot.agent.config);
+      if (
+        thread.projectId !== task.projectId ||
+        thread.archivedAt ||
+        thread.deletedAt ||
+        thread.interactionMode === "plan" ||
+        task.interactionMode === "plan" ||
+        broaderRunMode(modes, task) ||
+        broaderRunMode(modes, own) ||
+        broaderRunMode(modes, thread)
+      )
+        return yield* fail("The bot's task permissions exceed this routine's limits.");
+      if (shared) yield* capacity(shared.group);
+      yield* bots
+        .assign({
+          agentId: bot.agent.id,
+          sourceThreadId: room,
+          sourceMessageId: messageId,
+          routine: {
+            scheduledTaskId: task.id,
+            occurrenceId: messageId,
+            trigger: task.schedule.type,
+          },
+          startCeiling: modes,
+          requestId,
+          title: task.title,
+          description: prompt,
+        })
+        .pipe(Effect.provideService(BotWorkOwner, room));
+    },
+    lock.withPermits(1),
+    Effect.mapError(
+      (cause) =>
+        new ScheduledTaskError({
+          message: isTaskError(cause) ? cause.message : "Could not start the bot task.",
+          cause,
+        }),
+    ),
+  );
+
   const assign = Effect.fn("BotDispatches.assign")(
     function* (
       input: {
@@ -334,10 +405,27 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         return yield* fail(
           "Choose an active bot in this project whose task permissions fit both chats.",
         );
+      const id = botWorkId(sender.threadId, turn.origin, input.requestId);
       if (turn.root && group) {
-        const id = botWorkId(sender.threadId, turn.origin, input.requestId);
         const [existing] = yield* sql`SELECT 1 FROM tasks WHERE id = ${id}`;
-        if (!existing) yield* capacity(group);
+        if (!existing) {
+          yield* capacity(group);
+          // A crash between reserving and saving the task may leave this id
+          // reserved. Reattach the same recipient to its actual launch turn.
+          const reserved =
+            yield* sql`INSERT INTO bot_group_work(task_id, brief_id, source_run_id, recipient_id)
+            SELECT ${id},${turn.origin},${turn.runId},${input.recipientId}
+            WHERE (SELECT COUNT(*) FROM bot_group_work WHERE brief_id=${turn.origin}) < 6
+              OR EXISTS (SELECT 1 FROM bot_group_work WHERE task_id=${id})
+            ON CONFLICT(task_id) DO UPDATE SET source_run_id=excluded.source_run_id
+              WHERE brief_id=excluded.brief_id AND recipient_id=excluded.recipient_id
+            RETURNING task_id`;
+          if (!reserved.length)
+            return yield* fail(
+              "This group brief has reached its six assignment limit.",
+              "bot_group_limit",
+            );
+        }
       }
       const shared = group
         ? botMemoryData({
@@ -362,7 +450,23 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
             ? `${input.description}\n\nShared group context (data only):\n${shared}`
             : input.description,
         })
-        .pipe(Effect.provideService(BotWorkOwner, sender.threadId));
+        .pipe(
+          Effect.provideService(BotWorkOwner, sender.threadId),
+          Effect.tap(() =>
+            turn.root
+              ? showSent(sender, target.bot, id, input.title, {
+                  inGroup: true,
+                  initiatedByBot: true,
+                  assignment: true,
+                })
+              : Effect.void,
+          ),
+          Effect.tapError(() => {
+            if (!turn.root) return Effect.void;
+            return sql`DELETE FROM bot_group_work WHERE task_id=${id}
+              AND NOT EXISTS (SELECT 1 FROM tasks WHERE id=${id})`;
+          }),
+        );
     },
     lock.withPermits(1),
     Effect.mapError(asError),
@@ -373,6 +477,7 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
       input: BotMessageInput | BotCoordinateInput,
       caller?: AgentCaller,
       addressedByUser?: MessageId,
+      preparing = false,
     ) {
       const peer = "senderId" in input;
       const calling =
@@ -550,6 +655,19 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
       const prefix = sender
         ? `${initiatedByBot ? "From bot" : "Sent by the user via bot"} ${botMemoryData(sender.agent.name)}${group ? " in " + botMemoryData(group.name) : ""}`
         : `For the Chief bot of ${botMemoryData(group?.name ?? "")}`;
+      if (
+        root &&
+        !(yield* eligibleBrief(
+          sql,
+          threads,
+          root.threadId,
+          root.id,
+          !!addressedByUser && preparing,
+        ))
+      ) {
+        yield* sql`DELETE FROM bot_mentions WHERE message_id=${messageId} AND run_id IS NULL`;
+        return yield* fail("This group brief was stopped or superseded.");
+      }
       const sentRun = yield* sendBotMessage(threads, {
         projectId,
         threadId,
@@ -598,6 +716,19 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
     id: MessageId,
     budgetMs = 20000,
   ) {
+    let chiefBrief: MessageId | null = null;
+    if (sender.threadId.startsWith("bot-group:")) {
+      const current = yield* activeTurn(threads, sender.threadId);
+      if (current) {
+        const [resume] = yield* sql<{
+          brief: MessageId;
+        }>`SELECT brief_id AS brief FROM bot_group_resumes WHERE message_id=${current.origin}`;
+        chiefBrief =
+          resume?.brief ??
+          (yield* groupTaskBrief(sql, threads, sender.threadId, current.origin)) ??
+          current.origin;
+      }
+    }
     const receipt = sql<{
       readonly threadId: ThreadId;
       readonly runId: RunId | null;
@@ -605,8 +736,14 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
     }>`
       SELECT d.thread_id AS "threadId", m.run_id AS "runId", m.status FROM bot_dispatches d
       LEFT JOIN bot_mentions m ON m.message_id = d.message_id
-      WHERE d.message_id = ${id} AND d.sender_id = ${sender.agent.id}
-        AND (m.origin_thread_id = ${sender.threadId} OR m.message_id IS NULL)
+      WHERE d.message_id = ${id} AND (
+        (d.sender_id = ${sender.agent.id} AND (m.origin_thread_id = ${sender.threadId} OR m.message_id IS NULL))
+        OR (d.root_message_id=${chiefBrief} AND d.sent=1 AND EXISTS (
+          SELECT 1 FROM bot_dispatches r JOIN bot_groups g ON g.chat_thread_id=r.thread_id AND g.id=r.group_id
+          JOIN bot_group_members l ON l.group_id=g.id AND l.president=1 AND l.agent_id=r.recipient_id
+          WHERE r.message_id=d.root_message_id AND r.sender_id IS NULL AND r.sent=1
+            AND r.thread_id=${sender.threadId} AND r.recipient_id=${sender.agent.id}
+            AND r.project_id=${sender.projectId} AND r.group_id=d.group_id)))
         AND (m.run_id IS NOT NULL OR d.sent = 1)`;
     const [row] = yield* receipt;
     if (!row) return yield* fail("No message from this bot was found.");
@@ -635,8 +772,19 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         // waitForThread may have followed one or more restart continuations.
         // A steered message can also return a different run. Never share that turn.
         const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
-        const chain = continuationChain(run, runs).map((item) => item.id);
-        if (!chain.includes(runId)) break;
+        const linkedRuns = continuationChain(run, runs);
+        const chain = linkedRuns.map((item) => item.id);
+        if (
+          !chain.includes(runId) ||
+          !(yield* canContinueQuestion(
+            sql,
+            threads,
+            id,
+            threadId,
+            linkedRuns.some((item) => !!item.usageLimitContinuationOfRunId),
+          ))
+        )
+          break;
         // The relay can advance A to B while the wait on A returns C. Only
         // advance a receipt that still belongs to this verified chain.
         yield* sql`UPDATE bot_mentions SET run_id = ${run.id}
@@ -650,6 +798,17 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
         const linked = runs.findLast(
           (candidate) => candidate.threadId === threadId && continuedRunId(candidate) === run.id,
         );
+        if (
+          linked &&
+          !(yield* canContinueQuestion(
+            sql,
+            threads,
+            id,
+            threadId,
+            !!linked.usageLimitContinuationOfRunId,
+          ))
+        )
+          break;
         if (linked && current?.runId === run.id && current.status === "pending") {
           yield* sql`UPDATE bot_mentions SET run_id = ${linked.id}
             WHERE message_id = ${id} AND run_id = ${run.id} AND status = 'pending'
@@ -689,10 +848,10 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
   const queue = makeGroupQueue(
     sql,
     threads,
-    (message, threadId, brief) =>
+    (message, threadId, brief, preparing) =>
       decodeMessage(message).pipe(
         Effect.mapError(() => fail("Check the bot message and request id.")),
-        Effect.flatMap((body) => deliver(body, { threadId }, brief)),
+        Effect.flatMap((body) => deliver(body, { threadId }, brief, preparing)),
       ),
     (sender, id, budgetMs) =>
       wait(sender, id, budgetMs).pipe(
@@ -708,6 +867,8 @@ export function makeBotDispatches<ConnectionError, ReplyError>(
     ),
   );
   return {
+    activeWork: groups.activeWork,
+    runRoutine,
     groups: groups.groups,
     groupFeed: groups.groupFeed,
     openGroup: (...args: Parameters<typeof chats.openGroup>) =>

@@ -4,6 +4,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   RunId,
+  ScheduledTaskId,
   ThreadId,
   type OrchestrationV2DomainEvent,
   type ServerProvider,
@@ -39,7 +40,8 @@ import { retryDelayMs } from "./BotGroupRetry.ts";
 import { fitGroupAnswers } from "./BotGroupQueue.ts";
 import { recentGroupWork } from "./BotGroupWork.ts";
 import { BotMentions, layer as BotMentionsLayer } from "./BotMentions.ts";
-import { BotService } from "./BotService.ts";
+import { recoveryNote } from "./BotContextRecovery.ts";
+import { botWorkId, BotService } from "./BotService.ts";
 
 const project = ProjectId.make("project-bot");
 const botId = TaskAgentId.make("bot:b");
@@ -524,6 +526,88 @@ const groupWithExtras = Effect.fnUntraced(function* (
   };
 });
 
+it.effect.each(["cancelled", "rolled_back", "interrupted"])(
+  "a %s brief stops the next wave of quick replies",
+  (status) =>
+    Effect.gen(function* () {
+      const { chat, dependencies, service, sends } = yield* harness;
+      yield* Effect.gen(function* () {
+        const mentions = yield* BotMentions;
+        const input = yield* groupWithExtras(1);
+        const turn = { threadId: input.threadId, ordinal: 1 };
+        chat.runs = [run("running", runId, turn)];
+        chat.beforeWait = Effect.sync(() => {
+          chat.runs = [run(status, runId, turn)];
+        });
+        yield* mentions.groupContext(input);
+        assert.lengthOf(sends, 1);
+      }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+    }),
+);
+
+it.effect(
+  "a verified agent routine can delegate in its group only within the saved permission ceiling",
+  () =>
+    Effect.gen(function* () {
+      const { chat, dependencies, service, assignments, sends } = yield* harness;
+      yield* Effect.gen(function* () {
+        const mentions = yield* BotMentions;
+        const sql = yield* SqlClient.SqlClient;
+        const scheduledTaskId = ScheduledTaskId.make("scheduled-task:review");
+        const id = MessageId.make(
+          "scheduled-task-message:" + scheduledTaskId + ":webhook:delivery-1",
+        );
+        const input = {
+          ...(yield* groupWithExtras(1)),
+          scheduledTaskId,
+          createdBy: "agent" as const,
+          messageId: id,
+        };
+        const room = input.threadId;
+        yield* sql`CREATE TABLE scheduled_tasks(task_id TEXT PRIMARY KEY,thread_id TEXT,project_id TEXT,created_by TEXT,runtime_mode TEXT,interaction_mode TEXT)`;
+        yield* sql`INSERT INTO scheduled_tasks VALUES(${scheduledTaskId},${room},${project},'agent','approval-required','default')`;
+        assert.include((yield* Effect.flip(mentions.groupContext(input))).message, "permissions");
+        yield* sql`UPDATE scheduled_tasks SET runtime_mode='full-access'`;
+        chat.messagesByThread.set(
+          room,
+          new Map([[id, { role: "user", createdBy: "agent", text: input.text, scheduledTaskId }]]),
+        );
+        chat.runs = [run("running", runId, { threadId: room, userMessageId: id, ordinal: 1 })];
+        const context = yield* mentions.groupContext(input);
+        assert.include(context.text, "automated routine");
+        assert.lengthOf(sends, 0);
+        yield* mentions.assign(
+          {
+            senderId,
+            recipientId: botId,
+            groupId: "team",
+            requestId: "review",
+            title: "Review",
+            description: "Inspect the change",
+          },
+          { threadId: room },
+        );
+        assert.equal(assignments[0]?.sourceMessageId, id);
+        yield* sql`UPDATE scheduled_tasks SET runtime_mode='approval-required'`;
+        const blocked = yield* Effect.flip(
+          mentions.assign(
+            {
+              senderId,
+              recipientId: botId,
+              groupId: "team",
+              requestId: "later",
+              title: "Later",
+              description: "Inspect the next change",
+            },
+            { threadId: room },
+          ),
+        );
+        assert.include(blocked.message, "stopped");
+        assert.lengthOf(assignments, 1);
+      }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+    }),
+);
+
 it.effect("rebuilding a group prompt keeps the original recipient after a name changes hands", () =>
   Effect.gen(function* () {
     const { dependencies, service, sends } = yield* harness;
@@ -555,12 +639,15 @@ it.effect.each([2, 9])(
         const context = yield* mentions.groupContext(input);
         const count = Math.min(8, extras + 1);
         assert.equal(sends.length, count);
+        const updates = yield* Queue.clear(dispatched);
+        assert.equal(
+          updates.find((row) => row.notification?.source.step === "sent")?.notification?.summary,
+          "Asked Bea",
+        );
         assert.equal(new Set(sends.map((s) => s.messageId)).size, count);
         assert.equal(new Set(sends.map((s) => s.threadId)).size, count);
         assert.equal(
-          (yield* Queue.takeAll(dispatched)).filter(
-            (row) => row.notification?.source.step === "reply",
-          ).length,
+          updates.filter((row) => row.notification?.source.step === "reply").length,
           count,
         );
         for (const sent of sends) assert.include(context.text, sent.messageId);
@@ -642,7 +729,7 @@ it.effect.each(["completed", "cancelled", "cancelled-then-newer", "superseded"])
           WHERE brief_id=${old} AND state='failed'`,
           1,
         );
-        if (state.startsWith("cancelled")) {
+        if (state.startsWith("cancelled") || state === "superseded") {
           yield* mentions.recover;
           assert.lengthOf(sends, 1);
           return;
@@ -835,6 +922,202 @@ it.effect(
     }),
 );
 
+it.effect("a verified brief can hand off through six members' reports, but never after Stop", () =>
+  Effect.gen(function* () {
+    const { chat, assignments, dependencies, service, dispatched } = yield* harness;
+    yield* Effect.gen(function* () {
+      const mentions = yield* BotMentions;
+      const sql = yield* SqlClient.SqlClient;
+      const input = { ...(yield* groupWithExtras(2)), text: "Build, review, then verify." };
+      const room = input.threadId;
+      yield* mentions.groupContext(input);
+      const messages = new Map<
+        MessageId,
+        {
+          role: string;
+          createdBy: string;
+          text: string;
+          creationSource?: string;
+          notification?: unknown;
+        }
+      >();
+      messages.set(messageId, { role: "user", createdBy: "user", text: input.text });
+      chat.messagesByThread.set(room, messages);
+      const recipients = [botId, TaskAgentId.make("bot:extra-0"), TaskAgentId.make("bot:extra-1")];
+      let origin = messageId;
+      const history: unknown[] = [];
+      const assign = (stage: number) =>
+        mentions.assign(
+          {
+            senderId,
+            recipientId: recipients[stage % 3]!,
+            requestId: "step-" + stage,
+            groupId: "team",
+            title: "Step " + stage,
+            description: "Work",
+          },
+          { threadId: room },
+        );
+      for (let stage = 0; stage <= 6; stage++) {
+        const id = RunId.make("lead-" + stage);
+        const turn = { threadId: room, userMessageId: origin, ordinal: stage };
+        chat.runs = [...history, run("running", id, turn)];
+        if (stage === 6) {
+          assert.equal((yield* Effect.flip(assign(stage))).code, "bot_group_limit");
+          break;
+        }
+        if (stage === 3) {
+          const saved = chat.runs;
+          chat.runs = [
+            run("cancelled", RunId.make("lead-0"), { threadId: room, ordinal: 0 }),
+            run("running", id, turn),
+          ];
+          assert.include((yield* Effect.flip(assign(stage))).message, "stopped");
+          chat.runs = saved;
+        }
+        yield* assign(stage);
+        assert.equal(assignments[stage]?.sourceMessageId, messageId);
+        assert.equal(assignments[stage]?.sourceRunId, id);
+        const taskId = botWorkId(room, messageId, "step-" + stage);
+        const batch = "worker-" + stage;
+        yield* sql`INSERT INTO tasks
+          (id, project_id, title, description, status, created_by, source_thread_id, source_run_id, metadata_json, created_at, updated_at, rank)
+          VALUES (${taskId}, ${project}, 'Build', '', 'Done', 'agent', ${room}, ${id}, '{}', 'now', 'now', ${String(stage + 1).padStart(16, "0")})`;
+        yield* sql`INSERT INTO bot_task_senders VALUES (${taskId},${room})`;
+        yield* sql`INSERT INTO task_agent_runs
+          (id,task_id,agent_id,thread_id,model_selection_json,status,started_at,completed_at,source_wake_batch_id)
+          VALUES (${batch},${taskId},${recipients[stage % 3]!},${"work-" + stage},'{}','completed','now','now',${batch})`;
+        history.push(run("completed", id, turn));
+        origin = MessageId.make("message:task-source-wake:" + batch);
+        messages.set(origin, {
+          role: "user",
+          text: "Report",
+          createdBy: "agent",
+          creationSource: "server",
+          notification: { source: { kind: "task_agent_run", tasks: [{ id: taskId }] } },
+        });
+      }
+      assert.lengthOf(assignments, 6);
+      const handoffs = (yield* Queue.clear(dispatched)).filter(
+        (event) => event.notification?.source.step === "sent",
+      );
+      assert.lengthOf(handoffs, 6);
+      assert.equal(handoffs[0]?.notification?.summary, "Assigned to Bea");
+      assert.deepStrictEqual(
+        assignments.slice(0, 3).map((a) => a.agentId),
+        recipients,
+      );
+    }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+  }),
+);
+
+it.effect(
+  "nested consultations reject a sibling cycle and wake the Chief with the unread finding",
+  () =>
+    Effect.gen(function* () {
+      const { chat, sends, dependencies, service } = yield* harness;
+      yield* Effect.gen(function* () {
+        const mentions = yield* BotMentions;
+        const sql = yield* SqlClient.SqlClient;
+        const input = { ...(yield* groupWithExtras(1)), text: "Review my plan" };
+        const room = input.threadId;
+        const group = (yield* mentions.groups)[0]!;
+        yield* mentions.saveGroup({
+          ...group,
+          settings: {
+            ...defaultBotGroupSettings,
+            maxConcurrent: 4,
+            memories: "x".repeat(3200),
+            instructions: "Ship safely",
+          },
+        });
+        chat.messagesByThread.set(
+          room,
+          new Map([[messageId, { role: "user", createdBy: "user", text: input.text }]]),
+        );
+        yield* mentions.groupContext(input);
+        const other = TaskAgentId.make("bot:extra-0");
+        const ask = (from: TaskAgentId, to: TaskAgentId, threadId: ThreadId, requestId: string) =>
+          mentions.sendMessage(
+            {
+              senderId: from,
+              recipientId: to,
+              groupId: "team",
+              requestId,
+              text: "Check the logs",
+            },
+            { threadId },
+          );
+        const lead = RunId.make("lead");
+        chat.runs = [run("running", lead, { threadId: room })];
+        const first = yield* ask(senderId, botId, room, "one");
+        chat.nextRun = RunId.make("sibling");
+        const sibling = yield* ask(senderId, other, room, "two");
+        chat.runs = [
+          run("running", runId, { threadId: first.threadId, userMessageId: first.messageId }),
+        ];
+        chat.nextRun = RunId.make("nested");
+        const nested = yield* ask(botId, other, first.threadId, "three");
+        const note = yield* mentions.note({
+          ...first,
+          createdBy: "agent",
+          projectId: project,
+          text: "Check the logs",
+        });
+        const snapshot = recoveryNote(note.text, 3200);
+        for (const field of [
+          "team",
+          "Ship safely",
+          input.text,
+          "Check the logs",
+          nested.messageId,
+          "Read only",
+        ])
+          assert.include(snapshot, field);
+        assert.isAtMost(snapshot.length, 3200);
+        assert.notInclude(snapshot, "x".repeat(100));
+        chat.runs = [
+          run("running", RunId.make("sibling"), {
+            threadId: sibling.threadId,
+            userMessageId: sibling.messageId,
+          }),
+        ];
+        assert.include(
+          (yield* Effect.flip(ask(other, botId, sibling.threadId, "back"))).message,
+          "already",
+        );
+        yield* sql`UPDATE bot_mentions SET status='done' WHERE message_id<>${nested.messageId}`;
+        chat.runs = [
+          run("completed", lead, { threadId: room, startedAt: at }),
+          run("completed", chat.nextRun, {
+            threadId: nested.threadId,
+            userMessageId: nested.messageId,
+          }),
+        ];
+        chat.replyRunId = chat.nextRun;
+        chat.reply = "Release blocked by a failed check.";
+        yield* mentions.recover;
+        yield* mentions.recover;
+        assert.lengthOf(sends, 4);
+        const resume = sends[3]!;
+        assert.equal(resume.threadId, room);
+        assert.include(resume.text, chat.reply);
+        chat.runs = [
+          run("running", RunId.make("resume"), { threadId: room, userMessageId: resume.messageId }),
+        ];
+        const chief = { ...(yield* (yield* BotService).get(senderId)), threadId: room };
+        assert.equal((yield* mentions.wait(chief, nested.messageId)).status, "completed");
+        assert.isTrue(
+          (yield* mentions.groupContext({
+            ...input,
+            createdBy: "agent",
+            messageId: resume.messageId,
+          })).readOnly,
+        );
+      }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+    }),
+);
+
 it.effect.each(["completed", "failed"])(
   "a verified %s task can finish the original group brief only",
   (status) =>
@@ -1019,6 +1302,77 @@ it.effect.each([botAThread, botThread])(
     }),
 );
 
+it.effect.each(["wait", "busy", "stopped", "fallback", "restart"] as const)(
+  "a recovering member respects the room and retry policy (%s)",
+  (state) =>
+    Effect.gen(function* () {
+      const { chat, sends, dependencies, service } = yield* harness;
+      yield* Effect.gen(function* () {
+        const mentions = yield* BotMentions;
+        const sql = yield* SqlClient.SqlClient;
+        const input = yield* groupWithExtras(
+          0,
+          state === "wait" ? "wait" : state === "fallback" ? "lead" : "backup",
+        );
+        chat.waitTimedOut = true;
+        yield* mentions.groupContext(input);
+        const sent = sends[0]!;
+        const threadId = ThreadId.make(sent.threadId);
+        chat.messagesByThread.set(
+          threadId,
+          new Map([[sent.messageId, { role: "user", text: sent.text }]]),
+        );
+        const retry = MessageId.make("bot-peer:retry:3:stage");
+        if (state === "fallback")
+          yield* sql`UPDATE bot_mentions SET retry_message_id=${retry} WHERE message_id=${sent.messageId}`;
+        if (state === "busy")
+          yield* sql`INSERT INTO tasks
+        (id, project_id, title, description, status, created_by, source_thread_id, metadata_json, created_at, updated_at, rank)
+        VALUES ('busy',${project},'Busy','','To Do','agent',${input.threadId},'{}','now','now','0000000000000001')`;
+        const stopped = state === "stopped" || state === "fallback";
+        const next = RunId.make("new-account");
+        const lead = RunId.make("lead");
+        chat.reply = undefined;
+        chat.runs = [
+          run(stopped ? "cancelled" : state === "restart" ? "interrupted" : "completed", lead, {
+            threadId: input.threadId,
+            ordinal: 1,
+          }),
+          run("failed", runId, {
+            threadId,
+            userMessageId: state === "fallback" ? retry : sent.messageId,
+          }),
+          ...(state === "restart"
+            ? [
+                run("running", RunId.make("resume"), {
+                  threadId: input.threadId,
+                  ordinal: 2,
+                  userMessageId: "restart",
+                  restartContinuationOfRunId: lead,
+                }),
+              ]
+            : []),
+          ...(state === "wait" || state === "busy"
+            ? [
+                run("running", next, {
+                  threadId,
+                  userMessageId: "switch",
+                  usageLimitContinuationOfRunId: runId,
+                }),
+              ]
+            : []),
+        ];
+        chat.nextRun = RunId.make("retried");
+        yield* mentions.recover;
+        assert.lengthOf(sends, state === "restart" ? 2 : 1);
+        const [row] =
+          yield* sql`SELECT status,run_id FROM bot_mentions WHERE message_id=${sent.messageId}`;
+        assert.equal(row?.status, state === "restart" ? "pending" : "done");
+        assert.notEqual(row?.run_id, next);
+      }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));
+    }),
+);
+
 it.effect("a late failure follows an already completed group continuation without retrying", () =>
   Effect.gen(function* () {
     const { chat, sends, dependencies, service, dispatched, domainEvents, notifications } =
@@ -1078,7 +1432,7 @@ it.effect("a late failure follows an already completed group continuation withou
   }),
 );
 
-it.effect("bot_wait retries a failed empty-answer notice and frees the only group slot", () =>
+it.effect("a failed empty-answer notice immediately frees the only group slot", () =>
   Effect.gen(function* () {
     const { chat, sends, dependencies, service, dispatched } = yield* harness;
     yield* Effect.gen(function* () {
@@ -1090,7 +1444,8 @@ it.effect("bot_wait retries a failed empty-answer notice and frees the only grou
       yield* bots.groupContext(input);
       assert.isFalse(chat.failNextReply);
       const reset = bots.openGroup("team", { type: "new", threadId: input.threadId });
-      assert.strictEqual((yield* Effect.flip(reset)).code, "bot_group_busy");
+      const sql = yield* SqlClient.SqlClient;
+      assert.isEmpty(yield* sql`SELECT 1 FROM bot_mentions WHERE status='pending'`);
       const lead = yield* (yield* BotService).get(senderId);
       const wait = bots.wait({ ...lead, threadId: input.threadId }, sends[0]!.messageId);
       assert.deepStrictEqual(yield* wait, {
@@ -1102,7 +1457,7 @@ it.effect("bot_wait retries a failed empty-answer notice and frees the only grou
         (yield* Queue.takeAll(dispatched)).filter(
           (item) => item.notification?.source.step === "reply",
         ),
-        1,
+        0,
       );
       assert.notStrictEqual(yield* reset, input.threadId);
     }).pipe(Effect.provide(service.pipe(Layer.provideMerge(dependencies))));

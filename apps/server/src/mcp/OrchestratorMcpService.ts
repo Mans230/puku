@@ -355,6 +355,11 @@ function scheduledTaskSummary(task: ScheduledTask, mayRun: boolean): Orchestrato
     sendMode: scheduledTaskEffectiveSendMode(task),
     schedule: task.schedule,
     nextRunAt: task.nextRunAt,
+    lastRunAt: task.lastRunAt,
+    lastRunError: task.lastRunError,
+    runCount: task.runCount,
+    destination: task.destination ?? "thread",
+    hasGateScript: task.gateScript !== undefined,
     lastRunStatus:
       task.lastRunStatus === "succeeded" && (task.lastRunQueued || task.lastRunInProgress)
         ? "running"
@@ -2822,6 +2827,11 @@ const make = Effect.gen(function* () {
   return OrchestratorMcpService.of({
     scheduleTask: Effect.fn("OrchestratorMcpService.scheduleTask")(function* (scope, input) {
       const { parent, limits } = yield* loadCaller(scope, ["runs"]);
+      if (
+        input.gateScript != null &&
+        (limits.runtimeMode !== "full-access" || limits.interactionMode === "plan")
+      )
+        return yield* failure("capability_denied", "Gate scripts require full access.");
       const projectId = yield* resolveProjectTarget(parent, input.projectId);
       yield* assertLiveCallerForOtherProject(scope, parent, projectId);
       const project = yield* requireProject(projectId);
@@ -2856,6 +2866,8 @@ const make = Effect.gen(function* () {
         prompt: input.prompt,
         enabled: input.enabled ?? true,
         schedule: input.schedule,
+        gateScript: input.gateScript,
+        destination: input.destination,
         projectId,
         threadId: bindToCurrentThread && parent !== undefined ? parent.thread.id : null,
         threadMode: input.freshSession
@@ -2926,6 +2938,11 @@ const make = Effect.gen(function* () {
       function* (scope, input) {
         const { parent, limits } = yield* loadCaller(scope, ["runs"]);
         const existing = yield* loadScheduledTask(input.scheduledTaskId, limits);
+        if (
+          (input.gateScript != null || existing.gateScript) &&
+          (limits.runtimeMode !== "full-access" || limits.interactionMode === "plan")
+        )
+          return yield* failure("capability_denied", "Gate scripts require full access.");
         yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
         if (
           input.bindToCurrentThread === true &&
@@ -2968,6 +2985,8 @@ const make = Effect.gen(function* () {
           prompt: input.prompt ?? existing.prompt,
           enabled: input.enabled ?? existing.enabled,
           schedule: input.schedule ?? existing.schedule,
+          gateScript: input.gateScript,
+          destination: input.destination,
           projectId: existing.projectId,
           threadId,
           threadMode:

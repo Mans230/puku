@@ -112,9 +112,7 @@ export const turnOrigin = Effect.fn("BotTurnOrigin.turnOrigin")(function* (
     // A turn that answers a bot cannot start a task or watch a pull request, so these are the
     // user's, whichever turn came before them.
     const source = message.notification?.source;
-    ownWork ||=
-      source?.kind === "task_agent_run" ||
-      (source?.kind === "monitor" && source.pullRequest !== undefined);
+    ownWork ||= source?.kind === "task_agent_run" || source?.kind === "monitor";
     // Wakes are rare next to turns people start, so the thread's runs are read only for one.
     earlier ??= (yield* threads.getThreadRecords(threadId, ["runs"])).runs
       .filter(

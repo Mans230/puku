@@ -16,6 +16,7 @@ import {
 import { broaderRunMode } from "../agents/runModes.ts";
 import type { makeBotGroupChats } from "./BotGroupChats.ts";
 import { fitGroupAnswers } from "./BotGroupQueue.ts";
+import { eligibleBrief, groupTaskBrief } from "./BotGroupWork.ts";
 import { turnOrigin } from "./BotTurnOrigin.ts";
 
 interface Waiting {
@@ -54,14 +55,18 @@ export function makeGroupResume<ConnectionError, ReplyError>(
     const roomRuns = runs.filter((r) => r.threadId === room);
     if (roomRuns.some((r) => isActiveRun(r) || r.status === "queued")) return "busy" as const;
     const latest = latestExecutedRun(roomRuns);
+    if (!latest) return;
+    const origin = yield* turnOrigin(threads, latest);
     if (
-      !latest ||
       latest.status !== "completed" ||
       thread.archivedAt ||
       thread.deletedAt ||
       thread.projectId !== current.group.projectId ||
       thread.interactionMode === "plan" ||
-      (yield* turnOrigin(threads, latest)) !== brief
+      (origin !== brief &&
+        (yield* groupTaskBrief(sql, threads, room, origin)) !== brief &&
+        !(yield* sql`SELECT 1 FROM bot_group_resumes WHERE message_id=${origin} AND brief_id=${brief}`)
+          .length)
     )
       return;
     const { thread: own } = yield* threads.getThreadRecords(current.bot.threadId, []);
@@ -76,11 +81,10 @@ export function makeGroupResume<ConnectionError, ReplyError>(
     if (
       !question ||
       question.role !== "user" ||
-      question.createdBy !== "user" ||
+      (question.createdBy !== "user" && !question.scheduledTaskId) ||
       question.notification ||
       question.senderThreadId ||
       question.linkedSender ||
-      question.scheduledTaskId ||
       question.workflowScript
     )
       return;
@@ -109,6 +113,8 @@ export function makeGroupResume<ConnectionError, ReplyError>(
     const id = MessageId.make("bot-peer:resume:" + digest([room, brief, ...answers.keys()]));
     const commandId = CommandId.make(id);
     if (yield* threads.hasReceipt(commandId)) return;
+    yield* sql`INSERT OR IGNORE INTO bot_group_resumes (message_id,brief_id) VALUES (${id},${brief})`;
+    if (!(yield* eligibleBrief(sql, threads, room, brief))) return;
     yield* threads.sendToThread({
       projectId: thread.projectId,
       threadId: room,
@@ -132,10 +138,10 @@ export function makeGroupResume<ConnectionError, ReplyError>(
         r.recipient_id AS lead,a.name
       FROM bot_mentions m INDEXED BY bot_group_wake_due
       CROSS JOIN bot_dispatches d ON d.message_id=m.message_id
-      CROSS JOIN bot_dispatches r ON r.message_id=d.root_message_id AND r.thread_id=m.origin_thread_id
+      CROSS JOIN bot_dispatches r ON r.message_id=d.root_message_id AND r.group_id=d.group_id AND r.project_id=d.project_id
       JOIN task_agents a ON a.id=m.agent_id
-      WHERE m.wake_lead=1 AND m.status='done' AND d.sent=1 AND d.sender_id=r.recipient_id
-        AND r.sent=1 AND r.fingerprint='group-chat' AND r.sender_id IS NULL
+      WHERE m.wake_lead=1 AND m.status='done' AND d.sent=1 AND d.recipient_id=m.agent_id
+        AND r.sent=1 AND r.fingerprint IN ('group-chat','group-routine') AND r.sender_id IS NULL
         AND NOT EXISTS (SELECT 1 FROM bot_group_addresses q WHERE q.brief_id=r.message_id AND q.state='queued')
         AND NOT EXISTS (SELECT 1 FROM bot_dispatches other JOIN bot_mentions pending
           ON pending.message_id=other.message_id WHERE other.root_message_id=r.message_id AND pending.status='pending')

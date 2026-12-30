@@ -268,6 +268,7 @@ it.effect("work the peer turn left behind stays restricted, and the user's next 
     // A task or pull request watch is always the user's, even when a peer turn came in between.
     for (const source of [
       { kind: "task_agent_run", tasks: [] },
+      { kind: "monitor" },
       { kind: "monitor", pullRequest: {} },
     ]) {
       const result = {

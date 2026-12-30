@@ -4,6 +4,7 @@ import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
+import type { RunModes } from "../agents/runModes.ts";
 import type { ThreadManagementService } from "../../../../apps/server/src/extensionApi.ts";
 
 type Question = { readonly messageId: MessageId; readonly recipientId: TaskAgentId };
@@ -11,6 +12,7 @@ type Dispatch = (
   message: BotMessageInput,
   threadId: ThreadId,
   brief: MessageId,
+  preparing: boolean,
 ) => Effect.Effect<unknown, TaskError>;
 type QuickReply = (
   sender: Bot,
@@ -58,14 +60,18 @@ export function makeGroupQueue(
     lead: Bot,
     groupId: string,
     recipients: ReadonlyArray<TaskAgentId>,
+    routine?: RunModes & { readonly taskId: string },
   ) {
     return yield* sql.withTransaction(
       Effect.gen(function* () {
         const inserted = yield* sql`INSERT OR IGNORE INTO bot_dispatches
         (message_id, fingerprint, project_id, group_id, recipient_id, thread_id, sent, created_at)
-        VALUES (${id}, 'group-chat', ${lead.projectId}, ${groupId}, ${lead.agent.id},
+        VALUES (${id}, ${routine ? "group-routine" : "group-chat"}, ${lead.projectId}, ${groupId}, ${lead.agent.id},
           ${lead.threadId}, 1, ${DateTime.formatIso(yield* DateTime.now)}) RETURNING message_id`;
         if (!inserted.length) return false;
+        if (routine)
+          yield* sql`INSERT INTO bot_group_routines(brief_id,task_id,runtime_mode,interaction_mode)
+          VALUES (${id},${routine.taskId},${routine.runtimeMode},${routine.interactionMode})`;
         for (const [index, recipient] of recipients.entries()) {
           yield* sql`INSERT INTO bot_group_addresses (brief_id,recipient_id,position,state,reason)
           VALUES (${id},${recipient},${index},${index < LIMIT ? "queued" : "failed"},
@@ -87,19 +93,6 @@ export function makeGroupQueue(
         message.notification ||
         message.senderThreadId ||
         message.linkedSender
-      )
-        return;
-      // Check the original request, even after the user has started a newer turn.
-      const { runs } = yield* threads.getThreadRecords(threadId, ["runs"], {
-        runForMessageId: brief,
-      });
-      if (
-        runs.some(
-          (run) =>
-            run.threadId === threadId &&
-            run.userMessageId === brief &&
-            ["cancelled", "interrupted", "rolled_back"].includes(run.status),
-        )
       )
         return;
       return message.text;
@@ -146,6 +139,7 @@ export function makeGroupQueue(
                 { groupId, senderId, recipientId, requestId: `address-${position}`, text },
                 threadId,
                 brief,
+                current !== undefined,
               ).pipe(Effect.match({ onSuccess: () => null, onFailure: (error) => error }));
         if (failure?.code === "bot_group_busy") {
           full.add(threadId);
@@ -166,7 +160,7 @@ export function makeGroupQueue(
   ) {
     const read = sql<Question>`SELECT d.message_id AS "messageId",d.recipient_id AS "recipientId"
       FROM bot_dispatches d JOIN bot_dispatches r ON r.message_id=d.root_message_id
-      WHERE d.sender_id=${lead.agent.id} AND d.source_message_id=${brief}
+      WHERE d.root_message_id=${brief}
         AND d.group_id=${groupId} AND d.sent=1 AND r.thread_id=${lead.threadId}
         AND r.recipient_id=${lead.agent.id} ORDER BY d.rowid LIMIT 8`;
     const replies = new Map<MessageId, string>();

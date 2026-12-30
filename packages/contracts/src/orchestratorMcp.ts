@@ -79,7 +79,7 @@ const OrchestratorMcpSchedule = Schema.Union([
   OrchestratorMcpScheduleFromJsonString,
 ]).annotate({
   description:
-    "Trigger: {type:'interval',everyMs}, {type:'fixed_time',timeOfDay,weekdays?}, {type:'once',runAt}, or {type:'webhook'}.",
+    "Trigger: {type:'interval',everyMs}, {type:'fixed_time',timeOfDay,weekdays?}, {type:'once',runAt}, {type:'monitor',everyMs,quietWhenUnchanged?} with gateScript, or {type:'webhook'}.",
 });
 
 const OrchestratorMcpTargetOptionsFromRecord = Schema.Record(
@@ -932,6 +932,8 @@ export const OrchestratorMcpScheduleTaskInput = Schema.Struct({
   projectId: OrchestratorMcpProjectTarget,
   prompt: OrchestratorMcpPrompt,
   schedule: OrchestratorMcpSchedule,
+  destination: ScheduledTask.fields.destination,
+  gateScript: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
   title: Schema.optional(OrchestratorMcpTitle),
   enabled: Schema.optional(Schema.Boolean.annotate({ description: "Default true." })),
   bindToCurrentThread: Schema.optional(
@@ -976,6 +978,11 @@ export const OrchestratorMcpScheduledTask = Schema.Struct({
   freshSession: Schema.Boolean,
   sendMode: ScheduledTask.fields.sendMode,
   schedule: ScheduledTaskSchedule,
+  destination: ScheduledTask.fields.destination,
+  lastRunAt: ScheduledTask.fields.lastRunAt,
+  lastRunError: ScheduledTask.fields.lastRunError,
+  runCount: ScheduledTask.fields.runCount,
+  hasGateScript: Schema.optional(Schema.Boolean),
   nextRunAt: Schema.NullOr(IsoDateTime),
   lastRunStatus: ScheduledTaskRunStatus,
   lastRunQueued: ScheduledTask.fields.lastRunQueued,
@@ -1021,6 +1028,8 @@ export const OrchestratorMcpUpdateScheduledTaskInput = Schema.Struct({
   bindToCurrentThread: Schema.optional(Schema.Boolean),
   freshSession: Schema.optional(Schema.Boolean),
   sendMode: OrchestratorMcpScheduleTaskInput.fields.sendMode,
+  destination: ScheduledTask.fields.destination,
+  gateScript: OrchestratorMcpScheduleTaskInput.fields.gateScript,
 });
 export type OrchestratorMcpUpdateScheduledTaskInput =
   typeof OrchestratorMcpUpdateScheduledTaskInput.Type;

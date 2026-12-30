@@ -28,6 +28,8 @@ export type ScheduleDraft = WebhookDedupeDraft & {
   readonly runAt: string;
   readonly weekdays: ReadonlyArray<number>;
   readonly intervalMinutes: string;
+  /** Keep the monitor and its cursor policy when editing its interval. */
+  readonly monitor?: Extract<ScheduledTask["schedule"], { type: "monitor" }>;
   readonly signature: ScheduledTaskWebhookSignature | null;
   readonly maxDeliveryAgeMinutes: string;
   readonly filters: ReadonlyArray<WebhookFilterDraft>;
@@ -62,10 +64,12 @@ export function scheduleDraftForTask(task: Pick<ScheduledTask, "schedule">): Sch
       };
     case "once":
       return { ...DEFAULT_SCHEDULE, mode: "once", runAt: task.schedule.runAt };
+    case "monitor":
     case "interval":
       return {
         ...DEFAULT_SCHEDULE,
         mode: "interval",
+        ...(task.schedule.type === "monitor" && { monitor: task.schedule }),
         intervalMinutes: String(Math.max(1, task.schedule.everyMs / 60_000)),
       };
     case "webhook":
@@ -145,7 +149,8 @@ export function scheduleFromDraft(
   if (draft.mode === "interval") {
     const minutes = parseIntervalMinutes(draft.intervalMinutes);
     const everyMs = Math.round(minutes * 60_000);
-    return minutes >= 1 && Number.isSafeInteger(everyMs) ? { type: "interval", everyMs } : null;
+    if (!(minutes >= 1 && Number.isSafeInteger(everyMs))) return null;
+    return draft.monitor ? { ...draft.monitor, everyMs } : { type: "interval", everyMs };
   }
   const weekdays = [...new Set(draft.weekdays)].sort((a, b) => a - b);
   if (
@@ -223,7 +228,7 @@ export function describeSchedule(
       msg`Once, ${{ date: formatRunAtDate(runAt) }} at ${{ time: formatRunAtTime(runAt) }}`,
     );
   }
-  if (task.schedule.type === "interval")
+  if (task.schedule.type === "interval" || task.schedule.type === "monitor")
     return formatScheduledTaskInterval(task.schedule.everyMs, resolve);
   const days = task.schedule.weekdays?.length
     ? repeatLabel(task.schedule.weekdays, resolve, locale)

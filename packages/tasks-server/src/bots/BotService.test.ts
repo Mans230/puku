@@ -6,6 +6,7 @@ import {
   ProviderInstanceId,
   RunId,
   ScheduledTaskId,
+  type ScheduledTask,
   ThreadId,
   type OrchestrationV2DomainEvent,
 } from "@t3tools/contracts";
@@ -36,6 +37,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import {
+  ProviderRegistry,
   ManagedProjectFolders,
   ProjectStoreV2,
   runExperimentalFeatureMigrations,
@@ -57,7 +59,10 @@ import { TaskAgentService } from "../agents/TaskAgentService.ts";
 import { TASK_MIGRATION_CONTRIBUTION } from "../persistence/migrations/index.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
 import { TaskRepositoryLive } from "../persistence/TaskRepositoryLive.ts";
-import { withMentionNote } from "./BotMentions.ts";
+import { ServerActivation } from "../../../../apps/server/src/serverActivation.ts";
+import * as ServerSettings from "../../../../apps/server/src/serverSettings.ts";
+import { TaskSourceWake, TaskSourceWakeLive } from "../agents/TaskSourceWake.ts";
+import { BotMentions, layer as BotMentionsLayer, withMentionNote } from "./BotMentions.ts";
 import { BotWorkOwner } from "./BotWorkOwner.ts";
 import { BotService, layer as BotServiceLayer, type MemoryPage } from "./BotService.ts";
 
@@ -106,6 +111,7 @@ const harness = Effect.gen(function* () {
   const entered = yield* Deferred.make<void>();
   const gate = yield* Deferred.make<void>();
   const dispatched: Array<Dispatched> = [];
+  const scheduled: TaskId[] = [];
   const welcomes: Array<Parameters<ThreadManagementService["Service"]["sendToThread"]>[0]> = [];
   /** Every thread command as it is dispatched, for a test to wait on. */
   const sent = yield* Queue.unbounded<Dispatched>();
@@ -171,6 +177,8 @@ const harness = Effect.gen(function* () {
         thread: {
           id: threadId,
           title: "Saved bot",
+          archivedAt: null,
+          ...(threadId === botThread && { runtimeMode: "full-access", interactionMode: "default" }),
           projectId: project,
           modelSelection,
           deletedAt: null,
@@ -223,7 +231,7 @@ const harness = Effect.gen(function* () {
     Layer.provide(Layer.mock(ProjectStoreV2)({ getShell: () => Effect.succeedSome({} as never) })),
     Layer.provide(
       Layer.mock(TaskAgentService)({
-        scheduleTaskChanged: () => Effect.void,
+        scheduleTaskChanged: ({ task }) => Effect.sync(() => void scheduled.push(task.id)),
         scheduleAgentChanged: () => Effect.void,
       }),
     ),
@@ -250,6 +258,8 @@ const harness = Effect.gen(function* () {
     workspaceMoves,
     moveRefusal,
     services,
+    threads,
+    scheduled,
   };
 });
 
@@ -1339,6 +1349,88 @@ it.effect(
         assert.notEqual((yield* assign("two", "Different")).id, first.id);
       }),
     ),
+);
+
+it.effect(
+  "a retried webhook occurrence schedules one tracked task and reports once to its bot",
+  () =>
+    Effect.gen(function* () {
+      const { services, threads, scheduled, gate, dispatched } = yield* harness;
+      yield* Deferred.succeed(gate, undefined);
+      const layer = Layer.mergeAll(BotMentionsLayer, TaskSourceWakeLive).pipe(
+        Layer.provideMerge(services),
+        Layer.provide(threads),
+        Layer.provide(Layer.mock(ProviderRegistry)({ getProviders: Effect.succeed([]) })),
+        Layer.provide(SecureRandom.layerWebCrypto),
+        Layer.provide(ServerSettings.layerTest({}).pipe(Layer.orDie)),
+        Layer.provide(Layer.succeed(ServerActivation, Effect.never)),
+      );
+      yield* Effect.gen(function* () {
+        yield* seedBot;
+        yield* TestClock.setTime(Date.parse(timestamp) + 60000);
+        const mentions = yield* BotMentions;
+        const task: ScheduledTask = {
+          id: ScheduledTaskId.make("scheduled-task:review"),
+          schedule: { type: "webhook", signature: null },
+          destination: "bot_task",
+          title: "Review",
+          prompt: "Review delivery",
+          enabled: true,
+          projectId: project,
+          threadId: botThread,
+          workspaceStrategy: { type: "root" },
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          createdBy: "agent",
+          creationSource: "mcp",
+          createdAt: timestamp,
+          updatedAt: timestamp,
+          sendMode: "queue",
+          nextRunAt: null,
+          lastRunAt: null,
+          lastRunStatus: "never",
+          lastRunError: null,
+          runCount: 0,
+        };
+        const occurrence = MessageId.make(
+          "scheduled-task-message:scheduled-task:review:webhook:delivery:1",
+        );
+        const dispatch = mentions.runRoutine(task, occurrence, task.prompt);
+        yield* dispatch;
+        yield* dispatch;
+        assert.lengthOf(scheduled, 1);
+        const repo = yield* TaskRepository;
+        const taskId = scheduled[0]!;
+        const saved = Option.getOrThrow(yield* repo.getById({ id: taskId }));
+        assert.equal(saved.sourceThreadId, botThread);
+        assert.deepNestedInclude(saved.metadata, {
+          routine: {
+            scheduledTaskId: task.id,
+            occurrenceId: occurrence,
+            trigger: "webhook",
+          },
+        });
+        yield* repo.createAgentRun({
+          id: TaskAgentRunId.make("routine-run"),
+          taskId,
+          agentId: botId,
+          threadId: taskThread,
+          modelSelection,
+          status: "completed",
+          startedAt: timestamp,
+          completedAt: timestamp,
+          triggerRunId: null,
+          continuesRunId: null,
+        });
+        const wake = yield* TaskSourceWake;
+        yield* wake.sweep;
+        yield* wake.sweep;
+        assert.lengthOf(dispatched, 1);
+        assert.equal(dispatched[0]?.threadId, botThread);
+        assert.equal(dispatched[0]?.notification?.source.kind, "task_agent_run");
+      }).pipe(Effect.provide(layer));
+    }),
 );
 
 it.effect("bot_assign tasks report to the bot chat and count in its run counts", () =>

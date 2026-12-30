@@ -41,6 +41,67 @@ const fixture = Effect.gen(function* () {
   return { schedules, id: task.id };
 });
 
+it.effect(
+  "routine summaries expose activity and trigger metadata without tokens or gate commands",
+  () =>
+    Effect.gen(function* () {
+      const { schedules, id } = yield* fixture;
+      const saved = (yield* schedules.list()).tasks[0]!;
+      const listing = Schedules.ScheduledTaskService.of({
+        ...schedules,
+        list: () =>
+          schedules.list().pipe(
+            Effect.map((list) => ({
+              ...list,
+              tasks: [
+                {
+                  ...saved,
+                  schedule: { type: "webhook" as const, signature: null },
+                  webhook: {
+                    path: "/private",
+                    url: "https://example.com/private",
+                    hasSecret: true,
+                  },
+                  destination: "bot_task" as const,
+                  runCount: 3,
+                  lastRunAt: saved.createdAt,
+                  lastRunError: "Could not start.",
+                },
+                {
+                  ...saved,
+                  schedule: { type: "monitor" as const, everyMs: 60000 },
+                  gateScript: "private-script",
+                },
+              ],
+            })),
+          ),
+      });
+      const result = yield* Mcp.OrchestratorMcpService.pipe(
+        Effect.flatMap((mcp) => mcp.listScheduledTasks(client, {})),
+        Effect.provide(Mcp.layer),
+        Effect.provideService(Schedules.ScheduledTaskService, listing),
+      );
+      expect(result.tasks[0]).toMatchObject({
+        scheduledTaskId: id,
+        destination: "bot_task",
+        runCount: 3,
+        lastRunAt: saved.createdAt,
+        lastRunError: "Could not start.",
+        webhookSignature: "set",
+      });
+      expect(result.tasks[1]).toMatchObject({
+        destination: "thread",
+        schedule: { type: "monitor", everyMs: 60000 },
+        hasGateScript: true,
+      });
+      for (const task of result.tasks) {
+        expect(task).not.toHaveProperty("gateScript");
+        expect(task).not.toHaveProperty("webhookUrl");
+        expect(task).not.toHaveProperty("prompt");
+      }
+    }).pipe(Effect.provide(layerCore)),
+);
+
 it.effect("an MCP edit cannot recreate a concurrently deleted schedule", () =>
   Effect.gen(function* () {
     const { schedules, id } = yield* fixture;

@@ -947,6 +947,44 @@ it.effect.each([
   }).pipe(Effect.provide(SqlitePersistence.layerMemory));
 });
 
+it.effect(
+  "a bound webhook sends one tracked occurrence through the registered bot task handler",
+  () => {
+    const threadId = ThreadId.make("bot-chat:seeded");
+    return withService(
+      ({ service, launches }) =>
+        Effect.gen(function* () {
+          const calls = yield* Queue.unbounded<string>();
+          yield* service.registerBotTask!((routine, occurrence, prompt) =>
+            Effect.gen(function* () {
+              assert.equal(routine.threadId, threadId);
+              assert.include(prompt, "pull/45");
+              yield* Queue.offer(calls, occurrence);
+            }),
+          );
+          const { task } = yield* service.upsert(
+            yield* webhookTaskInput({ threadId, destination: "bot_task" }),
+          );
+          const request = requestFor(task, { relayDeliveryId: "routine" });
+          const accepted = yield* waitForSpan(
+            service.triggerWebhook(request),
+            "ScheduledTaskService.runWebhookDelivery",
+          );
+          assert.equal(accepted._tag, "accepted");
+          const replayed = yield* service.triggerWebhook(request);
+          assert.deepEqual(replayed, { ...accepted, outcome: "duplicate" } as typeof replayed);
+          assert.equal(yield* Queue.size(calls), 1);
+          assert.equal(
+            yield* Queue.take(calls),
+            "scheduled-task-message:" + task.id + ":webhook:delivery:relay:routine",
+          );
+          assert.equal(yield* Queue.size(launches), 0);
+        }).pipe(Effect.scoped),
+      { threads: [threadId] },
+    );
+  },
+);
+
 it.effect("a held request already delivered directly runs only once", () =>
   withService(({ service, launches }) =>
     Effect.gen(function* () {
@@ -1177,6 +1215,43 @@ it.effect("a coalesced window fails its delivery when the task row cannot be rea
     { workers },
   );
 });
+
+it.effect("recovers an acknowledged immediate webhook queued behind an interrupted launch", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const gate = yield* Deferred.make<void>();
+    const pending = yield* withService(
+      ({ service, launches }) =>
+        Effect.gen(function* () {
+          const { task } = yield* service.upsert(yield* webhookTaskInput());
+          yield* service.triggerWebhook(requestFor(task));
+          yield* Queue.take(launches);
+          const accepted = yield* service.triggerWebhook(requestFor(task));
+          if (accepted._tag !== "accepted") return yield* Effect.die("Not accepted");
+          assert.lengthOf(
+            yield* sql`SELECT 1 FROM scheduled_task_webhook_pending WHERE delivery_id=${accepted.deliveryId} AND state='immediate'`,
+            1,
+          );
+          return accepted.deliveryId;
+        }),
+      { sql, gate, workers: new Map() },
+    );
+    const workers = new Map<string, Effect.Effect<void>>();
+    yield* withService(
+      ({ launches }) =>
+        Effect.gen(function* () {
+          yield* drainPendingDispatch(workers);
+          const replayed = yield* Queue.clear(launches);
+          assert.lengthOf(
+            replayed.filter((input) => input.commandId.endsWith(pending)),
+            1,
+          );
+          assert.isEmpty(yield* sql`SELECT * FROM scheduled_task_webhook_pending`);
+        }),
+      { sql, workers },
+    );
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
 
 it.effect("recovers a persisted coalescing window after restarting the service", () => {
   const workers = new Map<string, Effect.Effect<void>>();

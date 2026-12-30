@@ -4,6 +4,7 @@ import {
   MessageId,
   RunId,
   ThreadId,
+  type OrchestrationV2DomainEvent,
   type OrchestrationV2Notification,
   type OrchestrationV2Run,
 } from "@t3tools/contracts";
@@ -20,6 +21,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as RcMap from "effect/RcMap";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -39,10 +41,11 @@ import { archivedBotRefusal, BotService } from "./BotService.ts";
 import { makeBotAccountFallback } from "./BotAccountFallback.ts";
 import { makeBotDispatches } from "./BotDispatches.ts";
 import { makeGroupRetry } from "./BotGroupRetry.ts";
-import { recentGroupWork } from "./BotGroupWork.ts";
+import { canContinueQuestion, recentGroupWork } from "./BotGroupWork.ts";
 import {
   continuedRunId,
   isGroupThread,
+  isMemberThread,
   isPeerRequest,
   isPresidentBrief,
   isWelcome,
@@ -71,6 +74,9 @@ const clip = (text: string, length: number) =>
     ? `${text.slice(0, length)}\n[Puku shortened this message for the excerpt: ${text.length - length} more characters not shown. The original message is complete.]`
     : text;
 const isTaskError = Schema.is(TaskError);
+const decodePeerContext = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
+);
 
 /** Follow only explicit links in the recipient's chat. The projection can be
  * several continuations ahead of an end event still waiting on the relay. */
@@ -159,9 +165,8 @@ const make = Effect.gen(function* () {
   const retryGroupQuestion = makeGroupRetry(sql, bots, threads, providers);
   // Serializes startup recovery with mention creation so recover never sees a row mid-send.
   const lock = yield* Semaphore.make(1);
-  // A removal, move or group edit can race the end of a run; only one of them settles a mention.
-  // Take `lock` first when both are needed.
-  const settling = yield* Semaphore.make(1);
+  // Backoff serializes only attempts for the same receipt.
+  const settling = yield* RcMap.make({ lookup: (_id: string) => Semaphore.make(1) });
   const columns = sql`message_id AS "messageId", agent_id AS "agentId",
     bot_thread_id AS "botThreadId", origin_thread_id AS "originThreadId", run_id AS "runId", context,
     retry_message_id AS "retryMessageId"`;
@@ -535,69 +540,91 @@ const make = Effect.gen(function* () {
    * Settles a pending mention once: with the ended run's reply, or why there is none. Without a
    * run it only settles one whose reply can no longer come back.
    */
-  const answer = Effect.fn("BotMentions.answer")(function* (
-    row: MentionRow,
-    ended: OrchestrationV2Run | null,
-  ) {
-    let run = ended;
-    const [open] = yield* sql<{
-      readonly runId: string | null;
-    }>`SELECT run_id AS "runId" FROM bot_mentions
+  const answer = Effect.fn("BotMentions.answer")(
+    function* (row: MentionRow, ended: OrchestrationV2Run | null) {
+      let run = ended;
+      const [open] = yield* sql<{
+        readonly runId: string | null;
+      }>`SELECT run_id AS "runId" FROM bot_mentions
       WHERE message_id = ${row.messageId} AND status = 'pending'
         AND retry_message_id IS ${row.retryMessageId}`;
-    // A continuation can already own the same message when the prior run's end arrives.
-    if (!open || (run && open.runId !== null && open.runId !== run.id)) return;
-    const botThreadId = ThreadId.make(row.botThreadId);
-    const peer = row.messageId.startsWith("bot-peer:");
-    const lost = yield* lostReason(row.messageId);
-    if (lost !== null) {
-      const name = yield* botName(row);
-      yield* record(row, name, `${row.messageId}\nlost`, "reply", {
-        outcome: "failed",
-        summary: `${name} didn't reply`,
-        detail: lost,
-      });
-      yield* lost === LOST.removed
-        ? sql`DELETE FROM bot_mentions WHERE message_id = ${row.messageId}`
-        : sql`UPDATE bot_mentions SET status = 'done' WHERE message_id = ${row.messageId}`;
-      return;
-    }
-    if (run === null) return;
-    if (peer) {
-      yield* sql`UPDATE bot_dispatches SET sent = 1
+      // A continuation can already own the same message when the prior run's end arrives.
+      if (!open || (run && open.runId !== null && open.runId !== run.id)) return;
+      const botThreadId = ThreadId.make(row.botThreadId);
+      const peer = row.messageId.startsWith("bot-peer:");
+      const lost = yield* lostReason(row.messageId);
+      if (lost !== null) {
+        const name = yield* botName(row);
+        yield* lost === LOST.removed
+          ? sql`DELETE FROM bot_mentions WHERE message_id = ${row.messageId}`
+          : sql`UPDATE bot_mentions SET status = 'done' WHERE message_id = ${row.messageId}`;
+        yield* record(row, name, `${row.messageId}\nlost`, "reply", {
+          outcome: "failed",
+          summary: `${name} didn't reply`,
+          detail: lost,
+        });
+        return;
+      }
+      if (run === null) return;
+      if (peer) {
+        yield* sql`UPDATE bot_dispatches SET sent = 1
         WHERE message_id = ${row.messageId} AND thread_id = ${run.threadId} AND sent = 0`;
-    }
-    let { reply, failure } =
-      run.status === "completed" || run.status === "failed"
-        ? yield* replyText(botThreadId, run)
-        : { reply: undefined, failure: undefined };
-    if (peer && (run.status !== "completed" || !reply)) {
-      const { runs } = yield* threads.getThreadRecords(botThreadId, ["runs"]);
-      const latest = latestContinuation(run, runs);
-      if (latest.id !== run.id) {
-        const claimed = yield* sql`UPDATE bot_mentions SET run_id = ${latest.id}
+      }
+      let { reply, failure } =
+        run.status === "completed" || run.status === "failed"
+          ? yield* replyText(botThreadId, run)
+          : { reply: undefined, failure: undefined };
+      if (peer && (run.status !== "completed" || !reply)) {
+        const { runs } = yield* threads.getThreadRecords(botThreadId, ["runs"]);
+        const latest = latestContinuation(run, runs);
+        if (
+          latest.id !== run.id &&
+          (yield* canContinueQuestion(
+            sql,
+            threads,
+            row.messageId,
+            latest.threadId,
+            !!latest.usageLimitContinuationOfRunId,
+          ))
+        ) {
+          const claimed = yield* sql`UPDATE bot_mentions SET run_id = ${latest.id}
           WHERE message_id = ${row.messageId} AND status = 'pending' AND run_id IS ${open.runId}
             AND retry_message_id IS ${row.retryMessageId} RETURNING message_id`;
-        if (!claimed.length || isActiveRun(latest) || latest.status === "queued") return;
-        run = latest;
-        ({ reply, failure } = yield* replyText(botThreadId, run));
+          if (!claimed.length || isActiveRun(latest) || latest.status === "queued") return;
+          run = latest;
+          ({ reply, failure } = yield* replyText(botThreadId, run));
+        }
       }
-    }
-    const name = yield* botName(row);
-    const notification = mentionReply(
-      name,
-      run,
-      peer ? reply?.slice(0, 8000) : reply,
-      peer ? undefined : failure,
-    );
-    if (notification === null) return;
-    if (peer && notification.outcome === "failed" && (yield* retryGroupQuestion(row, run))) return;
-    yield* record(row, name, `${row.messageId}\n${run.id}`, "reply", notification);
-    const wake =
-      peer && notification.outcome === "completed" && row.originThreadId.startsWith("bot-group:");
-    yield* sql`UPDATE bot_mentions SET status = 'done', run_id = ${run.id}, wake_lead = ${wake ? 1 : 0}
-      WHERE message_id = ${row.messageId} AND status='pending' AND (run_id IS NULL OR run_id=${run.id})`;
-  }, settling.withPermits(1));
+      const name = yield* botName(row);
+      const notification = mentionReply(
+        name,
+        run,
+        peer ? reply?.slice(0, 8000) : reply,
+        peer ? undefined : failure,
+      );
+      if (notification === null) return;
+      if (peer && notification.outcome === "failed" && (yield* retryGroupQuestion(row, run)))
+        return;
+      const wake =
+        peer &&
+        notification.outcome === "completed" &&
+        isGroupThread(ThreadId.make(row.originThreadId));
+      const changed =
+        yield* sql`UPDATE bot_mentions SET status = 'done', run_id = ${run.id}, wake_lead = ${wake ? 1 : 0}
+      WHERE message_id = ${row.messageId} AND status='pending' AND (run_id IS NULL OR run_id=${run.id})
+      RETURNING message_id`;
+      if (changed.length)
+        yield* record(row, name, `${row.messageId}\n${run.id}`, "reply", notification).pipe(
+          Effect.catch(() => Effect.logWarning("Could not post a settled bot reply.")),
+        );
+    },
+    (effect, row) =>
+      Effect.scoped(
+        RcMap.get(settling, row.messageId).pipe(
+          Effect.flatMap((permit) => permit.withPermits(1)(effect)),
+        ),
+      ),
+  );
 
   const pendingFor = (run: OrchestrationV2Run) =>
     sql<MentionRow>`SELECT ${columns} FROM bot_mentions WHERE status = 'pending'
@@ -615,9 +642,33 @@ const make = Effect.gen(function* () {
       run.usageLimitContinuationOfRunId,
       run.manualContinuationOfRunId,
     ].filter((id): id is RunId => id !== undefined);
-    if (continued.length > 0)
-      yield* sql`UPDATE bot_mentions SET run_id = ${run.id}, status = 'pending', wake_lead=0
-        WHERE bot_thread_id = ${run.threadId} AND ${sql.in("run_id", continued)}`;
+    if (continued.length > 0) {
+      if (run.threadId.startsWith("bot-member:")) {
+        yield* lock.withPermits(1)(
+          Effect.gen(function* () {
+            const [row] = yield* sql<{ id: string }>`SELECT message_id AS id FROM bot_mentions
+              WHERE bot_thread_id=${run.threadId} AND ${sql.in("run_id", continued)}`;
+            if (
+              !row ||
+              (yield* lostReason(row.id)) !== null ||
+              !(yield* canContinueQuestion(
+                sql,
+                threads,
+                row.id,
+                run.threadId,
+                !!run.usageLimitContinuationOfRunId,
+              ))
+            )
+              return;
+            yield* sql`UPDATE bot_mentions SET run_id = ${run.id}, status = 'pending', wake_lead=0
+            WHERE message_id=${row.id} AND ${sql.in("run_id", continued)}`;
+          }),
+        );
+      } else {
+        yield* sql`UPDATE bot_mentions SET run_id = ${run.id}, status = 'pending', wake_lead=0
+          WHERE bot_thread_id = ${run.threadId} AND ${sql.in("run_id", continued)}`;
+      }
+    }
     yield* sql`UPDATE bot_mentions SET run_id = ${run.id}
       WHERE bot_thread_id = ${run.threadId}
       AND ((message_id = ${run.userMessageId} AND run_id IS NULL AND retry_message_id IS NULL)
@@ -681,11 +732,12 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  const schedules = yield* makeThreadScheduleActions;
   const dispatches = makeBotDispatches(
     (fields) => digest(botMemoryData(fields)),
     sql,
     repository,
-    yield* makeThreadScheduleActions,
+    schedules,
     (yield* SecureRandom.SecureRandom).uuidV4(),
     bots,
     threads,
@@ -702,11 +754,13 @@ const make = Effect.gen(function* () {
         if (row) yield* answer(row, run);
       }).pipe(Effect.mapError(asError)),
     (sender, target, key, text, options) => {
-      const summary = options.inGroup
-        ? options.initiatedByBot
-          ? `${sender.agent.name} asked ${target.agent.name}`
-          : `Assigned to ${target.agent.name}`
-        : `${sender.agent.name} sent to ${target.agent.name}`;
+      const summary = options.assignment
+        ? `Assigned to ${target.agent.name}`
+        : options.inGroup
+          ? options.initiatedByBot
+            ? `${sender.agent.name} asked ${target.agent.name}`
+            : `Asked ${target.agent.name}`
+          : `${sender.agent.name} sent to ${target.agent.name}`;
       // In a group chat, user-addressed prompts are already visible in the user's own bubble.
       const detail = options.inGroup && !options.initiatedByBot ? "" : text;
       return record(
@@ -726,6 +780,8 @@ const make = Effect.gen(function* () {
     },
   );
 
+  if (schedules.registerBotTask) yield* schedules.registerBotTask(dispatches.runRoutine);
+
   // A slow check only needs to run once more after the latest change.
   const followLinks = Stream.suspend(() => repository.changes).pipe(
     Stream.filter((change) => change.kind === "sync" || change.agentsChanged === true),
@@ -739,30 +795,38 @@ const make = Effect.gen(function* () {
     Stream.runForEach(() => dispatches.drainQuestions),
   );
 
+  const relayEvent = Effect.fnUntraced(
+    function* (event: OrchestrationV2DomainEvent) {
+      if (event.type === "run.created") yield* onRunCreated(event.payload);
+      else if (
+        event.type === "run.updated" &&
+        !isActiveRun(event.payload) &&
+        event.payload.status !== "queued"
+      ) {
+        yield* onRunEnded(event.payload);
+        if (isGroupThread(event.payload.threadId)) yield* dispatches.drainQuestions;
+      } else if (event.type === "runtime-request.updated" && event.payload.status === "pending") {
+        yield* onRequest(event.threadId, event.payload.id);
+      }
+    },
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Could not relay a bot's reply to the chat it was asked from", { cause }),
+    ),
+  );
+
   const relayRuns = Stream.suspend(() => threads.streamDomainEvents).pipe(
     Stream.runForEach((event) => {
-      const handled =
-        event.type === "run.created"
-          ? onRunCreated(event.payload)
-          : event.type === "run.updated" &&
-              !isActiveRun(event.payload) &&
-              event.payload.status !== "queued"
-            ? onRunEnded(event.payload).pipe(
-                Effect.andThen(
-                  isGroupThread(event.payload.threadId) ? dispatches.drainQuestions : Effect.void,
-                ),
-              )
-            : event.type === "runtime-request.updated" && event.payload.status === "pending"
-              ? onRequest(event.threadId, event.payload.id)
-              : Effect.void;
-      return handled.pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("Could not relay a bot's reply to the chat it was asked from", {
-            cause,
-          }),
-        ),
-      );
+      // Keep creation events in order. A member's retry timer must not hold up
+      // other rooms. Concurrent observers of this receipt serialize in answer.
+      const handled = relayEvent(event);
+      return event.type === "run.updated" &&
+        isMemberThread(event.payload.threadId) &&
+        !isActiveRun(event.payload) &&
+        event.payload.status !== "queued"
+        ? handled.pipe(Effect.forkScoped, Effect.asVoid)
+        : handled;
     }),
+    Effect.scoped,
     Effect.mapError(asError),
   );
 
@@ -805,15 +869,26 @@ const make = Effect.gen(function* () {
         if (messages.has(id)) return;
       }
       const name = yield* botName(row);
+      yield* sql`UPDATE bot_mentions SET status = 'done' WHERE message_id = ${row.messageId}`;
       yield* record(row, name, `${row.messageId}\nlost`, "reply", {
         outcome: "failed",
         summary: `${name} didn't reply`,
         detail: "The message never reached its chat. Send it again.",
       });
-      yield* sql`UPDATE bot_mentions SET status = 'done' WHERE message_id = ${row.messageId}`;
       return;
     }
-    const run = latestContinuation(start, runs);
+    const latest = latestContinuation(start, runs);
+    const run =
+      latest.id === start.id ||
+      (yield* canContinueQuestion(
+        sql,
+        threads,
+        row.messageId,
+        latest.threadId,
+        !!latest.usageLimitContinuationOfRunId,
+      ))
+        ? latest
+        : start;
     if (run.id !== row.runId)
       yield* sql`UPDATE bot_mentions SET run_id = ${run.id}
           WHERE message_id = ${row.messageId} AND run_id IS ${row.runId} AND status = 'pending'`;
@@ -841,18 +916,24 @@ const make = Effect.gen(function* () {
       }
       const rows = yield* sql<MentionRow>`SELECT ${columns} FROM bot_mentions
           WHERE status = 'pending'`;
-      for (const row of rows) {
-        yield* recoverRow(row).pipe(
-          Effect.catch((cause) =>
-            Effect.logWarning("Could not recover a pending bot mention", {
-              messageId: row.messageId,
-              cause,
-            }),
-          ),
-        );
-      }
+      return rows;
     },
     lock.withPermits(1),
+    Effect.flatMap((rows) =>
+      Effect.forEach(
+        rows,
+        (row) =>
+          recoverRow(row).pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("Could not recover a pending bot mention", {
+                messageId: row.messageId,
+                cause,
+              }),
+            ),
+          ),
+        { concurrency: 8, discard: true },
+      ),
+    ),
     Effect.mapError(asError),
   );
 
@@ -895,7 +976,7 @@ const make = Effect.gen(function* () {
       const [row] = yield* sql<MentionRow>`SELECT ${columns} FROM bot_mentions
         WHERE (message_id = ${messageId} OR retry_message_id = ${messageId}) AND bot_thread_id = ${input.threadId}`;
       if (row === undefined) return "";
-      const safeContext = row.context.replaceAll("<", "\\u003c");
+      let safeContext = row.context.replaceAll("<", "\\u003c");
       if (isPeerRequest(messageId)) {
         const [shared] = yield* sql<{ readonly threadId: ThreadId; readonly brief: MessageId }>`
           SELECT root.thread_id AS "threadId", root.message_id AS brief FROM bot_dispatches d
@@ -903,6 +984,33 @@ const make = Effect.gen(function* () {
           WHERE d.message_id = ${row.messageId} AND d.thread_id = ${input.threadId}`;
         let guidance = "Do not relay. Only your final answer is returned to the sender.";
         if (shared && (yield* lostReason(row.messageId)) === null) {
+          const outstanding = yield* sql<{
+            id: MessageId;
+          }>`SELECT d.message_id AS id FROM bot_dispatches d
+            JOIN bot_mentions m USING(message_id) WHERE d.root_message_id=${shared.brief}
+            AND d.sender_id=${row.agentId} AND m.origin_thread_id=${input.threadId}
+            AND d.sent=1 ORDER BY d.rowid LIMIT 8`;
+          const brief = (yield* threads.getMessagesById(shared.threadId, [shared.brief])).get(
+            shared.brief,
+          );
+          const questionId = MessageId.make(row.messageId);
+          const question = (yield* threads.getMessagesById(input.threadId, [questionId])).get(
+            questionId,
+          );
+          const data = yield* decodePeerContext(row.context);
+          safeContext = botMemoryData({
+            ...data,
+            briefId: shared.brief,
+            originalBrief: (data.sender &&
+            typeof data.sender === "object" &&
+            "initiatedBy" in data.sender &&
+            data.sender.initiatedBy === "user"
+              ? (question?.text ?? input.text).replace(/^[^\n]*\n\n/u, "")
+              : brief?.text
+            )?.slice(0, 2000),
+            question: (question?.text ?? input.text).slice(0, 2000),
+            outstanding: outstanding.map(({ id }) => id),
+          });
           const own = yield* recentGroupWork(sql, shared.threadId, input.projectId, row.agentId);
           guidance = `This is a shared group question. Reply in your own voice. Stick to this group's facts. Read shared notes with bot_group_memory when needed. For a status check, report what you can verify now and leave ongoing monitoring to an assigned task. If necessary, use bot_peers with this groupId, bot_message with groupId, recipientId, requestId and text to ask a different member one focused question, and bot_wait for the answer. Never send back to an earlier sender. Your question and final answer are visible in the group.`;
           const recent = yield* excerpt(shared.threadId, shared.brief).pipe(

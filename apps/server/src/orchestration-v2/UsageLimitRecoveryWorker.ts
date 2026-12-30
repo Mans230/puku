@@ -47,6 +47,8 @@ const makeSweep = Effect.gen(function* () {
     });
     let acted = false;
     for (const thread of candidates) {
+      // Shared consultations have their own bounded retry policy and reservation.
+      if (thread.id.startsWith("bot-member:")) continue;
       const command = limitRecoveryCommand(
         thread,
         preferences.autoResumeLimitedThreads,

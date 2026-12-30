@@ -32,6 +32,19 @@ const ScheduledTaskIntervalSchedule = Schema.Struct({
   everyMs: ScheduledTaskIntervalMs,
 });
 
+const ScheduledTaskMonitorSchedule = Schema.Struct({
+  type: Schema.Literal("monitor"),
+  everyMs: ScheduledTaskIntervalMs.check(
+    Schema.isGreaterThanOrEqualTo(MIN_SCHEDULED_TASK_INTERVAL_MS),
+  ),
+  quietWhenUnchanged: Schema.optional(Schema.Boolean),
+}).annotate({
+  description:
+    "Poll gateScript stdout. First poll sets a baseline. Wake only on changes by default.",
+});
+
+const ScheduledTaskDestination = Schema.Literals(["thread", "bot_task"]);
+
 const ScheduledTaskFixedTimeSchedule = Schema.Struct({
   type: Schema.Literal("fixed_time"),
   timeOfDay: TimeOfDay,
@@ -207,6 +220,7 @@ const ScheduledTaskUpsertWebhookSchedule = Schema.Struct({
 /** Accept legacy sub-minute schedules so users can still manage them. */
 export const ScheduledTaskSchedule = Schema.Union([
   ScheduledTaskIntervalSchedule,
+  ScheduledTaskMonitorSchedule,
   ScheduledTaskFixedTimeSchedule,
   ScheduledTaskOnceSchedule,
   ScheduledTaskWebhookSchedule,
@@ -222,6 +236,7 @@ export const ScheduledTaskUpsertSchedule = Schema.Union([
       description: "Min 60000.",
     }),
   }),
+  ScheduledTaskMonitorSchedule,
   ScheduledTaskFixedTimeSchedule,
   ScheduledTaskOnceSchedule,
   ScheduledTaskUpsertWebhookSchedule,
@@ -268,6 +283,7 @@ export const ScheduledTask = Schema.Struct({
   prompt: TrimmedNonEmptyString,
   enabled: Schema.Boolean,
   schedule: ScheduledTaskSchedule,
+  destination: Schema.optional(ScheduledTaskDestination),
   projectId: ProjectId,
   threadId: Schema.NullOr(ThreadId),
   threadMode: Schema.optional(ScheduledTaskThreadMode),
@@ -333,6 +349,7 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   prompt: TrimmedNonEmptyString,
   enabled: Schema.Boolean,
   schedule: ScheduledTaskUpsertSchedule,
+  destination: Schema.optional(ScheduledTaskDestination),
   projectId: ProjectId,
   /** Omitted or null: keep the stored thread, which a first run may have bound since the form opened. */
   threadId: Schema.optional(Schema.NullOr(ThreadId)),

@@ -21,7 +21,10 @@ import { afterEach, vi } from "vite-plus/test";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { ServerActivation } from "../serverActivation.ts";
-import { makeScheduledTaskServiceLayer } from "../../testkit/ScheduledTaskHarness.ts";
+import {
+  makeScheduledTaskServiceLayer,
+  makeStubLaunchResult,
+} from "../../testkit/ScheduledTaskHarness.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -210,6 +213,45 @@ it.effect("keeps a one-time task due when an edited-out gate skips the run", () 
       yield* TestClock.adjust("15 seconds");
       expect(yield* Ref.get(prompts)).toEqual(["Updated"]);
     }).pipe(Effect.provide(gatedLayer));
+  }),
+);
+
+it.effect("a monitor records a quiet baseline and sends each change only once", () =>
+  Effect.gen(function* () {
+    const prompts: string[] = [];
+    let output = "version one";
+    const layer = makeScheduledTaskServiceLayer({
+      processRunner: { run: () => Effect.succeed({ ...processRunOutput(0), stdout: output }) },
+      decorateLaunch: (real) => ({
+        ...real,
+        isNonGitProject: () => Effect.succeed(false),
+        launch: (request) =>
+          Effect.sync(() => {
+            prompts.push(request.initialMessage?.text ?? "");
+            return makeStubLaunchResult(ThreadId.make("monitor-thread"), request, false);
+          }),
+      }),
+    });
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const { task } = yield* service.upsert(
+        yield* decodeInput({
+          ...input,
+          schedule: { type: "monitor", everyMs: 60000 },
+          gateScript: "print-version",
+          workspaceStrategy: { type: "existing_worktree", worktreePath: "/repo" },
+        }),
+      );
+      const poll = service.runNow({ id: task.id });
+      expect((yield* poll).task.runCount).toBe(0);
+      expect((yield* poll).task.runCount).toBe(0);
+      expect(prompts).toEqual([]);
+      output = "version two";
+      expect((yield* poll).task.runCount).toBe(1);
+      expect((yield* poll).task.runCount).toBe(1);
+      expect(prompts).toHaveLength(1);
+      expect(prompts[0]).toContain("version two");
+    }).pipe(Effect.provide(layer));
   }),
 );
 

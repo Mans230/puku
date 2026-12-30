@@ -1120,7 +1120,7 @@ function ScheduledTaskThreadLink({
   );
 }
 
-function WebhookDeliveriesDialog({
+export function WebhookDeliveriesDialog({
   environmentId,
   task,
   onClose,
@@ -1840,7 +1840,7 @@ function ScheduledTaskEditorForm({
       return;
     }
     if (
-      schedule.type === "interval" &&
+      (schedule.type === "interval" || schedule.type === "monitor") &&
       (!Number.isSafeInteger(schedule.everyMs) || schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS)
     ) {
       reportFailure(gt`Invalid interval`, gt`Enter an interval of at least one minute.`);
@@ -2244,6 +2244,7 @@ function ScheduledTaskEditorForm({
                     mode === "fixed" ||
                     mode === "once" ||
                     mode === "interval" ||
+                    mode === "monitor" ||
                     mode === "webhook"
                   )
                     setDraft((current) => {
@@ -2278,6 +2279,11 @@ function ScheduledTaskEditorForm({
                 <Toggle value="interval">
                   <T>Every interval</T>
                 </Toggle>
+                {offersGateScripts || draft.scheduleMode === "monitor" ? (
+                  <Toggle value="monitor">
+                    <T>Monitor</T>
+                  </Toggle>
+                ) : null}
                 {isProductFeatureShown("scheduledTaskWebhooks") ||
                 draft.scheduleMode === "webhook" ? (
                   <Toggle
@@ -2577,7 +2583,11 @@ function ScheduledTaskEditorForm({
 
           {offersGateScripts && draft.scheduleMode !== "webhook" ? (
             <div className="space-y-2">
-              <Field label={gt`Gate script`} hint={gt`optional`} htmlFor="scheduled-task-gate">
+              <Field
+                label={gt`Gate script`}
+                hint={draft.scheduleMode === "monitor" ? gt`Required` : gt`optional`}
+                htmlFor="scheduled-task-gate"
+              >
                 <Input
                   id="scheduled-task-gate"
                   // oxlint-disable-next-line t3code/no-untranslated-copy -- example shell command
@@ -2589,7 +2599,13 @@ function ScheduledTaskEditorForm({
                 />
               </Field>
               <p className="text-xs text-muted-foreground">
-                <T>Runs before each scheduled run. The agent starts only if it exits 0.</T>
+                {draft.scheduleMode === "monitor" ? (
+                  <T>
+                    The first check sets a baseline. Later checks send changed output to the agent.
+                  </T>
+                ) : (
+                  <T>Runs before each scheduled run. The agent starts only if it exits 0.</T>
+                )}
               </p>
             </div>
           ) : null}

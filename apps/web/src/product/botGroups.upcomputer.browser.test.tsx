@@ -446,9 +446,7 @@ describe("Bot groups", () => {
     await using screen = await render(
       <>
         <p>Check the release</p>
-        {card(
-          mention(room, "sent", { outcome: "updated", summary: "Assigned to Writer", detail: "" }),
-        )}
+        {card(mention(room, "sent", { outcome: "updated", summary: "Asked Writer", detail: "" }))}
         {card(
           mention(room, "reply", {
             outcome: "completed",
@@ -458,7 +456,7 @@ describe("Bot groups", () => {
         )}
       </>,
     );
-    const divider = screen.getByText("Assigned to Writer", { exact: true });
+    const divider = screen.getByText("Asked Writer", { exact: true });
     await expect.element(divider).toBeVisible();
     const handoff = divider.element().closest<HTMLElement>("[data-v2-item-type]")!;
     expect(getComputedStyle(handoff).alignItems).toBe("center");

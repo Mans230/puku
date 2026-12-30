@@ -270,9 +270,10 @@ function makeTaskAgentAdapter(
               const at = yield* DateTime.now;
               const id = ProviderTurnId.make(`provider-turn:${input.attemptId}`);
               yield* Queue.offer(events, providerTurn(input, id, "running", at));
-              // A completion report can quote an earlier held request in its notification history.
+              // A completion report or the original brief in a member's context can quote
+              // a held request. Only the current request controls the fake provider.
               if (
-                input.message.text.includes(HOLD) &&
+                input.message.text.replace(/<bot_peer>[\s\S]*?<\/bot_peer>/gu, "").includes(HOLD) &&
                 !input.message.messageId.startsWith("message:task-source-wake:")
               ) {
                 held.set(id, input);

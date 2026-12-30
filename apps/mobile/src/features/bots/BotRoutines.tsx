@@ -77,6 +77,8 @@ export function BotRoutines({
   };
   const scheduleLabel = ({ schedule, nextRunAt }: ScheduledTask) => {
     if (schedule.type === "webhook") return gt`On webhook`;
+    if (schedule.type === "monitor")
+      return gt`Monitor every ${{ minutes: schedule.everyMs / 60_000 }} min`;
     if (schedule.type === "interval") return formatScheduledTaskInterval(schedule.everyMs, m);
     if (schedule.type === "once") {
       const at = new Date(schedule.runAt);
@@ -126,6 +128,21 @@ export function BotRoutines({
                 ? scheduleLabel(task)
                 : gt`${{ schedule: scheduleLabel(task) }} · Paused`}
             </Text>
+            {task.destination === "bot_task" ? (
+              <Text className="text-sm text-foreground-muted">{gt`Tracked task`}</Text>
+            ) : null}
+            {task.enabled &&
+            !task.blockedByPolicy &&
+            (task.schedule.type === "webhook" || task.nextRunAt) ? (
+              <Text className="text-sm text-foreground-muted">
+                {task.schedule.type === "webhook"
+                  ? gt`Listening`
+                  : gt`Next run ${{ time: new Date(task.nextRunAt!).toLocaleString() }}`}
+              </Text>
+            ) : null}
+            {task.lastRunAt ? (
+              <Text className="text-sm text-foreground-muted">{gt`Last run ${{ time: new Date(task.lastRunAt).toLocaleString() }}`}</Text>
+            ) : null}
             {task.blockedByPolicy ? (
               <Text className="text-sm text-foreground-muted">{task.blockedByPolicy}</Text>
             ) : null}
@@ -148,10 +165,22 @@ export function BotRoutines({
                   })
                 }
               />
+              {task.schedule.type === "webhook" ? (
+                <Button
+                  label={gt`Deliveries`}
+                  disabled={unavailable || !canEdit}
+                  onPress={() =>
+                    navigation.navigate("SettingsScheduledTaskDeliveries", {
+                      environmentId,
+                      id: task.id,
+                    })
+                  }
+                />
+              ) : null}
               <Button
                 label={task.enabled ? gt`Pause` : gt`Resume`}
                 accessibilityHint={task.title}
-                disabled={unavailable || !canToggle}
+                disabled={unavailable || !canToggle || (!task.enabled && !!task.blockedByPolicy)}
                 onPress={() => void toggle(task)}
               />
             </View>

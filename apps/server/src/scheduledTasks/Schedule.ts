@@ -27,7 +27,7 @@ export function nextScheduledRunAt(
       ? runAt.value
       : null;
   }
-  if (schedule.type === "interval") {
+  if (schedule.type === "interval" || schedule.type === "monitor") {
     // Intervals advance elapsed time, including across daylight-saving changes.
     const interval = effectiveIntervalMs(schedule.everyMs);
     if (intervalDueAt === undefined) return DateTime.addDuration(from, interval);
@@ -65,6 +65,7 @@ function weekdayKey(weekdays: ReadonlyArray<number> | undefined): string {
 }
 
 export function isSameSchedule(a: ScheduledTaskSchedule, b: ScheduledTaskSchedule): boolean {
+  if (a.type === "monitor") return b.type === "monitor" && a.everyMs === b.everyMs;
   if (a.type === "interval") {
     return (
       b.type === "interval" && effectiveIntervalMs(a.everyMs) === effectiveIntervalMs(b.everyMs)

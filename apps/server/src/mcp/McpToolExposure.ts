@@ -251,6 +251,9 @@ export const make = (
       ) {
         terms.push("schedule_task");
       }
+      if (terms.some((term) => /^(?:monitors?|watch|routines?|recurring|webhooks?)$/u.test(term))) {
+        terms.push("schedule_task", "list_scheduled_tasks");
+      }
       const catalog = tools();
       const ranked = catalog
         .filter((tool) => tool.name !== TOOL_SEARCH && tool.name !== TOOL_CALL)

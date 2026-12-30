@@ -57,7 +57,8 @@ export function scheduledTaskDefaultModel(
 }
 
 export type ScheduleDraft = WebhookDedupeDraft & {
-  readonly mode: "fixed_time" | "once" | "interval" | "webhook";
+  readonly mode: "fixed_time" | "once" | "interval" | "webhook" | "monitor";
+  readonly quietWhenUnchanged?: boolean | undefined;
   readonly timeOfDay: string;
   /** ISO time for a one-time run. Empty until the user picks the "Once" mode. */
   readonly runAt: string;
@@ -105,10 +106,14 @@ export function scheduleDraftForTask(task: Pick<ScheduledTask, "schedule">): Sch
       };
     case "once":
       return { ...DEFAULT_SCHEDULE, mode: "once", runAt: task.schedule.runAt };
+    case "monitor":
     case "interval":
       return {
         ...DEFAULT_SCHEDULE,
-        mode: "interval",
+        mode: task.schedule.type,
+        ...(task.schedule.type === "monitor" && {
+          quietWhenUnchanged: task.schedule.quietWhenUnchanged,
+        }),
         intervalMinutes: String(Math.max(1, task.schedule.everyMs / 60_000)),
       };
     case "webhook":
@@ -197,10 +202,13 @@ export function scheduleFromDraft(
     const runAt = new Date(draft.runAt);
     return Number.isNaN(runAt.getTime()) ? null : { type: "once", runAt: runAt.toISOString() };
   }
-  if (draft.mode === "interval") {
+  if (draft.mode === "interval" || draft.mode === "monitor") {
     const minutes = parseIntervalMinutes(draft.intervalMinutes);
     const everyMs = Math.round(minutes * 60_000);
-    return minutes >= 1 && Number.isSafeInteger(everyMs) ? { type: "interval", everyMs } : null;
+    if (!(minutes >= 1 && Number.isSafeInteger(everyMs))) return null;
+    return draft.mode === "monitor"
+      ? { type: "monitor", everyMs, quietWhenUnchanged: draft.quietWhenUnchanged }
+      : { type: "interval", everyMs };
   }
   const weekdays = [...new Set(draft.weekdays)].sort((a, b) => a - b);
   if (

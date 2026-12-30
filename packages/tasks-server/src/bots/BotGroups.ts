@@ -16,6 +16,7 @@ import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 import type { makeThreadScheduleActions } from "../../../../apps/server/src/extensionApi.ts";
 import type { TaskRepository } from "../persistence/TaskRepository.ts";
+import { countGroupWork } from "./BotGroupWork.ts";
 import { recordParticipation } from "../sharedMemory/threadEligibility.ts";
 
 type GroupRow = Omit<BotGroup, "memberIds" | "presidentId" | "threadId"> & {
@@ -143,35 +144,8 @@ export function makeBotGroups(
     Effect.mapError(asError),
   );
 
-  const activeWork = Effect.fn("BotGroups.activeWork")(function* (
-    group: BotGroup,
-    includeUnreported = false,
-  ) {
-    if (!group.threadId) return 0;
-    const [active] = yield* sql<{ readonly n: number }>`
-      SELECT (
-        SELECT COUNT(*) FROM bot_dispatches d JOIN bot_mentions m ON m.message_id = d.message_id
-        JOIN bot_dispatches r ON r.message_id = d.root_message_id
-        WHERE d.group_id = ${group.id} AND r.thread_id = ${group.threadId} AND m.status = 'pending'
-      ) + (
-        SELECT COUNT(*) FROM tasks t WHERE (
-          t.root_thread_id = ${group.threadId} OR
-          (t.root_thread_id IS NULL AND t.source_thread_id = ${group.threadId})
-        ) AND t.parent_task_id IS NULL AND t.archived_at IS NULL AND (
-          EXISTS (SELECT 1 FROM task_agent_runs ar WHERE ar.task_id = t.id
-            AND (ar.completed_at IS NULL ${includeUnreported ? sql`OR ar.source_wake_at IS NULL` : sql``}))
-          OR (t.audience = 'agent' AND t.status = 'To Do'
-            AND NOT EXISTS (SELECT 1 FROM task_agent_runs ar WHERE ar.task_id = t.id))
-        )
-      ) ${
-        includeUnreported
-          ? sql`+ (SELECT COUNT(*) FROM bot_group_addresses q
-          JOIN bot_dispatches r ON r.message_id=q.brief_id
-          WHERE r.group_id=${group.id} AND r.thread_id=${group.threadId} AND q.state='queued')`
-          : sql``
-      } AS n`;
-    return active?.n ?? 0;
-  }, Effect.mapError(asError));
+  const activeWork = (group: BotGroup, includeUnreported = false) =>
+    countGroupWork(sql, group, includeUnreported).pipe(Effect.mapError(asError));
 
   // Only dispatches explicitly addressed to this group belong in its history. A late reply can
   // belong to a much older dispatch, so apply the limit after merging the two timelines.

@@ -153,6 +153,8 @@ function describeSchedule(
       msg`Once, ${{ date: formatRunAtDate(runAt) }} at ${{ time: formatRunAtTime(runAt) }}`,
     );
   }
+  if (task.schedule.type === "monitor")
+    return resolve(msg`Monitor every ${{ minutes: task.schedule.everyMs / 60_000 }} min`);
   if (task.schedule.type === "interval")
     return formatScheduledTaskInterval(task.schedule.everyMs, resolve);
   const days = task.schedule.weekdays?.length
@@ -1330,6 +1332,9 @@ function TaskForm({
                     ]
                   : []),
                 { value: "interval", label: gt`Interval` },
+                ...(offersGateScripts || draft.schedule.mode === "monitor"
+                  ? [{ value: "monitor" as const, label: gt`Monitor` }]
+                  : []),
                 ...(webhookDenial === undefined || draft.schedule.mode === "webhook"
                   ? [{ value: "webhook" as const, label: gt`On webhook` }]
                   : []),
@@ -1623,7 +1628,9 @@ function TaskForm({
           {offersGateScripts && draft.schedule.mode !== "webhook" ? (
             <>
               <FormField
-                label={gt`Gate script (optional)`}
+                label={
+                  draft.schedule.mode === "monitor" ? gt`Gate script` : gt`Gate script (optional)`
+                }
                 value={draft.gateScript}
                 // oxlint-disable-next-line t3code/no-untranslated-copy -- example shell command
                 placeholder='test -n "$(git status --porcelain)"'
@@ -1632,7 +1639,13 @@ function TaskForm({
                 onChange={(gateScript) => setDraft((current) => ({ ...current, gateScript }))}
               />
               <Text className="px-4 pb-3 text-sm text-foreground-muted">
-                <T>Runs before each scheduled run. The agent starts only if it exits 0.</T>
+                {draft.schedule.mode === "monitor" ? (
+                  <T>
+                    The first check sets a baseline. Later checks send changed output to the agent.
+                  </T>
+                ) : (
+                  <T>Runs before each scheduled run. The agent starts only if it exits 0.</T>
+                )}
               </Text>
             </>
           ) : null}

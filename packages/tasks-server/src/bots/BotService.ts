@@ -16,6 +16,7 @@ import {
   BotAppearanceStyle,
   BotIntro,
   type BotIntroduceInput,
+  type BotRoutineOccurrence,
   type BotMemoryReview,
   BotPortraitId,
   type BotMemoryMode,
@@ -418,6 +419,7 @@ export class BotService extends Context.Service<
       readonly sourceThreadId?: ThreadId;
       readonly sourceRunId?: RunId;
       readonly sourceMessageId?: MessageId;
+      readonly routine?: BotRoutineOccurrence;
       readonly startCeiling?: RunModes;
       readonly requestId: string;
       readonly title: string;
@@ -1551,7 +1553,11 @@ const make = Effect.gen(function* () {
         assigneeAgentRunId: null,
         sourceThreadId: input.sourceThreadId ?? bot.threadId,
         sourceRunId: input.sourceRunId ?? null,
-        metadata: { botId: bot.agent.id, targetAgentId: bot.agent.id },
+        metadata: {
+          botId: bot.agent.id,
+          targetAgentId: bot.agent.id,
+          ...(input.routine && { routine: input.routine }),
+        },
         tags: [TaskTag.make(`bot:${bot.agent.id}`)],
         notBefore: null,
         createdAt: at,

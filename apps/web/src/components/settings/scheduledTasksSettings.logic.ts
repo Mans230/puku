@@ -66,6 +66,8 @@ export function scheduleLabel(
       msg`Once, ${{ time: formatDateTimeTimestamp(schedule.runAt, timestampFormat) }}`,
     );
   }
+  if (schedule.type === "monitor")
+    return resolve(msg`Monitor every ${{ minutes: schedule.everyMs / 60_000 }} min`);
   if (schedule.type === "interval") {
     const minutes = schedule.everyMs / 60_000;
     return Number.isInteger(minutes)
@@ -131,7 +133,7 @@ export function validateScheduledTasksSearch(raw: Record<string, unknown>): {
   };
 }
 
-export type ScheduleMode = "fixed" | "once" | "interval" | "webhook";
+export type ScheduleMode = "fixed" | "once" | "interval" | "webhook" | "monitor";
 export type WorkspaceMode = "root" | "worktree" | "existing_worktree";
 
 export interface DraftState extends WebhookDedupeDraft {
@@ -140,6 +142,7 @@ export interface DraftState extends WebhookDedupeDraft {
   readonly prompt: string;
   readonly enabled: boolean;
   readonly scheduleMode: ScheduleMode;
+  readonly quietWhenUnchanged?: boolean | undefined;
   readonly intervalMinutes: string;
   readonly timeOfDay: string;
   /** Local date and time as a `datetime-local` input value, such as 2026-11-02T15:00. */
@@ -317,9 +320,11 @@ export function scheduleFromDraft(
         : {}),
     };
   }
-  if (draft.scheduleMode === "interval") {
+  if (draft.scheduleMode === "interval" || draft.scheduleMode === "monitor") {
     const everyMs = Math.round(Number(draft.intervalMinutes) * 60_000);
-    return { type: "interval", everyMs };
+    return draft.scheduleMode === "monitor"
+      ? { type: "monitor", everyMs, quietWhenUnchanged: draft.quietWhenUnchanged }
+      : { type: "interval", everyMs };
   }
   const selectedEveryDay = draft.weekdays.size === 0 || draft.weekdays.size === 7;
   return {
@@ -351,8 +356,11 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     prompt: task.prompt,
     enabled: task.enabled,
     scheduleMode: schedule.type === "fixed_time" ? "fixed" : schedule.type,
+    ...(schedule.type === "monitor" && { quietWhenUnchanged: schedule.quietWhenUnchanged }),
     intervalMinutes:
-      schedule.type === "interval" ? String(Math.max(1, schedule.everyMs / 60_000)) : "15",
+      schedule.type === "interval" || schedule.type === "monitor"
+        ? String(Math.max(1, schedule.everyMs / 60_000))
+        : "15",
     // A time input shows nothing for an unpadded hour such as 9:05, which agents may save.
     timeOfDay: schedule.type === "fixed_time" ? schedule.timeOfDay.padStart(5, "0") : "09:00",
     runAt: schedule.type === "once" ? toDateTimeLocalValue(new Date(schedule.runAt)) : "",

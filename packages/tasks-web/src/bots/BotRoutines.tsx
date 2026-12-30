@@ -10,10 +10,12 @@ import {
 } from "@t3tools/contracts";
 import type { Bot } from "@t3tools/tasks-contracts/v1";
 import { useGT, useMessages } from "gt-react";
-import { PencilIcon, PlusIcon } from "lucide-react";
+import { InboxIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { errorToastDescription } from "../../../../apps/web/src/components/errors/ErrorDetails.tsx";
+import { WebhookDeliveriesDialog } from "../../../../apps/web/src/components/settings/ScheduledTasksSettings.tsx";
+import { formatDateTimeTimestamp } from "../../../../apps/web/src/timestampFormat.ts";
 import { scheduleLabel } from "../../../../apps/web/src/components/settings/scheduledTasksSettings.logic.ts";
 import {
   SettingsRow,
@@ -52,7 +54,9 @@ export function BotRoutines({
     label: "bot routine toggle",
   });
   const [busyId, setBusyId] = useState<string | null>(null);
-  const disabled = routineControlsDisabled(archived, canEdit, busyId);
+  const [deliveryId, setDeliveryId] = useState<string | null>(null);
+  const cannotEdit = routineControlsDisabled(archived, canEdit, busyId);
+  const disabled = cannotEdit || !query.data || query.error !== null;
   const routines = query.data?.tasks.filter((task) => task.threadId === bot.threadId);
   const toggle = async (task: ScheduledTask, enabled: boolean) => {
     if (disabled) return;
@@ -79,7 +83,7 @@ export function BotRoutines({
         <Button
           size="xs"
           variant="ghost-muted"
-          disabled={disabled}
+          disabled={cannotEdit}
           onClick={() => open({ threadId: bot.threadId })}
         >
           <PlusIcon />
@@ -100,6 +104,36 @@ export function BotRoutines({
             key={task.id}
             title={task.title}
             description={schedule}
+            status={
+              <div className="flex flex-col gap-1">
+                {task.destination === "bot_task" ? <span>{gt`Tracked task`}</span> : null}
+                <span>
+                  {task.blockedByPolicy ??
+                    (!task.enabled
+                      ? gt`Paused`
+                      : task.schedule.type === "webhook"
+                        ? gt`Listening`
+                        : task.nextRunAt
+                          ? gt`Next run ${{ time: formatDateTimeTimestamp(task.nextRunAt, timestampFormat) }}`
+                          : gt`Not scheduled`)}
+                </span>
+                {task.lastRunAt ? (
+                  <span>{gt`Last run ${{ time: formatDateTimeTimestamp(task.lastRunAt, timestampFormat) }}`}</span>
+                ) : null}
+                {task.lastRunError ? (
+                  <span role="alert" className="wrap-anywhere text-destructive">
+                    {task.lastRunError}
+                  </span>
+                ) : null}
+                {deliveryId === task.id && task.schedule.type === "webhook" && !disabled ? (
+                  <WebhookDeliveriesDialog
+                    environmentId={environmentId}
+                    task={task}
+                    onClose={() => setDeliveryId(null)}
+                  />
+                ) : null}
+              </div>
+            }
             control={
               <div className="flex items-center gap-2">
                 <Button
@@ -111,9 +145,20 @@ export function BotRoutines({
                 >
                   <PencilIcon />
                 </Button>
+                {task.schedule.type === "webhook" ? (
+                  <Button
+                    variant="ghost-muted"
+                    size="icon-xs"
+                    aria-label={gt`Deliveries`}
+                    disabled={disabled}
+                    onClick={() => setDeliveryId(task.id)}
+                  >
+                    <InboxIcon />
+                  </Button>
+                ) : null}
                 <Switch
                   checked={task.enabled}
-                  disabled={disabled}
+                  disabled={disabled || (!task.enabled && !!task.blockedByPolicy)}
                   aria-label={
                     task.enabled
                       ? gt`Pause ${{ title: task.title }}`

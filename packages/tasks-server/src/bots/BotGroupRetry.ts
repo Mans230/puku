@@ -18,6 +18,7 @@ import type {
 import { broaderRunMode } from "../agents/runModes.ts";
 import { fallbackSelections } from "./BotAccountFallback.ts";
 import { sendBotMessage } from "./BotDelivery.ts";
+import { canContinueQuestion, countGroupWork, eligibleBrief } from "./BotGroupWork.ts";
 import type { BotService } from "./BotService.ts";
 import { continuationChain, continuedRunId } from "./BotTurnOrigin.ts";
 
@@ -54,7 +55,8 @@ export function makeGroupRetry(
         readonly projectId: ProjectId;
         readonly lead: TaskAgentId;
         readonly memberSession: number;
-      }>`SELECT g.id, g.settings_json AS settings, g.chat_thread_id AS "threadId",
+        readonly brief: MessageId;
+      }>`SELECT g.id, r.message_id AS brief, g.settings_json AS settings, g.chat_thread_id AS "threadId",
       g.project_id AS "projectId", l.agent_id AS lead,
       EXISTS (SELECT 1 FROM bot_group_sessions s WHERE s.thread_id = d.thread_id
         AND s.room_thread_id = g.chat_thread_id AND s.agent_id = d.recipient_id
@@ -65,7 +67,8 @@ export function makeGroupRetry(
       WHERE d.message_id = ${row.messageId} AND d.thread_id = ${run.threadId}
       AND g.settings_json IS NOT NULL`;
       if (!group) return false;
-      const policy = (yield* decode(group.settings)).retry;
+      const settings = yield* decode(group.settings);
+      const policy = settings.retry;
       if (policy === "wait") return false;
       const original = MessageId.make(row.messageId);
       const previous = Number(/^bot-peer:retry:(\d+):/u.exec(row.retryMessageId ?? "")?.[1] ?? 0);
@@ -107,8 +110,18 @@ export function makeGroupRetry(
       const { thread: recipient, runs } = yield* threads.getThreadRecords(run.threadId, ["runs"]);
       // A continuation may have started during backoff. Its event follows
       // this one in the relay and will take over the pending receipt.
-      if (runs.some((next) => next.threadId === run.threadId && continuedRunId(next) === run.id))
-        return true;
+      const next = runs.findLast(
+        (candidate) => candidate.threadId === run.threadId && continuedRunId(candidate) === run.id,
+      );
+      if (next)
+        return yield* canContinueQuestion(
+          sql,
+          threads,
+          original,
+          run.threadId,
+          !!next.usageLimitContinuationOfRunId,
+        );
+      if ((yield* countGroupWork(sql, group)) > settings.maxConcurrent) return false;
       const own = group.memberSession
         ? (yield* threads.getThreadRecords(member.threadId, [])).thread
         : recipient;
@@ -139,6 +152,7 @@ export function makeGroupRetry(
         if (!(yield* sql`SELECT 1 FROM bot_mentions WHERE ${stillCurrent}`).length) return false;
         const id = `bot-peer:lead:${suffix}`;
         const quote = question.text.replace(/^[^\n]*\n\n/u, "").replace(/^/gmu, "> ");
+        if (!(yield* eligibleBrief(sql, threads, group.threadId, group.brief))) return false;
         yield* threads.sendToThread({
           threadId: group.threadId,
           projectId: group.projectId,
@@ -176,6 +190,7 @@ export function makeGroupRetry(
         if (!backup) return false;
       }
       const id = MessageId.make(`bot-peer:retry:${attempt}:${suffix}`);
+      if (!(yield* eligibleBrief(sql, threads, group.threadId, group.brief))) return false;
       const changed = yield* sql`UPDATE bot_mentions SET retry_message_id = ${id}
       WHERE ${stillCurrent} RETURNING message_id`;
       if (!changed.length) return false;

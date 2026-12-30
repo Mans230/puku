@@ -132,7 +132,7 @@ export const acceptImmediateWebhookDedupe = Effect.fn(
   "ScheduledTaskService.acceptImmediateWebhookDedupe",
 )(function* (
   task: ScheduledTask,
-  request: WebhookRequest,
+  request: CheckedWebhookRequest & { readonly frameId: string },
   deliveryId: string,
   now: number,
   reserve: Effect.Effect<void, "first_rejected" | "rejected" | "queue_full" | ScheduledTaskError>,
@@ -144,6 +144,12 @@ export const acceptImmediateWebhookDedupe = Effect.fn(
   if (yield* hasReplayKey(task.id, replayKey, now)) return "duplicate" as const;
   yield* reserve;
   yield* claimReplayKey(task.id, replayKey, deliveryId, now);
+  const sql = yield* SqlClient.SqlClient;
+  const taskJson = yield* encodePendingTask(task);
+  const requestJson = yield* encodePendingRequest(request);
+  yield* sql`INSERT INTO scheduled_task_webhook_pending
+    (delivery_id, task_id, coalesce_key, due_at, task_json, request_json, delivery_ids_json,state)
+    VALUES (${deliveryId},${task.id},'',${now},${taskJson},${requestJson},json_array(${deliveryId}),'immediate')`;
   return "run" as const;
 });
 
@@ -160,6 +166,7 @@ const PendingRequestJson = Schema.fromJsonString(
     // Absent from windows an older version saved.
     arrival: Schema.optionalKey(Schema.Number),
     checks: Schema.optionalKey(Schema.String),
+    frameId: Schema.optionalKey(Schema.String),
   }),
 );
 const encodePendingRequest = Schema.encodeEffect(PendingRequestJson);

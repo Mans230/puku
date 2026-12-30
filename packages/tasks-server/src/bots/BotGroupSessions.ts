@@ -1,5 +1,11 @@
 import { CommandId, type MessageId, type ModelSelection, ThreadId } from "@t3tools/contracts";
-import { type Bot, type BotGroup, type TaskAgentId, TaskError } from "@t3tools/tasks-contracts/v1";
+import {
+  defaultBotGroupSettings,
+  type Bot,
+  type BotGroup,
+  type TaskAgentId,
+  TaskError,
+} from "@t3tools/tasks-contracts/v1";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 import {
@@ -11,10 +17,14 @@ import { broaderRunMode, type RunModes } from "../agents/runModes.ts";
 import type { makeBotGroups } from "./BotGroups.ts";
 import type { BotService } from "./BotService.ts";
 import { isPeerRequest, turnOrigin } from "./BotTurnOrigin.ts";
+import { eligibleBrief } from "./BotGroupWork.ts";
 import { groupTurnContext } from "./BotContextRecovery.ts";
 
 export const memberRequest = (sql: SqlClient.SqlClient, threadId: ThreadId, origin: MessageId) =>
-  sql`SELECT 1 FROM bot_mentions m
+  sql<{
+    brief: MessageId;
+    status: string;
+  }>`SELECT d.root_message_id AS brief,m.status FROM bot_mentions m
       JOIN bot_group_sessions s ON s.thread_id = m.bot_thread_id AND s.agent_id = m.agent_id
       JOIN bot_groups g ON g.id = s.group_id AND g.chat_thread_id = s.room_thread_id
       JOIN bot_dispatches d ON d.message_id = m.message_id AND d.thread_id = m.bot_thread_id
@@ -167,7 +177,15 @@ export function makeBotGroupSessions(
         return yield* refused();
       const { bot } = current;
       const [receipt] = yield* memberRequest(sql, input.threadId, origin);
-      if (!receipt) return yield* refused();
+      const settings = current.group.settings ?? defaultBotGroupSettings;
+      if (
+        !receipt ||
+        receipt.status !== "pending" ||
+        (input.run?.usageLimitContinuationOfRunId && settings.retry !== "backup") ||
+        (yield* groups.activeWork(current.group)) > settings.maxConcurrent ||
+        !(yield* eligibleBrief(sql, threads, current.group.threadId, receipt.brief))
+      )
+        return yield* refused();
       const own = yield* threads.getThreadShell(bot.threadId);
       const session = yield* threads.getThreadShell(input.threadId);
       const room = yield* threads.getThreadShell(current.group.threadId);
