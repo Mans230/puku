@@ -175,6 +175,12 @@ describe("Node relay log scrubbing", () => {
       connectorToken: "tunnel-connector-token-value",
       clerk: "sk_test_abcdefghijklmnop",
       url: "/v1/hooks/endpointkey1/hook-1/super-secret-token?x=1",
+      botUrl: "/v1/hooks/endpointkey1/bot-hooks/inbound-hook-value?state=hidden-state",
+      upstream:
+        "https://tunnel.example.test/api/extensions/upcomputer.tasks/bot-hooks/upstream-hook-value",
+      hookId: "decoded-hook-value",
+      "x-slack-signature": "v0=slack-signature-value",
+      "x-signature-ed25519": "discord-signature-value",
       pem: "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIA\n-----END PRIVATE KEY-----",
     });
     const scrubbed = Logging.scrubLogLine(line);
@@ -184,6 +190,12 @@ describe("Node relay log scrubbing", () => {
       "tunnel-connector-token-value",
       "sk_test_abcdefghijklmnop",
       "super-secret-token",
+      "inbound-hook-value",
+      "hidden-state",
+      "upstream-hook-value",
+      "decoded-hook-value",
+      "slack-signature-value",
+      "discord-signature-value",
       "MC4CAQAwBQYDK2VwBCIEIA",
     ]) {
       expect(scrubbed).not.toContain(secret);

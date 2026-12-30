@@ -68,7 +68,8 @@ import { recordParticipation } from "../sharedMemory/threadEligibility.ts";
 import { makeFirstUseRecorder } from "../telemetry/firstUse.ts";
 import { cutMiddle, RECOVERY_CHARACTERS, recoveryNote, shortHash } from "./BotContextRecovery.ts";
 import { BotIntroInput, welcomePrompt } from "./BotIntro.ts";
-import { activeTurn, isGroupThread } from "./BotTurnOrigin.ts";
+import { makeBotConnectionOwnerResolver } from "../botConnections/BotConnectionOwner.ts";
+import { activeTurn, isGroupThread, isInboundTurn } from "./BotTurnOrigin.ts";
 
 const now = Effect.map(DateTime.now, DateTime.formatIso);
 const decodeIntro = Schema.decodeUnknownOption(Schema.fromJsonString(BotIntro));
@@ -1627,6 +1628,39 @@ const make = Effect.gen(function* () {
       }),
     );
   }, Effect.mapError(asError));
+  const inboundOwners = yield* makeBotConnectionOwnerResolver();
+  const personalContext = Effect.fn("BotService.personalContext")(
+    function* (input: TurnContextInput) {
+      return yield* rowForThread(input.threadId);
+    },
+    (effect, input) =>
+      effect.pipe(
+        Effect.retry({ times: 1 }),
+        Effect.matchEffect({
+          onFailure: (cause) =>
+            Effect.logWarning("Bot lookup for a turn failed", { cause }).pipe(
+              Effect.as<TurnContext>(
+                botNames.has(input.threadId)
+                  ? {
+                      text: "",
+                      notice: {
+                        code: "bot_context_unavailable",
+                        title: "Bot memory not loaded",
+                        message: `Couldn't load ${botNames.get(input.threadId)}'s memory and instructions for this message, so it replied as a plain chat. Send it again.`,
+                        detail: rawText(cause),
+                      },
+                    }
+                  : { text: "" },
+              ),
+            ),
+          onSuccess: (row) =>
+            row === null
+              ? Effect.succeed<TurnContext>({ text: "" })
+              : context(row, input).pipe(memoryLock.withPermits(1)),
+        }),
+        Effect.mapError((cause) => (isTurnContextRefusal(cause) ? cause : asError(cause))),
+      ),
+  );
   return BotService.of({
     memoryModeChanges: Stream.fromPubSub(memoryModeChanges),
     list: list(),
@@ -2006,38 +2040,30 @@ const make = Effect.gen(function* () {
     // A failed lookup cannot tell a bot chat from any other thread, and every thread's turn
     // passes here, so it must not stop the turn. A chat known to be a bot's still runs, as a
     // plain chat, and says so. Once the thread is a bot's, failures do stop the turn.
-    context: Effect.fn("BotService.context")(
-      function* (input) {
-        return yield* rowForThread(input.threadId);
-      },
-      (effect, input) =>
-        effect.pipe(
-          Effect.retry({ times: 1 }),
-          Effect.matchEffect({
-            onFailure: (cause) =>
-              Effect.logWarning("Bot lookup for a turn failed", { cause }).pipe(
-                Effect.as<TurnContext>(
-                  botNames.has(input.threadId)
-                    ? {
-                        text: "",
-                        notice: {
-                          code: "bot_context_unavailable",
-                          title: "Bot memory not loaded",
-                          message: `Couldn't load ${botNames.get(input.threadId)}'s memory and instructions for this message, so it replied as a plain chat. Send it again.`,
-                          detail: rawText(cause),
-                        },
-                      }
-                    : { text: "" },
-                ),
-              ),
-            onSuccess: (row) =>
-              row === null
-                ? Effect.succeed<TurnContext>({ text: "" })
-                : context(row, input).pipe(memoryLock.withPermits(1)),
-          }),
-          Effect.mapError((cause) => (isTurnContextRefusal(cause) ? cause : asError(cause))),
-        ),
-    ),
+    context: Effect.fn("BotService.turnContext")(function* (input) {
+      if (!(yield* isInboundTurn(threads, input).pipe(Effect.mapError(asError))))
+        return yield* personalContext(input);
+      const refused = new TurnContextRefusal({
+        code: "bot_inbound_unavailable",
+        title: "Bot delivery is no longer available",
+        message: "Check the bot and connection settings, then send the event again.",
+      });
+      if (!input.run) return yield* refused;
+      const owner = yield* inboundOwners
+        .resolve({ threadId: input.threadId, runId: input.run.id })
+        .pipe(Effect.mapError(() => refused));
+      if (owner.kind !== "bot-inbound" || owner.archived) return yield* refused;
+      const bot = yield* get(owner.agentId).pipe(Effect.mapError(asError));
+      if (bot.projectId !== input.projectId || !bot.agent.enabled || bot.agent.archivedAt !== null)
+        return yield* refused;
+      const text = `<upcomputer_bot>\nBot identity: ${bot.agent.id}\nName: ${bot.agent.name}\nInstructions:\n${bot.agent.config.instructions}\n</upcomputer_bot>`;
+      return {
+        text,
+        interactionMode: bot.agent.config.interactionMode ?? "default",
+        recovery: (_note = "", budget = RECOVERY_CHARACTERS) =>
+          cutMiddle(text, budget, "bot instructions"),
+      };
+    }),
     removal: Effect.fn("BotService.removal")(function* (agentId) {
       const row = (yield* rows).find((item) => item.agentId === agentId);
       if (!row) return null;

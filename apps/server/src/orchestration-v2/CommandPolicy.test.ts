@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect";
 
 import { ClaudeProviderCapabilities } from "./Adapters/ClaudeAdapter.ts";
 import { CursorProviderCapabilities } from "@t3tools/provider-cursor/testing";
+import { ensureNotBotTurn } from "./BotOwnTurn.ts";
 import * as CommandPolicy from "./CommandPolicy.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 
@@ -63,6 +64,47 @@ function dispatchProjection(
         : [{ runAttemptId: activeAttemptId, status: "running" }],
   } as unknown as OrchestrationV2ThreadProjection;
 }
+
+it.effect("keeps bot schedules separate during auto-steer, promotion and continuation", () =>
+  Effect.gen(function* () {
+    const projection = dispatchProjection(baseCapabilities);
+    const target = { ...projection.runs[0]!, threadId: ThreadId.make("bot-chat:one") };
+    const scheduled = MessageId.make("scheduled-task-message:webhook");
+    assert.isFalse(
+      CommandPolicy.unattendedSteerAllowed(
+        { ...projection, runs: [target] },
+        target.id,
+        target.modelSelection,
+        false,
+      ),
+    );
+    yield* Effect.flip(ensureNotBotTurn(scheduled, [target], target.id));
+    yield* ensureNotBotTurn(scheduled, [{ ...target, threadId }], target.id);
+    const previous = {
+      ...target,
+      id: RunId.make("before"),
+      userMessageId: scheduled,
+      status: "completed" as const,
+    };
+    for (const key of [
+      "restartContinuationOfRunId",
+      "manualContinuationOfRunId",
+      "usageLimitContinuationOfRunId",
+    ] as const) {
+      const runs = [previous, { ...target, [key]: previous.id }];
+      yield* Effect.flip(ensureNotBotTurn(userMessageId, runs, target.id));
+      for (const intent of ["auto", "steer", "restart"] as const)
+        assert.deepEqual(
+          CommandPolicy.resolveMessageDispatchIntent(
+            { ...projection, runs },
+            { type: "start_immediately" },
+            intent,
+          ),
+          { type: "queue_after_active" },
+        );
+    }
+  }),
+);
 
 it("resolves automatic message delivery from authoritative provider capabilities", () => {
   assert.deepEqual(

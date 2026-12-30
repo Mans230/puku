@@ -35,6 +35,13 @@ import * as BotMentions from "./bots/BotMentions.ts";
 import * as BotMemoryReview from "./bots/BotMemoryReview.ts";
 import { BotContextLive, BOTS_RPC_CONTRIBUTION } from "./bots/contributions.ts";
 import { BotMcpToolsLive } from "./bots/BotMcpTools.ts";
+import {
+  BOT_CONNECTIONS_HTTP_ROUTES,
+  BOT_CONNECTIONS_RPC_CONTRIBUTION,
+  BotConnectionsActivationLive,
+  BotConnectionsServicesLive,
+} from "./botConnections/contributions.ts";
+import { BotConnectionMcpToolsLive } from "./botConnections/BotConnectionMcpTools.ts";
 import { ArtifactMcpToolsLive } from "./artifacts/ArtifactMcpTools.ts";
 import * as Artifacts from "./artifacts/ArtifactService.ts";
 import * as ArtifactThumbnails from "./artifacts/ArtifactThumbnails.ts";
@@ -115,6 +122,7 @@ export const TASKS_SERVER_FEATURE = defineExperimentalServerFeature({
           BotContextLive.pipe(Layer.provide(BotMemoryReview.layer)),
           PlanOrchestratorContextLive,
           SharedMemoryContextLive,
+          BotConnectionsActivationLive.pipe(Layer.provideMerge(BotConnectionsServicesLive)),
           TaskFeatureCountsLive,
         ).pipe(Layer.provideMerge(TaskServicesLive)),
       ),
@@ -132,6 +140,7 @@ export const TASKS_SERVER_FEATURE = defineExperimentalServerFeature({
           ArtifactMcpToolsLive,
           PlanOrchestratorMcpToolsLive,
           SharedMemoryMcpToolsLive,
+          BotConnectionMcpToolsLive,
         ),
       ),
     },
@@ -139,8 +148,10 @@ export const TASKS_SERVER_FEATURE = defineExperimentalServerFeature({
   rpc: [
     ...TASK_RPC_CONTRIBUTIONS,
     BOTS_RPC_CONTRIBUTION,
+    BOT_CONNECTIONS_RPC_CONTRIBUTION,
     ARTIFACTS_RPC_CONTRIBUTION,
     PLAN_ORCHESTRATOR_RPC_CONTRIBUTION,
     SHARED_MEMORY_RPC_CONTRIBUTION,
   ],
+  httpRoutes: BOT_CONNECTIONS_HTTP_ROUTES,
 });

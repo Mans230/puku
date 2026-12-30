@@ -1,4 +1,7 @@
-import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
+import {
+  parseMcpToolExposureMode,
+  type McpToolExposureMode,
+} from "@t3tools/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -25,6 +28,8 @@ const PROXY_DIRECT_TOOLS: ReadonlySet<string> = new Set([...DIRECT_TOOLS, TOOL_C
  * a search word for each group.
  */
 const SEARCH_ONLY_PREFIXES = [
+  "automation_",
+  "task_schedule_",
   "computer_",
   "preview_",
   "t3_preview_",
@@ -80,15 +85,8 @@ const isSearchOnly = (tool: string) =>
  * every tool but the search-only groups (OpenCode, whose models skip `tool_search` for tools they
  * need often).
  */
-export type ListingMode = McpToolExposureMode | "core";
-
-/** Reads the exposure header, including Puku's `core` mode. */
-export const parseListingMode = (value: string | undefined): ListingMode | undefined => {
-  const trimmed = value?.trim();
-  return trimmed === "deferred" || trimmed === "deferred-proxy" || trimmed === "core"
-    ? trimmed
-    : undefined;
-};
+export type ListingMode = McpToolExposureMode;
+export const parseListingMode = parseMcpToolExposureMode;
 
 const MAX_RESULTS = 10;
 // Antigravity caps inline MCP tool results around 10 KB; stay comfortably under it so JSON schemas never truncate.

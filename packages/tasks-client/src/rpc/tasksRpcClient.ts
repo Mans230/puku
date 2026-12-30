@@ -1,5 +1,7 @@
+import type { SessionGrantInput } from "@t3tools/contracts";
 import {
   ARTIFACTS_RPC_METHODS,
+  BOT_CONNECTIONS_RPC_METHODS,
   TASK_AGENTS_RPC_METHODS,
   BOTS_RPC_METHODS,
   SHARED_MEMORY_RPC_METHODS,
@@ -17,10 +19,16 @@ import {
   type SubscribeArtifactChanges,
   type SubscribeSharedMemoryChanges,
   type SubscribePlanOrchestratorChanges,
+  createBotConnectionChangeSubscription,
+  type SubscribeBotConnectionChanges,
   type SubscribeTaskChanges,
 } from "./taskChanges.ts";
 
-import { TasksWebCapabilityUnavailableError, type TasksWebAccess } from "./capabilityGate.ts";
+import {
+  createBotConnectionCapabilityGate,
+  TasksWebCapabilityUnavailableError,
+  type TasksWebAccess,
+} from "./capabilityGate.ts";
 import type { TasksWsRpcProtocolClient } from "./tasksRpcGroup.ts";
 
 type RpcTag = keyof TasksWsRpcProtocolClient & string;
@@ -39,7 +47,15 @@ type RpcUnaryMethod<Tag extends RpcTag> =
     ? (input: RpcInput<Tag>) => Promise<Success>
     : never;
 
+type BotConnectionMethods = typeof BOT_CONNECTIONS_RPC_METHODS;
+type BotConnectionUnaryKey = Exclude<keyof BotConnectionMethods, "subscribe">;
+
+export type BotConnectionsRpcClient = {
+  readonly [Key in BotConnectionUnaryKey]: RpcUnaryMethod<BotConnectionMethods[Key]>;
+} & { readonly subscribe: SubscribeBotConnectionChanges };
+
 export interface TasksWebRpcClient {
+  readonly botConnections: BotConnectionsRpcClient;
   readonly artifacts: {
     readonly list: RpcUnaryMethod<typeof ARTIFACTS_RPC_METHODS.list>;
     readonly get: RpcUnaryMethod<typeof ARTIFACTS_RPC_METHODS.get>;
@@ -165,6 +181,7 @@ export interface TasksWebRpcClient {
 
 export interface CreateTasksWebRpcClientOptions {
   readonly getAccess: () => TasksWebAccess;
+  readonly getSession?: () => SessionGrantInput;
 }
 
 type AccessFlag =
@@ -185,6 +202,26 @@ export function createTasksWebRpcClient(
   requestRpc: TasksWebRpcRequest,
   options: CreateTasksWebRpcClientOptions,
 ): TasksWebRpcClient {
+  const send = <Tag extends RpcTag>(tag: Tag, input: RpcInput<Tag>): Promise<RpcSuccess<Tag>> => {
+    return requestRpc(
+      (client) => {
+        const method = client[tag] as unknown as (
+          payload: RpcInput<Tag>,
+        ) => Effect.Effect<RpcSuccess<Tag>, RpcFailure<Tag>, never>;
+        return method(input);
+      },
+      {
+        method: tag,
+        // These scopes depend only on the method. Keep secret writes out of command metadata.
+        input:
+          tag === BOT_CONNECTIONS_RPC_METHODS.save ||
+          tag === BOT_CONNECTIONS_RPC_METHODS.setCredentials
+            ? undefined
+            : input,
+      },
+    );
+  };
+
   const request = <Tag extends RpcTag>(
     operation: string,
     required: AccessFlag,
@@ -197,42 +234,57 @@ export function createTasksWebRpcClient(
         new TasksWebCapabilityUnavailableError({ operation, reason: access.reason }),
       );
     }
-    return requestRpc(
-      (client) => {
-        const method = client[tag] as unknown as (
-          payload: RpcInput<Tag>,
-        ) => Effect.Effect<RpcSuccess<Tag>, RpcFailure<Tag>, never>;
-        return method(input);
-      },
-      { method: tag, input },
-    );
+    return send(tag, input);
   };
 
+  const connections = createBotConnectionCapabilityGate(
+    () => send(BOT_CONNECTIONS_RPC_METHODS.availability, {}),
+    options.getSession,
+  );
+  const connectionMethod =
+    <Key extends Exclude<BotConnectionUnaryKey, "availability">>(key: Key) =>
+    async (input: RpcInput<BotConnectionMethods[Key]>) => {
+      await connections.requireAccess(key);
+      return send(BOT_CONNECTIONS_RPC_METHODS[key], input);
+    };
+
   /** Runs a change stream of the environment until `signal` aborts. */
-  const listen = <Event, E>(
-    operation: string,
+  const listen = async <Event, E>(
+    operation:
+      | "sharedMemory.subscribe"
+      | "orchestrator.subscribe"
+      | "tasks.subscribe"
+      | "artifacts.subscribe"
+      | "botConnections.subscribe",
     signal: AbortSignal,
     open: (client: TasksWsRpcProtocolClient) => Stream.Stream<Event, E>,
     listener: (event: Event) => void,
     required: AccessFlag = "canReadTasks",
   ) => {
-    const access = options.getAccess();
-    if (!access[required])
-      return Promise.reject(
-        new TasksWebCapabilityUnavailableError({ operation, reason: access.reason }),
-      );
-    return requestRpc((client) => {
-      const aborted = Effect.callback<void>((resume) => {
-        const stop = () => resume(Effect.void);
-        if (signal.aborted) stop();
-        else signal.addEventListener("abort", stop, { once: true });
-        return Effect.sync(() => signal.removeEventListener("abort", stop));
-      });
-      return open(client).pipe(
-        Stream.runForEach((event) => Effect.sync(() => listener(event))),
-        Effect.raceFirst(aborted),
-      );
-    });
+    const connectionsStream = operation === "botConnections.subscribe";
+    if (connectionsStream) {
+      await connections.requireAccess("subscribe");
+      if (signal.aborted) return;
+    } else {
+      const access = options.getAccess();
+      if (!access[required])
+        throw new TasksWebCapabilityUnavailableError({ operation, reason: access.reason });
+    }
+    return requestRpc(
+      (client) => {
+        const aborted = Effect.callback<void>((resume) => {
+          const stop = () => resume(Effect.void);
+          if (signal.aborted) stop();
+          else signal.addEventListener("abort", stop, { once: true });
+          return Effect.sync(() => signal.removeEventListener("abort", stop));
+        });
+        return open(client).pipe(
+          Stream.runForEach((event) => Effect.sync(() => listener(event))),
+          Effect.raceFirst(aborted),
+        );
+      },
+      connectionsStream ? { method: BOT_CONNECTIONS_RPC_METHODS.subscribe, input: {} } : undefined,
+    );
   };
   const subscribe = createTaskChangeSubscription((signal, listener) =>
     listen(
@@ -247,6 +299,17 @@ export function createTasksWebRpcClient(
       "artifacts.subscribe",
       signal,
       (client) => client[ARTIFACTS_RPC_METHODS.subscribe]({}),
+      listener,
+    ),
+  );
+  const subscribeConnections = createBotConnectionChangeSubscription((signal, listener, onReady) =>
+    listen(
+      "botConnections.subscribe",
+      signal,
+      (client) =>
+        client[BOT_CONNECTIONS_RPC_METHODS.subscribe]({}).pipe(
+          Stream.onStart(Effect.sync(onReady)),
+        ),
       listener,
     ),
   );
@@ -356,6 +419,35 @@ export function createTasksWebRpcClient(
           input,
         ),
       subscribe: subscribeOrchestrator,
+    },
+    botConnections: {
+      availability: connections.probe,
+      catalog: connectionMethod("catalog"),
+      list: connectionMethod("list"),
+      get: connectionMethod("get"),
+      status: connectionMethod("status"),
+      activity: connectionMethod("activity"),
+      listLinkableServers: connectionMethod("listLinkableServers"),
+      setPolicy: connectionMethod("setPolicy"),
+      save: connectionMethod("save"),
+      remove: connectionMethod("remove"),
+      setEnabled: connectionMethod("setEnabled"),
+      setCredentials: connectionMethod("setCredentials"),
+      clearCredentials: connectionMethod("clearCredentials"),
+      test: connectionMethod("test"),
+      discoverTools: connectionMethod("discoverTools"),
+      startOAuth: connectionMethod("startOAuth"),
+      oauthStatus: connectionMethod("oauthStatus"),
+      cancelOAuth: connectionMethod("cancelOAuth"),
+      disconnectOAuth: connectionMethod("disconnectOAuth"),
+      linkServer: connectionMethod("linkServer"),
+      unlinkServer: connectionMethod("unlinkServer"),
+      saveBinding: connectionMethod("saveBinding"),
+      removeBinding: connectionMethod("removeBinding"),
+      retryDelivery: connectionMethod("retryDelivery"),
+      approveAction: connectionMethod("approveAction"),
+      rejectAction: connectionMethod("rejectAction"),
+      subscribe: subscribeConnections,
     },
     artifacts: {
       list: (input) => request("artifacts.list", "canReadTasks", ARTIFACTS_RPC_METHODS.list, input),

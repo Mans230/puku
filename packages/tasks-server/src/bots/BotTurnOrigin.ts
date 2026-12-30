@@ -133,6 +133,25 @@ export const turnOrigin = Effect.fn("BotTurnOrigin.turnOrigin")(function* (
   }
 });
 
+/** A continuation can have a new message id even though it still handles a private event. */
+export const isInboundTurn = Effect.fn("BotTurnOrigin.isInboundTurn")(function* (
+  threads: Threads | undefined,
+  input: {
+    readonly threadId: ThreadId;
+    readonly messageId: MessageId;
+    readonly run?: OrchestrationV2Run;
+  },
+) {
+  if (input.threadId.startsWith("bot-ext:") || input.messageId.startsWith("bot-inbound:"))
+    return true;
+  const { run } = input;
+  if (!run) return false;
+  if (run.threadId !== input.threadId || run.userMessageId.startsWith("bot-inbound:")) return true;
+  if (continuedRunId(run) === undefined) return false;
+  if (!threads) return true;
+  return (yield* turnOrigin(threads, run)).startsWith("bot-inbound:");
+});
+
 /** The running turn of a thread with its origin, or null while none runs. */
 export const activeTurn = Effect.fn("BotTurnOrigin.activeTurn")(function* (
   threads: Threads,

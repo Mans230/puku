@@ -30,8 +30,8 @@ function Remove-Secrets([string]$Text) {
     $Text = $Text -replace '(?i)\b(Bearer|DPoP|Basic)\s+[A-Za-z0-9._~+/=-]{8,}', '$1 [redacted]'
     $Text = $Text -replace '\b(sk|pk|whsec)_(live|test)?_?[A-Za-z0-9+/=_-]{8,}', '[redacted-key]'
     $Text = $Text -replace '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '[redacted-email]'
-    $Text = $Text -replace '(?i)((?:token|secret|password|credential|authorization|cookie|api_?key)[A-Za-z0-9_.-]*"?\s*[:=]\s*)"?[^\s",}]{8,}"?', '$1[redacted]'
-    $Text = $Text -replace '(/hooks/[A-Za-z0-9_-]+)/[^\s"?]+', '$1/[redacted]'
+    $Text = $Text -replace '(?i)((?:token|secret|signature|hook[-_]?id|password|credential|authorization|cookie|api_?key)[A-Za-z0-9_.-]*"?\s*[:=]\s*)("(?:[^"\\]|\\.)*"|[^\s",}]+)', '$1[redacted]'
+    $Text = $Text -replace '(/(?:hooks/[A-Za-z0-9_-]+|bot-hooks))/[^\s"?]+', '$1/[redacted]'
     $Text -replace '((?:https?://|/)[^\s"''?#\\]*)\?[^\s"''\\]+', '$1?[redacted]'
 }
 

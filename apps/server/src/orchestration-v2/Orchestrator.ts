@@ -165,7 +165,7 @@ import {
   isCheckpointRestoreIsolated,
   SHARED_WORKSPACE_RESTORE_MESSAGE,
 } from "./CheckpointRestoreSafety.ts";
-import { ensureNotBotTurn, isBotOwnTurn } from "./BotOwnTurn.ts";
+import { ensureNotBotTurn, isBotOwnTurn, needsSeparateBotTurn } from "./BotOwnTurn.ts";
 import { CheckpointServiceV2 } from "./CheckpointService.ts";
 import {
   CanRememberProjectApproval,
@@ -9006,6 +9006,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ) {
       dispatchMode = { type: "start_immediately" };
     }
+    if (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active") {
+      const targetId = dispatchMode.targetRunId;
+      const target = projection.runs.find((run) => run.id === targetId);
+      if (
+        target &&
+        (yield* needsSeparateBotTurn(
+          projection.runs,
+          target,
+          command.scheduledTaskId !== undefined || command.notification?.source?.kind === "monitor",
+        ))
+      ) {
+        dispatchMode = { type: "queue_after_active" };
+      }
+    }
     // A scheduled steer-or-start send never stops, restarts or skips the turn it would join.
     // Decided under the thread lock, so a request or model switch since the scheduler's read counts.
     const unattended = command.scheduledTaskId !== undefined && command.deliveryIntent === "auto";
@@ -9233,6 +9247,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerThread?.providerSessionId != null &&
         (!goalNotice || providerThread.goal?.status === "active") &&
         !isBotOwnTurn(projection.runs, active.id) &&
+        !(yield* needsSeparateBotTurn(
+          projection.runs,
+          active,
+          command.scheduledTaskId !== undefined || command.notification?.source?.kind === "monitor",
+        )) &&
         (activeMessage === undefined || !isNativeMaintenanceCommand(activeMessage))
       ) {
         const session = yield* providerSessions
@@ -14071,7 +14090,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       commandType: command.type,
       cause: "The current turn can't take this message as is, so it stays queued.",
     });
-    if (requiresOwnTurn(queuedMessage.id)) return yield* unattendedRefusal;
+    if (
+      requiresOwnTurn(queuedMessage.id) ||
+      (target &&
+        (yield* needsSeparateBotTurn(
+          projection.runs,
+          target,
+          queuedMessage.scheduledTaskId !== undefined,
+        )))
+    )
+      return yield* unattendedRefusal;
     // Unlike Send now, a scheduled task's promotion never skips, stops, reorders or restarts.
     if (
       command.unattended === true &&

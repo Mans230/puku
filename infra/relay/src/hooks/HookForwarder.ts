@@ -28,6 +28,8 @@ import * as HookInbox from "./HookInbox.ts";
 import { sendUpstream, TUNNEL_OFFLINE_STATUS } from "./upstream.ts";
 
 export const RELAY_HOOK_MAX_BODY_BYTES = 1_048_576;
+const BOT_HOOK_MAX_BODY_BYTES = 256 * 1024;
+const BOT_HOOK_SEGMENT = "bot-hooks";
 export const RELAY_HOOK_RATE_LIMIT = { limit: 60, periodSeconds: 60 } as const;
 /** URL budgets alone are bypassable by minting URLs; cap each endpoint too. */
 export const RELAY_HOOK_ENDPOINT_RATE_LIMIT = { limit: 600, periodSeconds: 60 } as const;
@@ -82,8 +84,8 @@ export const isRelayHookPath = (url: string): boolean => {
 };
 
 /**
- * Keeps the endpoint key, and the hook id only when the path has the hook route's shape. Any
- * other segment after the endpoint key may be a token, so it is redacted.
+ * The last segment is a scheduled task token or a bot hook ID. Keep only the endpoint
+ * key and, for well-shaped paths, the scheduled task ID or literal bot-hooks segment.
  */
 export const redactRelayHookUrl = (url: string): string => {
   const segments = relayRoutedSegments(url);
@@ -94,20 +96,12 @@ export const redactRelayHookUrl = (url: string): string => {
 };
 
 /** Budget decoded tokens so equivalent spellings share limits and wrong tokens cannot exhaust a real sender's budget. */
-const hookBudgetKey = (hook: {
-  readonly endpointKey: string;
-  readonly hookId: string;
-  readonly token: string;
-}) =>
+const hookBudgetKey = (parts: ReadonlyArray<string>) =>
   Effect.promise(() =>
     crypto.subtle.digest(
       "SHA-256",
       // Length-prefixed, so no segment contents can make two keys collide.
-      new TextEncoder().encode(
-        [hook.endpointKey, hook.hookId, hook.token]
-          .map((part) => `${part.length}:${part}`)
-          .join(""),
-      ),
+      new TextEncoder().encode(parts.map((part) => `${part.length}:${part}`).join("")),
     ),
   ).pipe(
     Effect.map((digest) =>
@@ -157,18 +151,22 @@ function parseHookPath(url: string) {
   const search = queryIndex === -1 ? "" : url.slice(queryIndex);
   const segments = path.split("/");
   if (segments.length !== 6) return null;
-  const [, , , endpointKey, rawHookId, rawToken] = segments;
-  if (!endpointKey || !MANAGED_ENDPOINT_KEY_PATTERN.test(endpointKey) || !rawHookId || !rawToken) {
+  const [, , , endpointKey, rawRoute, rawSecret] = segments;
+  if (!endpointKey || !MANAGED_ENDPOINT_KEY_PATTERN.test(endpointKey) || !rawRoute || !rawSecret) {
     return null;
   }
   try {
+    // Reserve /v1/hooks/:endpointKey/bot-hooks/:hookId alongside /:taskId/:token.
+    const route = decodeURIComponent(rawRoute);
+    const secret = decodeURIComponent(rawSecret);
+    const isBot = route.toLowerCase() === BOT_HOOK_SEGMENT;
+    const target = isBot
+      ? { kind: "bot" as const, rawHookId: rawSecret, hookKey: secret }
+      : { kind: "scheduled" as const, rawHookId: rawRoute, rawToken: rawSecret, hookKey: route };
     return {
       endpointKey,
-      hookId: decodeURIComponent(rawHookId),
-      token: decodeURIComponent(rawToken),
-      // Forward the encoded segments byte-for-byte; the environment decodes them.
-      rawHookId,
-      rawToken,
+      target,
+      budget: [endpointKey, isBot ? BOT_HOOK_SEGMENT : route, secret],
       search,
     };
   } catch {
@@ -205,7 +203,7 @@ function forwardedHeaders(headers: Readonly<Record<string, string>>): Record<str
 const hasNoBody = (request: HttpServerRequest.HttpServerRequest) =>
   request.source instanceof Request && request.source.body === null;
 
-const readCappedBody = (request: HttpServerRequest.HttpServerRequest) =>
+const readCappedBody = (request: HttpServerRequest.HttpServerRequest, maxBytes: number) =>
   Effect.suspend(() => {
     if (hasNoBody(request)) {
       return Effect.succeed(new Uint8Array(0));
@@ -215,7 +213,7 @@ const readCappedBody = (request: HttpServerRequest.HttpServerRequest) =>
     return request.stream.pipe(
       Stream.runForEach((chunk) => {
         total += chunk.length;
-        if (total > RELAY_HOOK_MAX_BODY_BYTES) {
+        if (total > maxBytes) {
           return Effect.fail(new HookBodyTooLarge());
         }
         chunks.push(chunk);
@@ -274,23 +272,27 @@ const make = Effect.gen(function* () {
     request: HttpServerRequest.HttpServerRequest,
   ) {
     const outcome = (value: string) => Effect.annotateCurrentSpan({ "relay.hook.outcome": value });
-    if (!FORWARDED_METHODS.has(request.method)) {
-      yield* outcome("method_not_allowed");
-      return errorResponse(405, "method_not_allowed", { allow: "GET, POST, PUT, PATCH" });
-    }
     const receivedAt = DateTime.formatIso(yield* DateTime.now);
     const parsed = parseHookPath(request.url);
     if (!parsed) {
       yield* outcome("invalid_path");
       return hookNotFound();
     }
+    const isBot = parsed.target.kind === "bot";
+    if (isBot ? request.method !== "POST" : !FORWARDED_METHODS.has(request.method)) {
+      yield* outcome("method_not_allowed");
+      return errorResponse(405, "method_not_allowed", {
+        allow: isBot ? "POST" : "GET, POST, PUT, PATCH",
+      });
+    }
     yield* Effect.annotateCurrentSpan({
       "relay.hook.endpoint_key": parsed.endpointKey,
-      "relay.hook_id": parsed.hookId,
+      "relay.hook.kind": parsed.target.kind,
+      ...(isBot ? {} : { "relay.hook_id": parsed.target.hookKey }),
     });
     const endpointAllowed = yield* rateLimiter.allowEndpoint(parsed.endpointKey);
     const hookAllowed =
-      endpointAllowed && (yield* rateLimiter.allowHook(yield* hookBudgetKey(parsed)));
+      endpointAllowed && (yield* rateLimiter.allowHook(yield* hookBudgetKey(parsed.budget)));
     if (!endpointAllowed || !hookAllowed) {
       yield* Effect.annotateCurrentSpan({
         "relay.hook.rate_limit": endpointAllowed ? "hook" : "endpoint",
@@ -300,8 +302,9 @@ const make = Effect.gen(function* () {
         "retry-after": String(RELAY_HOOK_RATE_LIMIT.periodSeconds),
       });
     }
+    const maxBytes = isBot ? BOT_HOOK_MAX_BODY_BYTES : RELAY_HOOK_MAX_BODY_BYTES;
     const declaredLength = Number(request.headers["content-length"] ?? "0");
-    if (Number.isFinite(declaredLength) && declaredLength > RELAY_HOOK_MAX_BODY_BYTES) {
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
       yield* outcome("payload_too_large");
       return errorResponse(413, "payload_too_large");
     }
@@ -320,13 +323,13 @@ const make = Effect.gen(function* () {
     }
     yield* Effect.annotateCurrentSpan({
       "relay.environment_id": endpoint.environmentId,
-      "relay.hook.hold_while_offline": endpoint.holdWhileOffline,
+      "relay.hook.hold_while_offline": !isBot && endpoint.holdWhileOffline,
     });
 
     const body =
       request.method === "GET"
         ? Result.succeed(new Uint8Array(0))
-        : yield* readCappedBody(request).pipe(Effect.result);
+        : yield* readCappedBody(request, maxBytes).pipe(Effect.result);
     if (Result.isFailure(body)) {
       if (body.failure._tag === "HookBodyTooLarge") {
         yield* outcome("payload_too_large");
@@ -344,23 +347,21 @@ const make = Effect.gen(function* () {
       environmentId: endpoint.environmentId,
       deliveryId,
       receivedAt,
-      hookId: parsed.hookId,
+      hookId: parsed.target.hookKey,
       jti: yield* random.uuidV4(),
     });
     const hook = {
       id: deliveryId,
       receivedAt,
       method: request.method,
-      rawHookId: parsed.rawHookId,
-      rawToken: parsed.rawToken,
-      hookKey: parsed.hookId,
+      ...parsed.target,
       query: parsed.search.replace(/^\?/, ""),
       headers: { ...forwardedHeaders(request.headers), [RELAY_HOOK_DELIVERY_HEADER]: proof },
       body: body.success,
     };
     // Keep offline outcomes on the enclosing relay.hooks.forward span.
     const holdOrFail = Effect.fnUntraced(function* (status: 503 | 504, error: string) {
-      if (!endpoint.holdWhileOffline) {
+      if (hook.kind === "bot" || !endpoint.holdWhileOffline) {
         yield* outcome(error);
         return errorResponse(status, error);
       }
@@ -399,7 +400,7 @@ const make = Effect.gen(function* () {
       return yield* holdOrFail(503, "environment_unavailable");
     }
     if (Option.isNone(upstream.success)) {
-      return yield* holdOrFail(504, "environment_timeout");
+      return yield* holdOrFail(isBot ? 503 : 504, "environment_timeout");
     }
     const response = upstream.success.value;
     if (ENVIRONMENT_UNREACHABLE_STATUSES.has(response.status)) {

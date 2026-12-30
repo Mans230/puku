@@ -574,6 +574,11 @@ it.effect("gives the tools to a person's chat and refuses background work and su
     const service = yield* SharedMemory.SharedMemoryService;
     yield* service.save(learned("theme", "Dark"));
     const chat = yield* insertThread("chat");
+    const external = yield* insertThread("bot-ext:external");
+    const inbox = yield* insertThread("inbox");
+    yield* insertBot("inbox-bot", inbox);
+    const resumed = yield* insertThread("resumed");
+    yield* insertBot("resumed-bot", resumed);
     const fork = yield* forkOf("fork", "user");
     const agentFork = yield* forkOf("agent-fork", "agent");
     const adopted = yield* forkOf("adopted-fork", "agent");
@@ -618,6 +623,17 @@ it.effect("gives the tools to a person's chat and refuses background work and su
           Effect.orElseSucceed(() => false),
         );
     assert.isFalse(yield* save(chat, true));
+    assert.isTrue((yield* service.isThreadEligibleForSharedMemory(inbox)).eligible);
+    for (const id of [inbox, external, resumed]) {
+      const context = yield* service.turnContext({
+        ...turn(id),
+        messageId: MessageId.make("bot-inbound:event"),
+        createdBy: "agent",
+      });
+      assert.notInclude(context.text, "Dark");
+      assert.isFalse(yield* save(id));
+      assert.isEmpty((yield* shown(id)).filter((name) => name.startsWith("shared_memory")));
+    }
     const extractor = yield* SharedMemoryExtractor;
     for (const [threadId, allowed] of [
       [chat, true],
@@ -674,22 +690,27 @@ it.effect("gives the tools to a person's chat and refuses background work and su
         Layer.provideMerge(
           Layer.succeed(ThreadManagementService, {
             getThreadShell: (id: ThreadId) => Effect.succeed({ ...openChat, id }),
-            getThreadRecords: (id: ThreadId) =>
-              Effect.succeed({
+            getThreadRecords: (id: ThreadId, _fields: unknown, filter?: { runIds?: string[] }) => {
+              const original = filter?.runIds?.includes("delivery");
+              return Effect.succeed({
                 thread: { ...openChat, id },
                 runs: [
                   {
-                    id: "now",
+                    id: original ? "delivery" : "now",
                     threadId: id,
                     ordinal: 1,
-                    userMessageId: "message",
+                    ...(id === "resumed" &&
+                      !original && { restartContinuationOfRunId: "delivery" }),
+                    userMessageId: id === "inbox" || original ? "bot-inbound:event" : "message",
                     status: "running",
                     startedAt: DateTime.makeUnsafe(0),
                     completedAt: null,
                   },
                 ],
-              }),
-            getMessagesById: () => Effect.succeed(new Map([["message", { id: "message" }]])),
+              });
+            },
+            getMessagesById: (_id: ThreadId, ids: string[]) =>
+              Effect.succeed(new Map(ids.map((id) => [id, { id }]))),
           } as never),
         ),
         Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "shared-memory-test-" })),

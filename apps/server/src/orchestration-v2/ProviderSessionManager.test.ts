@@ -49,6 +49,11 @@ import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { registerOrchestrationInstructionsResolver } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { registerToolCallHintsResolver } from "../provider/ToolCallHints.ts";
+import {
+  AgentToolPolicyRegistry,
+  AgentToolPolicyRegistryLive,
+  DEFAULT_AGENT_TOOL_POLICY_DECISION,
+} from "../mcp/AgentToolPolicy.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -839,6 +844,7 @@ function layerTest(input: {
     EffectOutbox.layer.pipe(Layer.provide(layerTestDatabase)),
     IdAllocator.layer,
     layerConfiguredMcpRegistry,
+    AgentToolPolicyRegistryLive,
     McpProviderSessions.layer,
     ThreadCommandExecutor.layer,
     ProviderSessionManager.layerWithOptions({
@@ -853,6 +859,7 @@ function layerTest(input: {
           IdAllocator.layer,
           layerProviderEventIngestorTest,
           layerConfiguredMcpRegistry,
+          AgentToolPolicyRegistryLive,
           layerTestStores,
           input.installationGateLayer ?? ProviderInstallationGate.layer,
           ThreadCommandExecutor.layer,
@@ -1058,6 +1065,73 @@ function runBrowserAccessScenario(input: {
     return (yield* Ref.get(mcpConfigs))[0];
   });
 }
+
+it.effect("refreshes selected servers on consecutive opens of an attached shared thread", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    yield* Effect.gen(function* () {
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const policies = yield* AgentToolPolicyRegistry;
+      const sessions = yield* McpProviderSessions.McpProviderSessions;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const projectId = ProjectId.make("policy-project");
+      const threadId = ThreadId.make("policy-thread");
+      yield* seedBrowserAccessProject(projectId);
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          yield* makeThreadCreatedEvent({
+            idAllocator,
+            threadId,
+            projectId,
+            now: yield* DateTime.now,
+          }),
+        ],
+      });
+      const providerSessionId = yield* idAllocator.allocate.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+        threadId,
+      });
+      const open = manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+      const runtime = yield* open;
+      const initial = yield* sessions.read(threadId);
+      assert.equal(initial?.tools?.servers.length, 1);
+      yield* policies.register("bot", () =>
+        Effect.succeed({
+          ...DEFAULT_AGENT_TOOL_POLICY_DECISION,
+          revision: "dedicated",
+          suppressNativeServers: true,
+          requireStrictIsolation: true,
+          suppressConfiguredServers: true,
+        }),
+      );
+      assert.strictEqual(yield* open, runtime);
+      const dedicated = yield* sessions.read(threadId);
+      assert.equal(dedicated?.providerSessionId, initial?.providerSessionId);
+      assert.equal(dedicated?.requireStrictIsolation, true);
+      assert.deepStrictEqual(dedicated?.tools?.servers, []);
+      yield* policies.unregister("bot");
+      assert.strictEqual(yield* open, runtime);
+      assert.deepStrictEqual(
+        (yield* sessions.read(threadId))?.tools?.servers,
+        initial?.tools?.servers,
+      );
+    }).pipe(
+      Effect.provide(
+        layerTest({
+          state,
+          serverSettingsLayer: ServerSettings.layerTest({
+            mcpServers: {
+              docs: {
+                enabled: true,
+                transport: { type: "stdio", command: "node", args: [], env: [] },
+              },
+            },
+          }),
+        }),
+      ),
+    );
+  }),
+);
 
 it.effect("ProviderSessionManagerV2 opens independent sessions concurrently", () =>
   Effect.gen(function* () {

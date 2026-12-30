@@ -24,7 +24,7 @@ export const isPlanOrchestratorThread = (thread: {
   readonly lineage: { readonly relationshipToParent: string | null };
   readonly workflowRun?: unknown;
 }): boolean =>
-  !/^bot-(chat|group|member):/.test(thread.id) &&
+  !/^bot-(chat|group|member|ext):/.test(thread.id) &&
   thread.lineage.relationshipToParent !== "subagent" &&
   thread.workflowRun == null;
 

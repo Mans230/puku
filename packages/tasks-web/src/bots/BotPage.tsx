@@ -29,6 +29,7 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import {
+  BOT_CONNECTIONS_RPC_METHODS,
   BOTS_RPC_METHODS,
   botMemoryContext,
   TaskAgentId,
@@ -143,6 +144,7 @@ import { BotGroupConversation } from "./BotGroupConversation.tsx";
 import { BotGroupsPage } from "./BotGroupsPage.tsx";
 import { BotIntroSection } from "./BotIntroSection.tsx";
 import { BotRoutines } from "./BotRoutines.tsx";
+import { BotConnectionsSection } from "./connections/BotConnectionsSection.tsx";
 import { NewBotLead } from "./NewBotLead.tsx";
 import { useAutosave } from "./botAutosave.ts";
 import {
@@ -365,6 +367,10 @@ function BotForm({
   const [adoptRefusal, setAdoptRefusal] = useState<string | null>(null);
   const [removal, setRemoval] = useState<number | null>(null);
   const canWrite = useExperimentalFeatureRpcPermission(environmentId, BOTS_RPC_METHODS.save);
+  const canManageConnections = useExperimentalFeatureRpcPermission(
+    environmentId,
+    BOT_CONNECTIONS_RPC_METHODS.save,
+  );
   const botArchive = useBotArchive();
   const archived = bot !== undefined && isBotArchived(bot);
   const providersByEnvironment = useEnvironmentProviders();
@@ -852,6 +858,13 @@ function BotForm({
         {bot ? (
           <>
             <BotRoutines bot={bot} environmentId={environmentId} archived={archived} />
+            <BotConnectionsSection
+              agentId={bot.agent.id}
+              projectId={bot.projectId}
+              providerInstanceId={selection?.instanceId ?? null}
+              environmentId={environmentId}
+              canManage={!archived && canManageConnections}
+            />
             <MemorySections
               bot={bot}
               environmentId={environmentId}
@@ -919,7 +932,11 @@ function BotForm({
               />
             </SettingsSection>
           </>
-        ) : null}
+        ) : (
+          <p className="px-3 text-sm text-muted-foreground sm:px-4">
+            {gt`Save the bot first to connect apps and MCP servers.`}
+          </p>
+        )}
       </WorkspacePageContainer>
       {botArchive.dialog}
       <AlertDialog

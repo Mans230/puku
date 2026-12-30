@@ -34,13 +34,15 @@ export interface ToolCallHint {
   readonly args: string;
 }
 
-export type McpToolExposureMode = "deferred" | "deferred-proxy";
+export type McpToolExposureMode = "deferred" | "deferred-proxy" | "core";
 
 export function parseMcpToolExposureMode(
   value: string | undefined,
 ): McpToolExposureMode | undefined {
   const trimmed = value?.trim();
-  return trimmed === "deferred" || trimmed === "deferred-proxy" ? trimmed : undefined;
+  return trimmed === "deferred" || trimmed === "deferred-proxy" || trimmed === "core"
+    ? trimmed
+    : undefined;
 }
 
 /**
@@ -100,6 +102,56 @@ export interface McpProviderSessionConfig {
    * Only then should Settings offer sign-in for a failed startup.
    */
   readonly gatewaySignInRequired?: (server: string) => Effect.Effect<boolean>;
+  /** Revision of the tool policy the session was prepared with; absent means the default. */
+  readonly policyRevision?: string;
+  /** Whether the session skips servers configured in the agent's own settings. */
+  readonly suppressNativeServers?: boolean;
+  /** Whether the session must not see tools beyond the policy's allowlist. */
+  readonly requireStrictIsolation?: boolean;
+}
+
+/** The tool policy fields a prepared MCP session carries. */
+export interface McpProviderSessionPolicy {
+  readonly revision: string;
+  readonly suppressNativeServers: boolean;
+  readonly requireStrictIsolation: boolean;
+}
+
+/**
+ * Policy fields a prepared session carries, with absent fields meaning the default
+ * policy so sessions prepared before policies existed still compare as default.
+ */
+export function mcpSessionPolicy(
+  config:
+    | Pick<
+        McpProviderSessionConfig,
+        "policyRevision" | "suppressNativeServers" | "requireStrictIsolation"
+      >
+    | undefined,
+): McpProviderSessionPolicy {
+  return {
+    revision: config?.policyRevision ?? "default",
+    suppressNativeServers: config?.suppressNativeServers ?? false,
+    requireStrictIsolation: config?.requireStrictIsolation ?? false,
+  };
+}
+
+/** Whether a prepared session matches the policy a live process would need now. */
+export function sameMcpSessionPolicy(
+  config:
+    | Pick<
+        McpProviderSessionConfig,
+        "policyRevision" | "suppressNativeServers" | "requireStrictIsolation"
+      >
+    | undefined,
+  policy: McpProviderSessionPolicy,
+): boolean {
+  const current = mcpSessionPolicy(config);
+  return (
+    current.revision === policy.revision &&
+    current.suppressNativeServers === policy.suppressNativeServers &&
+    current.requireStrictIsolation === policy.requireStrictIsolation
+  );
 }
 
 /** Whether a session with this MCP config gets the orchestration block. */

@@ -582,7 +582,10 @@ const makeFakeExternalHttp = (
     hostResponders.set(hostname, (recorded) =>
       Effect.gen(function* () {
         const parsed = new URL(recorded.url);
-        if (parsed.pathname.startsWith("/api/hooks/")) {
+        if (
+          parsed.pathname.startsWith("/api/hooks/") ||
+          parsed.pathname.startsWith("/api/extensions/upcomputer.tasks/bot-hooks/")
+        ) {
           const bucket = hostHookRequests.get(hostname) ?? [];
           bucket.push(recorded);
           hostHookRequests.set(hostname, bucket);

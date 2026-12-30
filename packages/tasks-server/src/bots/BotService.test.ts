@@ -11,6 +11,7 @@ import {
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import {
+  BotConnectionId,
   BOT_MEMORY_CONTEXT_BUDGET,
   botMemoryContext,
   botMemoryData,
@@ -51,6 +52,7 @@ import {
   turnContextFor,
   type TurnContextInput,
 } from "../../../../apps/server/src/orchestration-v2/TurnContext.ts";
+import { externalConversationThreadId } from "../botConnections/BotConnectionDelivery.ts";
 import { TaskAgentService } from "../agents/TaskAgentService.ts";
 import { TASK_MIGRATION_CONTRIBUTION } from "../persistence/migrations/index.ts";
 import { TaskRepository } from "../persistence/TaskRepository.ts";
@@ -141,15 +143,28 @@ const harness = Effect.gen(function* () {
           ),
     getThreadShell: (id) =>
       Effect.succeed(
-        id === agentFork
-          ? ({ createdBy: "agent", lineage: { relationshipToParent: "fork" } } as never)
-          : parents.has(id)
-            ? ({
-                createdBy: "agent",
-                creationSource: "mcp",
-                lineage: { parentThreadId: parents.get(id) },
-              } as never)
-            : null,
+        id.startsWith("bot-ext:")
+          ? ({
+              id,
+              projectId: project,
+              createdBy: "agent",
+              creationSource: "server",
+              runtimeMode: "approval-required",
+              activeRunId: null,
+              archivedAt: null,
+              deletedAt: null,
+              lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: id },
+              forkedFrom: null,
+            } as never)
+          : id === agentFork
+            ? ({ createdBy: "agent", lineage: { relationshipToParent: "fork" } } as never)
+            : parents.has(id)
+              ? ({
+                  createdBy: "agent",
+                  creationSource: "mcp",
+                  lineage: { parentThreadId: parents.get(id) },
+                } as never)
+              : null,
       ),
     getThreadRecords: (threadId: ThreadId) =>
       Effect.succeed({
@@ -585,6 +600,59 @@ it.effect("bot context describes the bot by its instructions, not the hidden sto
       assert.notInclude(text, config.role);
     }),
   ),
+);
+
+it.effect(
+  "loads only the current bot identity and instructions for verified external deliveries",
+  () =>
+    Effect.gen(function* () {
+      const { services, turns, messagesById } = yield* harness;
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const bots = yield* BotService;
+        yield* seedBot;
+        const connectionId = BotConnectionId.make("inbound-connection");
+        const destination = {
+          externalAccountId: "team",
+          externalChannelId: "room",
+          externalThreadId: "123",
+        };
+        const threadId = externalConversationThreadId(botId, connectionId, destination);
+        const messageId = MessageId.make("bot-inbound:event");
+        const run = {
+          id: RunId.make("delivery"),
+          threadId,
+          userMessageId: messageId,
+          status: "running",
+        } as NonNullable<TurnContextInput["run"]>;
+        turns.push(run);
+        messagesById.set(messageId, {
+          id: messageId,
+          role: "user",
+          threadId,
+          createdBy: "agent",
+          creationSource: "server",
+          runId: run.id,
+        });
+        const input = { ...turn(threadId, "External event", "agent"), messageId, run };
+        yield* Effect.flip(bots.context(input));
+        yield* sql`INSERT INTO bot_connections (id,agent_id,kind,driver,name,created_at,updated_at)
+        VALUES (${connectionId},${botId},'app','slack','Slack','now','now')`;
+        yield* sql`INSERT INTO bot_connection_bindings (id,connection_id,public_hook_id,reply_policy,created_at,updated_at)
+        VALUES ('binding',${connectionId},'hook','auto-reply','now','now')`;
+        yield* sql`INSERT INTO bot_connection_deliveries (id,binding_id,connection_id,external_event_id,received_at,state,payload_json,message_id,run_id)
+        VALUES ('event','binding',${connectionId},'event','now','completed',${JSON.stringify({ ...destination, bindingRevision: 1, connectionRevision: 1 })},${messageId},${run.id})`;
+        const context = yield* bots.context(input);
+        assert.include(context.text, "Seeded bot");
+        assert.include(context.text, config.instructions);
+        assert.notInclude(context.text, botThread);
+        assert.notInclude(context.text, "bot_history_search");
+        assert.notInclude(context.text, "memory snapshot");
+        assert.equal(context.recovery?.(), context.text);
+        yield* sql`UPDATE bot_connections SET revision=2`;
+        yield* Effect.flip(bots.context(input));
+      }).pipe(Effect.provide(services));
+    }),
 );
 
 it.effect("turn starts never wait on a bot save, in bot chats or anywhere else", () =>

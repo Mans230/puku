@@ -10,12 +10,14 @@ import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 
 import {
   hiddenFromOutsideClients,
+  isActiveRun,
   McpInvocationContext,
   McpToolAccess,
   registerToolSearchFilter,
   resultToolkitRegistration,
   ThreadManagementService,
 } from "../../../../apps/server/src/extensionApi.ts";
+import { isInboundTurn } from "../bots/BotTurnOrigin.ts";
 import { SharedMemoryService } from "./SharedMemoryService.ts";
 
 const isTaskError = Schema.is(TaskError);
@@ -102,10 +104,33 @@ const toToolResult = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 type Caller = McpInvocationContext["Service"]["thread"];
 
 /** The one check behind both the tool list and every call. A subagent uses its chat's id. */
-const callerEligibility = (sharedMemory: SharedMemoryService["Service"], thread: Caller) =>
-  thread === undefined || thread.subagent === true
-    ? Effect.succeed({ eligible: false, botId: null })
-    : sharedMemory.isThreadEligibleForSharedMemory(thread.threadId);
+const callerEligibility = Effect.fn("SharedMemoryMcpTools.callerEligibility")(function* (
+  sharedMemory: SharedMemoryService["Service"],
+  threads: ThreadManagementService["Service"],
+  thread: Caller,
+) {
+  const denied = { eligible: false, botId: null };
+  if (!thread || thread.subagent || thread.threadId.startsWith("bot-ext:")) return denied;
+  const permission = yield* sharedMemory.isThreadEligibleForSharedMemory(thread.threadId);
+  if (!permission.eligible) return denied;
+  const { runs } = yield* threads.getThreadRecords(thread.threadId, ["runs"], {
+    runStatuses: ["preparing", "starting", "running", "waiting"],
+    includeLatestExecutedRun: true,
+  });
+  const active = runs.filter(isActiveRun);
+  const run = active[0] ?? runs.at(-1);
+  if (
+    active.length > 1 ||
+    (run &&
+      (yield* isInboundTurn(threads, {
+        threadId: thread.threadId,
+        messageId: run.userMessageId,
+        run,
+      })))
+  )
+    return denied;
+  return permission;
+});
 
 const handlers = McpToolAccess.toLayer(
   SharedMemoryToolkit,
@@ -117,7 +142,11 @@ const handlers = McpToolAccess.toLayer(
       if (!invocation.thread) {
         return yield* new TaskError({ message: "This tool needs a calling thread." });
       }
-      const { eligible, botId } = yield* callerEligibility(sharedMemory, invocation.thread);
+      const { eligible, botId } = yield* callerEligibility(
+        sharedMemory,
+        threads,
+        invocation.thread,
+      );
       if (!eligible) {
         return yield* new TaskError({ message: "Shared memory is disabled for this thread." });
       }
@@ -174,11 +203,18 @@ const handlers = McpToolAccess.toLayer(
   }),
 );
 
-const toolShown = (sharedMemory: SharedMemoryService["Service"]) =>
+const toolShown = (
+  sharedMemory: SharedMemoryService["Service"],
+  threads: ThreadManagementService["Service"],
+) =>
   Effect.fnUntraced(function* (target: string) {
     if (!SHARED_MEMORY_TOOLS.has(target)) return true;
     const scope = yield* Effect.serviceOption(McpInvocationContext);
-    return yield* callerEligibility(sharedMemory, Option.getOrUndefined(scope)?.thread).pipe(
+    return yield* callerEligibility(
+      sharedMemory,
+      threads,
+      Option.getOrUndefined(scope)?.thread,
+    ).pipe(
       Effect.map((result) => result.eligible),
       Effect.orElseSucceed(() => false),
     );
@@ -186,16 +222,18 @@ const toolShown = (sharedMemory: SharedMemoryService["Service"]) =>
 
 const SharedMemoryToolVisibility = Layer.mergeAll(
   McpServer.visibility(
-    Effect.map(SharedMemoryService, (sharedMemory) => {
-      const shown = toolShown(sharedMemory);
+    Effect.gen(function* () {
+      const shown = toolShown(yield* SharedMemoryService, yield* ThreadManagementService);
       return ({ target }: McpServer.MiddlewareOptions) => shown(target);
     }),
     { global: true },
   ),
   Layer.effectDiscard(
-    Effect.flatMap(SharedMemoryService, (sharedMemory) =>
-      registerToolSearchFilter(toolShown(sharedMemory)),
-    ),
+    Effect.gen(function* () {
+      yield* registerToolSearchFilter(
+        toolShown(yield* SharedMemoryService, yield* ThreadManagementService),
+      );
+    }),
   ),
   Layer.effectDiscard(
     Effect.gen(function* () {

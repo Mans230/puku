@@ -1131,6 +1131,8 @@ const make = Effect.gen(function* () {
     lock(
       input.threadId,
       Effect.gen(function* () {
+        if (input.threadId.startsWith("bot-ext:") || input.messageId.startsWith("bot-inbound:"))
+          return { text: "" };
         const row = yield* readThreadRow(input.threadId);
         const isHandoff = isPlanOrchestratorMessage(input.messageId);
         if (row === null) return isHandoff ? yield* obsoleteHandoff() : { text: "" };

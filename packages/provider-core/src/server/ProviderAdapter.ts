@@ -1051,6 +1051,8 @@ export class ProviderAdapter extends Context.Service<
      * skips its own check, which only knows the version from the last status probe.
      */
     readonly checksVersionAtHandshake?: boolean;
+    /** Resolve a version-dependent isolation capability only when starting a strict session. */
+    readonly resolveStrictMcpIsolation?: Effect.Effect<boolean>;
     /**
      * Completes once the provider instance behind this adapter is torn down (settings change,
      * disable, removal). Sessions it opened are dead from then on and must not be reused.

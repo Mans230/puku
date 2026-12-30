@@ -1,6 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { MCP_TOOL_EXPOSURE_HEADER } from "@t3tools/provider-core/server/mcpSession";
+import {
+  MCP_TOOL_EXPOSURE_HEADER,
+  parseMcpToolExposureMode,
+} from "@t3tools/provider-core/server/mcpSession";
 import { UPCOMPUTER_PRODUCT_FLAGS } from "@t3tools/shared/productFlags";
 import * as Effect from "effect/Effect";
 
@@ -11,6 +14,11 @@ import {
   openCodeT3McpHeaders,
 } from "../../../../packages/provider-opencode/src/server/adapter.ts";
 import { ArtifactToolkit } from "../../../../packages/tasks-server/src/artifacts/ArtifactToolDefinitions.ts";
+import { BotConnectionToolkit } from "../../../../packages/tasks-server/src/botConnections/BotConnectionToolDefinitions.ts";
+import { SharedMemoryToolkit } from "../../../../packages/tasks-server/src/sharedMemory/SharedMemoryMcpTools.ts";
+import { PlanOrchestratorToolkit } from "../../../../packages/tasks-server/src/orchestrator/PlanOrchestratorMcpTools.ts";
+import { WorkflowToolkit } from "./toolkits/workflow/tools.ts";
+import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import { BotToolkit } from "../../../../packages/tasks-server/src/bots/BotToolDefinitions.ts";
 import { TASK_TOOL_SPECS } from "../../../../packages/tasks-server/src/tools/TaskToolDefinitions.ts";
 import { WorkspaceToolkit } from "../linkedProjects/WorkspaceMcpTools.ts";
@@ -73,6 +81,11 @@ const upComputerT3Tools = [
       ...listed(WorkspaceToolkit),
       ...TASK_TOOL_SPECS.map(({ name, description }) => ({ name, description })),
       ...listed(BotToolkit),
+      ...listed(BotConnectionToolkit),
+      ...listed(SharedMemoryToolkit),
+      ...listed(PlanOrchestratorToolkit),
+      ...listed(WorkflowToolkit),
+      ...listed(FeedbackToolkit),
       ...listed(ArtifactToolkit),
       ...COMPUTER_USE_TOOLS.map(({ name, description }) => ({ name, description })),
       ...listed(ToolSearchToolkit),
@@ -192,6 +205,8 @@ describe("OpenCode session tools", () => {
         ["handoff", "t3_thread_handoff"],
         ["mcp", "t3_mcp_server_update"],
         ["scheduled", "schedule_task"],
+        ["automation", "automation_create"],
+        ["task_schedule", "task_schedule_add"],
         ["force_stop", "t3_thread_force_stop"],
         ["group", "t3_thread_group"],
         ["artifact", "artifact_list"],
@@ -200,9 +215,16 @@ describe("OpenCode session tools", () => {
         ["workflow_version", "task_workflow_version_set"],
       ] as const) {
         expect(OPENCODE_T3_TOOL_SEARCH_INSTRUCTIONS).toContain(`\`${query}\``);
-        expect((yield* exposureFor().search(SESSION, query)).map((found) => found.name)).toContain(
-          tool,
+        const current = exposureFor();
+        const mode = parseMcpToolExposureMode(
+          openCodeT3McpHeaders("Bearer token")[MCP_TOOL_EXPOSURE_HEADER],
         );
+        expect(mode).toBe("core");
+        expect(
+          (yield* current.search(SESSION, query, { mode })).map((found) => found.name),
+        ).toContain(tool);
+        expect(sentToModel(current, mode)).toContain("t3-code_" + tool);
+        withinLimit(sentToModel(current, mode));
       }
 
       const sent = sentToModel(exposure);
@@ -295,6 +317,8 @@ describe("OpenCode session tools", () => {
       [
         "t3-code_delegate_task",
         "t3-code_orchestrator_capabilities",
+        "t3-code_orchestrator_handback",
+        "t3-code_orchestrator_handoff_plan",
         "t3-code_task_status",
         "t3-code_tool_search",
       ].sort(),

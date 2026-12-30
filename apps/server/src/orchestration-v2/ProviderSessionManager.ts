@@ -22,6 +22,7 @@ import {
   type ServerSettings as ServerSettingsValue,
   ThreadId,
   type OrchestrationV2TurnItem,
+  type ProjectId,
   type ProviderThreadId,
   type ProviderTurnId,
 } from "@t3tools/contracts";
@@ -64,11 +65,19 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { orchestrationInstructionsFor } from "@t3tools/provider-core/server/orchestrationInstructions";
 import {
-  EMPTY_MCP_PROVIDER_SESSION_TOOLS,
+  sameMcpSessionPolicy,
   type McpProviderSessionTools,
 } from "@t3tools/provider-core/server/mcpSession";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as McpGateway from "../mcp/McpGateway.ts";
+import {
+  AgentToolPolicyRegistry,
+  supportsStrictMcpIsolation,
+  strictMcpIsolationError,
+  DEFAULT_AGENT_TOOL_POLICY_DECISION,
+  type AgentToolPolicyContext,
+  type AgentToolPolicyDecision,
+} from "../mcp/AgentToolPolicy.ts";
 import { agentTools, resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import {
   environmentReferenceNames,
@@ -202,6 +211,7 @@ export class ProviderSessionOpenError extends Schema.TaggedError<ProviderSession
   },
 ) {
   override get message(): string {
+    if (this.cause === strictMcpIsolationError) return strictMcpIsolationError;
     return `Failed to open provider instance ${this.instanceId} session ${this.providerSessionId}.`;
   }
 }
@@ -381,6 +391,11 @@ interface LiveSessionEntry {
   readonly mcpCredentialIdByThread: ReadonlyMap<ThreadId, string>;
   readonly supportsMultipleProviderThreads: boolean;
   readonly readOnlyTurn: boolean;
+  /** Tool policy this process was opened with; a change reopens the process. */
+  readonly toolsFingerprint: string;
+  readonly policyRevision: string;
+  readonly suppressNativeServers: boolean;
+  readonly requireStrictIsolation: boolean;
   readonly viewedIdlePolicy: ProviderAdapter.ViewedIdlePolicy | undefined;
   readonly runtime: ProviderAdapter.ProviderAdapterSessionRuntime;
   readonly exposedRuntime: ProviderAdapter.ProviderAdapterSessionRuntime;
@@ -544,9 +559,32 @@ export const layerWithOptions = (
       const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
       const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
       const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
+      const agentToolPolicyRegistry = yield* Effect.serviceOption(AgentToolPolicyRegistry);
+      const resolveAgentToolPolicy = Effect.fn("ProviderSessionManagerV2.resolveAgentToolPolicy")(
+        function* (context: AgentToolPolicyContext) {
+          if (Option.isNone(agentToolPolicyRegistry)) {
+            return DEFAULT_AGENT_TOOL_POLICY_DECISION;
+          }
+          return yield* agentToolPolicyRegistry.value.resolve(context).pipe(
+            Effect.catchCause((cause) =>
+              Effect.gen(function* () {
+                yield* Effect.logWarning(
+                  "Could not resolve the agent tool policy; using the default.",
+                  { context, cause },
+                );
+                return DEFAULT_AGENT_TOOL_POLICY_DECISION;
+              }),
+            ),
+          );
+        },
+      );
       const withEnvironmentReferences = Effect.fn(
         "ProviderSessionManagerV2.withEnvironmentReferences",
-      )(function* (threadId: ThreadId, tools: McpProviderSessionTools) {
+      )(function* (
+        threadId: ThreadId,
+        tools: McpProviderSessionTools,
+        policy: AgentToolPolicyDecision,
+      ) {
         const names = environmentReferenceNames(tools.servers);
         if (names.length === 0) return tools;
         const environment = yield* HostProcess.Environment;
@@ -568,7 +606,12 @@ export const layerWithOptions = (
             missing: expanded.missing,
           });
         }
-        return agentTools(expanded.servers, tools.disabledSkills, tools.disabledAgentMcpServers);
+        return agentTools(
+          expanded.servers,
+          tools.disabledSkills,
+          tools.disabledAgentMcpServers,
+          policy,
+        );
       });
       const eventSink = yield* EventSink.EventSinkV2;
       const commandOutput = yield* CommandOutputHub.CommandOutputHub;
@@ -578,6 +621,25 @@ export const layerWithOptions = (
       const idAllocator = yield* IdAllocator.IdAllocatorV2;
       const providerEventIngestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;
       const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
+      const agentToolPolicyForThread = Effect.fn(
+        "ProviderSessionManagerV2.agentToolPolicyForThread",
+      )(function* (
+        threadId: ThreadId,
+        providerInstanceId: ProviderInstanceId | null,
+        knownProjectId?: ProjectId | null,
+      ) {
+        if (Option.isNone(agentToolPolicyRegistry)) {
+          return DEFAULT_AGENT_TOOL_POLICY_DECISION;
+        }
+        const projectId =
+          knownProjectId !== undefined
+            ? knownProjectId
+            : yield* projectionStore.findThread(threadId).pipe(
+                Effect.map((thread) => thread?.projectId ?? null),
+                Effect.orElseSucceed(() => null),
+              );
+        return yield* resolveAgentToolPolicy({ threadId, projectId, providerInstanceId });
+      });
       const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
       const threadViewers = yield* ThreadViewers.ThreadViewers;
       const agentScope = yield* AgentScope;
@@ -612,19 +674,31 @@ export const layerWithOptions = (
             Effect.orElseSucceed(() => "off" as const),
           );
       const agentAccessSettings = Effect.fn("ProviderSessionManagerV2.agentAccessSettings")(
-        function* (threadId: ThreadId) {
-          if (Option.isNone(serverSettings))
+        function* (threadId: ThreadId, providerInstanceId: ProviderInstanceId) {
+          if (Option.isNone(serverSettings)) {
+            const policy = yield* agentToolPolicyForThread(threadId, providerInstanceId);
             return {
               mcpProject: undefined,
               browser: true,
               device: false,
-              tools: EMPTY_MCP_PROVIDER_SESSION_TOOLS,
+              tools: agentTools([], [], [], policy),
+              policy,
             };
+          }
           let settingsRead: ServerSettingsValue | undefined;
+          let resolvedPolicy: AgentToolPolicyDecision | undefined;
+          let policyProjectId: ProjectId | null | undefined;
           return yield* Effect.gen(function* () {
             const settings = yield* serverSettings.value.getSettings;
             settingsRead = settings;
             const thread = yield* projectionStore.getThread(threadId);
+            policyProjectId = thread.projectId;
+            const policy = yield* resolveAgentToolPolicy({
+              threadId,
+              projectId: thread.projectId,
+              providerInstanceId,
+            });
+            resolvedPolicy = policy;
             const mcpProject = {
               id: thread.projectId,
               servers: new Set(
@@ -655,8 +729,10 @@ export const layerWithOptions = (
                   // Project tool settings are keyed by id, so they apply without the project.
                   tools: yield* withEnvironmentReferences(
                     threadId,
-                    resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
+                    resolveAgentTools(settings, thread.projectId, thread.toolOverrides, policy),
+                    policy,
                   ),
+                  policy,
                 };
             }
             const effective = resolveProjectSettings(settings, thread.projectId).settings;
@@ -666,8 +742,10 @@ export const layerWithOptions = (
               device: settings.enableDeviceSupport && effective.enableAgentDeviceAccess,
               tools: yield* withEnvironmentReferences(
                 threadId,
-                resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
+                resolveAgentTools(settings, thread.projectId, thread.toolOverrides, policy),
+                policy,
               ),
+              policy,
             };
           }).pipe(
             Effect.catch((cause) =>
@@ -676,6 +754,9 @@ export const layerWithOptions = (
                   "Could not resolve agent access; withholding browser, device and user MCP servers.",
                   { threadId, cause },
                 );
+                const policy =
+                  resolvedPolicy ??
+                  (yield* agentToolPolicyForThread(threadId, providerInstanceId, policyProjectId));
                 // Servers can be withheld, but skills and the agent's own servers belong to the
                 // provider: every one still known to be off stays off.
                 const lastTools = (yield* mcpSessions.read(threadId))?.tools;
@@ -697,7 +778,8 @@ export const layerWithOptions = (
                   browser: false,
                   device: false,
                   mcpProject: undefined,
-                  tools: agentTools([], [...lastKnown, ...threadOff], serversOff),
+                  tools: agentTools([], [...lastKnown, ...threadOff], serversOff, policy),
+                  policy,
                 };
               }),
             ),
@@ -797,6 +879,7 @@ export const layerWithOptions = (
       interface PreparedMcpCredential {
         readonly mcpCredentialId: string | undefined;
         readonly issued: boolean;
+        readonly policy: AgentToolPolicyDecision;
       }
       /** ACP and OpenCode consume credentials during openSession; reserve them against revocation until publication. */
       const mcpCredentialReservations = new Map<string, number>();
@@ -835,9 +918,10 @@ export const layerWithOptions = (
             readonly authorizationHeader: string;
           },
           tools: McpProviderSessionTools,
+          policy: AgentToolPolicyDecision,
         ) {
           if (Option.isNone(mcpGateway)) return tools;
-          return yield* mcpGateway.value.route({
+          const routed = yield* mcpGateway.value.route({
             enabled: yield* mcpGatewayEnabled,
             providerInstanceId,
             threadId,
@@ -846,6 +930,13 @@ export const layerWithOptions = (
             authorizationHeader: credential.authorizationHeader,
             tools,
           });
+          // Gateway routing rewrites server transports; keep the policy fingerprint it drops.
+          return agentTools(
+            routed.servers,
+            routed.disabledSkills,
+            routed.disabledAgentMcpServers,
+            policy,
+          );
         },
       );
       const gatewaySignInRequiredFor = (threadId: ThreadId) =>
@@ -857,10 +948,12 @@ export const layerWithOptions = (
             };
       const mcpPrepareLock = yield* KeyedLock.make<ThreadId>();
       /** Serialize prepares per thread so concurrent rotations cannot revoke each other's credentials. */
+      type AgentAccess = Effect.Success<ReturnType<typeof agentAccessSettings>>;
       const prepareMcpSession = (
         threadId: ThreadId,
         providerInstanceId: ProviderInstanceId,
         omitUserServers = false,
+        access?: AgentAccess,
       ): Effect.Effect<PreparedMcpCredential> =>
         mcpPrepareLock.withLock(
           threadId,
@@ -871,9 +964,15 @@ export const layerWithOptions = (
               browser: browserToolsAvailable,
               device: deviceToolsAvailable,
               tools: configured,
-            } = yield* agentAccessSettings(threadId);
+              policy,
+            } = access ?? (yield* agentAccessSettings(threadId, providerInstanceId));
             const tools = omitUserServers
-              ? agentTools([], configured.disabledSkills, configured.disabledAgentMcpServers)
+              ? agentTools(
+                  [],
+                  configured.disabledSkills,
+                  configured.disabledAgentMcpServers,
+                  policy,
+                )
               : configured;
             const capabilities = new Set<import("../mcp/McpInvocationContext.ts").McpCapability>([
               "orchestration",
@@ -938,9 +1037,13 @@ export const layerWithOptions = (
                       providerInstanceId,
                       existing,
                       tools,
+                      policy,
                     ),
                     orchestrationInstructions,
                     toolCallHints,
+                    policyRevision: policy.revision,
+                    suppressNativeServers: policy.suppressNativeServers,
+                    requireStrictIsolation: policy.requireStrictIsolation,
                   });
                 }).pipe(
                   Effect.onInterrupt(() =>
@@ -949,7 +1052,7 @@ export const layerWithOptions = (
                     ),
                   ),
                 );
-                return { mcpCredentialId: existing.providerSessionId, issued: false };
+                return { mcpCredentialId: existing.providerSessionId, issued: false, policy };
               }
               dropMcpCredentialReservation(threadId, existing.providerSessionId);
             }
@@ -982,7 +1085,11 @@ export const layerWithOptions = (
                 providerInstanceId,
                 credential.config,
                 tools,
+                policy,
               ),
+              policyRevision: policy.revision,
+              suppressNativeServers: policy.suppressNativeServers,
+              requireStrictIsolation: policy.requireStrictIsolation,
               hasPendingWake: projectionStore
                 .getThreadRecords(threadId, ["runs", "subagents"])
                 .pipe(
@@ -991,7 +1098,7 @@ export const layerWithOptions = (
                 ),
             });
             reserveMcpCredential(threadId, credential.config.providerSessionId);
-            return { mcpCredentialId: credential.config.providerSessionId, issued: true };
+            return { mcpCredentialId: credential.config.providerSessionId, issued: true, policy };
           }),
         );
       const clearMcpSession = (threadId: ThreadId, mcpCredentialId?: string) =>
@@ -2280,6 +2387,8 @@ export const layerWithOptions = (
         readonly providerSessionId: ProviderSessionId;
         readonly threadId: ThreadId;
         readonly providerInstanceId: ProviderInstanceId;
+        readonly refresh?: AgentAccess;
+        readonly omitUserServers?: boolean;
       }) =>
         Effect.suspend(() => {
           let attachedTo: ProviderAdapter.ProviderAdapterSessionRuntime | undefined;
@@ -2298,8 +2407,13 @@ export const layerWithOptions = (
               Effect.tap((runtime) => Effect.sync(() => (attachedTo = runtime))),
               Effect.uninterruptible,
             );
-            if (attached !== undefined) {
-              const prepared = yield* prepareMcpSession(input.threadId, input.providerInstanceId);
+            if (attached !== undefined || input.refresh !== undefined) {
+              const prepared = yield* prepareMcpSession(
+                input.threadId,
+                input.providerInstanceId,
+                input.omitUserServers,
+                input.refresh,
+              );
               preparedForCleanup = prepared;
               if (prepared.mcpCredentialId !== undefined) {
                 const mcpCredentialId = prepared.mcpCredentialId;
@@ -2321,7 +2435,7 @@ export const layerWithOptions = (
                 }
               }
               const entry = (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId));
-              if (entry !== undefined) {
+              if (attached !== undefined && entry !== undefined) {
                 yield* withActivityError(
                   input.providerSessionId,
                   writeProviderSessionEvents({
@@ -3727,12 +3841,33 @@ export const layerWithOptions = (
               }
               const key = sessionKey(input.providerSessionId);
               let existing = (yield* Ref.get(sessions)).get(key);
-              // Some providers set permissions once, at process launch.
+              const access = yield* agentAccessSettings(
+                input.threadId,
+                input.modelSelection.instanceId,
+              );
+              const checkIsolation = (driver: ProviderDriverKind, openCodeV2: boolean) =>
+                access.policy.requireStrictIsolation &&
+                !supportsStrictMcpIsolation(driver, openCodeV2)
+                  ? Effect.fail(
+                      new ProviderSessionOpenError({
+                        instanceId: input.modelSelection.instanceId,
+                        providerSessionId: input.providerSessionId,
+                        cause: strictMcpIsolationError,
+                      }),
+                    )
+                  : Effect.void;
+              const omitUserServers = (driver: ProviderDriverKind) =>
+                input.runtimePolicy.readOnlyTurn === true &&
+                driver !== "codex" &&
+                driver !== "claudeAgent";
+              // Launch-only providers must reopen for inventory edits, including secret rotations.
               if (
                 existing &&
                 existing.runtime.driver !== "claudeAgent" &&
                 !existing.supportsMultipleProviderThreads &&
-                existing.readOnlyTurn !== (input.runtimePolicy.readOnlyTurn === true)
+                (existing.readOnlyTurn !== (input.runtimePolicy.readOnlyTurn === true) ||
+                  existing.toolsFingerprint !== access.tools.fingerprint ||
+                  !sameMcpSessionPolicy(existing, access.policy))
               ) {
                 yield* releaseEntry({
                   providerSessionId: input.providerSessionId,
@@ -3757,6 +3892,11 @@ export const layerWithOptions = (
               };
               if (existing !== undefined) {
                 yield* checkDriver(target, existing.runtime.driver);
+                yield* checkIsolation(
+                  existing.runtime.driver,
+                  existing.runtime.providerSession.capabilities.tools.supportsStrictMcpIsolation ===
+                    true,
+                );
                 const attached = existing.attachedThreadIds.has(input.threadId);
                 if (!attached && !existing.supportsMultipleProviderThreads) {
                   return yield* new ProviderSessionOpenError({
@@ -3770,6 +3910,8 @@ export const layerWithOptions = (
                   providerSessionId: input.providerSessionId,
                   threadId: input.threadId,
                   providerInstanceId: existing.runtime.instanceId,
+                  refresh: access,
+                  omitUserServers: omitUserServers(existing.runtime.driver),
                 });
                 yield* touchActivity(input.providerSessionId);
                 return existing.exposedRuntime;
@@ -3777,13 +3919,18 @@ export const layerWithOptions = (
 
               const adapter = yield* lookupAdapter(target);
               yield* checkDriver(target, adapter.driver);
+              if (access.policy.requireStrictIsolation) {
+                const supportsIsolation = adapter.resolveStrictMcpIsolation
+                  ? yield* adapter.resolveStrictMcpIsolation
+                  : false;
+                yield* checkIsolation(adapter.driver, supportsIsolation);
+              }
               const prepared = yield* prepareMcpSession(
                 input.threadId,
                 input.modelSelection.instanceId,
                 // Codex and Claude filter per native thread or query, including on reuse.
-                input.runtimePolicy.readOnlyTurn &&
-                  adapter.driver !== "codex" &&
-                  adapter.driver !== "claudeAgent",
+                omitUserServers(adapter.driver),
+                access,
               );
               const mcpCredentialId = prepared.mcpCredentialId;
               let reservationDropped = mcpCredentialId === undefined;
@@ -3913,6 +4060,10 @@ export const layerWithOptions = (
                     : new Map([[input.threadId, mcpCredentialId]]),
                 supportsMultipleProviderThreads: shared,
                 readOnlyTurn: input.runtimePolicy.readOnlyTurn === true,
+                toolsFingerprint: access.tools.fingerprint,
+                policyRevision: prepared.policy.revision,
+                suppressNativeServers: prepared.policy.suppressNativeServers,
+                requireStrictIsolation: prepared.policy.requireStrictIsolation,
                 viewedIdlePolicy: shared ? viewedIdlePolicy : undefined,
                 runtime,
                 exposedRuntime,

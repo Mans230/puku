@@ -20,7 +20,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
-import { isBotOwnTurn } from "./BotOwnTurn.ts";
+import { isBotOwnTurn, isBotThreadId } from "./BotOwnTurn.ts";
 
 export const CanRememberProjectApproval = Context.Reference<boolean>(
   "t3/orchestration-v2/CanRememberProjectApproval",
@@ -116,7 +116,7 @@ export function resolveMessageDispatch(
   projection: OrchestrationV2ThreadProjection,
   message: Pick<
     Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
-    "dispatchMode" | "deliveryIntent" | "text" | "attachments"
+    "dispatchMode" | "deliveryIntent" | "text" | "attachments" | "scheduledTaskId"
   >,
 ): MessageDispatchMode {
   const mode = resolveMessageDispatchIntent(
@@ -124,6 +124,12 @@ export function resolveMessageDispatch(
     message.dispatchMode,
     message.deliveryIntent,
   );
+  if (
+    message.scheduledTaskId !== undefined &&
+    (mode.type === "steer_active" || mode.type === "restart_active") &&
+    projection.runs.some((run) => run.id === mode.targetRunId && isBotThreadId(run.threadId))
+  )
+    return { type: "queue_after_active" };
   // A provider runs a steered command in place of the turn's task, so commands wait.
   return mode.type === "steer_active" && isSlashCommand(message)
     ? { type: "queue_after_active" }
@@ -239,7 +245,12 @@ export function unattendedSteerAllowed(
   hasAttachments: boolean,
 ): boolean {
   const target = projection.runs.find((run) => run.id === targetRunId);
-  if (target?.status !== "running" || isBotOwnTurn(projection.runs, targetRunId)) return false;
+  if (
+    target?.status !== "running" ||
+    isBotThreadId(target.threadId) ||
+    isBotOwnTurn(projection.runs, targetRunId)
+  )
+    return false;
   const targetMessage = projection.messages.find((message) => message.id === target.userMessageId);
   const turns = providerTurnCapabilities(projection, target);
   return (

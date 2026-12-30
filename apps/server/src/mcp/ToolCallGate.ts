@@ -65,7 +65,7 @@ export const registerToolCallGate = (
       Effect.sync(() => {
         toolCallGates.delete(entry);
       }),
-  );
+  ).pipe(Effect.asVoid);
 
 interface ThreadSendGate {
   readonly isBot: (id: ThreadId) => Effect.Effect<boolean, Error>;
@@ -166,8 +166,9 @@ const assertAllowed = Effect.fn("ToolCallGate.assertAllowed")(function* (name: s
   if (toolCallGates.size === 0) return;
   const { thread } = yield* McpInvocationContext.McpInvocationContext;
   if (thread === undefined) return;
-  for (const { gate } of toolCallGates) {
-    const refusal = yield* gate(thread, name).pipe(
+  const registrations = Array.from(toolCallGates);
+  for (const { gate } of registrations) {
+    const refusal = yield* Effect.suspend(() => gate(thread, name)).pipe(
       Effect.catchCause((cause) =>
         Effect.logWarning("Could not check whether a thread may change things", { cause }).pipe(
           Effect.as(

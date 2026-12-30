@@ -266,6 +266,14 @@ it.layer(layer)("OpenCodeDriver runtime selection", (it) => {
         yield* instance.snapshot.resolveMaintenance({ fresh: true });
         const capabilities = yield* instance.orchestrationAdapter.getCapabilities();
         assert.equal(
+          capabilities.tools.supportsStrictMcpIsolation === true,
+          version.startsWith("opencode v2"),
+        );
+        assert.equal(
+          yield* instance.orchestrationAdapter.resolveStrictMcpIsolation!,
+          version.startsWith("opencode v2"),
+        );
+        assert.equal(
           capabilities.turns.supportsNativeGoals === true,
           version.endsWith("2.2.5") || version.endsWith("2.2.6"),
         );

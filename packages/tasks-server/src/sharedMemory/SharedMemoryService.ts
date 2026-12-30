@@ -27,6 +27,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -37,10 +38,12 @@ import type * as SqlError from "effect/sql/SqlError";
 
 import {
   TextGeneration,
+  ThreadManagementService,
   type TurnContext,
   type TurnContextInput,
 } from "../../../../apps/server/src/extensionApi.ts";
 import { RECOVERY_CHARACTERS, recoveryNote, shortHash } from "../bots/BotContextRecovery.ts";
+import { isInboundTurn } from "../bots/BotTurnOrigin.ts";
 import { sharedMemoryThreads } from "./threadEligibility.ts";
 
 interface SettingsRow {
@@ -264,6 +267,7 @@ export class SharedMemoryService extends Context.Service<
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
+  const threads = Option.getOrUndefined(yield* Effect.serviceOption(ThreadManagementService));
   const writeLock = yield* Semaphore.make(1);
   const sequenceRef = yield* Ref.make(0);
   const pubsub = yield* PubSub.sliding<SharedMemoryChangeEvent>(64);
@@ -918,7 +922,9 @@ const make = Effect.gen(function* () {
       const delivered = memoryMarker(input.deliveredMarker);
       // A compaction's summary can still repeat a snapshot from before it.
       const held = delivered ?? memoryMarker(input.compactedMarker);
-      const { eligible } = yield* isThreadEligibleForSharedMemory(input.threadId);
+      const eligible =
+        !(yield* isInboundTurn(threads, input)) &&
+        (yield* isThreadEligibleForSharedMemory(input.threadId)).eligible;
       if (!eligible) {
         if (held === undefined) return { text: "" } satisfies TurnContext;
         // The conversation still holds a snapshot, so it has to be told.

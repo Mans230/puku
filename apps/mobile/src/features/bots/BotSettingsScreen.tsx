@@ -53,6 +53,7 @@ import {
 } from "../threads/thread-settings-options";
 import { BotMenuRow } from "./BotMenuRow";
 import { BotRoutines } from "./BotRoutines";
+import { BotConnectionsCard } from "./connections/BotConnectionsCard";
 import { BotAccessoryIcon } from "./character/BotAccessoryIcon";
 import { BotCharacter } from "./character/BotCharacter";
 import {
@@ -746,6 +747,11 @@ export function BotSettingsScreen({ route }: StaticScreenProps<BotSettingsParams
               }
             />
           </ListSection>
+          <BotConnectionsCard
+            environmentId={environmentId}
+            bot={bot}
+            disabled={isBotArchived(bot) || busy || !loaded || projectId !== bot.projectId}
+          />
           <BotRoutines
             environmentId={environmentId}
             bot={bot}

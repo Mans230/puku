@@ -53,6 +53,7 @@ export const sharedMemoryThreads = (sql: SqlClient.SqlClient) => {
             OR (${field("$.lineage.parentThreadId")} IS NOT NULL
               AND ${field("$.lineage.relationshipToParent")} IS NOT 'fork')
             OR t.thread_id GLOB 'bot-member:*'
+            OR t.thread_id GLOB 'bot-ext:*'
             THEN 'child'
           WHEN b.agent_id IS NOT NULL THEN 'bot'
           WHEN EXISTS (SELECT 1 FROM task_agent_runs run WHERE run.thread_id = t.thread_id)

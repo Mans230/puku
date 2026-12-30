@@ -768,7 +768,7 @@ export const openCodeT3McpHeaders = (authorizationHeader: string) => ({
 });
 
 export const OPENCODE_T3_TOOL_SEARCH_INSTRUCTIONS =
-  "Puku's MCP server leaves a few tool groups out of your tool list. Call `tool_search` to load them, then call them by name: search `computer` for the `computer_*` tools that see and control apps on this computer (computer use), `preview` for the `preview_*` browser you share with the user, or `issue`, `pull_request`, `ci`, `device`, `environment`, `theme`, `attachment`, `worktree`, `handoff`, `mcp`, `scheduled`, `force_stop`, `group`, `artifact` (list, versions and archive), `instruction_update` or `workflow_version` for those tools. Every other Puku tool, such as `task_create` or `t3_thread_launch`, is already listed: call it directly. After Puku restarts, tools you loaded earlier are not listed until you search for them again: when a tool you used before is missing, search for its exact name instead of calling another tool.";
+  "Puku's MCP server leaves a few tool groups out of your tool list. Call `tool_search` to load them, then call them by name: search `computer` for the `computer_*` tools that see and control apps on this computer (computer use), `preview` for the `preview_*` browser you share with the user, or `issue`, `pull_request`, `ci`, `device`, `environment`, `theme`, `attachment`, `worktree`, `handoff`, `mcp`, `scheduled`, `task_schedule`, `automation`, `force_stop`, `group`, `artifact` (list, versions and archive), `instruction_update` or `workflow_version` for those tools. Every other Puku tool, such as `task_create` or `t3_thread_launch`, is already listed: call it directly. After Puku restarts, tools you loaded earlier are not listed until you search for them again: when a tool you used before is missing, search for its exact name instead of calling another tool.";
 
 function openCodeRequiresApproval(
   runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
@@ -1292,6 +1292,15 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
     openSession: Effect.fn("OpenCodeAdapter.openSession")(
       function* (input: ProviderAdapter.ProviderAdapterOpenSessionInput) {
         const scope = yield* Effect.scope;
+        const mcpSession = yield* mcpSessions.read(input.threadId);
+        if (mcpSession?.requireStrictIsolation) {
+          return yield* new ProviderSetupError({
+            instanceId: options.instanceId,
+            operation: "runtime",
+            detail:
+              "OpenCode 1 cannot isolate bot connections. Upgrade to OpenCode 2 or choose another provider.",
+          });
+        }
         const cwd = input.runtimePolicy.cwd ?? host.paths.cwd;
         const backgroundCompactionEnabled = input.backgroundCompaction ?? Effect.succeed(false);
         const connection = yield* runtime.connectToOpenCodeServer({
@@ -1323,7 +1332,6 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
             : {}),
         });
 
-        const mcpSession = yield* mcpSessions.read(input.threadId);
         const hasT3Mcp = mcpSession !== undefined && !connection.external;
         const orchestrationSystemPrompt = t3OrchestrationSystemPrompt(
           hasT3Mcp && McpProviderSession.wantsOrchestrationInstructions(mcpSession),
